@@ -3,27 +3,52 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete pi-agent-core feature parity",
+      "name": "SessionManager parity with pi-mono",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Add declareToolChanges() to AgentLoop - tool change declaration via system message diff",
-          "status": "completed"
-        },
-        {
-          "id": "task-2",
-          "content": "Add truncated tool call handling (failToolCallsFromTruncatedMessage)",
+          "content": "Add missing entry types: ModelChangeEntry, UsageEntry, ContextEditEntry, LabelEntry, CustomEntry, CustomMessageEntry, ContextEditEntry",
           "status": "in_progress"
         },
         {
+          "id": "task-2",
+          "content": "Add ModelChangeEntry, UsageEntry to types",
+          "status": "pending"
+        },
+        {
           "id": "task-3",
-          "content": "Add sequential event processing with abort signal propagation",
+          "content": "Add ContextEditEntry, LabelEntry, CustomEntry, CustomMessageEntry to types",
+          "status": "pending"
+        },
+        {
+          "id": "task-4",
+          "content": "Add appendModelChange, appendUsage, appendCustomEntry, appendCustomMessageEntry, appendContextEdit, appendLabelChange methods",
+          "status": "pending"
+        },
+        {
+          "id": "task-5",
+          "content": "Add getChildren, getLabel, appendLabelChange, getBranch improvements",
+          "status": "pending"
+        },
+        {
+          "id": "task-6",
+          "content": "Add buildSessionProjection, buildSessionContext, getHeader, getEntryCount, getTree methods",
+          "status": "pending"
+        },
+        {
+          "id": "task-7",
+          "content": "Add fork, navigateTree, branchWithSummary, getBranchSelection, getUserMessagesForForking",
+          "status": "pending"
+        },
+        {
+          "id": "task-8",
+          "content": "Add getSessionName, getBranchSelection, getUserMessagesForForking, branchWithSummary, navigateTree",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 4,
+  "nextTaskId": 9,
   "nextPhaseId": 2,
-  "updatedAt": "2026-11-19T10:11:22.810Z"
+  "updatedAt": "2026-11-20T00:56:36.011Z"
 }
