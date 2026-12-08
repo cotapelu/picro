@@ -121,9 +121,29 @@ export interface UsageEntry extends SessionEntryBase {
   note?: string;
 }
 
+export interface SessionInfoEntry extends SessionEntryBase {
+  type: "session_info";
+  name: string;
+}
+
 export interface ContextEditEntry extends SessionEntryBase {
-  type: "context_edit";\n  targetId: string;\n  replacement: { content: string | any[] } | null;
-}\n\nexport type SessionEntry =\n  | SessionMessageEntry\n  | ThinkingLevelChangeEntry\n  | ModelChangeEntry\n  | CompactionEntry\n  | BranchSummaryEntry\n  | CustomEntry\n  | CustomMessageEntry\n  | LabelEntry\n  | SessionInfoEntry\n  | UsageEntry\n  | ContextEditEntry;
+  type: "context_edit";
+  targetId: string;
+  replacement: { content: string | any[] } | null;
+}
+
+export type SessionEntry =
+  | SessionMessageEntry
+  | ThinkingLevelChangeEntry
+  | ModelChangeEntry
+  | CompactionEntry
+  | BranchSummaryEntry
+  | CustomEntry
+  | CustomMessageEntry
+  | LabelEntry
+  | SessionInfoEntry
+  | UsageEntry
+  | ContextEditEntry;
 
 export type FileEntry = SessionHeader | SessionEntry;
 
