@@ -312,3 +312,11 @@ management, and OOM safeguards all ported and working.
 - **Report**: `docs/SYSTEM_AUDIT.md`
 - **Rollbacks**: 0
 - **MTTR**: ~30 phút (audit execution + report generation)
+## [2026-12-09 18:07] Cycle 1 - Task: Cap tool output + context usage accuracy
+- **Type**: Violation Fix (PERFORMANCE + QUALITY)
+- **Priority**: HIGH
+- **Status**: ✅ Success
+- **Root cause**: Tool `ls {recursive:true}` returned 2.48MB unbounded -> dumped into LLM context -> request exceeded limit -> HTTP 400 (agent stopped after 1 tool call). Footer showed phantom 62% because token count used full-history estimate instead of the actual (truncated) context.
+- **Changes**: tool-executor caps tool text (100k chars, single choke point); provider truncates tool messages (30k, last defense); nvidia compat enables reportUsageInStream; new getActualContextUsage() feeds footer/controller.
+- **Verification**: tsc --noEmit clean; targeted tests 1244 pass / 0 fail (tool-executor 68, provider 63, agent-loop 169, controller 48, runtime+session 853, compat 12, +new cap tests). E2E: "scan toàn bộ code" now runs 22 tool calls / 23 rounds, stopReason stop, no error.
+- **Notes**: Removed stray src/test-compat-detection.test.ts. Commit 3df1904.
