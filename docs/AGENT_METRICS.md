@@ -339,3 +339,11 @@ management, and OOM safeguards all ported and working.
 - **Impact**: Footer context % no longer over-reports ~2x after heavy tool scans; compaction threshold sees realistic token count.
 - **Test Delta**: +2 tests (context-manager cap). context-manager+compaction+agent-loop: 195 pass. tsc clean.
 - **Notes**: Commit e7f36ca.
+
+## [2026-12-09 18:41] Cycle 7 - Task: Consistent context-usage estimate (compaction path)
+- **Type**: Proactive Improvement (PERFORMANCE)
+- **Priority**: MEDIUM
+- **Status**: ✅ Success
+- **Change**: compaction.estimateTokens caps tool/toolResult text at 30k chars (mirrors provider), matching the cycle-4 context-manager cap → getContextUsage and lastTokenCount now agree on the ACTUAL request size.
+- **Test Delta**: +1 test. compaction+context-manager: 95 pass. tsc clean.
+- **Notes**: Commit f668587. Auto-compaction proportional-reserve remains BLOCKED (needs fresh-context session per EVOLUTION.md).
