@@ -320,3 +320,13 @@ management, and OOM safeguards all ported and working.
 - **Changes**: tool-executor caps tool text (100k chars, single choke point); provider truncates tool messages (30k, last defense); nvidia compat enables reportUsageInStream; new getActualContextUsage() feeds footer/controller.
 - **Verification**: tsc --noEmit clean; targeted tests 1244 pass / 0 fail (tool-executor 68, provider 63, agent-loop 169, controller 48, runtime+session 853, compat 12, +new cap tests). E2E: "scan toàn bộ code" now runs 22 tool calls / 23 rounds, stopReason stop, no error.
 - **Notes**: Removed stray src/test-compat-detection.test.ts. Commit 3df1904.
+
+## [2026-12-09 18:26] Cycle 3 - Task: Fix _llmComplete regression (full-suite violation)
+- **Type**: Violation Fix (QUALITY - breaking test)
+- **Priority**: HIGH
+- **Status**: ✅ Success
+- **Trigger**: Full test gate (npm test) found 1 failing test / 3266 pass.
+- **Root cause**: Earlier refactor of `_llmComplete` (to read provider `result.toolCalls`) dropped block-array handling; a provider/mock returning `content:[{text},{thinking}]` produced "[object Object]..." instead of concatenated text.
+- **Fix**: `_llmComplete` now tolerates both shapes (string + block-array), extracting text+thinking and toolCalls from either `result.toolCalls` or inline toolCall blocks.
+- **Verification**: Full suite 236 files / 3267 tests ALL pass (was 1 fail). tsc clean.
+- **Notes**: Commit afac921. No other regressions.
