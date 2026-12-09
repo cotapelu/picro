@@ -170,6 +170,10 @@ export function estimateTokens(message: any): number {
         }
       }
     }
+    // Mirror the provider's per-tool-message cap so getContextUsage reflects the
+    // ACTUAL request (provider truncates each tool msg to ~30k chars) instead of
+    // the raw, uncapped tool output stored in history.
+    chars = Math.min(chars, 30000);
     return Math.ceil(chars / 4);
   }
 

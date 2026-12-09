@@ -528,3 +528,12 @@ describe('Compaction unit', () => {
 
   // NOTE: serializeConversation is internal; tested indirectly via other functions
 });
+
+describe('estimateTokens tool-result cap', () => {
+  it('caps oversized tool/toolResult text (mirrors provider 30k cap)', () => {
+    const big = { role: 'tool', content: [{ type: 'text', text: 'x'.repeat(200_000) }] } as any;
+    expect(estimateTokens(big)).toBeLessThanOrEqual(Math.ceil(30000 / 4));
+    const small = { role: 'tool', content: [{ type: 'text', text: 'hi' }] } as any;
+    expect(estimateTokens(small)).toBe(Math.ceil(2 / 4));
+  });
+});
