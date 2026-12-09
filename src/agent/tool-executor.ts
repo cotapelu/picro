@@ -25,6 +25,22 @@ import { EventEmitter } from '../events/event-emitter.js';
 import { validateToolArguments } from '../llm/validation.js';
 
 /**
+ * Hard cap on a single text block produced by a tool. Most tools self-truncate
+ * (bash caps at 100KB), but a recursive `ls` or a custom tool can emit megabytes;
+ * unbounded results balloon session history, the LLM context (→ HTTP 400) and
+ * the context-usage footer. Cap once here so history, compaction, token counting
+ * and the provider request all stay bounded.
+ */
+const MAX_TOOL_TEXT_CHARS = 100_000;
+
+function capToolText(text: string, maxChars: number = MAX_TOOL_TEXT_CHARS): string {
+  if (text.length <= maxChars) return text;
+  const head = Math.floor(maxChars * 0.8);
+  const omitted = text.length - maxChars;
+  return `${text.slice(0, head)}\n\n… [tool output truncated: omitted ${omitted} chars] …`;
+}
+
+/**
  * Manages tool registration and execution.
  * Handles timeouts, caching, before/after hooks.
  */
@@ -336,11 +352,15 @@ export class ToolExecutor {
        // Convert rawResult to (TextBlock|ImageBlock)[] or string
        let resultContent: string | (TextBlock | ImageBlock)[];
        if (typeof rawResult === 'string') {
-         resultContent = [{ type: 'text', text: rawResult } as TextBlock];
+         resultContent = [{ type: 'text', text: capToolText(rawResult) } as TextBlock];
        } else if (Array.isArray(rawResult) && rawResult.every(item => (item as any).type === 'text' || (item as any).type === 'image')) {
-         resultContent = rawResult as (TextBlock | ImageBlock)[];
+         resultContent = rawResult.map((item: any) =>
+           item?.type === 'text' && typeof item.text === 'string'
+             ? { ...item, text: capToolText(item.text) }
+             : item
+         ) as (TextBlock | ImageBlock)[];
        } else {
-         resultContent = [{ type: 'text', text: this.normalizeResult(rawResult) } as TextBlock];
+         resultContent = [{ type: 'text', text: capToolText(this.normalizeResult(rawResult)) } as TextBlock];
        }
 
        let result: SuccessfulToolResult = {

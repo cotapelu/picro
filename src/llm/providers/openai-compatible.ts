@@ -17,6 +17,23 @@ interface OpenAICompatOptions extends StreamOptions {
 }
 
 /**
+ * Hard cap on a single tool result's text before it goes into the LLM request.
+ * A recursive `ls` (or a `cat` of a huge file) can emit megabytes of text in one
+ * tool result; sent verbatim it inflates the request past the provider's limit
+ * and the whole call fails with HTTP 400 ("no body"). Keep the head + tail so the
+ * model still sees the beginning (usually the answer) and knows it was cut.
+ */
+const MAX_TOOL_RESULT_CHARS = 30000;
+
+function truncateToolResultText(text: string, maxChars: number = MAX_TOOL_RESULT_CHARS): string {
+  if (text.length <= maxChars) return text;
+  const head = Math.floor(maxChars * 0.7);
+  const tail = maxChars - head;
+  const omitted = text.length - maxChars;
+  return `${text.slice(0, head)}\n\n… [tool output truncated: omitted ${omitted} chars] …\n\n${text.slice(text.length - tail)}`;
+}
+
+/**
  * Drop assistant turns that carry no usable content (no text, no thinking, no
  * toolCall). Providers such as nvidia/nemotron reject the whole request with
  * HTTP 400 when it contains one, and it reaches here whenever a streaming
@@ -144,9 +161,9 @@ export function buildParams(
     } else if (msg.role === 'toolResult') {
       const toolMsg: any = {
         role: 'tool',
-        content: sanitizeSurrogates(
+        content: sanitizeSurrogates(truncateToolResultText(
           msg.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('\n') || '(see image)'
-        ),
+        )),
         tool_call_id: msg.toolCallId,
       };
       if (compat.needToolResultName && msg.toolName) toolMsg.name = msg.toolName;

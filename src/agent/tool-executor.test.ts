@@ -553,3 +553,37 @@ describe('ToolExecutor', () => {
     });
   });
 });
+
+describe('tool result size cap', () => {
+  let executor: ToolExecutor;
+  beforeEach(() => { executor = new ToolExecutor(); });
+
+  it('caps oversized string tool output and marks truncation', async () => {
+    executor.register(createTool('big', async () => 'x'.repeat(250_000)));
+    const result: any = await executor.execute(buildToolCall('big'), buildContext());
+    const text = result.content[0].text as string;
+    expect(text.length).toBeLessThan(250_000);
+    expect(text.length).toBeGreaterThan(70_000);
+    expect(text).toContain('tool output truncated');
+    expect(result.isError).toBe(false);
+  });
+
+  it('caps oversized text blocks in array results but leaves images untouched', async () => {
+    executor.register(createTool('blocks', async () => [
+      { type: 'text', text: 'y'.repeat(150_000) },
+      { type: 'image', data: 'BASE64IMAGEDATA' },
+    ]));
+    const result: any = await executor.execute(buildToolCall('blocks'), buildContext());
+    const textBlock = result.content.find((b: any) => b.type === 'text');
+    const imageBlock = result.content.find((b: any) => b.type === 'image');
+    expect((textBlock.text as string).length).toBeLessThan(150_000);
+    expect(textBlock.text).toContain('tool output truncated');
+    expect(imageBlock.data).toBe('BASE64IMAGEDATA');
+  });
+
+  it('leaves small results unchanged', async () => {
+    executor.register(createTool('small', async () => 'hello world'));
+    const result: any = await executor.execute(buildToolCall('small'), buildContext());
+    expect(result.content[0].text).toBe('hello world');
+  });
+});

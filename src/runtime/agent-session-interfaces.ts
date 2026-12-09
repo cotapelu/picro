@@ -123,6 +123,11 @@ export interface AgentSessionRuntimeInterface {
   get authStorage(): { getProviders(): any[]; setApiKey(provider: string, apiKey: string): Promise<void>; removeApiKey(provider: string): Promise<void>; };
   // Clipboard (optional, may use system)
   copyToClipboard(text: string): Promise<void>;
+
+  // Context usage (actual LLM context after truncation)
+  getActualContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined;
+  // Context usage (full session history estimate)
+  getContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined;
 }
 
 /**

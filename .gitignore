@@ -1,4 +1,7 @@
 test-*-*.mjs
+test-**.mjs
+test-*.*.mjs
+
 pi-mono/
 # Dependencies
 node_modules/

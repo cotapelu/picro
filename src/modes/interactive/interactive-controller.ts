@@ -584,9 +584,9 @@ export class InteractiveController {
       (this.runtime.sessionManager as { getSessionName?: () => string } | undefined)?.getSessionName?.() ??
       this.status.sessionName;
     const usage =
-      (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
+      (this.runtime as any).getActualContextUsage?.() ?? (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
     if (usage) {
-      this.status.contextPercent = `${Math.round(usage.percent)}%`;
+      this.status.contextPercent = usage.percent < 1 ? `${usage.percent.toFixed(1)}%` : `${Math.round(usage.percent)}%`;
       this.status.tokens = `${usage.tokens}/${usage.contextWindow}`;
     }
     // Thống kê phiên: input/output/cache/cost cho footer (pi-mono tính một lần
@@ -1907,7 +1907,7 @@ export class InteractiveController {
   /** /debug — thông tin chẩn đoán. */
   private showDebugInfo(): void {
     const usage =
-      (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
+      (this.runtime as any).getActualContextUsage?.() ?? (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
     const lines: string[] = [
       `cwd: ${this.runtime.cwd}`,
       `model: ${this.status.model}`,

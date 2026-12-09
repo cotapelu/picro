@@ -29,12 +29,16 @@ export const Footer: React.FC<FooterProps> = ({ runtime }) => {
         const settings = runtime.settings || {};
         const defaultProvider = settings.getDefaultProvider?.() || "unknown";
         const defaultModel = settings.getDefaultModel?.() || "none";
+
+        // Get actual context usage from runtime (uses actual LLM context, not full history)
+        const usage = runtime.getActualContextUsage?.() ?? runtime.getContextUsage?.();
+
         setStatus({
           cwd,
           model: `${defaultProvider}/${defaultModel}`,
-          tokens: "0/0",
-          contextPercent: "0%",
-          contextWindow: 0,
+          tokens: usage ? `${usage.tokens}/${usage.contextWindow}` : "0/0",
+          contextPercent: usage ? `${Math.round(usage.percent * 10) / 10}%` : "0%",
+          contextWindow: usage?.contextWindow ?? 0,
           isProcessing: false,
           sessionName: settings.getSessionName?.() || "",
         });

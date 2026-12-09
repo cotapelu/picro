@@ -53,7 +53,7 @@ export function detectCompat(
     reasoningEffortMap: isQwenOnGroq ? {
       minimal: 'default', low: 'default', medium: 'default', high: 'default', xhigh: 'default'
     } : {},
-    reportUsageInStream: !isNvidiaProvider,
+    reportUsageInStream: true,
     maxTokensParam: (isChutesEndpoint || isNvidiaProvider) ? 'max_tokens' : 'max_completion_tokens',
     needToolResultName: false,
     insertAssistantBetweenToolAndUser: false,
