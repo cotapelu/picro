@@ -103,3 +103,14 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - Next milestone: make context-usage accounting reflect the actual truncated
   request (not full-history estimate), and enable earlier auto-compaction so a
   heavy scan stays comfortably under the limit instead of riding at ~68%.
+
+## [2026-12-09] Blocked task (deferred to fresh-context session)
+- `[P] auto-compaction earlier trigger`: `DEFAULT_COMPACTION_SETTINGS.reserveTokens`
+  (compaction.ts) and `getCompactionReserveTokens()` (settings-manager.ts) both
+  default to 16384, so compaction only fires near ~98% of the window. Raising it
+  (e.g. 100k) would compact earlier and keep heavy scans off the ceiling.
+  BLOCKED: 3 settings-manager test files hard-assert the 16384 default — changing
+  it requires coordinated multi-file edits + full-suite verification. Deferred to
+  a session with adequate context budget. No behavior change made.
+- Next actionable after that: per-file coverage gate (≥85%) — run
+  `npm run test:coverage:single` and target the lowest-covered backend files.
