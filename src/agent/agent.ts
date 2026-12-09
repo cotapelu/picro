@@ -245,9 +245,29 @@ export class Agent {
         if (apiKey) llmOptions.apiKey = apiKey;
       }
       const result = await complete(model, context, llmOptions);
-      // Provider's complete() now returns: content (string), toolCalls (array), stopReason, usage, errorMessage
-      const textContent = typeof result.content === 'string' ? result.content : String(result.content ?? '');
-      const toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+      // The provider's complete() returns content already joined into a string
+      // plus a separate toolCalls array. Tolerate the raw block-array shape too
+      // (some providers/tests return content as blocks): concatenate text +
+      // thinking and extract toolCall blocks.
+      let textContent: string;
+      let toolCalls: any[];
+      if (typeof result.content === 'string') {
+        textContent = result.content;
+        toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+      } else if (Array.isArray(result.content)) {
+        textContent = result.content
+          .filter((c: any) => c.type === 'text' || c.type === 'thinking')
+          .map((c: any) => c.text ?? c.thinking)
+          .join('');
+        toolCalls = Array.isArray(result.toolCalls)
+          ? result.toolCalls
+          : result.content
+              .filter((c: any) => c.type === 'toolCall')
+              .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
+      } else {
+        textContent = String(result.content ?? '');
+        toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+      }
       return {
         content: textContent,
         stopReason: result.stopReason ?? "stop",
