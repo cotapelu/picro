@@ -330,3 +330,12 @@ management, and OOM safeguards all ported and working.
 - **Fix**: `_llmComplete` now tolerates both shapes (string + block-array), extracting text+thinking and toolCalls from either `result.toolCalls` or inline toolCall blocks.
 - **Verification**: Full suite 236 files / 3267 tests ALL pass (was 1 fail). tsc clean.
 - **Notes**: Commit afac921. No other regressions.
+
+## [2026-12-09 18:31] Cycle 4 - Task: Context-usage estimate accuracy
+- **Type**: Proactive Improvement (PERFORMANCE)
+- **Priority**: MEDIUM
+- **Status**: ✅ Success
+- **Change**: context-manager serializeTurn caps tool-result text at 30k chars (mirrors provider truncation) → lastTokenCount / getContextUsage reflect the ACTUAL request, not uncapped history.
+- **Impact**: Footer context % no longer over-reports ~2x after heavy tool scans; compaction threshold sees realistic token count.
+- **Test Delta**: +2 tests (context-manager cap). context-manager+compaction+agent-loop: 195 pass. tsc clean.
+- **Notes**: Commit e7f36ca.
