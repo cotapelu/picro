@@ -95,3 +95,11 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - Test isolation pattern needs documentation to prevent future flaky tests.
 - Transitive dependency security vulnerabilities require ongoing monitoring
   (Dependabot/renovate integration).
+
+## [2026-12-09] Trajectory: Runtime resilience (Cycle 1)
+- Root-caused & fixed the runtime abort bug (tool output → 400). Runtime now
+  completes long multi-tool turns (26 calls verified).
+- Added tool-output cap (tool-executor) — foundational for stable long loops.
+- Next milestone: make context-usage accounting reflect the actual truncated
+  request (not full-history estimate), and enable earlier auto-compaction so a
+  heavy scan stays comfortably under the limit instead of riding at ~68%.

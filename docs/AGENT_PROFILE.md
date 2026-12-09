@@ -64,3 +64,15 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
   cause → fix → regression test) giải quyết NVIDIA 400 trong 45 phút.
 - **Strength giữ vững**: Test isolation fix pattern (shared controller + mock
   runtime emitting events) loại bỏ flaky tests.
+
+## [2026-12-09] Weakness: Unbounded tool output
+- **Fragile point**: `ToolExecutor.execute()` had no result-size cap; a recursive
+  `ls` / large file read returned megabytes verbatim → dumped into LLM context →
+  request exceeded provider limit → HTTP 400, agent aborted after 1 tool call.
+- **Why fragile**: Only `bash` tool self-truncates (100KB). No enforcement at the
+  choke point; every tool (and future custom tools) could blow the context.
+- **Mitigation applied**: Cap at `tool-executor.ts` (100k chars/tool text) +
+  provider-level 30k truncation (last defense). Verified 26-call scan, 0 errors.
+- **Residual**: Context-usage % uses full-history estimate (uncapped tool text) →
+  over-reports ~2× vs the actual truncated request. Footer % accurate-ish but
+  not exact. Candidate for follow-up: compute % from real post-truncate request.
