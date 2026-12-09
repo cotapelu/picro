@@ -138,3 +138,24 @@ describe("ContextBuilder", () => {
 
   // Private method tests omitted; behavior validated via build()
 });
+
+describe('tool turn estimate cap', () => {
+  it('caps oversized tool-result text when estimating tokens', () => {
+    const builder = new ContextBuilder({ maxTokens: 1_000_000, reservedTokens: 1000 });
+    const history = [
+      { role: 'tool', content: [{ type: 'text', text: 'z'.repeat(200_000) }], timestamp: Date.now() } as any,
+    ];
+    const estimate = builder.estimateHistoryTokens(history);
+    // 200k chars would be ~50k tokens uncapped; capped at 30k chars ≈ ≤ ~7.5k tokens
+    expect(estimate).toBeLessThan(10_000);
+    expect(estimate).toBeGreaterThan(5_000);
+  });
+
+  it('does not cap small tool results or user/assistant turns', () => {
+    const builder = new ContextBuilder();
+    const userEstimate = builder.estimateHistoryTokens([
+      { role: 'user', content: [{ type: 'text', text: 'a'.repeat(5000) }], timestamp: Date.now() } as any,
+    ]);
+    expect(userEstimate).toBe(Math.ceil(5000 / 4) + Math.ceil('USER: '.length / 4));
+  });
+});

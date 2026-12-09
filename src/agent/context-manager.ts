@@ -13,6 +13,14 @@ import type {
 const MAX_BUILD_DEPTH = 3;
 
 /**
+ * Cap on a single tool-result turn's text when estimating context tokens.
+ * Mirrors the provider's per-tool-message cap so the estimated token count
+ * (→ context-usage footer / compaction threshold) reflects the ACTUAL request
+ * size instead of the raw, uncapped tool output stored in history.
+ */
+const MAX_TOOL_TURN_CHARS = 30000;
+
+/**
  * Builds LLM prompt from conversation history.
  * Handles token limiting and memory injection.
  */
@@ -121,7 +129,13 @@ export class ContextBuilder {
    */
   private serializeTurn(turn: ConversationTurn): string {
     const role = turn.role.toUpperCase();
-    const content = this.extractTextContent(turn.content);
+    let content = this.extractTextContent(turn.content);
+    // Tool results can be huge (a recursive ls, a big file read). The provider
+    // truncates each tool message before sending, so count the same here to keep
+    // the estimate honest.
+    if (turn.role === 'tool' && content.length > MAX_TOOL_TURN_CHARS) {
+      content = `${content.slice(0, MAX_TOOL_TURN_CHARS)}\n[tool output truncated for estimate]`;
+    }
     return `[${role}]: ${content}`;
   }
 
