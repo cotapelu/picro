@@ -7,8 +7,7 @@ import {
 } from './trust-manager.js';
 import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
-
+import { tmpdir } from 'node:os';
 describe('findNearestTrustEntry', () => {
   it('should return exact match', () => {
     const data: Record<string, boolean | null> = {
@@ -65,7 +64,7 @@ describe('readTrustFile', () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = join(homedir(), '.pi-test', 'trust-utils');
+    tempDir = join(tmpdir(), '.picro-trust-utils-test');
     mkdirSync(tempDir, { recursive: true });
   });
 
@@ -100,7 +99,7 @@ describe('writeTrustFile', () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = join(homedir(), '.pi-test', 'trust-utils-write');
+    tempDir = join(tmpdir(), '.picro-trust-utils-write-test');
     mkdirSync(tempDir, { recursive: true });
   });
 

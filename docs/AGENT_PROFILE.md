@@ -42,3 +42,25 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
   im lặng; cần test streaming chunk trước khi merge.
 - **Strength giữ vững**: audit+bisect có hệ thống (repro → isolate → root cause →
   regression test) đã tìm ra 3 bug render nghiêm trọng trong 1 vòng.
+
+## Update (Iteration 15 - 2025-12-08)
+
+- **Weak spot confirmed**: Provider compatibility detection chưa xử lý đầy đủ
+  các edge case (NVIDIA dùng `max_tokens` thay vì `max_completion_tokens`,
+  không hỗ trợ session affinity header). → Cần maintain compat matrix per provider
+  trong `compat-detection.ts`, test thực tế với mỗi provider.
+- **Weak spot confirmed**: Event-driven architecture dễ gây duplicate handler
+  (`sendMessage` gọi `addUserMessage` + agent event `message_start` cũng gọi
+  `addUserMessage`). → Quy tắc: UI layer KHÔNG thêm message local khi agent sẽ
+  emit event; chỉ thêm cho slash/bash commands.
+- **Weak spot confirmed**: Test isolation khi controller đăng ký listener vào
+  shared runtime (`beforeEach` controller + test tạo controller mới cùng runtime).
+  → Quy tắc: test dùng shared controller từ `beforeEach`, không tạo instance mới.
+- **Fragile module**: `compat-detection.ts` — provider detection dựa trên string
+  matching URL/provider name, dễ bỏ sót edge case. → Cần test matrix per provider.
+- **Security debt**: 9 high, 2 critical npm audit vulnerabilities in transitive
+  deps (vite, ws, zod, launch-editor). Cần `npm audit fix` trong CI pipeline.
+- **Strength giữ vững**: Systematic debug flow (payload logging → bisect → root
+  cause → fix → regression test) giải quyết NVIDIA 400 trong 45 phút.
+- **Strength giữ vững**: Test isolation fix pattern (shared controller + mock
+  runtime emitting events) loại bỏ flaky tests.

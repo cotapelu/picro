@@ -326,11 +326,16 @@ export interface CompactionResult {
 export async function compactSession(
   messages: AgentMessage[],
   settings: CompactionSettings = DEFAULT_COMPACTION_SETTINGS,
+  /**
+   * Context window of the active model. Required: compaction must not assume
+   * an arbitrary window. Callers pass model.contextWindow.
+   */
+  contextWindow?: number,
   _llmSummarize?: (text: string) => Promise<string>
 ): Promise<CompactionResult> {
   const totalTokens = estimateContextTokens(messages);
 
-  if (!shouldCompact(totalTokens, 128000, settings)) {
+  if (contextWindow === undefined || !shouldCompact(totalTokens, contextWindow, settings)) {
     return {
       summary: "",
       keptMessages: messages,
@@ -503,7 +508,7 @@ export function prepareCompaction(
  */
 export async function compact(
   preparation: CompactionPreparation,
-  _model: any,
+  model: any,
   _apiKey: string,
   _headers?: Record<string, string>,
   _customInstructions?: string,
@@ -553,14 +558,14 @@ export async function compact(
   let summary: string;
 
   try {
-    const model = _model as Model;
+    const compactionModel = model as Model;
     const context = {
       systemPrompt: fullSystemPrompt,
       messages: [
         { role: 'user' as const, content: userPrompt, timestamp: Date.now() }
       ]
     };
-    const llmResult = await complete(model, context, {
+    const llmResult = await complete(compactionModel, context, {
       maxTokens: 2000,
       temperature: 0.3,
       signal: _signal,

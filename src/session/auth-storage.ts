@@ -140,7 +140,7 @@ export class AuthStorage {
    * `instanceof ... ? undefined : undefined` branch it guarded was dead code.
    */
   setApiKey(provider: string, apiKey: string): void {
-    this.persistProviderChange(provider, { type: "api_key", key: apiKey });
+    this.set(provider, { type: "api_key", key: apiKey });
   }
 
   /**

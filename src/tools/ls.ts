@@ -113,7 +113,7 @@ export function createLsToolDefinition(cwd: string) {
       'Use ls({ recursive: true }) to list recursively (limited depth)',
       'Use ls({ includeHidden: true }) to see dotfiles',
     ],
-    schema: {
+    parameters: {
       type: "object",
       properties: {
         path: {

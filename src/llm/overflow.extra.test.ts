@@ -22,8 +22,10 @@ describe('overflow edge cases', () => {
       timestamp: Date.now(),
     };
     const tokens = estimateContextTokens({ messages: [msg] });
-    // text "Look at this: " (15) + image (85) + text " and that." (9) => base 92, plus 5 overhead => 97
-    expect(tokens).toBe(97);
+    // "Look at this: " (14→5) + image (85) + " and that." (10→4)
+    // => base 94, plus 5 overhead => 99. Estimator uses 3 chars/token
+    // (conservative, avoids under-counting code/Vietnamese).
+    expect(tokens).toBe(99);
   });
 
   it('truncates when only one message remains and it is too large', () => {
@@ -55,8 +57,8 @@ describe('overflow edge cases', () => {
       timestamp: Date.now(),
     };
     const tokens = estimateContextTokens({ messages: [msg] });
-    // "Tool output" length 12 -> ceil(12/4)=3, plus 5 overhead => 8
-    expect(tokens).toBe(8);
+    // "Tool output" length 12 -> ceil(12/3)=4, plus 5 overhead => 9
+    expect(tokens).toBe(9);
   });
 
   it('handles messages with toolResult content array', () => {

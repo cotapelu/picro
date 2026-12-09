@@ -1346,6 +1346,28 @@ export class InteractiveController {
       this.history = [trimmed, ...this.history].slice(0, 100);
     }
 
+    // Kiểm tra model trước khi prompt: nếu chưa có model, mở overlay chọn model.
+    // Chỉ kiểm tra khi runtime có session (tránh làm hỏng unit test/mock runtime).
+    const session = this.runtime.session as any;
+    const currentModel = this.runtime.model ?? session?.model;
+    if (session && currentModel === undefined) {
+      this.addToast('Chưa có mô hình. Vui lòng chọn mô hình ở /model.', 'info');
+      this.requestOverlay({ kind: 'model', props: {} });
+      return;
+    }
+
+    // Kiểm tra auth: nếu model chưa cấu hình API key, mở overlay login.
+    // Chỉ chặn khi hasConfiguredAuth tồn tại và trả về false.
+    const authCheck = this.runtime.services?.modelRegistry?.hasConfiguredAuth;
+    if (typeof authCheck === 'function' && currentModel) {
+      const hasAuth = await authCheck.call(this.runtime.services.modelRegistry, currentModel);
+      if (!hasAuth) {
+        this.addToast('Chưa đăng nhập API key cho mô hình này. Vui lòng đăng nhập ở /login.', 'info');
+        this.requestOverlay({ kind: 'login', props: {} });
+        return;
+      }
+    }
+
     try {
       await this.runtime.prompt(trimmed);
     } catch (err: any) {

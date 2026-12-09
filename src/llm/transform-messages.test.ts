@@ -94,6 +94,22 @@ describe('transformMessages', () => {
       expect(toolResults[0].toolCallId).toBe('call_end');
       expect(toolResults[0].timestamp).toBeDefined();
     });
+
+    it('drops orphaned tool result with no matching assistant tool call', () => {
+      const orphanResult = createToolResult('no_such_call', 'tool', 'orphan');
+      const messages = [
+        createUser('Hi'),
+        orphanResult,
+        createAssistant([createToolCall('call_1', 'tool')]),
+        createToolResult('call_1', 'tool', 'real'),
+      ];
+      const result = transformMessages(messages);
+      const toolResults = result.filter(r => r.role === 'toolResult');
+      // orphan result (no matching call) is dropped; real result for call_1 kept
+      expect(toolResults).toHaveLength(1);
+      expect(toolResults[0].toolCallId).toBe('call_1');
+      expect(result.filter((r: any) => r.role === 'toolResult' && r.toolCallId === 'no_such_call')).toHaveLength(0);
+    });
   });
 
   describe('tool ID normalization', () => {

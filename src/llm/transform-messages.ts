@@ -203,8 +203,14 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
 
       result.push(msg);
     } else if (msg.role === "toolResult") {
-      existingToolResultIds.add(msg.toolCallId);
-      result.push(msg);
+      // Drop orphaned tool results: a result whose tool_call_id has no
+      // matching pending assistant tool_call would make OpenAI-compatible
+      // providers reject the request with HTTP 400. This can happen after
+      // context truncation drops the assistant call but keeps its result.
+      if (pendingToolCalls.some((tc) => tc.id === msg.toolCallId)) {
+        existingToolResultIds.add(msg.toolCallId);
+        result.push(msg);
+      }
     } else if (msg.role === "user") {
       insertSyntheticToolResults();
       result.push(msg);

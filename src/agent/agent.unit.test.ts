@@ -421,8 +421,11 @@ describe("Agent (unit)", () => {
         cacheRead: 0,
         cacheWrite: 0,
       });
-      expect(prepared.contextWindow).toBe(128000);
-      expect(prepared.maxTokens).toBe(8192);
+      // contextWindow / maxTokens are NOT invented here: the model must declare
+      // them (the registry always does). An incomplete model stays incomplete
+      // so the caller notices instead of silently getting a wrong window.
+      expect(prepared.contextWindow).toBeUndefined();
+      expect(prepared.maxTokens).toBeUndefined();
     });
   });
 });

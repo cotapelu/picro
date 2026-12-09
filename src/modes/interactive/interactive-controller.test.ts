@@ -6,14 +6,26 @@ import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 
 // Simple mock - spread object so tests can override methods
 const createMockRuntime = (): AgentSessionRuntimeInterface => {
+  const listeners: Array<(event: unknown) => void> = [];
   return {
     session: {
-      subscribe: () => () => {},
+      subscribe(listener: (event: unknown) => void) {
+        listeners.push(listener);
+        return () => listeners.splice(listeners.indexOf(listener), 1);
+      },
       messages: [],
       isStreaming: false,
       thinkingLevel: 'off',
       setThinkingLevel: async () => {},
-      prompt: async () => {},
+      prompt: async (text: string) => {
+        // Emit message_start for user message (like real agent does)
+        listeners.forEach(l => l({
+          type: 'message_start',
+          message: { role: 'user', content: text, timestamp: Date.now() },
+          timestamp: Date.now(),
+          round: 1,
+        }));
+      },
       compact: async () => {},
       newSession: async () => ({ cancelled: false }),
       switchSession: async () => ({ cancelled: false }),
@@ -96,37 +108,30 @@ describe('InteractiveController', () => {
 
   describe('sendMessage', () => {
     it('adds user message to messages', async () => {
-      const controller = new InteractiveController({ runtime });
+      console.log('Before sendMessage, messages:', controller.getMessages());
       await controller.sendMessage('Hello world');
+      console.log('After sendMessage, messages:', controller.getMessages());
       
       const messages = controller.getMessages();
       expect(messages.length).toBe(1);
       expect(messages[0].role).toBe('user');
       expect(messages[0].content).toBe('Hello world');
-      
-      controller.dispose();
     });
 
     it('rejects empty message', async () => {
-      const controller = new InteractiveController({ runtime });
       await controller.sendMessage('');
       await controller.sendMessage('   ');
       
       const messages = controller.getMessages();
       expect(messages.length).toBe(0);
-      
-      controller.dispose();
     });
 
     it('supports Vietnamese diacritics', async () => {
-      const controller = new InteractiveController({ runtime });
       const vietnameseText = 'Chào bạn, bạn có thể giúp tôi không?';
       
       await controller.sendMessage(vietnameseText);
       
       expect(controller.getMessages()[0].content).toBe(vietnameseText);
-      
-      controller.dispose();
     });
   });
 

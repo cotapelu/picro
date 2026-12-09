@@ -60,3 +60,38 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   nên gộp thành một nguồn duy nhất khi có thời gian.
 - `ChatViewport.tsx`/`MessageList.tsx` (bản cũ) còn duplicate responsibility với
   `Transcript.tsx` — nên gỡ bản cũ khỏi App để tránh hai đường render.
+
+## Completed (Iteration 15 - 2025-12-08)
+
+- **NVIDIA API 400 Fix**: Provider compatibility detection updated for NVIDIA
+  (uses `max_tokens`, no session affinity header, no store/reportUsageInStream/
+  supportsDeveloperRole). Verified with live API call.
+- **Duplicate Message Fix**: Removed local `addUserMessage()` in `sendMessage()`
+  for regular messages; let agent event system handle via `message_start` event.
+- **Test Stabilization**: Fixed test isolation by using shared controller from
+  `beforeEach` instead of creating new instances per test. All 3105 tests pass.
+- **System Audit**: Completed 10-dimension audit (AGENTS.md Section 8). Overall
+  score 89.8/100. Security finding: 9 high, 2 critical npm audit in transitive
+  deps. Report: `docs/SYSTEM_AUDIT.md`.
+
+## In Progress
+
+- **npm audit remediation**: Run `npm audit fix` in CI pipeline; pin
+  `@earendil-works/pi-coding-agent` to 1.8.0 when released.
+
+## Planned
+
+- **GDPR Compliance**: Add `/export` and `/delete` slash commands for user
+  data export/deletion.
+- **SOC2 Controls**: Document formal audit control mapping.
+- **Model Catalog Auto-Refresh**: Phase 8 from LLM module TODO (ETag caching,
+  24h periodic refresh, local overrides preserved).
+- **Cache TTL**: Add TTL-based expiration to ToolExecutor cache (currently LRU only).
+
+## Anticipated Debt
+
+- Provider compatibility matrix (`compat-detection.ts`) needs maintenance as
+  new providers/versions added. Consider external config file.
+- Test isolation pattern needs documentation to prevent future flaky tests.
+- Transitive dependency security vulnerabilities require ongoing monitoring
+  (Dependabot/renovate integration).

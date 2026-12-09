@@ -3,52 +3,72 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "SessionManager parity with pi-mono",
+      "name": "Fix Coverage Violations (Target: ≥80%)",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Add missing entry types: ModelChangeEntry, UsageEntry, ContextEditEntry, LabelEntry, CustomEntry, CustomMessageEntry, ContextEditEntry",
-          "status": "in_progress"
+          "content": "Add tests for src/tools/find-tool.ts (10.71% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-2",
-          "content": "Add ModelChangeEntry, UsageEntry to types",
-          "status": "pending"
+          "content": "Add tests for src/tools/grep-tool.ts (6.66% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-3",
-          "content": "Add ContextEditEntry, LabelEntry, CustomEntry, CustomMessageEntry to types",
-          "status": "pending"
+          "content": "Add tests for src/session/bug-report.ts (0% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-4",
-          "content": "Add appendModelChange, appendUsage, appendCustomEntry, appendCustomMessageEntry, appendContextEdit, appendLabelChange methods",
-          "status": "pending"
+          "content": "Add tests for src/session/crash-log.ts (6.89% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-5",
-          "content": "Add getChildren, getLabel, appendLabelChange, getBranch improvements",
-          "status": "pending"
+          "content": "Add tests for src/session/session-export.ts (0% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-6",
-          "content": "Add buildSessionProjection, buildSessionContext, getHeader, getEntryCount, getTree methods",
-          "status": "pending"
+          "content": "Add tests for src/session/session-share.ts (1.11% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-7",
-          "content": "Add fork, navigateTree, branchWithSummary, getBranchSelection, getUserMessagesForForking",
-          "status": "pending"
+          "content": "Add tests for src/utils/paths.ts (19.04% coverage)",
+          "status": "completed"
         },
         {
           "id": "task-8",
-          "content": "Add getSessionName, getBranchSelection, getUserMessagesForForking, branchWithSummary, navigateTree",
+          "content": "Add tests for src/utils/clipboard-image.ts (0% coverage)",
+          "status": "completed"
+        },
+        {
+          "id": "task-9",
+          "content": "Improve coverage for src/extensions/runner.ts (41.3%)",
+          "status": "completed"
+        },
+        {
+          "id": "task-10",
+          "content": "Improve coverage for src/llm/model-schema.ts (23.52%)",
+          "status": "completed"
+        },
+        {
+          "id": "task-11",
+          "content": "Improve coverage for src/llm/models.ts (45.45%)",
+          "status": "in_progress"
+        },
+        {
+          "id": "task-12",
+          "content": "Improve coverage for src/llm/model-catalog.ts (57.5%)",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 9,
+  "nextTaskId": 13,
   "nextPhaseId": 2,
-  "updatedAt": "2026-11-20T00:56:36.011Z"
+  "updatedAt": "2026-12-08T11:39:27.795Z"
 }

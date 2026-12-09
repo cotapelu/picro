@@ -46,7 +46,8 @@ export interface AppProps {
   runtime: AgentSessionRuntimeInterface;
   /** Cầu nối duy nhất tới logic app (xem controller-bridge.ts). */
   controller: InteractiveControllerLike;
-  initialMessage?: string;
+  /** Tin nhắn ban đầu (từ CLI @file / prompt / messages). Gửi sau khi TUI mount. */
+  initialMessages?: string[];
   /** Chế độ giao diện: "compact" hoặc "full". */
   layout?: "compact" | "full";
 }
@@ -125,7 +126,7 @@ function getSlashCommands(): Array<{ name: string; description?: string; argumen
 export const App: React.FC<AppProps> = ({
   runtime,
   controller,
-  initialMessage,
+  initialMessages,
   layout = "compact",
 }) => {
   const [toasts, setToasts] = useState<ToastItem[]>(() => controller.getToasts());
@@ -307,6 +308,15 @@ export const App: React.FC<AppProps> = ({
       cursor: () => editorRef.current?.getCursor() ?? 0,
     });
     setCwd(runtime.cwd || ".");
+
+    // Gửi tin nhắn ban đầu (từ CLI @file / prompt / messages) sau khi TUI đã mount.
+    // Điều này cho phép controller hiển thị overlay model/login nếu thiếu,
+    // thay vì lỗi lặng trước khi UI hiển thị.
+    if (initialMessages?.length) {
+      for (const msg of initialMessages) {
+        void controller.sendMessage(msg);
+      }
+    }
 
     const footerProvider = createFooterDataProvider();
     const stopListening = footerProvider.onChange((data) => {

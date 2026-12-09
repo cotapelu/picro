@@ -167,7 +167,8 @@ describe("Agent config and internal methods", () => {
         contextBuilder: { maxTokens: 50000 },
       });
       expect(config.contextBuilder.maxTokens).toBe(50000);
-      expect(config.contextBuilder.reservedTokens).toBe(4096);
+      // reservedTokens has no build-time default; it comes from model.maxTokens
+      expect(config.contextBuilder.reservedTokens).toBeUndefined();
     });
 
     it("merges nested executor config", () => {

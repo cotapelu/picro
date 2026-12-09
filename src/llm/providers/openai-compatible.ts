@@ -16,6 +16,28 @@ interface OpenAICompatOptions extends StreamOptions {
   reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 }
 
+/**
+ * Drop assistant turns that carry no usable content (no text, no thinking, no
+ * toolCall). Providers such as nvidia/nemotron reject the whole request with
+ * HTTP 400 when it contains one, and it reaches here whenever a streaming
+ * round errored out before any block arrived.
+ */
+function dropEmptyAssistantTurns(messages: Message[]): Message[] {
+  return messages.filter((msg: any) => {
+    if (msg.role !== 'assistant') return true;
+    const content = msg.content;
+    if (typeof content === 'string') return content.trim().length > 0;
+    if (Array.isArray(content)) {
+      return content.some((block: any) =>
+        block?.type === 'text'
+        || block?.type === 'toolCall'
+        || block?.type === 'thinking'
+      );
+    }
+    return false;
+  });
+}
+
 function resolveCompat(model: Model): Required<CompatSettings> {
   const detected = detectCompat(model.provider, model.baseUrl, model.id);
   return model.compat ? mergeCompat(detected, model.compat as Partial<CompatSettings>) : detected;
@@ -31,10 +53,13 @@ export function buildParams(
   options: OpenAICompatOptions,
   compat: Required<CompatSettings>
 ): any {
-  const maxTokensToUse = options.maxTokens ?? Math.min(model.maxTokens, 4096);
+  const maxTokensToUse = options.maxTokens ?? model.maxTokens;
+  // Context window comes straight from the model. truncateContext() subtracts
+  // reservedOutputTokens (= maxTokensToUse) so the response always fits.
   const adjustedCtx = truncateContext(context, model.contextWindow, maxTokensToUse);
 
   let messages = transformMessages(adjustedCtx.messages, model);
+  messages = dropEmptyAssistantTurns(messages);
   messages = messages.map(msg => {
     if (msg.role !== 'assistant') return msg;
     const asst = msg as any;
@@ -99,11 +124,17 @@ export function buildParams(
 
       const toolCalls = asst.content.filter((b: any) => b.type === 'toolCall');
       if (toolCalls.length > 0) {
-        asstMsg.tool_calls = toolCalls.map((tc: any) => ({
-          id: tc.id,
-          type: 'function',
-          function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
-        }));
+        asstMsg.tool_calls = toolCalls.map((tc: any) => {
+          const args =
+            typeof tc.arguments === 'string'
+              ? tc.arguments
+              : JSON.stringify(tc.arguments);
+          return {
+            id: tc.id,
+            type: 'function',
+            function: { name: tc.name, arguments: args },
+          };
+        });
       }
 
       if (asstMsg.content || asstMsg.tool_calls) {
@@ -145,8 +176,8 @@ export function buildParams(
       type: 'function',
       function: {
         name: tool.name,
-        description: tool.description,
-        parameters: tool.parameters,
+        description: tool.description || '',
+        parameters: tool.parameters ?? {},
         ...(compat.strictModeAvailable ? { strict: false } : {}),
       },
     }));
@@ -167,13 +198,14 @@ export function buildParams(
       params.reasoning = { effort: options.reasoningEffort };
     } else {
       const field = getThinkingBudgetField(model);
-      params[field] = mapEffortToTokens(options.reasoningEffort);
+      params[field] = mapEffortToTokens(options.reasoningEffort, model);
     }
   }
 
   // Session affinity header
   const affinityFormat = getSessionAffinityFormat(model);
-  if (affinityFormat !== 'openai-nosession') {
+  const isNvidia = model.provider === 'nvidia' || model.baseUrl?.includes('api.nvidia.com');
+  if (affinityFormat !== 'openai-nosession' && !isNvidia) {
     const headerName = affinityFormat === 'openrouter' ? 'openrouter-session-id' : 'openai-session-id';
     params.headers = params.headers || {};
     params.headers[headerName] = 'auto';
@@ -368,5 +400,20 @@ export async function complete(
   options: OpenAICompatOptions = {}
 ): Promise<any> {
   const resultStream = await stream(model, context, options);
-  return resultStream.result();
+  const result = await resultStream.result();
+  const toolCalls = (result.content || [])
+    .filter((block: any) => block?.type === 'toolCall')
+    .map((block: any) => ({
+      id: block.id,
+      name: block.name,
+      arguments: block.arguments ?? {},
+    }));
+  return {
+    ...result,
+    content: (result.content || [])
+      .filter((block: any) => block?.type === 'text')
+      .map((block: any) => block.text)
+      .join(''),
+    toolCalls,
+  };
 }

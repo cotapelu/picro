@@ -33,17 +33,42 @@ export function getSessionAffinityFormat(model: { sessionAffinityFormat?: Sessio
 }
 
 /**
- * Map reasoning effort to token budget
+ * Share of the model's maxTokens granted to each reasoning effort level.
+ * Values are relative (not absolute), so the actual budget always scales with
+ * the model instead of an arbitrary constant.
  */
-export function mapEffortToTokens(effort: "minimal" | "low" | "medium" | "high" | "xhigh"): number {
-  const effortMap: Record<string, number> = {
-    minimal: 1024,
-    low: 2048,
-    medium: 4096,
-    high: 8192,
-    xhigh: 16384,
-  };
-  return effortMap[effort] ?? 4096;
+const EFFORT_SHARE: Record<string, number> = {
+  minimal: 0.05,
+  low: 0.1,
+  medium: 0.2,
+  high: 0.4,
+  xhigh: 0.6,
+};
+
+/**
+ * Map reasoning effort to a token budget.
+ *
+ * An explicit model.thinkingLevelMap (when the model declares one) wins.
+ * Otherwise the budget is a share of the model's own maxTokens, so a model
+ * with maxTokens=4096 gets a proportionally smaller budget than a 128k one —
+ * no hardcoded absolute numbers.
+ */
+export function mapEffortToTokens(
+  effort: "minimal" | "low" | "medium" | "high" | "xhigh",
+  model?: { maxTokens?: number; thinkingLevelMap?: Record<string, any> },
+): number {
+  const declared = model?.thinkingLevelMap?.[effort];
+  if (typeof declared === "number" && declared > 0) {
+    return declared;
+  }
+  const maxTokens = model?.maxTokens;
+  if (typeof maxTokens !== "number" || maxTokens <= 0) {
+    // No model-derived bound available: nothing sensible to derive.
+    return 0;
+  }
+  const share = EFFORT_SHARE[effort];
+  if (share === undefined) return 0;
+  return Math.floor(maxTokens * share);
 }
 
 /**

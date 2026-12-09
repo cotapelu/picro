@@ -195,13 +195,18 @@ describe("AgentLoop Branch Coverage", () => {
       expect(loop.getState().isCancelled).toBe(true);
     });
 
-    it.skip("abort during streaming LLM call", async () => {
+    it("abort during streaming LLM call", async () => {
       const customLLMStream = async function* (
         context: Context,
         options?: any,
       ): AsyncGenerator<any> {
         expect(options?.signal).toBeDefined();
         yield { type: "text_delta", delta: "Hello" };
+        // If already aborted (e.g. abort() was called before we registered
+        // the listener), surface it immediately instead of hanging forever.
+        if (options?.signal?.aborted) {
+          throw new Error("stream aborted");
+        }
         // Wait for abort
         await new Promise((resolve, reject) => {
           options?.signal?.addEventListener(
@@ -535,7 +540,7 @@ describe("AgentLoop Branch Coverage", () => {
   });
 
   describe("LLM response edge cases", () => {
-    it.skip("handles empty content arrays in assistant turn creation", async () => {
+    it("handles empty content arrays in assistant turn creation", async () => {
       const llmReturnEmpty = async (
         context: Context,
         options?: any,

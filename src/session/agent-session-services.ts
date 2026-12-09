@@ -233,7 +233,9 @@ export async function createAgentSessionServices(
  * Wrap built-in tool's execute method as handler
  */
 function wrapBuiltinTool(tool: any): ToolDefinition {
-  // Determine parameters: use tool.parameters if present, else tool.schema
+  // Tools may expose their JSON schema as `parameters` (current convention) or
+  // `schema` (older tools). Normalising here keeps both working; without it a
+  // tool that only has `schema` would advertise `parameters: {}` to the model.
   const parameters = tool.parameters ?? tool.schema;
   // Determine handler: use tool.handler if present, else if tool.execute exists, wrap it.
   let handler;
@@ -315,9 +317,9 @@ export async function createAgentSessionFromServices(
     cacheResults: true,
     toolExecutionStrategy: "parallel",
     loopStrategy: 'simple', // Use simple strategy: no ReAct prompting, direct tool calls
+    // contextBuilder limits are intentionally omitted: they must come from the
+    // model (contextWindow / maxTokens) via Agent.setModel(), not a hardcode.
     contextBuilder: {
-      maxTokens: 128000,
-      reservedTokens: 4096,
       minMessages: 5,
     },
     executor: {

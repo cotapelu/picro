@@ -45,7 +45,7 @@ export class Agent {
   private readonly config: AgentConfig;
   private readonly emitter: EventEmitter;
   private readonly toolExecutor: ToolExecutor;
-  private readonly contextBuilder?: ContextBuilder | null;
+  private contextBuilder?: ContextBuilder | null;
   private readonly strategy: LoopStrategy;
   private readonly runner: AgentLoop;
   private readonly steeringQueue: MessageQueue;
@@ -75,7 +75,10 @@ export class Agent {
     config: AgentConfig = { maxRounds: 10 },
   ) {
     this.model = model;
-    this.tools = tools;
+    this.tools = tools.map(tool => ({
+      ...tool,
+      parameters: tool.parameters ?? {},
+    }));
     this.config = this._resolveConfig(config);
     // Provide setModel callback for dynamic model changes from prepareNextTurn
     this.config.setModel = (model: Model) => this.setModel(model);
@@ -124,16 +127,8 @@ export class Agent {
       }
     }
 
-    // Context builder if no custom convertToLlm
-    if (!this.config.convertToLlm) {
-      this.contextBuilder = new ContextBuilder({
-        maxTokens: this.config.contextBuilder?.maxTokens ?? 128000,
-        reservedTokens: this.config.contextBuilder?.reservedTokens ?? 4096,
-        minMessages: this.config.contextBuilder?.minMessages ?? 1,
-      });
-    } else {
-      this.contextBuilder = undefined;
-    }
+    // Context builder (undefined when convertToLlm owns message conversion)
+    this.contextBuilder = this._createContextBuilder(model) ?? undefined;
 
     // Loop strategy
     let strategyName:
@@ -346,8 +341,8 @@ export class Agent {
         cacheRead: 0,
         cacheWrite: 0,
       },
-      contextWindow: (model as any).contextWindow || 128000,
-      maxTokens: (model as any).maxTokens || 8192,
+      contextWindow: (model as any).contextWindow,
+      maxTokens: (model as any).maxTokens,
     };
   }
 
@@ -400,7 +395,7 @@ export class Agent {
     const toolMeta: AgentTool = {
       name: tool.name,
       description: tool.description,
-      parameters: tool.parameters,
+      parameters: tool.parameters ?? {},
       executionMode: tool.executionMode,
     };
     if (existingIndex >= 0) {
@@ -701,10 +696,34 @@ export class Agent {
     if (model) {
       this.llmComplete = this._llmComplete;
       this.llmStream = this._llmStream;
+      // Re-derive the context limits from the NEW model and push them into the
+      // loop, so switching to a 1M-window model actually enlarges the window.
+      const nextBuilder = this._createContextBuilder(model) ?? undefined;
+      this.contextBuilder = nextBuilder;
+      this.runner.setContextBuilder(nextBuilder ?? null);
     } else {
       this.llmComplete = undefined;
       this.llmStream = undefined;
     }
+  }
+
+  /**
+   * Build a ContextBuilder whose limits come from the model
+   * (contextWindow / maxTokens). Returns null when a custom convertToLlm is
+   * configured — the caller then owns message conversion entirely.
+   */
+  private _createContextBuilder(
+    model?: Model,
+  ): ContextBuilder | null {
+    if (this.config.convertToLlm) return null;
+    // No model yet: build anyway so the object exists, but WITHOUT limits —
+    // setModel() rebuilds it with the model's real contextWindow / maxTokens.
+    const prepared = model ? this._prepareModel(model) : undefined;
+    return new ContextBuilder({
+      maxTokens: prepared?.contextWindow,
+      reservedTokens: prepared?.maxTokens,
+      minMessages: this.config.contextBuilder?.minMessages ?? 5,
+    });
   }
 
   /** Set the system prompt for the agent (injected into LLM context). */
@@ -771,8 +790,8 @@ export class Agent {
       toolExecutionStrategy: config?.toolExecutionStrategy ?? "parallel",
       loopStrategy: config?.loopStrategy,
       contextBuilder: {
-        maxTokens: config?.contextBuilder?.maxTokens ?? 128000,
-        reservedTokens: config?.contextBuilder?.reservedTokens ?? 4096,
+        maxTokens: config?.contextBuilder?.maxTokens,
+        reservedTokens: config?.contextBuilder?.reservedTokens,
         minMessages: config?.contextBuilder?.minMessages ?? 5,
       },
       executor: {

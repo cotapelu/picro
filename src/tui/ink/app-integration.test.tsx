@@ -43,7 +43,16 @@ function makeRuntime(prompt: (text: string) => Promise<void>) {
     session,
     settings: {},
     services: { modelRegistry: { getAll: () => [] } },
-    prompt,
+    prompt: async (text: string) => {
+      // Emit message_start for user message (like real agent does)
+      listeners.forEach(l => l({
+        type: 'message_start',
+        message: { role: 'user', content: text, timestamp: Date.now() },
+        timestamp: Date.now(),
+        round: 1,
+      }));
+      await prompt(text);
+    },
     getContextUsage: () => ({ tokens: 10, contextWindow: 100, percent: 10 }),
     getSessionStats: () => ({ tokens: { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }, cost: 0.5 }),
     copyToClipboard: async () => {},

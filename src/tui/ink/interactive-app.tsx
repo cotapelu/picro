@@ -16,7 +16,8 @@ export interface InteractiveAppProps {
   runtime: AgentSessionRuntimeInterface;
   /** Cầu nối duy nhất tới logic app (xem controller-bridge.ts). */
   controller: InteractiveControllerLike;
-  initialMessage?: string;
+  /** Tin nhắn ban đầu (từ CLI @file / prompt / messages). Gửi sau khi TUI mount. */
+  initialMessages?: string[];
 }
 
 /** Đảm bảo các method tuỳ chọn của seam luôn gọi được (test/mock có thể thiếu). */
@@ -86,7 +87,7 @@ function createStatusTerminal(): { setProgramStatus: (status: unknown) => void }
  * Gõ xong nhấn Enter để gửi tin nhắn.
  */
 function startFallbackRepl(props: InteractiveAppProps): void {
-  const { controller, initialMessage } = props;
+  const { controller } = props;
 
   const rl = readline.createInterface({
     input: process.stdin,
@@ -106,6 +107,18 @@ function startFallbackRepl(props: InteractiveAppProps): void {
       }
     }
   });
+
+  // Gửi tin nhắn ban đầu (nếu có) trước khi vào vòng lặp readline.
+  const sendInitial = async () => {
+    if (props.initialMessages?.length) {
+      for (const msg of props.initialMessages) {
+        await controller.sendMessage(msg).catch((error: unknown) => {
+          console.error(`\nLỗi: ${error instanceof Error ? error.message : String(error)}\n`);
+        });
+      }
+    }
+  };
+  void sendInitial();
 
   rl.prompt();
 
@@ -155,7 +168,7 @@ export function startInteractiveApp(props: InteractiveAppProps): void {
       <App
         runtime={props.runtime}
         controller={controller}
-        initialMessage={props.initialMessage}
+        initialMessages={props.initialMessages}
       />,
       {
         exitOnCtrlC: false,

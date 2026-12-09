@@ -514,8 +514,10 @@ export interface HookResult {
 }
 
 export interface ContextBuilderConfig {
-  maxTokens: number;
-  reservedTokens: number;
+  /** Context window of the active model. Undefined = no limit configured. */
+  maxTokens?: number;
+  /** Tokens reserved for the model's response. Undefined = no limit configured. */
+  reservedTokens?: number;
   minMessages: number;
 }
 

@@ -8,11 +8,18 @@
 import type { Message, Tool } from './types.js';
 
 /**
- * Rough token estimation: 1 token ≈ 4 characters (English)
- * For more accurate estimation, use tiktoken or similar (but that's heavy)
+ * Rough token estimation: 1 token ≈ 3 characters (conservative).
+ *
+ * The old 4 chars/token heuristic UNDER-estimates for Vietnamese (diacritics =
+ * multi-byte UTF-8) and code (braces, quotes, punctuation). Under-estimation
+ * means the system thinks context fits when it actually overflows, so it
+ * sends an oversized payload to the LLM provider → HTTP 400.
+ *
+ * We intentionally over-estimate slightly to truncate earlier rather than
+ * risk sending a request the provider rejects.
  */
 function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 4);
+  return Math.ceil(text.length / 3);
 }
 
 /**
@@ -24,12 +31,27 @@ function estimateMessageTokens(msg: Message): number {
     tokens += estimateTokens(msg.content);
   } else {
     for (const block of msg.content) {
-      if (block.type === 'text') {
-        tokens += estimateTokens(block.text);
-      } else if (block.type === 'image') {
+      const b = block as any;
+      if (b.type === 'text') {
+        tokens += estimateTokens(b.text);
+      } else if (b.type === 'image') {
         tokens += 85; // Approx base64 image token cost
-      } else if (block.type === 'thinking') {
-        tokens += estimateTokens(block.thinking);
+      } else if (b.type === 'thinking') {
+        tokens += estimateTokens(b.thinking);
+      } else if (b.type === 'toolCall') {
+        // Tool calls carry name + JSON arguments - count them fully so we
+        // truncate before the provider sees an orphaned/invalid call.
+        tokens += estimateTokens(b.name);
+        tokens += estimateTokens(JSON.stringify(b.arguments ?? {}));
+      } else if (b.type === 'toolResult' || b.type === 'image') {
+        // Tool results (scan output, file contents) can be very large.
+        if (typeof b.text === 'string') {
+          tokens += estimateTokens(b.text);
+        } else if (typeof b.content === 'string') {
+          tokens += estimateTokens(b.content);
+        } else {
+          tokens += estimateTokens(JSON.stringify(b));
+        }
       }
     }
   }
@@ -68,7 +90,8 @@ export function estimateContextTokens(context: {
 export function truncateContext(
   context: { systemPrompt?: string; messages: Message[]; tools?: Tool[] },
   maxTokens: number,
-  reservedOutputTokens: number = 4096
+  /** Tokens to reserve for the model response — comes from model.maxTokens. */
+  reservedOutputTokens: number
 ): { systemPrompt?: string; messages: Message[]; tools?: Tool[] } {
   const availableTokens = maxTokens - reservedOutputTokens;
   let currentTokens = estimateContextTokens(context);
@@ -121,7 +144,19 @@ export function truncateContext(
   // Final check: if the remaining message(s) still exceed limit, we have to keep them anyway
   // (can't partially truncate). In practice, models have large context windows so this is rare.
 
-  const truncatedMessages = messages.slice(startIdx);
+  let truncatedMessages = messages.slice(startIdx);
+
+  // --------------------------------------------------------------------------
+  // Tool-call / tool-result pairing repair
+  // --------------------------------------------------------------------------
+  // OpenAI-compatible providers reject a request with HTTP 400 when:
+  //   * a tool result references a tool_call_id that was never sent, or
+  //   * an assistant message advertises tool_calls without any result.
+  // FIFO truncation above can orphan either side (e.g. drop an old assistant
+  // message that carried tool_call ids while keeping its tool results). Repair
+  // by dropping orphaned tool results. The complementary direction
+  // (assistant call without result) is repaired by transformMessages().
+  truncatedMessages = truncateOrphanedToolResults(truncatedMessages);
 
   return {
     systemPrompt: context.systemPrompt,
@@ -131,13 +166,43 @@ export function truncateContext(
 }
 
 /**
+ * Collect the set of tool_call ids advertised by assistant messages.
+ */
+function collectAssistantCallIds(messages: Message[]): Set<string> {
+  const ids = new Set<string>();
+  for (const m of messages) {
+    if (m.role === "assistant" && Array.isArray(m.content)) {
+      for (const b of m.content) {
+        if (b.type === "toolCall" && b.id) ids.add(b.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * Drop tool results whose tool_call_id has no matching assistant tool_call in
+ * the kept messages. Keeps the conversation valid for OpenAI-compatible
+ * providers (a tool result without a preceding call → HTTP 400).
+ */
+function truncateOrphanedToolResults(messages: Message[]): Message[] {
+  const keptCallIds = collectAssistantCallIds(messages);
+  return messages.filter((m) => {
+    if (m.role === "toolResult" && m.toolCallId) {
+      return keptCallIds.has(m.toolCallId);
+    }
+    return true;
+  });
+}
+
+/**
  * Smart truncation that preserves conversation structure.
  * This is a thin wrapper; complex preservation is handled by transformMessages.
  */
 export function smartTruncate(
   context: { systemPrompt?: string; messages: Message[]; tools?: Tool[] },
   maxTokens: number,
-  reservedOutputTokens: number = 4096
+  reservedOutputTokens: number
 ): { systemPrompt?: string; messages: Message[]; tools?: Tool[] } {
   return truncateContext(context, maxTokens, reservedOutputTokens);
 }

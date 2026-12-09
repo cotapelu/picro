@@ -5,8 +5,11 @@ import { readFileSync, writeFileSync, existsSync, unlinkSync, appendFileSync, mk
 import { dirname, resolve } from "path";
 import { homedir } from "os";
 
-const CRASH_LOG_DIR = resolve(homedir(), ".pi", "agent", "crashes");
 const MAX_CRASHES = 10;
+
+function getCrashLogDir(): string {
+  return process.env.PI_CRASH_LOG_DIR ?? resolve(homedir(), ".pi", "agent", "crashes");
+}
 
 export interface CrashEntry {
   timestamp: string;
@@ -19,13 +22,14 @@ export interface CrashEntry {
 }
 
 function ensureCrashDir(): void {
-  if (!existsSync(CRASH_LOG_DIR)) {
-    mkdirSync(CRASH_LOG_DIR, { recursive: true });
+  const dir = getCrashLogDir();
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
   }
 }
 
 function getCrashLogPath(): string {
-  return resolve(CRASH_LOG_DIR, "latest.json");
+  return resolve(getCrashLogDir(), "latest.json");
 }
 
 /** Ghi một crash vào log. */

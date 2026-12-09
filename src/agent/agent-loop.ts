@@ -105,6 +105,15 @@ export class AgentLoop {
     this.state = this.createInitialState();
   }
 
+  /**
+   * Replace the ContextBuilder used for subsequent turns.
+   * Called by Agent.setModel() so the limits always come from the active
+   * model's contextWindow / maxTokens rather than a build-time default.
+   */
+  public setContextBuilder(contextBuilder: ContextBuilder | null): void {
+    this.contextBuilder = contextBuilder;
+  }
+
   /** Abort current execution */
   public abort(): void {
     this.state.isCancelled = true;
@@ -997,11 +1006,19 @@ export class AgentLoop {
     if (Array.isArray(toolCalls)) {
       for (const tc of toolCalls) {
         if (!tc || !tc.id || !tc.name) continue;
+        let args: Record<string, unknown> = tc.arguments ?? {};
+        if (typeof args === 'string') {
+          try {
+            args = JSON.parse(args) as Record<string, unknown>;
+          } catch {
+            args = {};
+          }
+        }
         contentBlocks.push({
           type: 'toolCall',
           id: tc.id,
           name: tc.name,
-          arguments: tc.arguments ?? {},
+          arguments: args,
         } as ToolCallBlock);
       }
     }
@@ -1064,21 +1081,22 @@ export class AgentLoop {
   }
 
   private combineSignals(...signals: (AbortSignal | undefined)[]): AbortSignal {
+    const validSignals = signals.filter((s): s is AbortSignal => Boolean(s));
+    if (validSignals.length === 0) {
+      const controller = new AbortController();
+      return controller.signal;
+    }
+    if (validSignals.length === 1) {
+      return validSignals[0];
+    }
     const controller = new AbortController();
-    let abortCount = 0;
-    const needed = signals.filter(Boolean).length;
-    const checkAbort = () => {
-      abortCount++;
-      if (abortCount >= needed) controller.abort();
-    };
-    for (const signal of signals) {
-      if (signal) {
-        if (signal.aborted) {
-          controller.abort();
-        } else {
-          signal.addEventListener("abort", checkAbort, { once: true });
-        }
+    const abort = () => controller.abort();
+    for (const s of validSignals) {
+      if (s.aborted) {
+        controller.abort();
+        break;
       }
+      s.addEventListener("abort", abort, { once: true });
     }
     return controller.signal;
   }
@@ -1471,7 +1489,17 @@ export class AgentLoop {
       stopReason = finalMessage.stopReason;
       errorMessage = finalMessage.errorMessage;
     } else {
-      finalAnswer = response!.content || "";
+      const rawContent = (response!.content as any) ?? '';
+      if (typeof rawContent === 'string') {
+        finalAnswer = rawContent;
+      } else if (Array.isArray(rawContent)) {
+        finalAnswer = rawContent
+          .filter((c: any) => c.type === 'text')
+          .map((c: any) => c.text)
+          .join('');
+      } else {
+        finalAnswer = String(rawContent);
+      }
       stopReason = response!.stopReason;
       errorMessage = response!.errorMessage;
     }

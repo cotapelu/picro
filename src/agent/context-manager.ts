@@ -17,12 +17,17 @@ const MAX_BUILD_DEPTH = 3;
  * Handles token limiting and memory injection.
  */
 export class ContextBuilder {
-  private config: Required<ContextBuilderConfig>;
+  /**
+   * maxTokens / reservedTokens come from the model (contextWindow / maxTokens).
+   * They are NOT defaulted here: a missing value means "no limit configured",
+   * and build() skips truncation rather than assuming an arbitrary window.
+   */
+  private config: ContextBuilderConfig;
 
   constructor(config?: Partial<ContextBuilderConfig>) {
     this.config = {
-      maxTokens: config?.maxTokens ?? 128000,
-      reservedTokens: config?.reservedTokens ?? 4096,
+      maxTokens: config?.maxTokens,
+      reservedTokens: config?.reservedTokens,
       minMessages: config?.minMessages ?? 5,
     };
   }
@@ -55,6 +60,15 @@ export class ContextBuilder {
 
     // Estimate base prompt tokens
     const baseTokens = this.estimateTokenCount(basePrompt);
+
+    // No model-derived limit configured: keep history intact.
+    if (maxTokens === undefined || reservedTokens === undefined) {
+      const historyText = this.formatHistory(history);
+      const fullPrompt = historyText
+        ? `${basePrompt}\n\n[Conversation History]\n${historyText}`
+        : basePrompt;
+      return { prompt: fullPrompt, tokenCount: baseTokens };
+    }
 
     // Compute remaining tokens for history
     const availableForHistory = maxTokens - reservedTokens - baseTokens;
@@ -187,16 +201,19 @@ export class ContextBuilder {
   /**
    * Get configuration stats.
    */
-  getConfig(): Readonly<Required<ContextBuilderConfig>> {
+  getConfig(): Readonly<ContextBuilderConfig> {
     return { ...this.config };
   }
 
   /**
    * Check if history is near capacity.
+   * Returns false when no model-derived limit is configured.
    */
   isNearCapacity(turns: ConversationTurn[], threshold: number = 0.9): boolean {
+    const { maxTokens, reservedTokens } = this.config;
+    if (maxTokens === undefined || reservedTokens === undefined) return false;
     const tokens = this.estimateHistoryTokens(turns);
-    const limit = this.config.maxTokens - this.config.reservedTokens;
+    const limit = maxTokens - reservedTokens;
     return tokens >= limit * threshold;
   }
 }

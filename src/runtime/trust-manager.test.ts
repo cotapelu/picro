@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ProjectTrustStore } from './trust-manager.js';
 import { existsSync, readFileSync, unlinkSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 
 function createTempAgentDir(data: Record<string, boolean | null> = {}): { agentDir: string; trustPath: string } {
-  const dir = join(homedir(), '.pi-test');
+  const dir = join(tmpdir(), '.picro-trust-test');
   mkdirSync(dir, { recursive: true });
   const agentDir = join(dir, `agent-${Date.now()}`);
   mkdirSync(agentDir, { recursive: true });

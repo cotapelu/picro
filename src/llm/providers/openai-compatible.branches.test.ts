@@ -286,7 +286,9 @@ describe('buildParams branch coverage', () => {
     it('sets thinking_budget_tokens when thinkingFormat other', () => {
       const compat = defaultCompat({ supportsReasoningEffort: true, thinkingFormat: 'anthropic' });
       const params = buildParams(modelWithReasoning, defaultContext(), optionsWithEffort, compat);
-      expect(params.thinking_budget_tokens).toBe(4096);
+      // Budget derives from the model's own maxTokens (4096):
+      // effort "medium" = 20% share → floor(4096 * 0.2) = 819.
+      expect(params.thinking_budget_tokens).toBe(819);
     });
 
     it('does not set any reasoning params when reasoning false', () => {

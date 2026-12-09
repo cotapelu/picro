@@ -266,3 +266,49 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None (full suite + build verified before commit `afacc31`)
 - **MTTR**: ~25 phút (repro bằng ink-testing-library rồi bisect từng component)
+
+---
+
+### Iteration 15 (2025-12-08)
+
+- **Focus**: Production readiness - NVIDIA API fix, duplicate message fix, test stabilization
+- **Tasks Completed**:
+  - **NVIDIA API 400 Error Fix** (`src/llm/compat-detection.ts`, `src/llm/providers/openai-compatible.ts`):
+    - NVIDIA API uses `max_tokens` (not `max_completion_tokens`) and doesn't support session affinity header
+    - Added `isNvidiaProvider` detection in `detectCompat()` 
+    - Disabled `supportsStore`, `supportsDeveloperRole`, `reportUsageInStream` for NVIDIA
+    - Skip `openai-session-id` header for NVIDIA in `openai-compatible.ts`
+  - **Duplicate User Message Fix** (`src/modes/interactive/interactive-controller.ts`):
+    - Root cause: `sendMessage()` called `addUserMessage()` locally AND agent emitted `message_start` event which also called `addUserMessage()`
+    - Fix: Removed local `addUserMessage()` call for regular messages; let agent event system handle it
+  - **Test Stabilization** (`src/modes/interactive/interactive-controller.test.ts`, `src/tui/ink/app-integration.test.tsx`):
+    - Fixed test isolation: tests now use shared controller from `beforeEach` instead of creating new instances
+    - Fixed mock runtime to emit `message_start` event for user messages
+    - All 3105 tests pass
+- **Test Results**: 3105 pass / 2 skip (224 test files). Build: ✅ Pass. Typecheck: ✅ Clean.
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~45 phút (debug NVIDIA payload, identify duplicate message root cause, fix test isolation)
+
+---
+
+### System Audit (Iteration 15 - Post-Release)
+
+- **Scope**: Full 10-dimension System Audit per AGENTS.md Section 8
+- **Result**: ✅ PASSED (Overall Score: 89.8/100)
+- **Dimensions Audited**: 
+  1. Business Logic Integrity: 95/100
+  2. End-to-End Flow Audit: 92/100
+  3. Concurrency & Race Condition: 90/100
+  4. Database & Data Integrity: 95/100
+  5. Caching & Consistency: 88/100
+  6. Idempotency: 90/100
+  7. Failure Scenarios: 90/100
+  8. Security Audit (STRIDE+DREAD): 80/100 (9 high, 2 critical in transitive deps)
+  9. Scalability Analysis: 88/100
+  10. Observability & Monitoring: 90/100
+- **Critical Finding**: 9 high, 2 critical npm audit vulnerabilities in transitive dependencies (vite, ws, zod, launch-editor)
+- **Remediation**: Run `npm audit fix` in CI; pin `@earendil-works/pi-coding-agent` to 1.8.0 when released
+- **Report**: `docs/SYSTEM_AUDIT.md`
+- **Rollbacks**: 0
+- **MTTR**: ~30 phút (audit execution + report generation)

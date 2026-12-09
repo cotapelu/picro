@@ -41,19 +41,20 @@ export function detectCompat(
   const isGrokProvider = normalizedProvider === 'xai' || normalizedUrl.includes('api.x.ai');
   const isGroqProvider = normalizedProvider === 'groq' || normalizedUrl.includes('groq.com');
   const isOpenRouter = normalizedUrl.includes('openrouter.ai');
+  const isNvidiaProvider = normalizedProvider === 'nvidia' || normalizedUrl.includes('api.nvidia.com');
 
   // Qwen trên Groq
   const isQwenOnGroq = isGroqProvider && modelId?.includes('qwen');
 
   return {
-    supportsStore: !isNonStandardEndpoint,
-    supportsDeveloperRole: !isNonStandardEndpoint,
+    supportsStore: !isNonStandardEndpoint && !isNvidiaProvider,
+    supportsDeveloperRole: !isNonStandardEndpoint && !isNvidiaProvider,
     supportsReasoningEffort: !isGrokProvider && !isZaiProvider,
     reasoningEffortMap: isQwenOnGroq ? {
       minimal: 'default', low: 'default', medium: 'default', high: 'default', xhigh: 'default'
     } : {},
-    reportUsageInStream: true,
-    maxTokensParam: isChutesEndpoint ? 'max_tokens' : 'max_completion_tokens',
+    reportUsageInStream: !isNvidiaProvider,
+    maxTokensParam: (isChutesEndpoint || isNvidiaProvider) ? 'max_tokens' : 'max_completion_tokens',
     needToolResultName: false,
     insertAssistantBetweenToolAndUser: false,
     requiresThinkingAsText: false,

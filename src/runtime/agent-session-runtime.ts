@@ -112,6 +112,13 @@ export class AgentSessionRuntime {
   }
 
   /**
+   * Get current model (may be undefined if not configured)
+   */
+  get model(): any {
+    return this._session.model;
+  }
+
+  /**
    * Get auth storage
    */
   get authStorage(): any {

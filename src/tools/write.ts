@@ -32,7 +32,7 @@ export function createWriteToolDefinition(cwd: string) {
       'Use append: true to add to end of file without overwriting',
       'Always use UTF-8 encoding',
     ],
-    schema: {
+    parameters: {
       type: "object",
       properties: {
         path: { type: "string", description: "File path to write" },

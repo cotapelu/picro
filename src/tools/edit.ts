@@ -32,7 +32,7 @@ export function createEditToolDefinition(cwd: string) {
       'Only replace first occurrence per call',
       'Combine multiple edit calls for multiple replacements',
     ],
-    schema: {
+    parameters: {
       type: "object",
       properties: {
         path: { type: "string", description: "File path to edit" },

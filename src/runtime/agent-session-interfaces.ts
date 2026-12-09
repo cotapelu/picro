@@ -35,6 +35,7 @@ export interface AgentSessionInterface {
   setActiveTools(names: string[]): void;
 
   // Model handling
+  get model(): any;
   cycleModel(direction?: "forward" | "backward"): Promise<{ model: any; thinkingLevel?: string } | undefined>;
   setModel(model: any): Promise<void>;
   setAutoCompactionEnabled(enabled: boolean): void;
@@ -116,6 +117,8 @@ export interface AgentSessionRuntimeInterface {
   // Thinking level (delegated to session)
   get thinkingLevel(): "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
   setThinkingLevel(level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"): void;
+  // Current model (may be undefined if not configured)
+  get model(): any;
   // Auth
   get authStorage(): { getProviders(): any[]; setApiKey(provider: string, apiKey: string): Promise<void>; removeApiKey(provider: string): Promise<void>; };
   // Clipboard (optional, may use system)

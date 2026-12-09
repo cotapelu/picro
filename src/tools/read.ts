@@ -30,7 +30,7 @@ export function createReadToolDefinition(cwd: string) {
       'Use maxLines and offset to read large files incrementally',
       'Check if file exists before reading',
     ],
-    schema: {
+    parameters: {
       type: "object",
       properties: {
         path: { type: "string", description: "File path to read" },
@@ -38,7 +38,7 @@ export function createReadToolDefinition(cwd: string) {
         offset: { type: "number", description: "Number of lines to skip from start" }
       },
       required: ["path"]
-    }, // placeholder - in full impl would use typebox
+    },
     async execute(input: ReadToolInput): Promise<any> {
       const { path: filePath, maxLines, offset = 0 } = input;
 

@@ -385,13 +385,10 @@ async function main(): Promise<void> {
 
   const controller = new InteractiveController({ runtime });
 
-  // Send initial and any additional CLI messages via controller (so UI updates)
-  if (initialResult.initialMessage) {
-    await controller.sendMessage(initialResult.initialMessage);
-  }
-  for (const msg of parsed.messages) {
-    await controller.sendMessage(msg);
-  }
+  // Lưu tin nhắn ban đầu để gửi sau khi TUI khởi động (xem startInteractiveApp)
+  // Không gửi trước đây: TUI chưa render, lỗi model/auth sẽ không hiển thị overlay.
+  const initialMessageToSend = initialResult.initialMessage;
+  const cliMessagesToSend = [...parsed.messages];
 
   // Chọn mode: TTY (Ink) hoặc HTTP API
   if (parsed.mode === "http" || parsed.mode === "rpc") {
@@ -414,10 +411,21 @@ async function main(): Promise<void> {
     // Cung cấp danh sách lệnh slash built-in cho gợi ý trong ô nhập.
     (globalThis as { __PICRO_SLASH_COMMANDS__?: Array<{ name: string; description?: string }> }).__PICRO_SLASH_COMMANDS__ =
       listSlashCommands();
+
+    // Xây dựng danh sách tin nhắn ban đầu: initialMessage (đã gộp stdin+file+msg đầu)
+    // cộng các messages còn lại từ CLI.
+    const initialMessages: string[] = [];
+    if (initialMessageToSend) {
+      initialMessages.push(initialMessageToSend);
+    }
+    for (const msg of cliMessagesToSend) {
+      initialMessages.push(msg);
+    }
+
     startInteractiveApp({
       runtime,
       controller,
-      initialMessage: initialResult.initialMessage,
+      initialMessages,
     });
   }
 
