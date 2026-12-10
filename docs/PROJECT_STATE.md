@@ -6,7 +6,7 @@
 **Tech Stack:** TypeScript, Node.js, Ink TUI (raw-mode TTY only)  
 **Architecture:** Session-based agent runtime với LLM providers, tools, và interactive TUI.
 
-## Current State (as of 2026-12-10, post evolution round 9)
+## Current State (as of 2026-12-10, post evolution round 10)
 
 ### Components
 
@@ -41,13 +41,15 @@ readline fallback khi stdin không phải TTY.
 4. ✅ Unhandled rejection fixed in calculateContextTokens (compaction.ts)
 5. ✅ npm audit: 19→6 vulnerabilities (upgraded pi-coding-agent 0.79.1→1.9.0, removed all high/critical)
 6. ✅ Fixed test parse error (vi.fn() in type annotation)
+7. ✅ Improved session-share.ts test coverage (added 4 tests)
 
-### Metrics (post-evolution round 9)
+### Metrics (post-evolution round 10)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 3308 pass / 0 skip / 0 unhandled errors (243 test files)
+- Tests: ✅ 3310 pass / 0 skip / 0 unhandled errors (243 test files)
 - Typecheck: ✅ `npx tsc --noEmit` clean
 - Security: ✅ 0 high/critical vulns (6 moderate remain in test deps)
+- Coverage: ⚠️ 79.76% lines, 79.34% functions, 78.79% statements, 70.07% branches (below 80% threshold)
 - Complexity: core modules được tách; component render mỗi cái <20 dòng JSX body
 
 ---
@@ -66,6 +68,7 @@ readline fallback khi stdin không phải TTY.
 10. ✅ UI/UX render fixes (DynamicBorder width, ChatViewport width, Bash/Tool borders)
 11. ✅ npm audit remediation (pi-coding-agent upgrade)
 12. ✅ Test parse error fix (OXC strict mode)
+13. ✅ session-share.ts test coverage improvement
 
 ---
 
@@ -88,7 +91,8 @@ readline fallback khi stdin không phải TTY.
 - **SOC2 Controls**: Document formal audit control mapping
 - **Model Catalog Auto-Refresh**: ETag caching, 24h periodic refresh
 - **Cache TTL**: Add TTL-based expiration to ToolExecutor cache (currently LRU only)
+- **Coverage gate ≥80%**: Target find-tool.ts (10.71%), grep-tool.ts (6.66%), session-share.ts (29.48%), clipboard-image.ts (28.78%)
 
 ---
 
-*Last updated: 2026-12-10 – npm audit remediation (pi-coding-agent 1.9.0), test parse error fix; 3308 tests pass, 0 high/critical vulns.*
+*Last updated: 2026-12-10 – session-share.ts test coverage improved; 3310 tests pass; coverage still below 80% threshold.*
