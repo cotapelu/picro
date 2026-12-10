@@ -627,6 +627,112 @@ export class Agent {
   }
 
   /**
+   * Run with streaming, accepting turns (the shape AgentSession has on hand).
+   *
+   * run() routes through AgentLoop.run, which calls the NON-streaming
+   * llmComplete: the loop emits only message:start / message:end, so no
+   * message:update ever reaches the UI and a reasoning model produces nothing
+   * until the turn is finished. This is the streaming twin of run() — same
+   * guards, same idle bookkeeping, but executed through the stream path so
+   * thinking/text deltas are emitted as they arrive.
+   */
+  async *runStream(
+    arg: string | ConversationTurn[],
+    signal?: AbortSignal,
+  ): AsyncGenerator<any, AgentRunResult> {
+    if (this.runner.getState().isRunning) {
+      throw new Error("Agent is already running");
+    }
+    if (!this.llmStream) {
+      throw new Error(
+        "LLM stream provider not set. Provide a model or setModel() first.",
+      );
+    }
+    const turns: ConversationTurn[] =
+      typeof arg === "string"
+        ? [
+            {
+              role: "user",
+              content: [{ type: "text", text: arg }],
+              timestamp: Date.now(),
+            },
+          ]
+        : arg;
+
+    let resolveIdle!: () => void;
+    const idlePromise = new Promise<void>((resolve) => {
+      resolveIdle = resolve;
+    });
+    this._currentRunIdlePromise = idlePromise;
+    try {
+      return yield* this.streamExecute(turns, signal);
+    } finally {
+      resolveIdle();
+      if (this._currentRunIdlePromise === idlePromise)
+        this._currentRunIdlePromise = null;
+    }
+  }
+
+  /**
+   * Resume with streaming. Streaming twin of resume(): keeps the previous
+   * state (resetState=false) so queued steering/follow-up turns continue the
+   * existing history instead of starting a fresh one.
+   */
+  async *resumeStream(signal?: AbortSignal): AsyncGenerator<any, AgentRunResult> {
+    if (this.runner.getState().isRunning) {
+      throw new Error("Agent is already running");
+    }
+    if (!this.llmStream) {
+      throw new Error(
+        "LLM stream provider not set. Provide a model or setModel() first.",
+      );
+    }
+
+    const state = this.runner.getState();
+    const lastTurn = state.history[state.history.length - 1];
+    if (!lastTurn) {
+      throw new Error("No conversation history to resume from");
+    }
+
+    let initialTurns: ConversationTurn[];
+    if (lastTurn.role === "assistant") {
+      if (this.steeringQueue.hasPending) {
+        initialTurns = this.steeringQueue.drainAll();
+      } else if (this.followUpQueue.hasPending) {
+        initialTurns = this.followUpQueue.drainAll();
+      } else {
+        throw new Error(
+          "Cannot resume: last message is assistant and no queued messages",
+        );
+      }
+    } else {
+      initialTurns = [];
+    }
+
+    let resolveIdle!: () => void;
+    const idlePromise = new Promise<void>((resolve) => {
+      resolveIdle = resolve;
+    });
+    this._currentRunIdlePromise = idlePromise;
+    try {
+      return yield* this.streamExecute(initialTurns, signal, false);
+    } finally {
+      resolveIdle();
+      if (this._currentRunIdlePromise === idlePromise)
+        this._currentRunIdlePromise = null;
+    }
+  }
+
+  /**
+   * Whether this agent can stream. False when only a non-streaming provider was
+   * configured (the legacy setLLMProvider path), in which case callers must fall
+   * back to run()/resume() instead of throwing.
+   */
+  canStream(): boolean {
+    return !!this.llmStream;
+  }
+
+  /**
    * Queue a steering message (injected during next turn).
    */
   steer(turn: ConversationTurn): void {
@@ -782,13 +888,24 @@ export class Agent {
   private async *streamExecute(
     initialTurns: ConversationTurn[],
     signal?: AbortSignal,
+    resetState: boolean = true,
   ): AsyncGenerator<any, AgentRunResult> {
-    const result = yield* this.runner.stream(
-      "",
+    if (resetState) {
+      const result = yield* this.runner.stream(
+        "",
+        this.steeringQueue,
+        this.followUpQueue,
+        signal,
+        initialTurns,
+      );
+      return result;
+    }
+    // Resume: keep the accumulated history, do not reset state.
+    const result = yield* this.runner.resumeStream(
+      initialTurns,
       this.steeringQueue,
       this.followUpQueue,
       signal,
-      initialTurns,
     );
     return result;
   }

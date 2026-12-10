@@ -720,14 +720,43 @@ export class AgentSession {
     return initialTurns;
   }
 
-  /** Execute the agent run (with history or fresh) */
+  /**
+   * Execute the agent run (with history or fresh) through the STREAMING path.
+   *
+   * This used to call agent.run() / agent.resume(), which execute with
+   * isStreaming=false: the loop calls llmComplete and emits only message:start
+   * and message:end, so no message:update ever reached the UI. On a reasoning
+   * model that meant the thinking block was invisible for the whole turn and
+   * text appeared in one lump when the turn finished. The yielded events are
+   * discarded here on purpose — the UI is fed by the emitter events the loop
+   * raises as it streams (message:start / message:update / message:end), which
+   * this class forwards to session listeners.
+   */
   private async _executeAgentRun(initialTurns: ConversationTurn[]): Promise<void> {
     const hasHistory = this._agentState?.history?.length > 0;
+    // Streaming is required for thinking/text to reach the UI incrementally, but
+    // it needs a stream provider. Legacy callers that injected only a
+    // non-streaming provider via setLLMProvider() cannot stream, so fall back
+    // rather than throwing "LLM stream provider not set".
+    const canStream = typeof this.agent.canStream === 'function'
+      ? this.agent.canStream()
+      : true;
+
     if (hasHistory) {
       for (const turn of initialTurns) {
         this.agent.steer(turn);
       }
-      await this.agent.resume();
+      if (canStream) {
+        for await (const _event of this.agent.resumeStream()) {
+          /* events reach the UI via the emitter */
+        }
+      } else {
+        await this.agent.resume();
+      }
+    } else if (canStream) {
+      for await (const _event of this.agent.runStream(initialTurns)) {
+        /* events reach the UI via the emitter */
+      }
     } else {
       await this.agent.run(initialTurns);
     }

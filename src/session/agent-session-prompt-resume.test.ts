@@ -20,7 +20,10 @@ function createSession(overrides: any = {}) {
     followUp: vi.fn(),
     getConfig: vi.fn().mockReturnValue({}),
     run: vi.fn().mockResolvedValue(undefined),
+    // Must be async generators: the session drains them with `for await`.
+    runStream: vi.fn(async function* () { /* no events */ }),
     resume: vi.fn().mockResolvedValue(undefined),
+    resumeStream: vi.fn(async function* () { /* no events */ }),
     state: { isRunning: false, history: [], messages: [] },
   };
   const agent = { ...baseAgent, ...(overrides.agent || {}) };
@@ -54,7 +57,7 @@ function createSession(overrides: any = {}) {
 }
 
 describe('AgentSession.prompt - context persistence', () => {
-  it('first turn with empty history calls agent.run', async () => {
+  it('first turn with empty history calls agent.runStream (streaming path)', async () => {
     const session = createSession({
       modelRegistry: { hasConfiguredAuth: vi.fn().mockReturnValue(true) } as any,
     });
@@ -63,9 +66,12 @@ describe('AgentSession.prompt - context persistence', () => {
     (session as any)._model = { provider: 'openai', contextWindow: 10000 } as any;
     (session as any).waitForRetry = vi.fn().mockResolvedValue(undefined);
     await session.prompt('first message');
-    expect(session.agent.run).toHaveBeenCalledWith(expect.arrayContaining([
+    // Streaming path, not agent.run(): run() executes with isStreaming=false and
+    // emits no message:update, so reasoning never reaches the UI.
+    expect(session.agent.runStream).toHaveBeenCalledWith(expect.arrayContaining([
       expect.objectContaining({ role: 'user', content: [{ type: 'text', text: 'first message' }] })
     ]));
+    expect(session.agent.run).not.toHaveBeenCalled();
     expect(session.agent.resume).not.toHaveBeenCalled();
   });
 
@@ -85,7 +91,8 @@ describe('AgentSession.prompt - context persistence', () => {
       role: 'user',
       content: [{ type: 'text', text: 'next message' }],
     }));
-    expect(session.agent.resume).toHaveBeenCalled();
+    expect(session.agent.resumeStream).toHaveBeenCalled();
+    expect(session.agent.resume).not.toHaveBeenCalled();
     expect(session.agent.run).not.toHaveBeenCalled();
   });
 });

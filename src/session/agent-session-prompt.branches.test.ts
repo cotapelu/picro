@@ -21,6 +21,10 @@ function createSession(overrides: any = {}) {
     followUp: vi.fn(),
     getConfig: vi.fn().mockReturnValue({}),
     run: vi.fn().mockResolvedValue(undefined),
+    // Must be async generators: the session drains them with `for await`.
+    runStream: vi.fn(async function* () { /* no events */ }),
+    resume: vi.fn().mockResolvedValue(undefined),
+    resumeStream: vi.fn(async function* () { /* no events */ }),
     state: { isRunning: false, history: [], messages: [] },
   };
   const agent = { ...baseAgent, ...(overrides.agent || {}) };
@@ -106,7 +110,7 @@ describe('AgentSession.prompt - branch tests', () => {
   });
 
   describe('Success path', () => {
-    it('non-streaming calls agent.run and flushes pending bash', async () => {
+    it('prompt drives the STREAMING path and flushes pending bash', async () => {
       const session = createSession({
         modelRegistry: { hasConfiguredAuth: vi.fn().mockReturnValue(true) } as any,
       });
@@ -115,10 +119,13 @@ describe('AgentSession.prompt - branch tests', () => {
       (session as any).waitForRetry = vi.fn().mockResolvedValue(undefined);
       (session as any)._flushPendingBashMessages = vi.fn();
       await session.prompt('hello');
-      // agent.run now expects an array of ConversationTurn (or string)
-      expect(session.agent.run).toHaveBeenCalledWith(expect.arrayContaining([
+      // Streaming path: runStream receives the array of ConversationTurn.
+      // It used to be agent.run(), which runs non-streaming (no message:update,
+      // no thinking on screen).
+      expect(session.agent.runStream).toHaveBeenCalledWith(expect.arrayContaining([
         expect.objectContaining({ role: 'user', content: [{ type: 'text', text: 'hello' }] })
       ]));
+      expect(session.agent.run).not.toHaveBeenCalled();
       expect((session as any)._flushPendingBashMessages).toHaveBeenCalled();
     });
   });

@@ -401,6 +401,39 @@ export class AgentLoop {
   }
 
   /**
+   * Resume execution in STREAMING mode (keep state, no reset).
+   *
+   * resume() is the non-streaming twin: it consumes the generator and throws
+   * the yields away, but it also passes isStreaming=false, which means the loop
+   * calls llmComplete and emits only message:start / message:end. Any caller
+   * that needs live thinking/text on screen has to come through here instead.
+   */
+  public async *resumeStream(
+    initialTurns: ConversationTurn[],
+    steeringQueue: MessageQueue,
+    followUpQueue: MessageQueue,
+    signal?: AbortSignal,
+  ): AsyncGenerator<any, AgentRunResult> {
+    const iterator = this.executeLoop(
+      "",
+      steeringQueue,
+      followUpQueue,
+      true, // isStreaming
+      signal,
+      initialTurns,
+      false, // resetState = false
+    )[Symbol.asyncIterator]();
+
+    while (true) {
+      const { value, done } = await iterator.next();
+      if (done) {
+        return value as AgentRunResult;
+      }
+      yield value;
+    }
+  }
+
+  /**
    * Core execution loop used by both run and stream.
    * @param isStreaming - true for streaming, false for non-streaming
    */

@@ -57,6 +57,39 @@ function createSequentialMockLLM(responses: string[]) {
   };
 }
 
+/**
+ * Streaming twin of createSequentialMockLLM.
+ *
+ * The session now drives the streaming path, so tests that only inject a
+ * non-streaming provider via setLLMProvider() no longer supply any LLM at all.
+ * setModel() reassigns both llmComplete and llmStream, so the stream provider
+ * must be injected AFTER setModel for it to survive.
+ *
+ * Yields the same contract as openai-compatible.ts: one `output` object per
+ * request, mutated in place, passed as `partial` on every event.
+ */
+function createSequentialMockStreamLLM(responses: string[]) {
+  let idx = 0;
+  return async function* (_prompt: string, _tools: any[]) {
+    const text = responses[idx % responses.length];
+    idx += 1;
+    const partial: any = { role: 'assistant', content: [], stopReason: 'stop', timestamp: Date.now() };
+    yield { type: 'start', partial };
+    partial.content.push({ type: 'text', text });
+    yield { type: 'text_delta', contentIndex: 0, delta: text, partial };
+    yield { type: 'done', reason: 'stop', message: partial };
+  };
+}
+
+/** Extract the assistant turn's text, so assertions check the answer not just the shape. */
+function assistantText(turn: any): string {
+  const blocks = Array.isArray(turn?.content) ? turn.content : [];
+  return blocks
+    .filter((b: any) => b?.type === 'text' && typeof b.text === 'string')
+    .map((b: any) => b.text)
+    .join('');
+}
+
 // Minimal test model
 const mockModel: Model = {
   id: 'mock-model',
@@ -166,9 +199,9 @@ describe('AgentSession Integration', () => {
   describe('prompt flow', () => {
     it('should run a simple prompt and produce answer', async () => {
       const llmProvider = createMockLLM('Hello, I am AI.');
-      agent.setLLMProvider(llmProvider);
-
       await session.setModel(mockModel);
+      agent.setLLMProvider(llmProvider);
+      agent.setStreamProvider(createSequentialMockStreamLLM(['Hello, I am AI.']) as any);
 
       // Send a prompt
       await session.prompt('Hi');
@@ -176,15 +209,18 @@ describe('AgentSession Integration', () => {
       // Check state via agent
       const state = session.agent.getState();
       expect(state.history.length).toBeGreaterThan(0);
+      const last = state.history[state.history.length - 1];
+      expect(last.role).toBe('assistant');
+      expect(assistantText(last)).toBe('Hello, I am AI.');
     });
   });
 
   describe('event subscription', () => {
     it('should receive events during execution', async () => {
       const llmProvider = createMockLLM('Result');
-      agent.setLLMProvider(llmProvider);
-
       await session.setModel(mockModel);
+      agent.setLLMProvider(llmProvider);
+      agent.setStreamProvider(createSequentialMockStreamLLM(['Result']) as any);
 
       const events: any[] = [];
       session.subscribe((ev) => events.push(ev));
@@ -200,8 +236,9 @@ describe('AgentSession Integration', () => {
   describe('session persistence', () => {
     it('should record entries in session manager', async () => {
       const llmProvider = createMockLLM('Answer');
-      agent.setLLMProvider(llmProvider);
       await session.setModel(mockModel);
+      agent.setLLMProvider(llmProvider);
+      agent.setStreamProvider(createSequentialMockStreamLLM(['Answer']) as any);
       await session.prompt('First');
 
       // The session manager should have recorded entries
@@ -222,10 +259,13 @@ describe('AgentSession Integration', () => {
     });
 
     it('should maintain context across multiple prompts (multi-turn)', async () => {
-      // Mock LLM that returns responses sequentially
+      // Mock LLM that returns responses sequentially. Both providers are needed:
+      // setModel() reassigns both, so inject them in this order.
       const llmProvider = createSequentialMockLLM(['Nice to meet you!', 'Your name is Alice.']);
-      agent.setLLMProvider(llmProvider);
+      const streamProvider = createSequentialMockStreamLLM(['Nice to meet you!', 'Your name is Alice.']);
       await session.setModel(mockModel);
+      agent.setLLMProvider(llmProvider as any);
+      agent.setStreamProvider(streamProvider as any);
 
       // First prompt: introduce
       await session.prompt('My name is Alice');
@@ -233,6 +273,10 @@ describe('AgentSession Integration', () => {
       const len1 = state1.history.length; // capture immediately
       expect(len1).toBe(2);
       expect(state1.history[1].role).toBe('assistant');
+      // The answer must actually be the mock's, not an empty error turn. This is
+      // what the old assertion hid: it counted history length, and an empty
+      // assistant turn was recorded even when the LLM call failed.
+      expect(assistantText(state1.history[1])).toBe('Nice to meet you!');
 
       // Second prompt: ask about name
       await session.prompt('What is my name?');
@@ -240,6 +284,7 @@ describe('AgentSession Integration', () => {
       const len2 = state2.history.length;
       // After second prompt: should have 2 more messages
       expect(len2).toBe(4);
+      expect(assistantText(state2.history[3])).toBe('Your name is Alice.');
       // Ensure history grew
       expect(len2).toBeGreaterThan(len1);
     });
