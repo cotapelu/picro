@@ -137,6 +137,7 @@ export class AgentLoop {
       totalTokens: 0,
       promptLength: 0,
       lastTokenCount: 0,
+      lastActualTokens: 0,
       isRunning: false,
       isCancelled: false,
       toolResults: [],
@@ -714,6 +715,9 @@ export class AgentLoop {
             return errorResult;
           }
 
+          if (finalMessage?.usage?.totalTokens) {
+            this.state.lastActualTokens = finalMessage.usage.totalTokens;
+          }
           const assistantTurn = this._finalizeAssistantTurn(finalMessage);
         } else {
           const llmResponse = await this.llmComplete(llmContext, {
@@ -734,6 +738,7 @@ export class AgentLoop {
           if (response?.usage) {
             this.metrics.llmTokensInput += response.usage.input || 0;
             this.metrics.llmTokensOutput += response.usage.output || 0;
+            this.state.lastActualTokens = response.usage.totalTokens || 0;
           }
           this.metrics.llmTotalLatencyMs += llmRequestTime;
 

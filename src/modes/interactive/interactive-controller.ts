@@ -15,6 +15,7 @@ import { shareSession } from '../../session/session-share.js';
 import { readCrashLog, clearCrashLog } from '../../session/crash-log.js';
 import { serializeSessionBranch } from '../../session/session-export.js';
 import { createShareTrailingEntries } from '../../session/bug-report.js';
+import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from '../../utils/context-usage.js';
 import { resolve } from 'path';
 
 /** Gộp text từ kết quả tool (chuỗi hoặc mảng block). */
@@ -475,7 +476,13 @@ export class InteractiveController {
   /** Gán thinking cho một message id. */
   private attachThinking(id: string, thinking: string): void {
     if (!thinking) return;
+    // Không đổi thì khỏi báo view; nhưng MỖI lần reasoning đổi phải báo, nếu
+    // không khối thinking sẽ không hiện lúc stream: với model lý luận, thinking
+    // đến trước và text sau, `textOfMessage` lúc đó vẫn rỗng nên `updateMessage`
+    // no-op → không có `emitMessages()` → App không refresh → chẳng thấy gì.
+    if (this.thinkingById.get(id) === thinking) return;
     this.thinkingById.set(id, thinking);
+    this.emitMessages();
   }
 
   /** Thêm tin nhắn trợ lý rỗng, trả về id để stream cập nhật. */
@@ -586,8 +593,8 @@ export class InteractiveController {
     const usage =
       (this.runtime as any).getActualContextUsage?.() ?? (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
     if (usage) {
-      this.status.contextPercent = usage.percent < 1 ? `${usage.percent.toFixed(1)}%` : `${Math.round(usage.percent)}%`;
-      this.status.tokens = `${usage.tokens}/${usage.contextWindow}`;
+      this.status.contextPercent = formatContextPercent(usage.percent);
+      this.status.tokens = formatTokensUsage(usage);
     }
     // Thống kê phiên: input/output/cache/cost cho footer (pi-mono tính một lần
     // rồi cache; ở đây đọc lại mỗi lần đổi trạng thái nên không đắt).
@@ -1911,7 +1918,7 @@ export class InteractiveController {
     const lines: string[] = [
       `cwd: ${this.runtime.cwd}`,
       `model: ${this.status.model}`,
-      `context: ${usage ? `${usage.tokens}/${usage.contextWindow} (${Math.round(usage.percent)}%)` : 'n/a'}`,
+      `context: ${usage ? formatContextUsageLine(usage) : 'n/a'}`,
       `processing: ${this.status.isProcessing}`,
       `transcript items: ${this.messages.length}`,
     ];

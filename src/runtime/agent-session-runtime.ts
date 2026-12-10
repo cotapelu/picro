@@ -14,6 +14,7 @@ import { AgentSession } from "../session/agent-session.js";
 import type { AgentSessionServices } from "../session/agent-session-services.js";
 import { createAgentSessionServices, createAgentSessionFromServices } from "../session/agent-session-services.js";
 import { SessionManager } from "../session/session-manager.js";
+import { computeContextUsage, type ContextUsage } from "../utils/context-usage.js";
 import type { Model } from "../llm/index.js";
 
 /**
@@ -250,24 +251,21 @@ export class AgentSessionRuntime {
   }
 
   /**
-   * Get the ACTUAL context usage from the last LLM request.
-   * This uses the ContextBuilder's actual token count (after truncation),
-   * not the full session history estimate.
+   * Context occupancy of the last LLM request. Prefers the token count the
+   * provider actually reported (usage.totalTokens); falls back to the
+   * ContextBuilder's truncation-aware estimate when the provider does not report
+   * usage. Either way this is the last request, NOT a whole-history estimate —
+   * see getContextUsage() for the latter.
    */
-  getActualContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined {
+  getActualContextUsage(): ContextUsage | undefined {
+    const contextWindow = this._session.model?.contextWindow ?? 0;
     const agent = this._agent;
-    if (!agent) return undefined;
-    const runner = agent.getRunner?.();
-    if (!runner) return undefined;
-    const state = runner.getState?.();
-    if (!state) return undefined;
-    const tokens = state.lastTokenCount;
-    if (!tokens || tokens <= 0) return undefined;
-    const model = this._session.model;
-    const contextWindow = model?.contextWindow ?? 0;
-    if (contextWindow <= 0) return undefined;
-    const percent = (tokens / contextWindow) * 100;
-    return { tokens, contextWindow, percent };
+    const state = agent?.getRunner?.()?.getState?.();
+    // Prefer provider-reported usage; it is the number the request really cost.
+    const actual = state?.lastActualTokens;
+    if (actual && actual > 0) return computeContextUsage(actual, contextWindow);
+    const estimate = state?.lastTokenCount;
+    return computeContextUsage(estimate, contextWindow);
   }
 
   getTree(): any[] {

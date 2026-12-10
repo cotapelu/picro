@@ -17,6 +17,10 @@ const MAX_BUILD_DEPTH = 3;
  * Mirrors the provider's per-tool-message cap so the estimated token count
  * (→ context-usage footer / compaction threshold) reflects the ACTUAL request
  * size instead of the raw, uncapped tool output stored in history.
+ *
+ * Must stay in sync with openai-compatible.ts MAX_TOOL_RESULT_CHARS and
+ * compaction.ts estimateTokens(): all three describe the same 30k cap, and the
+ * footer / compaction threshold / real request only agree while they do.
  */
 const MAX_TOOL_TURN_CHARS = 30000;
 

@@ -10,6 +10,7 @@ import { detectCompat, mergeCompat, CompatSettings } from '../compat-detection.j
 import { apiRegistry } from '../api-registry.js';
 import { calculateCost } from '../models.js';
 import { getThinkingBudgetField, mapEffortToTokens, getSessionAffinityFormat, getOpenRouterRouting } from '../compat-schema.js';
+import { truncateHeadTail } from '../../utils/text-truncate.js';
 
 interface OpenAICompatOptions extends StreamOptions {
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
@@ -22,15 +23,19 @@ interface OpenAICompatOptions extends StreamOptions {
  * tool result; sent verbatim it inflates the request past the provider's limit
  * and the whole call fails with HTTP 400 ("no body"). Keep the head + tail so the
  * model still sees the beginning (usually the answer) and knows it was cut.
+ *
+ * Why 30k: this value is the contract shared by the two estimators that decide
+ * when to compact — ContextBuilder.serializeTurn (context-manager.ts) and
+ * compaction.estimateTokens (compaction.ts) both cap a single tool turn at the
+ * same 30k chars. Provider-side truncation, last-request estimate and compaction
+ * threshold must agree, otherwise the context-usage footer reads one number and
+ * the compaction trigger fires on another. Changing this constant requires
+ * changing all three (plus their tests).
  */
 const MAX_TOOL_RESULT_CHARS = 30000;
 
 function truncateToolResultText(text: string, maxChars: number = MAX_TOOL_RESULT_CHARS): string {
-  if (text.length <= maxChars) return text;
-  const head = Math.floor(maxChars * 0.7);
-  const tail = maxChars - head;
-  const omitted = text.length - maxChars;
-  return `${text.slice(0, head)}\n\n… [tool output truncated: omitted ${omitted} chars] …\n\n${text.slice(text.length - tail)}`;
+  return truncateHeadTail(text, maxChars).text;
 }
 
 /**

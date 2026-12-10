@@ -419,7 +419,13 @@ export interface AgentRuntimeState {
   totalToolCalls: number;
   totalTokens: number;
   promptLength: number;
-  lastTokenCount: number; // tokens in last LLM request
+  lastTokenCount: number; // estimated tokens in last LLM request (chars/4, truncation-aware)
+  /**
+   * Tokens the provider actually reported for the last request (usage.totalTokens).
+   * 0/undefined when the provider did not report usage — consumers must fall
+   * back to `lastTokenCount` in that case rather than showing 0%.
+   */
+  lastActualTokens?: number;
   isRunning: boolean;
   isCancelled: boolean;
   toolResults: ToolResult[];

@@ -109,8 +109,13 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   (compaction.ts) and `getCompactionReserveTokens()` (settings-manager.ts) both
   default to 16384, so compaction only fires near ~98% of the window. Raising it
   (e.g. 100k) would compact earlier and keep heavy scans off the ceiling.
-  BLOCKED: 3 settings-manager test files hard-assert the 16384 default — changing
-  it requires coordinated multi-file edits + full-suite verification. Deferred to
-  a session with adequate context budget. No behavior change made.
-- Next actionable after that: per-file coverage gate (≥85%) — run
-  `npm run test:coverage:single` and target the lowest-covered backend files.
+  BLOCKED: 4 settings-manager test files hard-assert the 16384 default
+  (settings-manager.test.ts, settings-manager.branches.test.ts,
+  settings-manager-methods.branches.test.ts, settings-manager.extra.test.ts —
+  verified by grepping 16384 across src/, 2026-12-09) — changing it requires
+  coordinated multi-file edits + full-suite verification. Deferred to a session
+  with adequate context budget. No behavior change made.
+- Next actionable after that: per-file coverage gate — note the gate is ≥80%
+  (vitest.config.ts thresholds: branches/functions/lines/statements), not 85%.
+  Run `npm run test:coverage:single` and target the lowest-covered backend files;
+  raising the global threshold to 85% is a separate decision, not a given.

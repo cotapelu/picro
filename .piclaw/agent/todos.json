@@ -3,72 +3,22 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Fix Coverage Violations (Target: ≥80%)",
+      "name": "P3 — Thiết kế & hồ sơ",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Add tests for src/tools/find-tool.ts (10.71% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-2",
-          "content": "Add tests for src/tools/grep-tool.ts (6.66% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-3",
-          "content": "Add tests for src/session/bug-report.ts (0% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-4",
-          "content": "Add tests for src/session/crash-log.ts (6.89% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-5",
-          "content": "Add tests for src/session/session-export.ts (0% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-6",
-          "content": "Add tests for src/session/session-share.ts (1.11% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-7",
-          "content": "Add tests for src/utils/paths.ts (19.04% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-8",
-          "content": "Add tests for src/utils/clipboard-image.ts (0% coverage)",
-          "status": "completed"
-        },
-        {
-          "id": "task-9",
-          "content": "Improve coverage for src/extensions/runner.ts (41.3%)",
-          "status": "completed"
-        },
-        {
-          "id": "task-10",
-          "content": "Improve coverage for src/llm/model-schema.ts (23.52%)",
-          "status": "completed"
-        },
-        {
-          "id": "task-11",
-          "content": "Improve coverage for src/llm/models.ts (45.45%)",
+          "content": "Việc 6: Thống nhất ngữ nghĩa truncate (capToolText chỉ giữ head làm tail của provider vô nghĩa) + test proof",
           "status": "in_progress"
         },
         {
-          "id": "task-12",
-          "content": "Improve coverage for src/llm/model-catalog.ts (57.5%)",
+          "id": "task-2",
+          "content": "Việc 7: Vá AGENT_METRICS.md — cycles 2/5/6 biến mất không giải thích",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 13,
+  "nextTaskId": 3,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-08T11:39:27.795Z"
+  "updatedAt": "2026-12-10T01:42:57.478Z"
 }

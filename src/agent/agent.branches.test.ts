@@ -202,6 +202,63 @@ describe('Agent branches', () => {
       const result = await (agent as any)._llmComplete(context);
       expect(result.content).toBe('Plain string');
     });
+
+    it('extracts inline toolCall blocks when result.toolCalls is absent', async () => {
+      const agent = new Agent(createModel(), [], defaultConfig());
+      const context = { messages: [] } as any;
+      mockComplete.mockResolvedValue({
+        content: [
+          { type: 'text', text: 'I will list files' },
+          { type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } },
+        ],
+        stopReason: 'tool_use',
+        usage: {} as any,
+      });
+      const result = await (agent as any)._llmComplete(context);
+      expect(result.content).toBe('I will list files');
+      expect(result.toolCalls).toEqual([
+        { id: 'call_1', name: 'ls', arguments: { path: '.' } },
+      ]);
+    });
+
+    // Regression guard: a provider (legacy setLLMProvider) may return the inline
+    // toolCall blocks AND an empty toolCalls array. An empty array is a valid
+    // "no separate array supplied" signal, so it must NOT shadow the inline
+    // blocks — otherwise the agent silently stops calling tools.
+    it('does not let an EMPTY result.toolCalls array shadow inline toolCall blocks', async () => {
+      const agent = new Agent(createModel(), [], defaultConfig());
+      const context = { messages: [] } as any;
+      mockComplete.mockResolvedValue({
+        content: [
+          { type: 'text', text: 'I will list files' },
+          { type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } },
+        ],
+        stopReason: 'tool_use',
+        usage: {} as any,
+        toolCalls: [],
+      });
+      const result = await (agent as any)._llmComplete(context);
+      expect(result.content).toBe('I will list files');
+      expect(result.toolCalls).toEqual([
+        { id: 'call_1', name: 'ls', arguments: { path: '.' } },
+      ]);
+    });
+
+    it('prefers a non-empty explicit toolCalls array without duplicating inline blocks', async () => {
+      const agent = new Agent(createModel(), [], defaultConfig());
+      const context = { messages: [] } as any;
+      mockComplete.mockResolvedValue({
+        content: [{ type: 'text', text: 'done' }],
+        stopReason: 'tool_use',
+        usage: {} as any,
+        toolCalls: [{ id: 'call_9', name: 'grep', arguments: { q: 'x' } }],
+      });
+      const result = await (agent as any)._llmComplete(context);
+      expect(result.content).toBe('done');
+      expect(result.toolCalls).toEqual([
+        { id: 'call_9', name: 'grep', arguments: { q: 'x' } },
+      ]);
+    });
   });
 
   describe('_prepareModel', () => {

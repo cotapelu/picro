@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from "react";
 import { Box, Text } from "ink";
 import { formatTokens } from "./FormatTokens.js";
+import { formatContextPercent, formatTokensUsage } from "../../../utils/context-usage.js";
 import type { AgentSessionRuntimeInterface } from "../../../runtime/index.js";
 
 interface FooterProps {
@@ -36,8 +37,8 @@ export const Footer: React.FC<FooterProps> = ({ runtime }) => {
         setStatus({
           cwd,
           model: `${defaultProvider}/${defaultModel}`,
-          tokens: usage ? `${usage.tokens}/${usage.contextWindow}` : "0/0",
-          contextPercent: usage ? `${Math.round(usage.percent * 10) / 10}%` : "0%",
+          tokens: usage ? formatTokensUsage(usage) : "0/0",
+          contextPercent: usage ? formatContextPercent(usage.percent) : "0%",
           contextWindow: usage?.contextWindow ?? 0,
           isProcessing: false,
           sessionName: settings.getSessionName?.() || "",

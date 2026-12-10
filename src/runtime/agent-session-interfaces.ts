@@ -7,6 +7,7 @@
 import type { SessionTreeNode } from "../session/session-manager.js";
 import type { SessionStats } from "../session/agent-session-types.js";
 import type { MarkdownTransformer } from "../tui/ink/components/markdown-transform.js";
+import type { ContextUsage } from "../utils/context-usage.js";
 
 /**
  * Agent session interface - full interface for UI to interact with session
@@ -124,10 +125,14 @@ export interface AgentSessionRuntimeInterface {
   // Clipboard (optional, may use system)
   copyToClipboard(text: string): Promise<void>;
 
-  // Context usage (actual LLM context after truncation)
-  getActualContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined;
+  /**
+   * Context occupancy of the last LLM request: provider-reported usage when
+   * available, otherwise the ContextBuilder's truncation-aware estimate.
+   * NOT a whole-history estimate.
+   */
+  getActualContextUsage(): ContextUsage | undefined;
   // Context usage (full session history estimate)
-  getContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined;
+  getContextUsage(): ContextUsage | undefined;
 }
 
 /**

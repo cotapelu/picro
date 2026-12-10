@@ -347,3 +347,16 @@ management, and OOM safeguards all ported and working.
 - **Change**: compaction.estimateTokens caps tool/toolResult text at 30k chars (mirrors provider), matching the cycle-4 context-manager cap → getContextUsage and lastTokenCount now agree on the ACTUAL request size.
 - **Test Delta**: +1 test. compaction+context-manager: 95 pass. tsc clean.
 - **Notes**: Commit f668587. Auto-compaction proportional-reserve remains BLOCKED (needs fresh-context session per EVOLUTION.md).
+
+## [2026-12-09] Log integrity note — missing cycle numbers
+- **Problem**: this file records Cycle 1, 3, 4 and 7 only. Cycles 2, 5 and 6 are
+  referenced nowhere in the repo (no commit, no other doc), so the numbering is
+  not a continuous record of iterations. Any aggregate computed from "number of
+  cycles" under-counts by an unknown amount.
+- **Consequence**: "Evolution Rate = improvements/week" and similar metrics that
+  divide by cycle count are not trustworthy until this is fixed.
+- **Fix (do one)**: (a) renumber the four existing entries 1-4 and continue
+  sequentially from here, or (b) write down explicitly what happened to cycles
+  2/5/6 — ran and logged elsewhere, skipped, or never existed.
+- **Not fixed here**: no behavior change; this is a documentation-accuracy entry
+  so the gap is visible instead of silently widening.

@@ -68,6 +68,23 @@ describe("compat-detection", () => {
       expect(result.supportsStore).toBe(false);
       expect(result.supportsDeveloperRole).toBe(false);
     });
+
+    it("should leave reasoningEffortMap empty outside the Qwen-on-Groq combo", () => {
+      const result = detectCompat("openai", "https://api.openai.com/v1", "gpt-4o");
+
+      expect(result.reasoningEffortMap).toEqual({});
+    });
+
+    // These flags drive request shape; regressions here are silent (bad request
+    // bodies) rather than loud, so assert them explicitly.
+    it("should report the remaining default flags", () => {
+      const result = detectCompat("openai", "https://api.openai.com/v1", "gpt-4o");
+
+      expect(result.reportUsageInStream).toBe(true);
+      expect(result.needToolResultName).toBe(false);
+      expect(result.enableToolStreaming).toBe(false);
+      expect(result.strictModeAvailable).toBe(true);
+    });
   });
 
   describe("mergeCompat", () => {
@@ -114,6 +131,18 @@ describe("compat-detection", () => {
       const result = mergeCompat(detected, userProvided);
       
       expect(result.openRouterSettings).toEqual({ require_parameters: true });
+    });
+
+    it("should merge vercelGatewaySettings", () => {
+      const detected = detectCompat("openai", "https://api.openai.com/v1", "gpt-4o");
+      const userProvided: Partial<CompatSettings> = {
+        vercelGatewaySettings: { allowed: ["a"] } as any,
+      };
+      const result = mergeCompat(detected, userProvided);
+
+      expect((result.vercelGatewaySettings as any).allowed).toEqual(["a"]);
+      // Untouched defaults survive the merge
+      expect(result.strictModeAvailable).toBe(true);
     });
   });
 });

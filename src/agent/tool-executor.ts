@@ -23,21 +23,34 @@ import type {
 } from './types.js';
 import { EventEmitter } from '../events/event-emitter.js';
 import { validateToolArguments } from '../llm/validation.js';
+import { truncateHeadTail } from '../utils/text-truncate.js';
 
 /**
- * Hard cap on a single text block produced by a tool. Most tools self-truncate
- * (bash caps at 100KB), but a recursive `ls` or a custom tool can emit megabytes;
- * unbounded results balloon session history, the LLM context (→ HTTP 400) and
- * the context-usage footer. Cap once here so history, compaction, token counting
- * and the provider request all stay bounded.
+ * Hard cap on a single text block produced by a tool.
+ *
+ * Why a cap here: this is the single choke point every tool result flows through
+ * (tool-executor.execute), so capping once bounds session history, compaction,
+ * token counting and the provider request together. Without it a recursive `ls`
+ * returns megabytes verbatim → LLM context → HTTP 400 (agent aborts after one
+ * tool call).
+ *
+ * Why 100k and not lower: the bash tool self-truncates at 1MB / 10_000 lines
+ * (see tools/truncate.ts DEFAULT_MAX_BYTES / DEFAULT_MAX_LINES), so a single
+ * bash call legitimately reaches ~1M chars; this cap is the only bound for every
+ * other tool (ls, read, grep) and for custom tools that self-truncate nothing.
+ * The provider then re-truncates each tool message to 30k chars
+ * (openai-compatible.ts MAX_TOOL_RESULT_CHARS), which is what actually limits
+ * the request; 100k only bounds what session history has to retain.
  */
 const MAX_TOOL_TEXT_CHARS = 100_000;
 
+/**
+ * Bound one tool's text output. Head+tail (not head-only) so the tail that the
+ * provider layer later tries to preserve still exists by the time it runs —
+ * see utils/text-truncate.ts.
+ */
 function capToolText(text: string, maxChars: number = MAX_TOOL_TEXT_CHARS): string {
-  if (text.length <= maxChars) return text;
-  const head = Math.floor(maxChars * 0.8);
-  const omitted = text.length - maxChars;
-  return `${text.slice(0, head)}\n\n… [tool output truncated: omitted ${omitted} chars] …`;
+  return truncateHeadTail(text, maxChars).text;
 }
 
 /**

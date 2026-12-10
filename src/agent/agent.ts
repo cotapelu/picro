@@ -259,11 +259,16 @@ export class Agent {
           .filter((c: any) => c.type === 'text' || c.type === 'thinking')
           .map((c: any) => c.text ?? c.thinking)
           .join('');
-        toolCalls = Array.isArray(result.toolCalls)
-          ? result.toolCalls
-          : result.content
-              .filter((c: any) => c.type === 'toolCall')
-              .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
+        // Prefer the explicit array, but only when it actually carries calls:
+        // `toolCalls: []` is an ambiguous "no separate array supplied" signal
+        // (legacy setLLMProvider providers return blocks + an empty array), so it
+        // must not shadow the inline toolCall blocks — that would silently stop
+        // the agent from calling tools without any error.
+        const inlineToolCalls = result.content
+          .filter((c: any) => c.type === 'toolCall')
+          .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
+        const explicitToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+        toolCalls = explicitToolCalls.length > 0 ? explicitToolCalls : inlineToolCalls;
       } else {
         textContent = String(result.content ?? '');
         toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
