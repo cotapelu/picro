@@ -1657,6 +1657,10 @@ export class AgentSession {
           converted.error = typeof rawErr === 'string' && rawErr.toLowerCase() === 'error'
             ? 'Unknown error (see logs for details)'
             : rawErr;
+          // Consumers read both field names: interactive-mode reads event.message,
+          // the controller reads event.error. Emitting only one of them made the
+          // message unreachable, and the UI fell back to a generic 'Lỗi'.
+          converted.message = converted.error;
           break;
         case 'memory:retrieve':
           type = 'memory_retrieve';
@@ -1730,10 +1734,15 @@ export class AgentSession {
       this._retryAborted = false;
     }
 
+    // Streaming runs emit `message`; non-streaming runs emit `turn`. Both name the
+    // same payload, and reading only `turn` dropped every streamed turn from
+    // persistence, auto-retry bookkeeping and queue draining.
+    const speaker: any = event.turn || event.message;
+
     // When a user message starts, check queue and remove it
-    if (event.type === "message:start" && event.turn?.role === "user") {
+    if (event.type === "message:start" && speaker?.role === "user") {
       this._overflowRecoveryAttempted = false;
-      const messageText = this._getUserMessageText(event.turn);
+      const messageText = this._getUserMessageText(speaker);
       if (messageText) {
         const steeringIndex = this._steeringMessages.indexOf(messageText);
         if (steeringIndex !== -1) {
@@ -1755,18 +1764,18 @@ export class AgentSession {
     }
 
     // Handle session persistence
-    if (event.type === "message:end" && event.turn) {
+    if (event.type === "message:end" && speaker) {
       if (
-        event.turn.role === "user" ||
-        event.turn.role === "assistant" ||
-        event.turn.role === "tool"
+        speaker.role === "user" ||
+        speaker.role === "assistant" ||
+        speaker.role === "tool"
       ) {
-        this.sessionManager.appendMessage(event.turn as any);
+        this.sessionManager.appendMessage(speaker as any);
       }
 
-      if (event.turn.role === "assistant") {
-        this._lastAssistantMessage = event.turn;
-        const assistantMsg = event.turn;
+      if (speaker.role === "assistant") {
+        this._lastAssistantMessage = speaker;
+        const assistantMsg = speaker;
         if (assistantMsg.stopReason !== "error") {
           this._overflowRecoveryAttempted = false;
         }

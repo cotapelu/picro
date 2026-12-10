@@ -1259,6 +1259,15 @@ export class AgentLoop {
     emit: (event: any) => Promise<void>
   ): Promise<{ messages: any[]; terminate: boolean }> {
     const messages: any[] = [];
+    // Surface the truncation itself as well as the per-tool failure, so a run
+    // that only does this never ends without an explanation on screen.
+    await emit({
+      type: "error",
+      timestamp: Date.now(),
+      message:
+        `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
+        `lower the thinking level (/thinking) or split the request into smaller steps`,
+    });
     for (const toolCall of toolCalls) {
       await emit({
         type: "tool_execution_start",
@@ -1542,6 +1551,28 @@ export class AgentLoop {
       errorMessage = response!.errorMessage;
     }
 
+    // A turn cut off by the output-token limit is NOT a successful answer.
+    // With a high thinking level the model can spend its whole budget on
+    // reasoning (observed: 39k reasoning tokens, 811 tokens of real output), so
+    // finish_reason is 'length' and no toolCall block ever completes. The
+    // tool-call path handles that above, but this path used to fall through with
+    // success: true, and the UI ignores agent:end — the run just stopped with no
+    // final answer and no explanation.
+    const truncated = stopReason === "length";
+    const truncationError = truncated
+      ? `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
+        `lower the thinking level (/thinking) or split the request into smaller steps`
+      : undefined;
+
+    if (truncated) {
+      await this.emitter.emit({
+        type: "error",
+        timestamp: Date.now(),
+        round: this.state.round,
+        message: truncationError,
+      } as any);
+    }
+
     return {
       needNextTurn: false,
       finalResult: {
@@ -1550,9 +1581,9 @@ export class AgentLoop {
         totalToolCalls: this.state.totalToolCalls,
         totalTokens: this.state.totalTokens,
         toolResults: this.state.toolResults,
-        success: true,
+        success: !truncated,
         stopReason: stopReason || "stop",
-        error: errorMessage,
+        error: truncated ? truncationError : errorMessage,
         finalState: { ...this.state },
       },
       toolExecutionTime: 0,

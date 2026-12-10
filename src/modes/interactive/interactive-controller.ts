@@ -394,6 +394,15 @@ export class InteractiveController {
           break;
         }
 
+        // Without this case an error emitted by the loop (e.g. a turn truncated by
+        // the output-token limit) reached the transcript nowhere: the run just
+        // stopped and the prompt came back with no explanation.
+        case 'error': {
+          const message = typeof event.error === 'string' ? event.error : String(event.error ?? 'Lỗi');
+          if (message.trim()) this.addToast(message, 'error');
+          break;
+        }
+
         case 'compaction_start':
           this.emitIndicator({ kind: 'compaction', reason: event.reason });
           break;
