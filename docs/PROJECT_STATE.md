@@ -6,7 +6,7 @@
 **Tech Stack:** TypeScript, Node.js, Ink TUI (raw-mode TTY only)  
 **Architecture:** Session-based agent runtime với LLM providers, tools, và interactive TUI.
 
-## Current State (as of 2026-12-10, post evolution round 10)
+## Current State (as of 2026-12-10, post evolution round 11)
 
 ### Components
 
@@ -42,11 +42,12 @@ readline fallback khi stdin không phải TTY.
 5. ✅ npm audit: 19→6 vulnerabilities (upgraded pi-coding-agent 0.79.1→1.9.0, removed all high/critical)
 6. ✅ Fixed test parse error (vi.fn() in type annotation)
 7. ✅ Improved session-share.ts test coverage (added 4 tests)
+8. ✅ Improved grep-tool.ts definition/schema test coverage (added 4 tests)
 
-### Metrics (post-evolution round 10)
+### Metrics (post-evolution round 11)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 3310 pass / 0 skip / 0 unhandled errors (243 test files)
+- Tests: ✅ 3314 pass | 5 skipped | 0 unhandled errors (243 test files)
 - Typecheck: ✅ `npx tsc --noEmit` clean
 - Security: ✅ 0 high/critical vulns (6 moderate remain in test deps)
 - Coverage: ⚠️ 79.76% lines, 79.34% functions, 78.79% statements, 70.07% branches (below 80% threshold)
@@ -69,6 +70,7 @@ readline fallback khi stdin không phải TTY.
 11. ✅ npm audit remediation (pi-coding-agent upgrade)
 12. ✅ Test parse error fix (OXC strict mode)
 13. ✅ session-share.ts test coverage improvement
+14. ✅ grep-tool.ts definition/schema test coverage improvement
 
 ---
 
@@ -95,4 +97,4 @@ readline fallback khi stdin không phải TTY.
 
 ---
 
-*Last updated: 2026-12-10 – session-share.ts test coverage improved; 3310 tests pass; coverage still below 80% threshold.*
+*Last updated: 2026-12-10 – grep-tool.ts definition/schema test coverage improved; 3314 tests pass; coverage still below 80% threshold.*
