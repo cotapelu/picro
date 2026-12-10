@@ -6,7 +6,7 @@
 **Tech Stack:** TypeScript, Node.js, Ink TUI (raw-mode TTY only)  
 **Architecture:** Session-based agent runtime với LLM providers, tools, và interactive TUI.
 
-## Current State (as of 2026-12-10, post evolution round 8)
+## Current State (as of 2026-12-10, post evolution round 9)
 
 ### Components
 
@@ -39,12 +39,15 @@ readline fallback khi stdin không phải TTY.
 2. ✅ Interactive mode + controller đã nâng cấp đầy đủ (transcript, overlay, queue, slash)
 3. ✅ UI/UX fixes: DynamicBorder width, ChatViewport full width, BashExecution command wrap, ToolExecution borders
 4. ✅ Unhandled rejection fixed in calculateContextTokens (compaction.ts)
+5. ✅ npm audit: 19→6 vulnerabilities (upgraded pi-coding-agent 0.79.1→1.9.0, removed all high/critical)
+6. ✅ Fixed test parse error (vi.fn() in type annotation)
 
-### Metrics (post-evolution round 8)
+### Metrics (post-evolution round 9)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
 - Tests: ✅ 3308 pass / 0 skip / 0 unhandled errors (243 test files)
 - Typecheck: ✅ `npx tsc --noEmit` clean
+- Security: ✅ 0 high/critical vulns (6 moderate remain in test deps)
 - Complexity: core modules được tách; component render mỗi cái <20 dòng JSX body
 
 ---
@@ -61,6 +64,8 @@ readline fallback khi stdin không phải TTY.
 8. ✅ SettingsList component (SettingItem, submenu, search, SteppedSubmenu, SelectSubmenu)
 9. ✅ Theme System (tokens, theme class, system theme, loading, controller, TUI helpers)
 10. ✅ UI/UX render fixes (DynamicBorder width, ChatViewport width, Bash/Tool borders)
+11. ✅ npm audit remediation (pi-coding-agent upgrade)
+12. ✅ Test parse error fix (OXC strict mode)
 
 ---
 
@@ -78,7 +83,7 @@ readline fallback khi stdin không phải TTY.
 ## Remaining from EVOLUTION.md
 
 - **Auto-compaction earlier trigger** (BLOCKED): Reserve tokens default 16384; needs multi-file test updates
-- **npm audit remediation**: 9 high, 2 critical in transitive deps (vite, ws, zod, launch-editor)
+- **npm audit remaining**: 6 moderate (vitest/mocker, glob/minimatch) - require breaking changes
 - **GDPR Compliance**: Add `/export` and `/delete` slash commands
 - **SOC2 Controls**: Document formal audit control mapping
 - **Model Catalog Auto-Refresh**: ETag caching, 24h periodic refresh
@@ -86,4 +91,4 @@ readline fallback khi stdin không phải TTY.
 
 ---
 
-*Last updated: 2026-12-10 – Fixed unhandled rejection in calculateContextTokens; 3308 tests pass, 0 unhandled errors; UI/UX render fixes applied.*
+*Last updated: 2026-12-10 – npm audit remediation (pi-coding-agent 1.9.0), test parse error fix; 3308 tests pass, 0 high/critical vulns.*

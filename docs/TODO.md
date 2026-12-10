@@ -15,12 +15,21 @@
 | Typecheck | ✅ Clean | ✅ Clean |
 | Unhandled Errors | ✅ 0 | ✅ 0 |
 | Coverage | ≥80% all metrics | ≥85% all metrics |
-| Security Audit | 9 high, 2 critical (transitive) | 0 high/critical |
+| Security Audit | 6 moderate (test deps) | 0 high/critical |
 | UI/UX Render | ✅ Fixed (DynamicBorder, ChatViewport, Bash/Tool) | ✅ Complete |
 
 ---
 
 ## ✅ **COMPLETED (Recent Evolution Rounds)**
+
+### Round 9 (2026-12-10)
+- ✅ **npm audit remediation** (Security)
+  - Upgraded `@earendil-works/pi-coding-agent` from 0.79.1 to 1.9.0
+  - Reduced vulnerabilities: 19 → 6 (removed all 9 high, 2 critical)
+  - Remaining: 6 moderate (vitest/mocker, glob/minimatch) - require breaking changes
+- ✅ **Fix test parse error** (Quality)
+  - `src/agent/create-proxy-stream.test.ts:32`: Fixed `vi.fn()` in type annotation → `() => void`
+  - OXC transpiler strict mode caught this
 
 ### Round 8 (2026-12-10)
 - ✅ **Fix unhandled rejection in calculateContextTokens** (`src/session/compaction.ts`)
@@ -78,10 +87,10 @@
 - **Action**: Coordinated multi-file edit + full-suite verification needed
 - **Estimated**: 30-45 min (fresh context session required)
 
-### [S] npm audit remediation
-- **Issue**: 9 high, 2 critical in transitive deps (vite, ws, zod, launch-editor)
-- **Action**: `npm audit fix` in CI pipeline; pin `@earendil-works/pi-coding-agent` to 1.8.0
-- **Estimated**: 15 min
+### [S] npm audit remaining (moderate only)
+- **Issue**: 6 moderate in test deps (vitest/mocker, glob/minimatch)
+- **Action**: Require breaking changes (vitest 5.x, glob 15.x) or upstream fixes
+- **Estimated**: 30 min (when major versions stabilize)
 
 ### [C] GDPR Compliance
 - **Action**: Add `/export` and `/delete` slash commands for user data export/deletion
@@ -138,4 +147,4 @@
 
 ---
 
-*Auto-updated per AUTO-CONTINUE.md workflow. Last update: 2026-12-10 Cycle 8.*
+*Auto-updated per AUTO-CONTINUE.md workflow. Last update: 2026-12-10 Cycle 9.*

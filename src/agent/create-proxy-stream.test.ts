@@ -29,7 +29,7 @@ function createMockReader(chunks: string[]): ReadableStreamDefaultReader<Uint8Ar
 
 describe('createProxyStream', () => {
   let fetchMock: any;
-  let signalMock: { aborted: boolean; addEventListener: vi.fn(); removeEventListener: vi.fn() };
+  let signalMock: { aborted: boolean; addEventListener: () => void; removeEventListener: () => void };
 
   beforeEach(() => {
     fetchMock = vi.fn();

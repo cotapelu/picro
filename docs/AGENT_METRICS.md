@@ -371,3 +371,17 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None
 - **MTTR**: ~5 phút (locate via stack trace, add guard, verify full suite).
+
+## [2026-12-10] Cycle 9 - Task: npm audit remediation + fix flaky test parse error
+- **Type**: Violation Fix (SECURITY - 19 vulnerabilities) + Violation Fix (QUALITY - parse error)
+- **Priority**: HIGH (security) + HIGH (breaking test)
+- **Status**: ✅ Success
+- **Root cause**: 19 npm audit vulnerabilities (1 low, 7 moderate, 9 high, 2 critical) mostly in transitive deps of `@earendil-works/pi-coding-agent`. One test file had invalid type annotation `vi.fn()` in type position causing OXC parse error.
+- **Fix**: 
+  1. Upgraded `@earendil-works/pi-coding-agent` from 0.79.1 to 1.9.0 (fixed 13/19 vulns, removed all high/critical)
+  2. Fixed `src/agent/create-proxy-stream.test.ts:32` - changed `addEventListener: vi.fn()` to `addEventListener: () => void` in type annotation
+- **Remaining**: 6 moderate vulns (vitest/mocker, glob/minimatch) - require breaking changes or upstream fixes
+- **Verification**: Full test suite 3308 pass, 0 unhandled errors. tsc clean, build pass.
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~15 phút (audit fix, upgrade, test fix, verify).
