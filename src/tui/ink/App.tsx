@@ -462,7 +462,7 @@ export const App: React.FC<AppProps> = ({
   );
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" width={width}>
       <Header title="picro" cwd={cwd} expanded={layout === "full"} />
       {/**
        * Toast nằm TRÊN vùng hội thoại chứ không phải dưới footer: pi-mono đặt
@@ -493,6 +493,7 @@ export const App: React.FC<AppProps> = ({
         </Box>
       ) : null}
       <ChatViewport
+        width={width}
         transcript={
           <Transcript
             items={visibleTranscript}
@@ -572,7 +573,7 @@ export const App: React.FC<AppProps> = ({
         }
       />
       <Keybindings />
-      <Modal modal={{ type: "none" }} />
+      <Modal modal={{ type: "none" }} width={width} />
     </Box>
   );
 };

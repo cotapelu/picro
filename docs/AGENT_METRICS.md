@@ -360,3 +360,14 @@ management, and OOM safeguards all ported and working.
   2/5/6 — ran and logged elsewhere, skipped, or never existed.
 - **Not fixed here**: no behavior change; this is a documentation-accuracy entry
   so the gap is visible instead of silently widening.
+
+## [2026-12-10] Cycle 8 - Task: Fix unhandled rejection in calculateContextTokens
+- **Type**: Violation Fix (QUALITY - unhandled promise rejection)
+- **Priority**: HIGH (test suite noise, potential runtime crash)
+- **Status**: ✅ Success
+- **Root cause**: `calculateContextTokens(usage)` called with undefined `usage` when assistant message has no usage data (e.g., streaming partial responses). Function didn't guard against null/undefined.
+- **Fix**: Added `if (!usage) return 0;` guard at start of function in `src/session/compaction.ts:245`.
+- **Verification**: Full test suite 3308 pass, 0 unhandled errors (was 5). tsc clean, build pass.
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~5 phút (locate via stack trace, add guard, verify full suite).

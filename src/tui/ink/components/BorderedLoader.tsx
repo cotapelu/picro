@@ -34,7 +34,7 @@ export const BorderedLoader: React.FC<BorderedLoaderProps> = ({
 
   return (
     <Box flexDirection="column" width={width}>
-      <DynamicBorder color={(text) => t.fg("border", text)} />
+      <DynamicBorder color={(text) => t.fg("border", text)} width={width} />
       <CancellableLoader message={message} frames={frames} onAbort={cancellable ? onAbort : undefined} />
       {cancellable ? (
         <>
@@ -43,7 +43,7 @@ export const BorderedLoader: React.FC<BorderedLoaderProps> = ({
         </>
       ) : null}
       <Text> </Text>
-      <DynamicBorder color={(text) => t.fg("border", text)} />
+      <DynamicBorder color={(text) => t.fg("border", text)} width={width} />
     </Box>
   );
 };

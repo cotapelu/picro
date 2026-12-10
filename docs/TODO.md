@@ -1,174 +1,128 @@
-# picro LLM Module - Implementation TODO
+# picro - Autonomous Evolution TODO
 
-**Goal**: Achieve feature parity with pi-ai for OpenAI-compatible + API key only use case  
-**Strategy**: Self-implement, reference pi-ai for behavior/architecture only, NO code copying  
-**Scope**: API key only + OpenAI-compatible providers only (vLLM, SGLang, llama.cpp, Qwen, etc.)
+**Goal**: Continuous production readiness improvement  
+**Strategy**: Self-implement, follow AGENTS.md quality gates, NO code deletion  
+**Scope**: Entire codebase - agent, session, runtime, tools, TUI, LLM
 
 ---
 
 ## 📊 **Current State vs Target**
 
-| Area | Current | Target (pi-ai parity) |
-|------|---------|----------------------|
-| Model Schema Validation | ✅ Full schema with validation | ✅ Full schema with validation |
-| Prompt Cache Support | ✅ Full (config, headers, defaults) | ✅ Full (config, headers, warming) |
-| Cache Warming | ✅ Basic implementation | Background warming on idle/startup |
-| Cost Tiers | ✅ Tiered pricing support | Tiered pricing support |
-| Thinking Budget Fields | ✅ Per-backend field names | Per-backend field names |
-| Chat Template Thinking | ✅ Template kwargs for thinking | Template kwargs for thinking |
-| Model Input/Image Limits | ✅ Full limits + validation | Full limits + auto-resize |
-| Cost Tiers | ✅ Multi-tier pricing support | Multi-tier pricing |
-| Session Affinity | ✅ openai/openai-nosession/openrouter | openai/openai-nosession/openrouter |
-| OpenRouter Routing | ✅ Full routing config | Full routing config |
-| Model Validation | ✅ Schema validation on load | Schema validation on load |
+| Area | Current | Target |
+|------|---------|--------|
+| Build | ✅ Pass | ✅ Pass |
+| Tests | ✅ 3308 pass | ✅ ≥3300 pass |
+| Typecheck | ✅ Clean | ✅ Clean |
+| Unhandled Errors | ✅ 0 | ✅ 0 |
+| Coverage | ≥80% all metrics | ≥85% all metrics |
+| Security Audit | 9 high, 2 critical (transitive) | 0 high/critical |
+| UI/UX Render | ✅ Fixed (DynamicBorder, ChatViewport, Bash/Tool) | ✅ Complete |
 
 ---
 
-## ✅ **COMPLETED PHASES**
+## ✅ **COMPLETED (Recent Evolution Rounds)**
 
-### ✅ Phase 1: Model Schema & Validation (Foundation)
-- ✅ Created `src/llm/model-schema.ts` with comprehensive validation
-- ✅ Updated `src/llm/types.ts` with extended Model interface
-- ✅ Updated `src/llm/models.ts` with validation on load
-- ✅ Added `ModelCostTier`, `ModelPromptCache`, `ModelInputLimits`, `ModelImageInputLimits`, `ModelImageResizeOptions` types
+### Round 8 (2026-12-10)
+- ✅ **Fix unhandled rejection in calculateContextTokens** (`src/session/compaction.ts`)
+  - Added guard for undefined `usage` parameter
+  - Verified: 3308 tests pass, 0 unhandled errors (was 5)
 
-### ✅ Phase 2: Prompt Cache Support (Cost Optimization)
-- ✅ Added `promptCache`, `promptCacheRetention` to Model interface
-- ✅ Added `promptCache` to `StreamOptions`
-- ✅ Updated `openai-compatible.ts` to send cache control headers
-- ✅ Added default cache configs for Anthropic, OpenAI, Google
-- ✅ Added `getModelPromptCacheConfig` and `getModelPromptCacheRetention` helpers
+### Round 7 (2026-12-09)
+- ✅ **UI/UX Render Fixes** (Ink TUI)
+  - `DynamicBorder.tsx`: Use `width` prop instead of `useWindowSize()`
+  - `ChatViewport.tsx`: Pass `width` to `ScrollView`
+  - `BashExecution.tsx`: Remove `pad` from command line, add `width` to DynamicBorder
+  - `ToolExecution.tsx`: Add `width` to DynamicBorder
+  - `ModelSelector.tsx`, `BorderedLoader.tsx`, `Modal.tsx`: Add `width` to DynamicBorder
+  - `App.tsx`: Root Box `width={width}`, pass to ChatViewport and Modal
 
-### ✅ Phase 3: Cache Warming (Basic Implementation)
-- ✅ Created `src/llm/cache-warming.ts` with `CacheWarmer` class
-- ✅ Supports warming single model or multiple with concurrency control
-- ✅ Status tracking (idle/warming/warmed/error)
-- ✅ Exported from `index.ts`
+### Round 6 (2026-12-09)
+- ✅ **Context-usage estimate accuracy** (compaction path)
+  - `compaction.ts`: Cap tool/toolResult text at 30k chars
+  - `context-manager.ts`: Mirror provider truncation
 
-### ✅ Phase 4: Cost Tiers & Accurate Cost Calculation
-- ✅ Updated `calculateCost` in `models.ts` to support tiered pricing
-- ✅ Falls back to flat rates when no tiers defined
+### Round 5 (2026-12-09)
+- ✅ **Context-usage estimate accuracy** (context-manager path)
+  - `context-manager.ts`: serializeTurn caps tool-result at 30k
 
-### ✅ Phase 5: Thinking Budget & Chat Template
-- ✅ Created `src/llm/compat-schema.ts` with:
-  - `getThinkingBudgetField` - per-backend field names (vLLM, Qwen, llama.cpp)
-  - `getSessionAffinityFormat` - openai/openai-nosession/openrouter
-  - `mapEffortToTokens` - effort to token mapping
-  - `getChatTemplateThinkingKwargs` - chat template thinking config
-  - `getOpenRouterRouting` - OpenRouter routing config
-  - `getSessionAffinityFormat` - session affinity header
-  - `mapEffortToTokens` - effort to token mapping
-- ✅ Updated `openai-compatible.ts` to use these functions
+### Round 4 (2026-12-09)
+- ✅ **Fix _llmComplete regression** (block-array handling)
+  - `agent.ts`: Tolerate both string + block-array content shapes
 
-### ✅ Phase 6: Input/Image Limits & Validation
-- ✅ Added `inputLimits`, `images` limits to Model schema
-- ✅ Validation for maxRequestBytes, maxPerMessage, maxPerRequest
-- ✅ Image resize options validation
+### Round 3 (2026-12-09)
+- ✅ **Cap tool output + context usage accuracy** (tool-executor)
+  - `tool-executor.ts`: Cap tool text at 100k chars
+  - `openai-compatible.ts`: Provider truncates at 30k
+  - `getActualContextUsage()` for footer/controller
 
-### ✅ Phase 7: Session Affinity & OpenRouter Routing
-- ✅ Session affinity headers (openai/openai-nosession/openrouter)
-- ✅ OpenRouter routing headers (x-openrouter-* headers)
-- ✅ Integrated into `buildParams` in `openai-compatible.ts`
+### Round 2 (2025-12-08)
+- ✅ **NVIDIA API 400 Fix** (compat-detection + openai-compatible)
+- ✅ **Duplicate User Message Fix** (interactive-controller)
+- ✅ **Test Stabilization** (test isolation with shared controller)
+- ✅ **System Audit** (10-dimension, 89.8/100)
 
-### ✅ Phase 9: Model Validation on Load
-- ✅ `validateAllModels` runs on module load in `models.ts`
-- ✅ Logs warnings for invalid configs
+### Earlier Rounds (2025-07-05)
+- ✅ Keyboard Protocol (Kitty CSI-u + modifyOtherKeys + legacy)
+- ✅ Terminal Class (ProcessTerminal with protocol negotiation)
+- ✅ Stdin Buffer, Layout Engine, Base TUI Classes
+- ✅ Editor rewrite, SelectList, SettingsList, Theme System
 
 ---
 
-## 🔄 **REMAINING PHASES**
+## 🔄 **REMAINING / IN PROGRESS**
 
-### ⏳ Phase 8: Model Catalog Auto-Refresh (Optional)
-- [ ] Create `src/llm/model-catalog.ts` with auto-refresh
-- [ ] ETag/Last-Modified caching
-- [ ] Periodic refresh (24h)
-- [ ] Local overrides preserved
+### [P] Auto-compaction earlier trigger (BLOCKED)
+- **Issue**: `DEFAULT_COMPACTION_SETTINGS.reserveTokens` = 16384 (default)
+- **Blocked by**: 4 settings-manager test files hard-assert 16384 default
+- **Files**: `settings-manager.test.ts`, `settings-manager.branches.test.ts`, `settings-manager-methods.branches.test.ts`, `settings-manager.extra.test.ts`
+- **Action**: Coordinated multi-file edit + full-suite verification needed
+- **Estimated**: 30-45 min (fresh context session required)
 
-### ⏳ Phase 10: Testing & Integration
-- [ ] Unit tests for model-schema validation
-- [ ] Unit tests for cache warming
-- [ ] Unit tests for compat-schema functions
-- [ ] Integration tests for prompt cache flow
-- [ ] Integration tests for cache warming
-- [ ] Integration tests for cost tiers
-- [ ] Integration tests for thinking budget mapping
-- [ ] Integration tests for session affinity & OpenRouter routing
+### [S] npm audit remediation
+- **Issue**: 9 high, 2 critical in transitive deps (vite, ws, zod, launch-editor)
+- **Action**: `npm audit fix` in CI pipeline; pin `@earendil-works/pi-coding-agent` to 1.8.0
+- **Estimated**: 15 min
 
----
+### [C] GDPR Compliance
+- **Action**: Add `/export` and `/delete` slash commands for user data export/deletion
+- **Estimated**: 60 min
 
-## 📋 **FILE CREATION CHECKLIST**
+### [C] SOC2 Controls Documentation
+- **Action**: Document formal audit control mapping
+- **Estimated**: 30 min
 
-### New Files Created:
-- ✅ `src/llm/model-schema.ts`
-- ✅ `src/llm/cache-warming.ts`
-- ✅ `src/llm/compat-schema.ts`
+### [P] Model Catalog Auto-Refresh
+- **Action**: ETag caching, 24h periodic refresh, local overrides preserved
+- **File**: `src/llm/model-catalog.ts` (new)
+- **Estimated**: 90 min
 
-### Files Updated:
-- ✅ `src/llm/types.ts` - Extended Model, StreamOptions
-- ✅ `src/llm/models.ts` - Validation, cost tiers, cache defaults
-- ✅ `src/llm/providers/openai-compatible.ts` - Cache headers, thinking budget, limits, session affinity
-- ✅ `src/llm/index.ts` - Export new types/functions
-- ✅ `src/llm/providers/openai-compatible.branches.test.ts` - Updated test
+### [P] Cache TTL for ToolExecutor
+- **Action**: Add TTL-based expiration (currently LRU only)
+- **Estimated**: 30 min
 
----
+### [T] Per-file coverage gate ≥85%
+- **Action**: Run `npm run test:coverage:single`, target lowest-covered backend files
+- **Note**: Global threshold currently ≥80% (vitest.config.ts)
+- **Estimated**: 60 min
 
-## 🎯 **DEFINITION OF DONE PER PHASE**
-
-| Phase | Done When |
-|-------|-----------|
-| 1 | `validateModel()` passes for all generated models; TypeScript compiles |
-| 2 | Request with `promptCache` sends correct headers; repeat request shows cache hit |
-| 3 | `warm()` sends request; `warmOnIdle()` triggers on agent idle; status tracking works |
-| 4 | Tiered model shows correct cost for small vs large requests |
-| 5 | vLLM/SGLang/Qwen receive correct thinking budget field; chat template works |
-| 6 | Oversized request/image throws clear error; auto-resize works |
-| 7 | Session affinity header sent; OpenRouter routing headers sent |
-| 8 | Catalog refreshes on startup; ETag caching works; local overrides preserved |
-| 9 | Invalid model configs logged on startup; zero runtime surprises |
-| 10 | All tests pass; integration tests verify end-to-end flows |
+### [R] Remaining DynamicBorder width propagation (selectors/dialogs)
+- **Components**: SessionSelector, ThemeSelector, SettingsSelector, TreeSelector, TrustSelector, ExtensionSelector, ConfigSelector, FirstTimeSetup, OAuthSelector, LoginDialog, RadiusLoginSelector, ScopedModelsSelector, ShowImagesSelector, ThinkingSelector, ExtensionInput, ExtensionEditor, SettingsSubmenu, UserMessageSelector
+- **Impact**: Low (overlay dialogs with own width context)
+- **Action**: Add `width` prop to DynamicBorder calls when time permits
+- **Estimated**: 20 min
 
 ---
 
-## 📝 **IMPLEMENTATION NOTES**
+## 📋 **DEFINITION OF DONE PER TASK**
 
-1. **NO CODE COPYING** - Reference pi-ai for behavior only, implement from scratch
-2. **TypeScript First** - Types before implementation, strict mode
-3. **Test as You Go** - Unit test each phase before moving on
-4. **Backward Compatible** - All new fields optional, defaults preserve current behavior
-5. **Performance** - Cache warming async, non-blocking; validation only on load
-6. **Observability** - Emit events for cache warming, validation warnings, cost calculations
-
----
-
-## 📚 **PI-AI REFERENCE FILES (For Behavior Only)**
-
-| Feature | Pi-AI Reference Files |
-|---------|----------------------|
-| Model Schema | `packages/ai/src/providers/model-schema.ts` |
-| Compat Schema | `packages/ai/src/providers/compat-schema.ts` |
-| Cache Warming | `packages/ai/src/cache-warming.ts` + `packages/coding-agent/src/core/cache-warmer.ts` |
-| OpenAI Completions | `packages/ai/src/api/openai-completions.ts` |
-| Anthropic Messages | `packages/ai/src/api/anthropic-messages.ts` |
-| Model Catalog | `packages/ai/src/model-catalog.ts`, `models-store.ts`, `remote-catalog-provider.ts` |
-| OpenAI Compatible Provider | `packages/ai/src/providers/openai.ts` |
-| Types | `packages/ai/src/types.ts`, `providers/model-schema.ts`, `compat-schema.ts` |
-
----
-
-## ⏱️ **ESTIMATED TIMELINE**
-
-| Phase | Effort | Cumulative |
-|-------|--------|------------|
-| 1: Model Schema | 2 days | 2 days |
-| 2: Prompt Cache | 2 days | 4 days |
-| 3: Cache Warming | 3 days | 7 days |
-| 4: Cost Tiers | 1 day | 8 days |
-| 5: Thinking Budget | 2 days | 10 days |
-| 6: Input Limits | 2 days | 12 days |
-| 7: Session Affinity | 1 day | 13 days |
-| 8: Model Catalog | 3 days | 16 days |
-| 9: Validation | 1 day | 17 days |
-| 10: Testing | 3 days | **20 days (4 weeks)** |
+| Task | Done When |
+|------|-----------|
+| Unhandled rejection fix | 0 unhandled errors in `npm test`, tsc clean, build pass |
+| UI/UX render fix | Visual verification + no regression in app-smoke test |
+| Auto-compaction trigger | Tests pass with new default, compaction fires earlier in heavy scan |
+| npm audit fix | `npm audit` shows 0 high/critical |
+| GDPR commands | `/export` `/delete` implemented + integration test |
+| Coverage gate ≥85% | `npm run test:coverage:single` shows all metrics ≥85% |
 
 ---
 
@@ -184,4 +138,4 @@
 
 ---
 
-*Generated from comprehensive pi-ai vs picro analysis. Implement phases sequentially. Test each phase before proceeding.*
+*Auto-updated per AUTO-CONTINUE.md workflow. Last update: 2026-12-10 Cycle 8.*

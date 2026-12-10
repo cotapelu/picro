@@ -5,17 +5,18 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React from "react";
-import { Text, useWindowSize } from "ink";
+import { Text } from "ink";
 import { theme } from "../theme/index.js";
 
 export interface DynamicBorderProps {
   /** Hàm tô màu cho đường kẻ. */
   color?: (text: string) => string;
+  /** Chiều rộng hiển thị (số ký tự). Nếu không truyền, dùng 80. */
+  width?: number;
 }
 
 const defaultColor = theme.fgBorder as unknown as (text: string) => string;
 
-export const DynamicBorder: React.FC<DynamicBorderProps> = ({ color = defaultColor }) => {
-  const { columns } = useWindowSize();
-  return <Text>{color("─".repeat(Math.max(1, columns || 80)))}</Text>;
+export const DynamicBorder: React.FC<DynamicBorderProps> = ({ color = defaultColor, width = 80 }) => {
+  return <Text>{color("─".repeat(Math.max(1, width)))}</Text>;
 };

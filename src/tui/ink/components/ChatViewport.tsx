@@ -24,6 +24,8 @@ export interface ChatViewportProps {
   editor: React.ReactNode;
   widgetsBelow?: React.ReactNode;
   footer?: React.ReactNode;
+  /** Chiều rộng khung nhìn (dùng cho ScrollView). */
+  width?: number;
   /** ScrollView options for transcript area */
   scrollViewOptions?: ScrollViewOptions;
   /** Callback when transcript scroll position changes */
@@ -44,6 +46,7 @@ export const ChatViewport: React.FC<ChatViewportProps> = ({
   editor,
   widgetsBelow,
   footer,
+  width = 80,
   scrollViewOptions = {},
   onScrollChange,
 }) => {
@@ -64,7 +67,7 @@ export const ChatViewport: React.FC<ChatViewportProps> = ({
     <Box flexDirection="column">
       {/* Transcript: basis 0, grow 1, shrink 1, minSize 1 */}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
-        <ScrollView options={mergedOptions} onRender={handleRender}>
+        <ScrollView options={mergedOptions} onRender={handleRender} width={width}>
           {transcript}
         </ScrollView>
       </Box>

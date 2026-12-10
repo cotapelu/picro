@@ -127,9 +127,9 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
   return (
     <Box flexDirection="column">
       <Text> </Text>
-      <DynamicBorder color={(text) => t.fg(colorKey, text)} />
+      <DynamicBorder color={(text) => t.fg(colorKey, text)} width={width} />
       <Box flexDirection="column">
-        <Text>{`${pad}${t.fg(colorKey, t.bold(`$ ${command}`))}`}</Text>
+        <Text>{t.fg(colorKey, t.bold(`$ ${command}`))}</Text>
         {view.available.length > 0 ? (
           expanded ? (
             <Text>{`\n${view.available.map((line) => t.fg("muted", line)).join("\n")}`}</Text>
@@ -152,7 +152,7 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
           </>
         ) : null}
       </Box>
-      <DynamicBorder color={(text) => t.fg(colorKey, text)} />
+      <DynamicBorder color={(text) => t.fg(colorKey, text)} width={width} />
     </Box>
   );
 };

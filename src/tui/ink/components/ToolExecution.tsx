@@ -209,7 +209,7 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
   return (
     <Box flexDirection="column">
       <Text> </Text>
-      <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} />
+      <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} width={width} />
       <Box flexDirection="column">
         <Text>{`${pad}${t.bg(bgKey, t.bold(t.fg("toolTitle", toolName)))}`}</Text>
         <Text>{`${pad}${t.bg(bgKey, "")}`.trimEnd()}</Text>
@@ -232,7 +232,7 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
           <Text>{`${pad}${t.bg(bgKey, t.fg("muted", result?.durationMs !== undefined ? `(${result.durationMs}ms)` : ""))}`}</Text>
         ) : null}
       </Box>
-      <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} />
+      <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} width={width} />
     </Box>
   );
 };

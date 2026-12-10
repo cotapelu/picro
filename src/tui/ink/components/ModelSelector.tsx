@@ -184,7 +184,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
 
   return (
     <Box flexDirection="column" width={width}>
-      <DynamicBorder />
+      <DynamicBorder width={width} />
       <Box flexDirection="row">
         <Text bold>{fg("accent", "Chọn mô hình")}</Text>
         <Text>{" ".repeat(Math.max(1, width - 20))}</Text>
@@ -229,7 +229,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         {fg("dim", " · Tab đổi phạm vi")}
         {fg("dim", " · Esc để hủy")}
       </Text>
-      <DynamicBorder />
+      <DynamicBorder width={width} />
     </Box>
   );
 };

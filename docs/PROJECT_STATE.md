@@ -6,16 +6,17 @@
 **Tech Stack:** TypeScript, Node.js, Ink TUI (raw-mode TTY only)  
 **Architecture:** Session-based agent runtime với LLM providers, tools, và interactive TUI.
 
-## Current State (as of 2025-07-05, post audit round 15)
+## Current State (as of 2026-12-10, post evolution round 8)
 
 ### Components
 
 - `src/agent/` – Core agent loop, tool executor, context manager
-- `src/session/` – Session storage, model registry, auth
+- `src/session/` – Session storage, model registry, auth, compaction
 - `src/runtime/` – AgentSessionRuntime, settings, resource loader, diagnostics
 - `src/tools/` – Built-in tools (read, write, edit, bash, grep, find, ls)
 - `src/tui/ink/` – Ink TUI: `core/` (terminal layer), `components/`, `theme/`
 - `src/modes/interactive/` – interactive-mode + interactive-controller (logic ⇄ UI seam)
+- `src/llm/` – LLM providers (OpenAI-compatible, NVIDIA, etc.), model schema, cache warming
 
 ### CLI Modes
 
@@ -36,11 +37,13 @@ readline fallback khi stdin không phải TTY.
 
 1. ✅ `src/tty-mode` đã thay bằng Ink TUI (`src/tui/ink`) + `src/modes/interactive`
 2. ✅ Interactive mode + controller đã nâng cấp đầy đủ (transcript, overlay, queue, slash)
-3. ✅ Coverage: 2870 test pass, ~210 file test
-### Metrics (post-evolution round 15)
+3. ✅ UI/UX fixes: DynamicBorder width, ChatViewport full width, BashExecution command wrap, ToolExecution borders
+4. ✅ Unhandled rejection fixed in calculateContextTokens (compaction.ts)
+
+### Metrics (post-evolution round 8)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 3087 pass / 2 skip (222 file)
+- Tests: ✅ 3308 pass / 0 skip / 0 unhandled errors (243 test files)
 - Typecheck: ✅ `npx tsc --noEmit` clean
 - Complexity: core modules được tách; component render mỗi cái <20 dòng JSX body
 
@@ -57,6 +60,7 @@ readline fallback khi stdin không phải TTY.
 7. ✅ SelectList enhancement (keyboard nav, mouse, focusable, pagination)
 8. ✅ SettingsList component (SettingItem, submenu, search, SteppedSubmenu, SelectSubmenu)
 9. ✅ Theme System (tokens, theme class, system theme, loading, controller, TUI helpers)
+10. ✅ UI/UX render fixes (DynamicBorder width, ChatViewport width, Bash/Tool borders)
 
 ---
 
@@ -71,4 +75,15 @@ readline fallback khi stdin không phải TTY.
 
 ---
 
-*Last updated: 2025-07-05 – Theme System hoàn thiện (tokens, theme class, system theme, loading, controller, TUI helpers); 3087 test pass.
+## Remaining from EVOLUTION.md
+
+- **Auto-compaction earlier trigger** (BLOCKED): Reserve tokens default 16384; needs multi-file test updates
+- **npm audit remediation**: 9 high, 2 critical in transitive deps (vite, ws, zod, launch-editor)
+- **GDPR Compliance**: Add `/export` and `/delete` slash commands
+- **SOC2 Controls**: Document formal audit control mapping
+- **Model Catalog Auto-Refresh**: ETag caching, 24h periodic refresh
+- **Cache TTL**: Add TTL-based expiration to ToolExecutor cache (currently LRU only)
+
+---
+
+*Last updated: 2026-12-10 – Fixed unhandled rejection in calculateContextTokens; 3308 tests pass, 0 unhandled errors; UI/UX render fixes applied.*

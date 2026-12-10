@@ -244,6 +244,7 @@ export function findCutPoint(
 
 export function calculateContextTokens(usage: any): number {
   // usage can be from AgentMessage.usage or any compatible shape
+  if (!usage) return 0;
   return (
     usage.total ??
     usage.totalTokens ??

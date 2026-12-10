@@ -6,6 +6,7 @@
 import React from "react";
 import { Box, Text } from "ink";
 import { theme, fg, bg } from "../theme/index.js";
+import { DynamicBorder } from "./DynamicBorder.js";
 
 interface ModalProps {
   modal: {
@@ -24,12 +25,9 @@ interface ModalProps {
     onConfirm?: (result?: any) => void;
     onCancel?: () => void;
   };
+  /** Chiều rộng hiển thị (số ký tự). Nếu không truyền, dùng 80. */
+  width?: number;
 }
-
-/** Đường kẻ ngang theo chiều rộng khả dụng (giống DynamicBorder). */
-const DynamicBorder: React.FC<{ color?: (t: string) => string }> = ({ color = theme.dim }) => (
-  <Text>{color("─".repeat(78))}</Text>
-);
 
 const HelpBody: React.FC = () => (
   <Box flexDirection="column">
@@ -160,7 +158,7 @@ const renderModalBody = (modal: ModalProps["modal"]): React.ReactNode => {
   }
 };
 
-export const Modal: React.FC<ModalProps> = ({ modal }) => {
+export const Modal: React.FC<ModalProps> = ({ modal, width = 80 }) => {
   if (modal.type === "none") return null;
 
   return (
@@ -171,13 +169,14 @@ export const Modal: React.FC<ModalProps> = ({ modal }) => {
       paddingY={1}
       borderStyle="round"
       borderColor="magenta"
+      width={width}
     >
-      <DynamicBorder />
+      <DynamicBorder width={width} />
       <Box paddingY={1} flexDirection="column">
         {renderModalBody(modal)}
       </Box>
       <Text>{fg("dim", "Ctrl+C hoặc /help để đóng")}</Text>
-      <DynamicBorder />
+      <DynamicBorder width={width} />
     </Box>
   );
 };
