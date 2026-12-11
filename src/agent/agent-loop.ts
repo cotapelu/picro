@@ -83,6 +83,13 @@ export class AgentLoop {
   // Memory safeguards to prevent OOM from accumulating too many tool outputs
   private readonly MAX_TOOL_TURNS = 1000; // keep at most 1000 tool role turns
   private readonly MAX_TOOL_RESULTS = 1000; // keep at most 1000 tool results
+  /**
+   * Giới hạn số lần tự tiếp tục khi lượt trả lời bị cắt bởi output-token limit
+   * (stopReason === "length") mà không có tool call hoàn chỉnh. Sau số lần này,
+   * dừng hẳn và báo lỗi như cũ — tránh vòng lặp vô hạn khi model chỉ toàn suy nghĩ.
+   */
+  private readonly MAX_TRUNCATION_CONTINUATIONS = 3;
+  private truncationContinuations = 0;
 
   constructor(
     config: AgentConfig,
@@ -1462,6 +1469,7 @@ export class AgentLoop {
       return { needNextTurn: true, toolExecutionTime: 0 };
     }
 
+    this.truncationContinuations = 0; // a tool round-trip means real progress — fresh budget
     const toolContext: ToolContext = {
       round: this.state.round,
       runtimeState: this.state,
@@ -1552,13 +1560,34 @@ export class AgentLoop {
     }
 
     // A turn cut off by the output-token limit is NOT a successful answer.
-    // With a high thinking level the model can spend its whole budget on
-    // reasoning (observed: 39k reasoning tokens, 811 tokens of real output), so
-    // finish_reason is 'length' and no toolCall block ever completes. The
-    // tool-call path handles that above, but this path used to fall through with
-    // success: true, and the UI ignores agent:end — the run just stopped with no
-    // final answer and no explanation.
+    // Unlike pi-mono (whose loop simply ends here), picro gives the model a
+    // bounded number of continuation attempts: inject a short steering note and
+    // let the run resume where it stopped. Capped so a model that endlessly
+    // spends its whole budget on reasoning cannot loop forever.
     const truncated = stopReason === "length";
+    if (truncated && this.truncationContinuations < this.MAX_TRUNCATION_CONTINUATIONS) {
+      this.truncationContinuations += 1;
+      const hint =
+        "[System notice: your previous reply was cut off by the output token limit. " +
+        "Continue exactly from where you stopped — do NOT repeat yourself. " +
+        "If you were about to call a tool, re-issue the tool call with complete arguments.]";
+      this.state.history.push({
+        role: "user",
+        content: [{ type: "text", text: hint }],
+        timestamp: Date.now(),
+      } as any);
+      await this.emitter.emit({
+        type: "truncated_continue",
+        timestamp: Date.now(),
+        round: this.state.round,
+        continuation: this.truncationContinuations,
+        max: this.MAX_TRUNCATION_CONTINUATIONS,
+      } as any);
+      return { needNextTurn: true };
+    }
+    if (!truncated) {
+      this.truncationContinuations = 0;
+    }
     const truncationError = truncated
       ? `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
         `lower the thinking level (/thinking) or split the request into smaller steps`

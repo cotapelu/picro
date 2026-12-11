@@ -14,6 +14,11 @@
  * calls and retrying, but the empty-toolCalls case fell through: the loop
  * emitted agent:end with success=true and the controller, which ignores that
  * result, showed nothing at all.
+ *
+ * Behaviour since the auto-continue fix: a truncated turn with no tool calls
+ * injects a short continuation user message and re-runs the model, up to
+ * MAX_TRUNCATION_CONTINUATIONS times. Only when the budget is exhausted is the
+ * turn failed with success=false.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -125,6 +130,43 @@ describe('AgentLoop - truncated turns are reported, not silent', () => {
     await runToEnd(loop);
 
     expect(ends.length).toBe(1);
+  });
+
+  it('auto-continues a truncated turn and recovers when the model finishes', async () => {
+    let call = 0;
+    const streamFn = async function* () {
+      call += 1;
+      const partial = assistantMessage([]);
+      yield { type: 'start', partial };
+      if (call === 1) {
+        partial.content.push({ type: 'text', text: 'phần 1 bị cắt' });
+        partial.stopReason = 'length' as any;
+        yield { type: 'done', reason: 'length', message: partial };
+        return;
+      }
+      partial.content.push({ type: 'text', text: 'phần còn lại' });
+      partial.stopReason = 'stop' as any;
+      yield { type: 'done', reason: 'stop', message: partial };
+    };
+    const loop = createLoop(streamFn);
+    const continues = collectEvents(loop, 'truncated_continue');
+
+    const result = await runToEnd(loop);
+
+    expect(result.success).toBe(true);
+    expect(call).toBe(2); // one truncated turn + one continuation
+    expect(continues.length).toBe(1);
+    expect(continues[0].max).toBeGreaterThanOrEqual(1);
+  });
+
+  it('stops after MAX continuations and reports failure', async () => {
+    const loop = createLoop(truncatedStream());
+    const continues = collectEvents(loop, 'truncated_continue');
+    const result = await runToEnd(loop);
+
+    expect(result.success).toBe(false);
+    expect(result.stopReason).toBe('length');
+    expect(continues.length).toBe(3); // MAX_TRUNCATION_CONTINUATIONS
   });
 
   it('still fails the tool calls when truncation happens mid-tool-call (existing behaviour)', async () => {

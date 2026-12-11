@@ -378,6 +378,19 @@ export class InteractiveController {
             if (thinking) this.attachThinking(id, thinking);
           }
           const stopReason = event.message?.stopReason;
+          // Turn kết thúc bằng cắt token / lỗi / hủy: mọi tool row đang pending
+          // từ lượt stream này sẽ không bao giờ nhận tool_execution_end -> đóng
+          // nó lại thành lỗi để transcript không treo '○' vĩnh viễn.
+          if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
+            for (const id of [...this.pendingToolIds]) {
+              this.updateToolMessage(
+                id,
+                { content: [{ type: 'text', text: 'Tool call abandoned: the model output was cut off before execution.' }] },
+                { isError: true },
+              );
+            }
+            this.pendingToolIds.clear();
+          }
           if (stopReason === 'error' && event.message?.errorMessage) {
             this.addToast(event.message.errorMessage, 'error');
           }
@@ -406,12 +419,25 @@ export class InteractiveController {
           break;
         }
 
-        // Without this case an error emitted by the loop (e.g. a turn truncated by
-        // the output-token limit) reached the transcript nowhere: the run just
-        // stopped and the prompt came back with no explanation.
+        // Agent loop error events carry the message in `message` (not `error`).
+        // Turn it into a toast; fatal agent errors also drop the spinner.
         case 'error': {
-          const message = typeof event.error === 'string' ? event.error : String(event.error ?? 'Lỗi');
+          const message = typeof event.message === 'string' ? event.message
+            : typeof event.error === 'string' ? event.error
+            : String(event.message ?? event.error ?? 'Lỗi không rõ');
+          this.setIsProcessing(false);
+          this.emitIndicator({ kind: 'none' });
           if (message.trim()) this.addToast(message, 'error');
+          break;
+        }
+
+        case 'truncated_continue': {
+          // Model hit the output token limit mid-turn; the loop injected a
+          // continuation note and kept going. Tell the user instead of going silent.
+          this.addToast(
+            `Output bị cắt do giới hạn token — tự động tiếp tục (${event.continuation}/${event.max})…`,
+            'info',
+          );
           break;
         }
 
@@ -452,12 +478,8 @@ export class InteractiveController {
           // Tin nhắn đã xếp hàng chờ agent xử lý.
           break;
 
-        case 'error': {
-          this.setIsProcessing(false);
-          this.emitIndicator({ kind: 'none' });
-          this.addToast(typeof event.message === 'string' ? event.message : 'Lỗi', 'error');
-          break;
-        }
+        // (merged into the single 'error' case above — duplicate case labels are
+        // unreachable in a switch)
 
         default:
           break;
