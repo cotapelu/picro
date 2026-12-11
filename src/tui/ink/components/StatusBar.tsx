@@ -83,22 +83,28 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     if (usage.cost > 0) leftParts.push(`$${usage.cost.toFixed(3)}`);
   }
 
-  // Context: "31.6%/1.0M" = contextPercent / cửa sổ token
+  // Context: "31.6%/1.0M" = contextPercent / cửa sổ token.
+  // contextPercent luôn được hiện khi có (kể cả "0%"); thiếu thì tự tính từ used/window.
   const [usedRaw, windowRaw] = String(tokens ?? "0").split("/");
   const used = Number.parseInt(usedRaw ?? "0", 10);
   const windowTokens = Number.parseInt(windowRaw ?? "0", 10);
+  let pctText = contextPercent ?? "";
+  if (!pctText && Number.isFinite(used) && Number.isFinite(windowTokens) && windowTokens > 0) {
+    pctText = `${Math.round((used / windowTokens) * 100)}%`;
+  } else if (!pctText && Number.isFinite(used) && used > 0) {
+    pctText = formatTokens(used);
+  }
   const ctxParts: string[] = [];
-  if (contextPercent && contextPercent !== "0%") {
-    const contextPercentValue = parseFloat(contextPercent.replace("%", ""));
-    ctxParts.push(
-      contextPercentValue > 90
-        ? fg("error", contextPercent)
-        : contextPercentValue > 70
-          ? fg("warning", contextPercent)
-          : contextPercent,
-    );
-  } else if (Number.isFinite(used) && used > 0) {
-    ctxParts.push(formatTokens(used));
+  if (pctText) {
+    const pctValue = Number.parseFloat(pctText.replace("%", ""));
+    const colored = Number.isFinite(pctValue) && pctText.endsWith("%")
+      ? pctValue > 90
+        ? fg("error", pctText)
+        : pctValue > 70
+          ? fg("warning", pctText)
+          : pctText
+      : pctText;
+    ctxParts.push(colored);
   }
   if (Number.isFinite(windowTokens) && windowTokens > 0) {
     ctxParts.push(`/${formatTokens(windowTokens)}`);

@@ -74,11 +74,10 @@ describe('App + InteractiveController', () => {
     const lines = out.split('\n');
     // Tin nhắn hiện trong transcript (vùng trên ô nhập, có đệm 1 cột)...
     expect(lines.map((l) => l.trim())).toContain('hello world');
-    // ...và ô nhập đã trống lại: placeholder quay lại; dòng ngay trên nó là
-    // status row (trạng thái app) của layout mới, không còn chữ vừa gõ.
-    const placeholder = lines.findIndex((l) => l.includes('Nhập tin nhắn'));
-    expect(placeholder).toBeGreaterThan(0);
-    expect(lines[placeholder - 1]!.trim()).toBe('● Ready');
+    // ...và ô nhập đã trống lại: dòng gợi ý đã bị gỡ, ô gõ trống còn
+    // status row (trạng thái app) phía trên nó, không còn chữ vừa gõ.
+    expect(out).not.toContain('Nhập tin nhắn');
+    expect(lines.some((l) => l.trim() === '● Ready')).toBe(true);
   });
 
   it('surfaces a runtime failure inside the UI as a toast', async () => {

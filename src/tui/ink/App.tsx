@@ -518,15 +518,6 @@ export const App: React.FC<AppProps> = ({
                 setSearchIndex((i) => (i + 1 < searchCount ? i + 1 : i))
               }
               onSearchCancel={() => setSearch({ query: "", active: false })}
-              workingStatus={
-                indicator.kind === 'working'
-                  ? indicator.message
-                  : indicator.kind === 'compaction'
-                    ? 'Đang nén ngữ cảnh'
-                    : indicator.kind === 'retry'
-                      ? `Thử lại (${indicator.attempt}/${indicator.maxAttempts})`
-                      : undefined
-              }
               history={controller.getHistory()}
               slashCommands={getSlashCommands()}
               promptTemplates={controller.getPromptTemplates?.() ?? []}

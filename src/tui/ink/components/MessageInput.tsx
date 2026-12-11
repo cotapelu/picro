@@ -9,13 +9,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text } from "ink";
-import { getTheme } from "../theme/index.js";
 import { Editor, type EditorHandle, type AppAction as EditorAppAction } from "./Editor.js";
 import { CombinedAutocompleteProvider, type SlashCommand } from "../core/Autocomplete.js";
 
 export interface MessageInputProps {
   onSubmit: (text: string) => void;
-  placeholder?: string;
   /** Vô hiệu hóa khi agent đang xử lý. */
   disabled?: boolean;
   /** Gợi ý phím cuộn transcript (do App truyền vào). */
@@ -39,8 +37,6 @@ export interface MessageInputProps {
   extensionCommands?: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => any }>;
   /** Skill commands cho autocomplete (kiểu `skill:<name>`). */
   skillCommands?: Array<{ name: string; description?: string }>;
-  /** Trạng thái đang chạy nhúng trên editor (working/compaction/retry). */
-  workingStatus?: string;
   /** Hộp tìm kiếm transcript đang mở (mọi phím thuộc về tìm kiếm). */
   searchActive?: boolean;
   /** Gõ/kéo truy vấn tìm kiếm. */
@@ -53,16 +49,10 @@ export interface MessageInputProps {
   enablePathCompletion?: boolean;
 }
 
-const PROMPT = "> ";
-
-/** Gợi ý mặc định khi ô nhập rỗng. */
-const PLACEHOLDER = "Nhập tin nhắn… (Enter gửi · Shift+Enter xuống dòng · / xem lệnh · ! chạy bash)";
-
 export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
   (
     {
       onSubmit,
-      placeholder = PLACEHOLDER,
       disabled = false,
       onScroll,
       onQueue,
@@ -75,7 +65,6 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
       promptTemplates = [],
       extensionCommands = [],
       skillCommands = [],
-      workingStatus,
       searchActive = false,
       onSearchChange,
       onSearchSubmit,
@@ -84,7 +73,6 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
     },
     ref,
   ) => {
-  const t = getTheme();
   const editorRef = useRef<EditorHandle | null>(null);
   const [value, setValue] = useState("");
   const valueRef = useRef(value);
@@ -122,11 +110,8 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
     [onScroll],
   );
 
-  const empty = value.length === 0;
-
   return (
     <Box flexDirection="column" flexShrink={0}>
-      {empty ? <Text>{t.fg("dim", placeholder)}</Text> : null}
       <MessageEditor
         ref={ref ?? editorRef}
         value={value}
@@ -144,7 +129,6 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
         promptTemplates={promptTemplates}
         extensionCommands={extensionCommands}
         skillCommands={skillCommands}
-        workingStatus={workingStatus}
         searchActive={searchActive}
         onSearchChange={onSearchChange}
         onSearchSubmit={onSearchSubmit}
@@ -180,14 +164,13 @@ const MessageEditor = React.forwardRef<
     promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>;
     extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => any }>;
     skillCommands: Array<{ name: string; description?: string }>;
-    workingStatus?: string;
     searchActive?: boolean;
     onSearchChange?: (query: string) => void;
     onSearchSubmit?: () => void;
     onSearchCancel?: () => void;
     enablePathCompletion: boolean;
   }
->(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, bashMode = false, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, workingStatus, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, enablePathCompletion }, ref) => {
+>(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, bashMode = false, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, enablePathCompletion }, ref) => {
   // Shift+Enter (byte \n) xếp hàng thay vì xuống dòng: giống pi-mono
   // app.message.followUp (Ink không phân biệt được Alt+Enter).
   const handleQueue = React.useCallback(
@@ -222,7 +205,6 @@ const MessageEditor = React.forwardRef<
       onToggleExpand={onToggleExpand}
       onAppAction={onAppAction}
       {...(provider ? { autocompleteProvider: provider } : {})}
-      workingStatus={workingStatus}
       searchActive={searchActive}
       onSearchChange={onSearchChange}
       onSearchSubmit={onSearchSubmit}

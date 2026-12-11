@@ -38,8 +38,8 @@ describe('MessageInput key path', () => {
     instance.stdin.write('\r');
     const out = strip(await settledFrame(instance));
     expect(onSubmit).toHaveBeenCalledWith('hi');
-    // Sau khi gửi: placeholder quay lại và KHÔNG còn dòng nào là nội dung vừa gõ.
-    expect(out).toContain('Nhập tin nhắn');
+    // Sau khi gửi: ô nhập trống lại và KHÔNG còn dòng nào là nội dung vừa gõ.
+    expect(out).not.toContain('Nhập tin nhắn');
     expect(out.split('\n').map((l) => l.trim())).not.toContain('hi');
   });
 
@@ -81,38 +81,22 @@ describe('MessageInput key path', () => {
   });
 });
 
-describe('MessageInput working status', () => {
-  it('renders a working status line above the editor', async () => {
-    const onSubmit = vi.fn();
-    const instance = render(<MessageInput onSubmit={onSubmit} width={60} workingStatus="Đang làm việc" />);
-    const frame = await settledFrame(instance);
-    expect(frame).toContain('Đang làm việc');
-  });
-
-  it('renders a compaction status', async () => {
-    const onSubmit = vi.fn();
-    const instance = render(<MessageInput onSubmit={onSubmit} width={60} workingStatus="Đang nén ngữ cảnh" />);
-    const frame = await settledFrame(instance);
-    expect(frame).toContain('Đang nén ngữ cảnh');
-  });
-
-  it('renders a retry status with the attempt count', async () => {
-    const onSubmit = vi.fn();
-    const instance = render(<MessageInput onSubmit={onSubmit} width={60} workingStatus="Thử lại (2/3)" />);
-    const frame = await settledFrame(instance);
-    expect(frame).toContain('Thử lại (2/3)');
-  });
-
-  it('renders nothing when there is no working status', async () => {
+describe('MessageInput status line (removed hand-drawn row)', () => {
+  // Regression: the hand-drawn ⏳ row inside the editor duplicated the
+  // spinner row that App/ChatViewport renders above the input (row 4).
+  // The status row must come from ChatViewport's status slot only.
+  it('never renders its own status row', async () => {
     const onSubmit = vi.fn();
     const instance = render(<MessageInput onSubmit={onSubmit} width={60} />);
-    const frame = await settledFrame(instance);
+    const frame = strip(await settledFrame(instance));
     expect(frame).not.toContain('⏳');
+    expect(frame).not.toContain('Đang nén ngữ cảnh');
+    expect(frame).not.toContain('Thử lại (2/3)');
   });
 
-  it('keeps the editor usable while a status is shown', async () => {
+  it('stays usable without a status row', async () => {
     const onSubmit = vi.fn();
-    const instance = render(<MessageInput onSubmit={onSubmit} width={60} workingStatus="Đang làm việc" />);
+    const instance = render(<MessageInput onSubmit={onSubmit} width={60} />);
     await settledFrame(instance);
     instance.stdin.write('hi');
     await settledFrame(instance);

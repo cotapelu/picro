@@ -77,8 +77,8 @@ export const ChatViewport: React.FC<ChatViewportProps> = ({
         {pendingMessages ? <Box flexShrink={1} minHeight={0}>{pendingMessages}</Box> : null}
         {status ? <Box flexShrink={1} minHeight={0}>{status}</Box> : null}
         {widgetsAbove ? <Box flexShrink={1} minHeight={0}>{widgetsAbove}</Box> : null}
-        {/* Editor: shrink 1, minSize 3 */}
-        <Box flexShrink={1} minHeight={3}>
+        {/* Editor: shrink 1, minSize 1 (ô nhập 1 dòng khi rỗng) */}
+        <Box flexShrink={1} minHeight={1}>
           {editor}
         </Box>
         {widgetsBelow ? <Box flexShrink={1} minHeight={0}>{widgetsBelow}</Box> : null}

@@ -68,8 +68,6 @@ export interface EditorProps {
   onSearchSubmit?: () => void;
   /** Callback nhấn Esc trong hộp tìm kiếm (đóng hộp). */
   onSearchCancel?: () => void;
-  /** Trạng thái working/compaction/retry để hiển thị trong border. */
-  workingStatus?: string;
 }
 
 /**
@@ -297,7 +295,6 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       onAppAction,
       autocompleteProvider,
       autocompleteMaxVisible = 5,
-      workingStatus,
       searchActive = false,
       onSearchChange,
       onSearchSubmit,
@@ -1543,9 +1540,6 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
 
   return (
     <Box flexDirection="column">
-      {workingStatus ? (
-        <Text color="yellow">⏳ {workingStatus}</Text>
-      ) : null}
       {hiddenAbove > 0 ? (
         <Text>{fg("dim", `─ ↑ ${hiddenAbove} more `)}</Text>
       ) : null}
