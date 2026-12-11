@@ -318,7 +318,9 @@ export class InteractiveController {
           this.setIsProcessing(false);
           this.phase = 'working';
           this.emitIndicator({ kind: 'none' });
-          this.pendingToolIds.clear();
+          // Dọn mọi tool row mồ côi còn sót (stream kết thúc bất thường mà không
+          // có message_end) — nếu không, row '○' treo và agent trông như đứng im.
+          this.closeOrphanToolRows('agent run ended before the tool finished');
           this.streamingId = undefined;
           this.refreshStatusFromSession();
           break;
@@ -382,14 +384,7 @@ export class InteractiveController {
           // từ lượt stream này sẽ không bao giờ nhận tool_execution_end -> đóng
           // nó lại thành lỗi để transcript không treo '○' vĩnh viễn.
           if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
-            for (const id of [...this.pendingToolIds]) {
-              this.updateToolMessage(
-                id,
-                { content: [{ type: 'text', text: 'Tool call abandoned: the model output was cut off before execution.' }] },
-                { isError: true },
-              );
-            }
-            this.pendingToolIds.clear();
+            this.closeOrphanToolRows('model output was cut off before execution');
           }
           if (stopReason === 'error' && event.message?.errorMessage) {
             this.addToast(event.message.errorMessage, 'error');
@@ -419,15 +414,20 @@ export class InteractiveController {
           break;
         }
 
-        // Agent loop error events carry the message in `message` (not `error`).
-        // Turn it into a toast; fatal agent errors also drop the spinner.
+        // Fatal agent error: stop the spinner, close orphan tool rows, and leave a
+        // permanent trace in the transcript — a toast alone vanishes after 3s and
+        // made silent stalls indistinguishable from "still working".
         case 'error': {
           const message = typeof event.message === 'string' ? event.message
             : typeof event.error === 'string' ? event.error
             : String(event.message ?? event.error ?? 'Lỗi không rõ');
           this.setIsProcessing(false);
           this.emitIndicator({ kind: 'none' });
-          if (message.trim()) this.addToast(message, 'error');
+          this.closeOrphanToolRows('stream error / aborted');
+          if (message.trim()) {
+            this.addSystemMessage(`⚠ ${message}`);
+            this.addToast(message, 'error');
+          }
           break;
         }
 
@@ -566,6 +566,34 @@ export class InteractiveController {
     });
     this.emitMessages();
     return toolCallId;
+  }
+
+  /**
+   * Đóng mọi tool row đang pending (không bao giờ nhận được tool_execution_end)
+   * thành lỗi. Dùng khi dòng stream bị cắt (abort/error/truncation) — nếu không,
+   * row ○ treo vĩnh viễn và người dùng tưởng agent vẫn đang chạy.
+   */
+  private closeOrphanToolRows(reason: string): void {
+    if (this.pendingToolIds.size === 0) return;
+    for (const id of [...this.pendingToolIds]) {
+      this.updateToolMessage(
+        id,
+        { content: [{ type: 'text', text: `Tool call abandoned: ${reason}` }] },
+        { isError: true },
+      );
+    }
+    this.pendingToolIds.clear();
+  }
+
+  /** Ghi một dòng hệ thống vào transcript (lỗi/termination không biến mất như toast). */
+  private addSystemMessage(text: string): void {
+    this.messages.push({
+      id: `sys-${Date.now()}-${this.messages.length}`,
+      role: 'system',
+      content: text,
+      timestamp: Date.now(),
+    });
+    this.emitMessages();
   }
 
   /** Cập nhật kết quả tool call vào message tương ứng. */

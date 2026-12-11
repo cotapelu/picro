@@ -126,6 +126,59 @@ describe('InteractiveController - truncation/error surfacing', () => {
     expect(toasts.some((t) => t.message.includes('tự động tiếp tục'))).toBe(true);
   });
 
+  it('closes orphan tool rows and writes a transcript trace when the stream errors (no message_end)', () => {
+    const { runtime, session } = createMockRuntime();
+    controller = new InteractiveController({ runtime });
+
+    session.emit({ type: 'agent_start' });
+    session.emit({ type: 'message_start', message: { role: 'assistant', content: [] } });
+    session.emit({
+      type: 'message_update',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: 'tool-9', name: 'read', arguments: { path: '/x' } }],
+      },
+    });
+    // Stream dies without any message_end — this is the path that used to leave
+    // a permanent pending '○' row with only a 3s toast as a clue.
+    session.emit({ type: 'error', message: 'Connection closed by provider' });
+
+    const tool = controller
+      .getTranscript()
+      .find((item) => item.id === 'tool-tool-9');
+    expect(tool).toBeDefined();
+    expect(tool?.toolResult?.isError).toBe(true);
+    expect(tool?.toolResult?.content?.[0]?.text).toContain('stream error / aborted');
+
+    const systemLine = controller
+      .getTranscript()
+      .find((item) => item.kind === 'system' && item.text?.includes('Connection closed by provider'));
+    expect(systemLine).toBeDefined();
+  });
+
+  it('sweeps orphan rows on agent_end even without message_end or error', () => {
+    const { runtime, session } = createMockRuntime();
+    controller = new InteractiveController({ runtime });
+
+    session.emit({ type: 'agent_start' });
+    session.emit({ type: 'message_start', message: { role: 'assistant', content: [] } });
+    session.emit({
+      type: 'message_update',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: 'tool-10', name: 'read', arguments: { path: '/x' } }],
+      },
+    });
+    // No message_end, no error — straight to agent_end.
+    session.emit({ type: 'agent_end', messages: [] });
+
+    const tool = controller
+      .getTranscript()
+      .find((item) => item.id === 'tool-tool-10');
+    expect(tool).toBeDefined();
+    expect(tool?.toolResult?.isError).toBe(true);
+  });
+
   it('surfaces the real error text from an error event, not a generic placeholder', () => {
     const { runtime, session } = createMockRuntime();
     controller = new InteractiveController({ runtime });
