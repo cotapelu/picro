@@ -119,3 +119,13 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   (vitest.config.ts thresholds: branches/functions/lines/statements), not 85%.
   Run `npm run test:coverage:single` and target the lowest-covered backend files;
   raising the global threshold to 85% is a separate decision, not a given.
+
+## Completed (Iteration 23 - 2026-12-11)
+
+- **Evolution Round 23**: Prompt Craft Integration & Quality Gates.
+  - Restored `GOAL.md` to evolution v3.3 (258 lines) after accidental overwrite by execution directive (Code Preservation, AGENTS.md Section 4).
+  - Renamed skill directory `code-review` → `vibe-cleaner` to match skill-name convention; updated cross-reference in `GOAL.md:90`.
+  - Verified all 11 skills have YAML frontmatter + Output Format + Khi nào dùng sections.
+  - AGENTS.md: 586 lines (≤700 ✓), 19 sections (≤20 ✓). AUTO-CONTINUE.md: 309 lines (≤400 ✓).
+  - Build: ✅ Pass. Full test suite: 3319 pass / 11 skipped.
+  - Next: coverage improvement for lowest-covered files (P3, deferred to Round 24).

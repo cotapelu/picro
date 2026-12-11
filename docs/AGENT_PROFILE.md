@@ -76,3 +76,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Residual**: Context-usage % uses full-history estimate (uncapped tool text) →
   over-reports ~2× vs the actual truncated request. Footer % accurate-ish but
   not exact. Candidate for follow-up: compute % from real post-truncate request.
+
+## [2026-12-11] Weakness: GOAL.md content loss (Code Preservation)
+- **Fragile point**: `GOAL.md` (evolution blueprint v3.3, 258 dòng) bị ghi đè bằng nội dung directive thi hành. Nội dung evolution loss nếu không có git restore.
+- **Why fragile**: Directive ghi đè trực tiếp lên file điều hành mà không backup; các thực thể liên quan (GOAL1.md, PROMPT.md) là bản sao directive, không phải nội dung evolution gốc.
+- **Mitigation applied**: `git restore GOAL.md` khôi phục 258 dòng evolution v3.3. Nội dung directive được bảo toàn trong GOAL1.md/PROMPT.md. Skill `code-review` renamed → `vibe-cleaner` để khớp convention AGENTS.md Section 13.1 (tên thư mục == YAML skill name).
+- **Residual**: Skill directory/name mapping nên được enforce qua CI (mỗi thư mục skills/<name> phải có YAML name == <name>). Không có enforcement tự động hiện tại.

@@ -420,3 +420,17 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None
 - **MTTR**: ~15 phút (write tests, handle mock complexity, verify).
+
+## [2026-12-11] Cycle 12 - Task: Evolution Round 23 - Prompt Craft Integration & Quality Gates
+- **Type**: Maintenance (DOCS + QUALITY GATE)
+- **Priority**: P0 (code preservation regression)
+- **Status**: ✅ Success
+- **Root cause**: `GOAL.md` (evolution blueprint v3.3, 258 dòng) bị ghi đè bằng nội dung directive thi hành → nội dung evolution loss, vi phạm Code Preservation (AGENTS.md Section 4).
+- **Fix**:
+  1. `git restore GOAL.md` → khôi phục 258 dòng evolution v3.3 (nội dung directive đã được bảo toàn trong GOAL1.md/PROMPT.md).
+  2. Rename skill thư mục `code-review` → `vibe-cleaner` để khớp convention (tên thư mục == YAML `name` per AGENTS.md Section 13.1), cập nhật liên kết trong `GOAL.md:90`.
+  3. Verify: all 11 skills có YAML frontmatter + Output Format + Khi nào dùng; AGENTS.md 586 dòng (≤700 ✓), 19 sections (≤20 ✓); AUTO-CONTINUE.md 309 dòng (≤400 ✓).
+- **Verification**: `git restore GOAL.md` (git diff rỗng), `git mv code-review vibe-cleaner`, `npm run build` ✅, `npx vitest run` 3319 pass / 11 skipped.
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~20 phút.

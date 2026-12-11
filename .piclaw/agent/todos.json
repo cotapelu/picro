@@ -3,32 +3,42 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Fix UI/UX Issues",
+      "name": "Evolution Round 23 - Prompt Craft Integration & Quality Gates",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Fix DynamicBorder: use passed width instead of useWindowSize()",
-          "status": "in_progress"
+          "content": "V-1 Khôi phục GOAL.md về nội dung evolution v3.3 từ HEAD (Code Preservation)",
+          "status": "completed",
+          "notes": "GOAL.md = 258 dòng, git diff rỗng, directive bảo toàn trong GOAL1.md/PROMPT.md"
         },
         {
           "id": "task-2",
-          "content": "Fix ChatViewport: pass width to ScrollView",
-          "status": "pending"
+          "content": "V-2 Rename skill thư mục code-review → vibe-cleaner (khớp convention + AGENTS.md), cập nhật liên kết GOAL.md:90",
+          "status": "completed",
+          "notes": "Đã git mv, GOAL.md:90 cập nhật, src/ không tham chiếu, SKILL.md nguyên vẹt"
         },
         {
           "id": "task-3",
-          "content": "Fix BashExecution: wrap command text properly",
-          "status": "pending"
+          "content": "V-4 Cập nhật docs/AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md với Round 23",
+          "status": "completed",
+          "notes": "Đã append entry Round 23 vào 3 file docs theo style hiện có"
         },
         {
           "id": "task-4",
-          "content": "Fix ToolExecution: use passed width for DynamicBorder",
-          "status": "pending"
+          "content": "V-3 Commit toàn bộ thay đổi (AGENTS.md, GOAL.md, todos.json, find-tool.test.ts, skills rename, 3 docs)",
+          "status": "in_progress",
+          "notes": "Conventional commit, sau khi verify build + no secrets"
+        },
+        {
+          "id": "task-5",
+          "content": "V-5 Coverage improvement (gate 80%) - ghi nhận làm Round 24, không chặn Round 23",
+          "status": "pending",
+          "notes": "P3, tuỳ chọn"
         }
       ]
     }
   ],
-  "nextTaskId": 5,
+  "nextTaskId": 6,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-10T10:20:16.973Z"
+  "updatedAt": "2026-12-11T07:33:09.156Z"
 }

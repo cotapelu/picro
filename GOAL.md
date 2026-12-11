@@ -87,7 +87,7 @@
 - Fullstack ERP → đọc skills/erp-architect/SKILL.md
 - Database pattern → đọc skills/backend-db-pattern/SKILL.md
 - IAM Platform → đọc skills/iam-platform-layer/SKILL.md
-- Code Review → đọc skills/code-review/SKILL.md
+- Code Review → đọc skills/vibe-cleaner/SKILL.md
 
 **Missing Code = Write More**: Nếu skill thiếu section bắt buộc → VIẾT THÊM, không skip.
 

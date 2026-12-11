@@ -400,12 +400,12 @@ frontend/
 
 ---
 
-## 13. SKILL INTEGRATION (14 Skills)
+## 13. SKILL INTEGRATION (11 Skills)
 
 **Frontend**: `angular-modular-architect`, `react-architect`
 **Backend**: `go-architect`, `python-architect`, `rust-architect`, `dotnet-modular-architect`
 **Fullstack**: `erp-architect` (BE .NET + FE Angular)
-**Specialized**: `backend-db-pattern` (4 Steps to Database), `iam-platform-layer` (Auth/Authorization), `code-review` (Vibe-cleaner cleanup), `system-audit` (10-dim system audit), `push-guide` (27-gate pipeline), `test-rule` (production-grade testing), `prompt-craft` (Prompt Craft Lauren Poteto: 8 nguyên tắc + 12 prompt thực tế)
+**Specialized**: `backend-db-pattern` (4 Steps to Database), `iam-platform-layer` (Auth/Authorization), `vibe-cleaner` (Vibe code detection), `prompt-craft` (Prompt Craft Lauren Poteto: 8 nguyên tắc + 12 prompt thực tế)
 
 **Use each skill when appropriate**. Output formats trong từng skill file.
 
@@ -415,11 +415,11 @@ frontend/
 |-------------------|------------|-------------------|
 | Section 12 (Backend Patterns) | `go-architect`, `python-architect`, `rust-architect`, `dotnet-modular-architect` | Backend architecture reference |
 | Section 11 (Frontend Patterns) | `angular-modular-architect`, `react-architect` | Frontend architecture reference |
-| Section 8 (System Audit) | `code-review`, `system-audit` | Vibe code detection, 10-dim system audit |
+| Section 8 (System Audit) | `vibe-cleaner` | Vibe code detection |
 | Section 9 (Compliance/Cost/Legacy) | `iam-platform-layer` | IAM, MDM, Eventing, Config |
-| Section 7 (Testing) | `backend-db-pattern`, `test-rule` | 4 Steps to Database, production-grade test generation |
-| Section 15 (Verification & Automation) | `push-guide` | 27-gate production release pipeline |
-| Section 16 (Collaborative Review) | `code-review` | Code review checklist |
+| Section 7 (Testing) | `backend-db-pattern` | 4 Steps to Database |
+| Section 15 (Verification & Automation) | *(embedded in AGENTS.md)* | 27-gate production release pipeline |
+| Section 16 (Collaborative Review) | `vibe-cleaner` | Code review checklist |
 | Fullstack ERP | `erp-architect` | End-to-end ERP architecture |
 | IAM Platform | `iam-platform-layer` | Identity & Access Management platform layer |
 | Section 6.4 (Prompt Craft) | `prompt-craft` | Prompt Craft — 8 nguyên tắc Lauren Poteto + 12 prompt thực tế |
