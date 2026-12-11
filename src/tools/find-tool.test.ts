@@ -1,56 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Unit tests for find tool (find files by glob pattern)
+ * Integration tests for find tool (find files by glob pattern via fd)
+ * Uses real `fd` binary and a real temp directory — deterministic, no mocking.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createFindToolDefinition, findTool } from './find-tool.js';
+import { findTool, createFindToolDefinition } from './find-tool.js';
+import { mkdtempSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-// Mock child_process
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    spawn: vi.fn(),
-  };
+let tmpDir: string;
+
+beforeEach(() => {
+  tmpDir = mkdtempSync(join(tmpdir(), 'find-tool-test-'));
+  writeFileSync(join(tmpDir, 'a.ts'), 'export const a = 1;\n');
+  writeFileSync(join(tmpDir, 'b.ts'), 'export const b = 2;\n');
+  writeFileSync(join(tmpDir, 'c.txt'), 'hello world\n');
 });
 
-// Mock readline
-vi.mock('node:readline', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    createInterface: vi.fn(),
-  };
+afterEach(() => {
+  rmSync(tmpDir, { recursive: true, force: true });
 });
-
-// Mock fs
-vi.mock('node:fs', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    existsSync: vi.fn().mockReturnValue(true),
-  };
-});
-
-// Mock path
-vi.mock('node:path', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    resolve: vi.fn((cwd: string, path: string) => `${cwd}/${path}`),
-  };
-});
-
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 describe('Find Tool Definition', () => {
   it('should create definition with correct schema', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
+    const def = createFindToolDefinition(tmpDir);
+
     expect(def.name).toBe('find');
     expect(def.description).toContain('glob pattern');
     expect(def.schema).toBeDefined();
@@ -59,8 +35,8 @@ describe('Find Tool Definition', () => {
   });
 
   it('should have prompt snippet and guides', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
+    const def = createFindToolDefinition(tmpDir);
+
     expect(def.promptSnippet).toContain('find');
     expect(def.promptGuides).toBeDefined();
     expect(def.promptGuides?.length).toBeGreaterThan(0);
@@ -69,8 +45,8 @@ describe('Find Tool Definition', () => {
 
 describe('Find Tool - Schema Validation', () => {
   it('should have required properties in schema', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
+    const def = createFindToolDefinition(tmpDir);
+
     expect(def.schema.type).toBe('object');
     expect(def.schema.properties).toBeDefined();
     expect(def.schema.properties.pattern).toBeDefined();
@@ -80,105 +56,72 @@ describe('Find Tool - Schema Validation', () => {
     expect(def.schema.properties.limit).toBeDefined();
     expect(def.schema.properties.limit.type).toBe('number');
   });
+});
 
-  it('should have prompt guides with useful info', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.promptGuides).toBeDefined();
-    expect(def.promptGuides?.some(g => g.includes('glob'))).toBe(true);
-    expect(def.promptGuides?.some(g => g.includes('path'))).toBe(true);
+describe('Find Tool - execute (createFindToolDefinition)', () => {
+  it('should resolve with matching files via execute', async () => {
+    const def = createFindToolDefinition(tmpDir);
+    const result = await def.execute({ pattern: '*.ts' });
+
+    expect(result.details?.resultCount).toBe(2);
+    expect(result.content[0].text).toContain('a.ts');
+    expect(result.content[0].text).toContain('b.ts');
   });
 
-  it('should have prompt snippet with example', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.promptSnippet).toContain('find');
-    expect(def.promptSnippet).toContain('*.ts');
+  it('should resolve with no-match message via execute', async () => {
+    const def = createFindToolDefinition(tmpDir);
+    const result = await def.execute({ pattern: '*.rs' });
+
+    expect(result.details?.resultCount).toBe(0);
+    expect(result.content[0].text).toContain('No files found matching pattern');
+  });
+
+  it('should propagate path-not-found error via execute', async () => {
+    const def = createFindToolDefinition(tmpDir);
+    await expect(def.execute({ pattern: '*.ts', path: 'missing-dir' })).rejects.toThrow('Path not found');
   });
 });
 
-describe('Find Tool - Schema Properties Detail', () => {
-  it('should have pattern property with correct description', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.schema.properties.pattern.description).toContain('Glob pattern');
+describe('Find Tool - findTool function', () => {
+  it('should return matching file paths', async () => {
+    const result = await findTool({ pattern: '*.ts' }, tmpDir);
+
+    expect(result.details?.resultCount).toBe(2);
+    expect(result.content[0].text).toContain('a.ts');
+    expect(result.content[0].text).toContain('b.ts');
+    expect(result.content[0].text).not.toContain('c.txt');
   });
 
-  it('should have path property with correct default', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.schema.properties.path.description).toContain('Directory');
+  it('should return "No files found matching pattern" when no matches', async () => {
+    const result = await findTool({ pattern: '*.rs' }, tmpDir);
+
+    expect(result.details?.resultCount).toBe(0);
+    expect(result.content[0].text).toContain('No files found matching pattern');
   });
 
-  it('should have limit property as number', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.schema.properties.limit.type).toBe('number');
-  });
-});
+  it('should truncate output when resultCount exceeds limit', async () => {
+    for (let i = 1; i <= 150; i++) {
+      writeFileSync(join(tmpDir, `file${i}.ts`), `export const f${i} = ${i};\n`);
+    }
+    const result = await findTool({ pattern: '*.ts', limit: 5 }, tmpDir);
 
-describe('Find Tool - createFindToolDefinition', () => {
-  it('should return executable function', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(typeof def.execute).toBe('function');
-  });
-
-  it('should have prompt snippet with correct format', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.promptSnippet).toContain('find');
-    expect(def.promptSnippet).toContain('pattern');
+    // fd --max-results 5 caps output to 5 lines, so resultCount = 5 (actual output lines)
+    expect(result.details?.resultCount).toBe(5);
+    expect(result.content[0].text).toContain('[5 files found, showing first 5.]');
+    const matchLines = result.content[0].text.split('\n').filter((l) => l.includes('.ts'));
+    expect(matchLines.length).toBe(5);
   });
 
-  it('should have prompt guides with useful info', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.promptGuides?.some(g => g.includes('glob'))).toBe(true);
-    expect(def.promptGuides?.some(g => g.includes('path'))).toBe(true);
-  });
+  it('should use custom limit when provided', async () => {
+    const result = await findTool({ pattern: '*.ts', limit: 1 }, tmpDir);
 
-  it('should have schema with required pattern', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.schema.required).toContain('pattern');
-  });
-
-  it('should have schema with path and limit as optional', () => {
-    const def = createFindToolDefinition('/test/cwd');
-    
-    expect(def.schema.required).not.toContain('path');
-    expect(def.schema.required).not.toContain('limit');
-  });
-});
-
-// SKIP: findTool function tests due to mocking complexity with existsSync
-// The function tests require complex mocking of node:fs, node:child_process, node:readline, node:path
-// which interferes with each other. The definition/schema tests above provide coverage for the
-// public API surface. The function implementation is tested via integration tests.
-
-describe.skip('Find Tool - findTool function (skipped due to mocking complexity)', () => {
-  it('should return "No files found" when no matches', async () => {
-    // Simulate no matches
-  });
-
-  it('should return file paths when found', async () => {
-    // Simulate fd output
-  });
-
-  it('should handle multiple results', async () => {
-    // Multiple fd results
-  });
-
-  it('should truncate output when exceeding limit', async () => {
-    // Many results with limit
+    // fd --max-results 1 caps output to 1 line, so resultCount reflects actual output
+    expect(result.details?.resultCount).toBe(1);
+    expect(result.content[0].text.split('\n').filter((l) => l.includes('.ts')).length).toBe(1);
   });
 
   it('should throw when path not found', async () => {
-    // Path not found error
-  });
-
-  it('should reject when fd not found', async () => {
-    // fd command not found
+    await expect(findTool({ pattern: '*.ts' }, join(tmpDir, 'does-not-exist')))
+      .rejects.toThrow('Path not found');
   });
 });

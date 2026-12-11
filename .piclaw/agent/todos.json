@@ -3,42 +3,57 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Evolution Round 23 - Prompt Craft Integration & Quality Gates",
+      "name": "Ink UI/UX Improvement - Toolcall display & render fixes",
       "tasks": [
         {
           "id": "task-1",
-          "content": "V-1 Khôi phục GOAL.md về nội dung evolution v3.3 từ HEAD (Code Preservation)",
-          "status": "completed",
-          "notes": "GOAL.md = 258 dòng, git diff rỗng, directive bảo toàn trong GOAL1.md/PROMPT.md"
+          "content": "V-1 Sửa side effect preview.setText() trong ToolExecution.render → dùng useEffect",
+          "status": "completed"
         },
         {
           "id": "task-2",
-          "content": "V-2 Rename skill thư mục code-review → vibe-cleaner (khớp convention + AGENTS.md), cập nhật liên kết GOAL.md:90",
-          "status": "completed",
-          "notes": "Đã git mv, GOAL.md:90 cập nhật, src/ không tham chiếu, SKILL.md nguyên vẹt"
+          "content": "V-2 Sửa side effect preview.setText() trong BashExecution.render → dùng useEffect",
+          "status": "completed"
         },
         {
           "id": "task-3",
-          "content": "V-4 Cập nhật docs/AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md với Round 23",
-          "status": "completed",
-          "notes": "Đã append entry Round 23 vào 3 file docs theo style hiện có"
+          "content": "V-3 Xóa useState(showImages) vô dụng trong ToolExecution (đã làm trong V-1)",
+          "status": "completed"
         },
         {
           "id": "task-4",
-          "content": "V-3 Commit toàn bộ thay đổi (AGENTS.md, GOAL.md, todos.json, find-tool.test.ts, skills rename, 3 docs)",
-          "status": "in_progress",
-          "notes": "Conventional commit, sau khi verify build + no secrets"
+          "content": "V-4 Thêm test render Ink cho BashExecution, AssistantMessage, UserMessage, MarkdownRenderer",
+          "status": "completed"
         },
         {
           "id": "task-5",
-          "content": "V-5 Coverage improvement (gate 80%) - ghi nhận làm Round 24, không chặn Round 23",
-          "status": "pending",
-          "notes": "P3, tuỳ chọn"
+          "content": "V-5 Nâng toolcall display: spinner/thời gian khi tool chạy, thông báo lỗi rõ ràng+actionable, syntax highlight output",
+          "status": "completed"
+        },
+        {
+          "id": "task-6",
+          "content": "V-6 Sửa width hardcoded 80 → truyền width thực từ parent",
+          "status": "completed"
+        },
+        {
+          "id": "task-7",
+          "content": "V-7 Verify: full test suite (3339 pass) + build",
+          "status": "in_progress"
+        },
+        {
+          "id": "task-8",
+          "content": "V-8 Cập nhật docs/AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md",
+          "status": "pending"
+        },
+        {
+          "id": "task-9",
+          "content": "V-9 Commit conventional commit sau khi verify build + test",
+          "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 6,
+  "nextTaskId": 10,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-11T07:33:09.156Z"
+  "updatedAt": "2026-12-11T08:01:55.556Z"
 }

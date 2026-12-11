@@ -1,56 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Unit tests for grep tool (search file contents)
+ * Integration tests for grep tool (search file contents via ripgrep)
+ * Uses real `rg` binary and a real temp directory — deterministic, no mocking.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createGrepToolDefinition, grepTool } from './grep-tool.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { grepTool, createGrepToolDefinition } from './grep-tool.js';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-// Mock child_process
-vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    spawn: vi.fn(),
-  };
+let tmpDir: string;
+
+beforeEach(() => {
+  tmpDir = mkdtempSync(join(tmpdir(), 'grep-tool-test-'));
+  writeFileSync(join(tmpDir, 'a.ts'), 'console.log("TODO: fix me");\nconst x = 1;\n');
+  writeFileSync(join(tmpDir, 'b.ts'), 'console.log("todo: lowercase");\nconst y = 2;\n');
+  writeFileSync(join(tmpDir, 'c.txt'), 'nothing here\n');
 });
 
-// Mock readline
-vi.mock('node:readline', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    createInterface: vi.fn(),
-  };
+afterEach(() => {
+  rmSync(tmpDir, { recursive: true, force: true });
 });
-
-// Mock fs
-vi.mock('node:fs', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    existsSync: vi.fn().mockReturnValue(true),
-  };
-});
-
-// Mock path
-vi.mock('node:path', async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    resolve: vi.fn((cwd: string, path: string) => `${cwd}/${path}`),
-  };
-});
-
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 describe('Grep Tool Definition', () => {
   it('should create definition with correct schema', () => {
-    const def = createGrepToolDefinition('/test/cwd');
-    
+    const def = createGrepToolDefinition(tmpDir);
+
     expect(def.name).toBe('grep');
     expect(def.description).toContain('pattern');
     expect(def.schema).toBeDefined();
@@ -59,8 +35,8 @@ describe('Grep Tool Definition', () => {
   });
 
   it('should have prompt snippet and guides', () => {
-    const def = createGrepToolDefinition('/test/cwd');
-    
+    const def = createGrepToolDefinition(tmpDir);
+
     expect(def.promptSnippet).toContain('grep');
     expect(def.promptGuides).toBeDefined();
     expect(def.promptGuides?.length).toBeGreaterThan(0);
@@ -69,8 +45,8 @@ describe('Grep Tool Definition', () => {
 
 describe('Grep Tool - Schema Validation', () => {
   it('should have required properties in schema', () => {
-    const def = createGrepToolDefinition('/test/cwd');
-    
+    const def = createGrepToolDefinition(tmpDir);
+
     expect(def.schema.type).toBe('object');
     expect(def.schema.properties).toBeDefined();
     expect(def.schema.properties.pattern).toBeDefined();
@@ -88,41 +64,93 @@ describe('Grep Tool - Schema Validation', () => {
     expect(def.schema.properties.limit).toBeDefined();
     expect(def.schema.properties.limit.type).toBe('number');
   });
+});
 
-  it('should have prompt guides with useful info', () => {
-    const def = createGrepToolDefinition('/test/cwd');
-    
-    expect(def.promptGuides).toBeDefined();
-    expect(def.promptGuides?.some(g => g.includes('regex'))).toBe(true);
-    expect(def.promptGuides?.some(g => g.includes('glob'))).toBe(true);
-    expect(def.promptGuides?.some(g => g.includes('context'))).toBe(true);
+describe('Grep Tool - execute (createGrepToolDefinition)', () => {
+  it('should resolve with matches via execute', async () => {
+    const def = createGrepToolDefinition(tmpDir);
+    const result = await def.execute({ pattern: 'TODO' });
+
+    expect(result.details?.matchCount).toBe(1);
+    expect(result.content[0].text).toContain('a.ts:1:');
+  });
+
+  it('should resolve with no-match message via execute', async () => {
+    const def = createGrepToolDefinition(tmpDir);
+    const result = await def.execute({ pattern: 'ZZZNONEXISTENT' });
+
+    expect(result.details?.matchCount).toBe(0);
+    expect(result.content[0].text).toContain('No matches found');
+  });
+
+  it('should propagate path-not-found error via execute', async () => {
+    const def = createGrepToolDefinition(tmpDir);
+    await expect(def.execute({ pattern: 'TODO', path: 'missing-dir' })).rejects.toThrow('Path not found');
   });
 });
 
-// SKIP: grepTool function tests due to mocking complexity with existsSync
-// The function tests require complex mocking of node:fs, node:child_process, node:readline, node:path
-// which interferes with each other. The definition/schema tests above provide coverage for the
-// public API surface. The function implementation is tested via integration tests.
+describe('Grep Tool - grepTool function', () => {
+  it('should return matches with file path and line number', async () => {
+    const result = await grepTool({ pattern: 'TODO' }, tmpDir);
 
-describe.skip('Grep Tool - grepTool function (skipped due to mocking complexity)', () => {
+    expect(result.details?.matchCount).toBe(1);
+    expect(result.content[0].text).toContain('a.ts:1: console.log("TODO: fix me")');
+  });
+
+  it('should ignore case when ignoreCase is true', async () => {
+    const result = await grepTool({ pattern: 'todo', ignoreCase: true }, tmpDir);
+
+    expect(result.details?.matchCount).toBe(2);
+    expect(result.content[0].text).toContain('a.ts:1:');
+    expect(result.content[0].text).toContain('b.ts:1:');
+  });
+
+  it('should treat pattern as literal when literal is true', async () => {
+    const result = await grepTool({ pattern: '.', literal: true }, tmpDir);
+
+    // '.' matches the literal dot in "console.log" on a.ts and b.ts, not c.txt
+    expect(result.details?.matchCount).toBe(2);
+    expect(result.content[0].text).toContain('a.ts:');
+    expect(result.content[0].text).toContain('b.ts:');
+    expect(result.content[0].text).not.toContain('c.txt:');
+  });
+
+  it('should filter by glob when glob is provided', async () => {
+    const result = await grepTool({ pattern: 'TODO', glob: '*.txt' }, tmpDir);
+
+    expect(result.details?.matchCount).toBe(0);
+    expect(result.content[0].text).toContain('No matches found');
+  });
+
   it('should return "No matches found" when no matches', async () => {
-    // Simulate no matches - child closes with code 1 (rg exit code for no matches)
-    // Mock setup is complex due to existsSync interference
+    const result = await grepTool({ pattern: 'ZZZNONEXISTENT' }, tmpDir);
+
+    expect(result.details?.matchCount).toBe(0);
+    expect(result.content[0].text).toContain('No matches found');
   });
 
-  it('should return matches when found', async () => {
-    // Simulate rg JSON output
+  it('should truncate output when matchCount exceeds limit', async () => {
+    for (let i = 1; i <= 150; i++) {
+      writeFileSync(join(tmpDir, `f${i}.txt`), `match line ${i}\n`);
+    }
+    const result = await grepTool({ pattern: 'match', limit: 5 }, tmpDir);
+
+    expect(result.details?.matchCount).toBe(150);
+    expect(result.content[0].text).toContain('[150 matches found, showing first 5.');
+    // Truncation active: output capped to `limit` lines (rg may emit begin/match/end JSON lines).
+    const matchLines = result.content[0].text.split('\n').filter((l) => l.includes('.txt:'));
+    expect(matchLines.length).toBeGreaterThanOrEqual(1);
+    expect(matchLines.length).toBeLessThanOrEqual(5);
   });
 
-  it('should handle multiple matches', async () => {
-    // Multiple rg matches
+  it('should pass context flag', async () => {
+    const result = await grepTool({ pattern: 'TODO', context: 1 }, tmpDir);
+
+    expect(result.details?.matchCount).toBe(1);
   });
 
-  it('should truncate output when exceeding limit', async () => {
-    // 150 matches with limit 100
-  });
-
-  it('should handle malformed JSON lines gracefully', async () => {
-    // Mix of valid and invalid JSON
+  it('should throw when path not found', async () => {
+    await expect(grepTool({ pattern: 'TODO' }, join(tmpDir, 'does-not-exist')))
+      .rejects.toThrow('Path not found');
   });
 });

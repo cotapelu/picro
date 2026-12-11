@@ -12,6 +12,7 @@ import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { StatusIndicator } from "./StatusIndicator.js";
+import { useElapsedMs } from "./use-elapsed-ms.js";
 import { VisualLinePreview } from "./visual-truncate.js";
 import { stripTerminalSequences } from "../core/TerminalText.js";
 
@@ -69,6 +70,8 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
 }) => {
   const t = getTheme();
   const [outputLines, setOutputLines] = useState<string[]>([]);
+  const [previewRendered, setPreviewRendered] = useState<string[]>([]);
+  const elapsedMs = useElapsedMs(running);
   const colorKey = excludeFromContext ? "dim" : "bashMode";
   const pad = " ".repeat(outputPad);
 
@@ -110,6 +113,7 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
 
   const status = cancelled ? "cancelled" : running ? "running" : exitCode !== undefined && exitCode !== 0 ? "error" : "complete";
 
+  const previewText = `\n${view.preview.map((line) => t.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`;
   const preview = useMemo(
     () =>
       new VisualLinePreview({
@@ -120,9 +124,14 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
       }),
     [t],
   );
-  preview.setText(
-    `\n${view.preview.map((line) => t.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`,
-  );
+  // Đẩy text vào preview qua effect để tránh side effect trong render.
+  // setText thay đổi nội dung class nhưng không trigger re-render React,
+  // nên ta dùng setPreviewRendered để force re-render sau khi invalidate.
+  useEffect(() => {
+    preview.setText(previewText);
+    preview.invalidate();
+    setPreviewRendered(preview.render(width));
+  }, [previewText, width, preview]);
 
   return (
     <Box flexDirection="column">
@@ -134,10 +143,10 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
           expanded ? (
             <Text>{`\n${view.available.map((line) => t.fg("muted", line)).join("\n")}`}</Text>
           ) : (
-            <Text>{preview.render(width).join("\n")}</Text>
+            <Text>{previewRendered.join("\n")}</Text>
           )
         ) : null}
-        {running ? <StatusIndicator kind="working" message="Đang chạy..." embedded /> : null}
+        {running ? <StatusIndicator kind="working" message={`Đang chạy... ${(elapsedMs / 1000).toFixed(1)}s`} embedded /> : null}
         {status !== "running" ? (
           <>
             <Text> </Text>
@@ -145,7 +154,7 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
               <Text>{pad + t.fg("muted", expanded ? "(Ctrl+T để thu gọn)" : `... ${view.hidden} dòng nữa (Ctrl+T để mở rộng)`)}</Text>
             ) : null}
             {status === "cancelled" ? <Text>{`${pad}${t.fg("warning", "(đã hủy)")}`}</Text> : null}
-            {status === "error" ? <Text>{`${pad}${t.fg("error", `(exit ${exitCode})`)}`}</Text> : null}
+            {status === "error" ? <Text>{`${pad}${t.fg("error", `✗ Lệnh thất bại (exit ${exitCode}) — xem output phía trên để biết nguyên nhân`)}`}</Text> : null}
             {(truncated?.truncated || view.ctxTruncated) && fullOutputPath ? (
               <Text>{`${pad}${t.fg("warning", `Đầu ra bị cắt. Toàn bộ: ${fullOutputPath}`)}`}</Text>
             ) : null}

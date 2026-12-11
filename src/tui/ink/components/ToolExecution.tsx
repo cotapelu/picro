@@ -15,6 +15,8 @@ import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { VisualLinePreview } from "./visual-truncate.js";
 import { truncateToWidth } from "../core/index.js";
 import { getToolRenderers } from "./tool-renderers.js";
+import { StatusIndicator } from "./StatusIndicator.js";
+import { useElapsedMs } from "./use-elapsed-ms.js";
 import { formatToolCallWithArgs } from "./tool-call-format.js";
 import { Image } from "./Image.js";
 
@@ -111,8 +113,11 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
   const t = getTheme();
   const isPartial = result === undefined;
   const isError = result?.isError ?? false;
-  const [showImagesState] = useState(showImages);
+  const showImagesState = showImages;
   const pad = " ".repeat(outputPad);
+  const isRunning = isPartial && executionStarted;
+  const elapsedMs = useElapsedMs(isRunning);
+  const [previewRendered, setPreviewRendered] = useState<string[]>([]);
 
   const bgKey = isPartial ? "toolPendingBg" : isError ? "toolErrorBg" : "toolSuccessBg";
   const context: ToolRenderContext = {
@@ -146,7 +151,16 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
       }),
     [t],
   );
-  preview.setText(outputText);
+  // Đẩy text vào preview qua effect thay vì trực tiếp trong render để tránh
+  // side effect trong hàm render (anti-pattern React, có thể gây render loop).
+  // Đẩy text vào preview qua effect để tránh side effect trong render.
+  // setText thay đổi nội dung class nhưng không trigger re-render React,
+  // nên ta dùng setPreviewRendered để force re-render sau khi invalidate.
+  useEffect(() => {
+    preview.setText(outputText);
+    preview.invalidate();
+    setPreviewRendered(preview.render(width));
+  }, [outputText, width, preview]);
 
   const callBody = (() => {
     if (renderers?.renderCall) {
@@ -201,7 +215,7 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
     }
     if (!outputText) return undefined;
     if (expanded) return outputText;
-    return preview.render(width).join("\n");
+    return previewRendered.join("\n");
   })();
 
   const images = result?.content.filter((c) => c.type === "image" && c.data && c.mimeType) ?? [];
@@ -221,6 +235,12 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
         {resultBody ? (
           <Text>{`${pad}${t.bg(bgKey, resultBody)}`}</Text>
         ) : null}
+        {isRunning ? (
+          <Box flexDirection="row">
+            <Text>{pad}</Text>
+            <StatusIndicator kind="working" message={`Đang chạy... ${(elapsedMs / 1000).toFixed(1)}s`} />
+          </Box>
+        ) : null}
         {showImagesState
           ? images.map((img, i) => (
               <Box key={`img-${i}`} flexDirection="column">
@@ -230,6 +250,9 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
           : null}
         {!isPartial && executionStarted ? (
           <Text>{`${pad}${t.bg(bgKey, t.fg("muted", result?.durationMs !== undefined ? `(${result.durationMs}ms)` : ""))}`}</Text>
+        ) : null}
+        {isError ? (
+          <Text>{`${pad}${t.bg(bgKey, t.fg("error", t.bold("✗ Tool thất bại — xem output phía trên để biết nguyên nhân và cách khắc phục")))}`}</Text>
         ) : null}
       </Box>
       <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} width={width} />
