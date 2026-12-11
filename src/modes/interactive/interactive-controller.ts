@@ -200,6 +200,12 @@ export class InteractiveController {
   private streamingId: string | undefined;
   /** id -> tool execution đang chạy, hiển thị trong transcript. */
   private pendingToolIds = new Set<string>();
+  /**
+   * Pha hiện tại của lượt chạy: 'working' (đang sinh text/tool) hay
+   * 'reasoning' (đang nghĩ). Dẫn xuất từ các content block của
+   * message_update; dùng để hiển thị trạng thái live trên status row.
+   */
+  private phase: 'working' | 'reasoning' = 'working';
 
   constructor(options: InteractiveControllerOptions) {
     this.runtime = options.runtime;
@@ -302,13 +308,15 @@ export class InteractiveController {
       switch (event.type) {
         case 'agent_start':
           this.setIsProcessing(true);
-          this.emitIndicator({ kind: 'working', message: 'Đang làm việc' });
+          this.phase = 'working';
+          this.emitIndicator({ kind: 'working', message: 'Working' });
           this.pendingToolIds.clear();
           this.streamingId = undefined;
           break;
 
         case 'agent_end':
           this.setIsProcessing(false);
+          this.phase = 'working';
           this.emitIndicator({ kind: 'none' });
           this.pendingToolIds.clear();
           this.streamingId = undefined;
@@ -317,6 +325,7 @@ export class InteractiveController {
 
         case 'agent_settled':
           this.setIsProcessing(false);
+          this.phase = 'working';
           this.emitIndicator({ kind: 'none' });
           break;
 
@@ -327,6 +336,7 @@ export class InteractiveController {
             this.addUserMessage(this.textOfMessage(event.message));
           } else if (role === 'assistant') {
             // Tạo message rỗng, sẽ được cập nhật liên tục trong message_update.
+            this.phase = 'working';
             const id = this.addAssistantMessage('');
             this.streamingId = id;
           }
@@ -335,6 +345,7 @@ export class InteractiveController {
 
         case 'message_update': {
           if (event.message?.role !== 'assistant') break;
+          this.setPhase(this.detectPhase(event.message?.content));
           const id = this.streamingId;
           const thinking = this.thinkingOfMessage(event.message);
           if (thinking && id) this.attachThinking(id, thinking);
@@ -376,6 +387,7 @@ export class InteractiveController {
 
         case 'tool_execution_start': {
           this.setIsProcessing(true);
+          this.setPhase('working');
           this.ensureToolMessage(event.toolCallId, event.toolName, event.args);
           break;
         }
@@ -569,6 +581,33 @@ export class InteractiveController {
   /** Phát trạng thái chỉ báo cho view. */
   private emitIndicator(state: IndicatorState): void {
     this.onIndicatorCallback?.(state);
+  }
+
+  /**
+   * Xác định pha hiện tại từ các content block của assistant message.
+   * Block cuối cùng quyết định: thinking → Reasoning, text/toolCall → Working.
+   */
+  private detectPhase(content: unknown): 'working' | 'reasoning' {
+    if (!Array.isArray(content)) return 'working';
+    for (let i = content.length - 1; i >= 0; i--) {
+      const block = content[i];
+      if (!block || typeof block !== 'object') continue;
+      const type = (block as { type?: string }).type;
+      if (type === 'thinking') return 'reasoning';
+      if (type === 'text' || type === 'toolCall') return 'working';
+    }
+    return 'working';
+  }
+
+  /** Cập nhật pha hiện tại; chỉ phát indicator khi pha thay đổi. */
+  private setPhase(phase: 'working' | 'reasoning'): void {
+    if (this.phase === phase) return;
+    this.phase = phase;
+    this.emitIndicator(
+      phase === 'reasoning'
+        ? { kind: 'reasoning', message: 'Reasoning' }
+        : { kind: 'working', message: 'Working' },
+    );
   }
 
   /** Cấp độ suy nghĩ đang áp dụng của phiên. */

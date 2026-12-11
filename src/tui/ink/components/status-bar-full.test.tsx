@@ -44,18 +44,21 @@ describe('StatusBar (full footer)', () => {
     expect(out).toContain('CH95.0%');
     expect(out).toContain('$0.123');
     expect(out).toContain('15%');
-    expect(out).toContain('anthropic/claude');
-    expect(out).toContain('think high');
+    // Mới: model hiển thị dạng "(provider) model • level"
+    expect(out).toContain('(anthropic)');
+    expect(out).toContain('claude');
+    expect(out).toContain('• high');
     expect(out).toContain('(main)');
-    expect(out).toContain('refactor');
   });
 
-  it('shortens the home directory and shows the processing state', async () => {
+  it('shortens the home directory and renders without processing state', async () => {
     const home = process.env.HOME ?? '/home/me';
     const instance = render(<StatusBar model="m" cwd={home} tokens="0/0" isProcessing />);
     const out = strip(await frame(instance));
     expect(out).toContain('~');
-    expect(out).toContain('Working');
+    // "● Ready"/"Working" không còn nằm trong footer (đã chuyển thành dòng trạng thái riêng ở App).
+    expect(out).not.toContain('Ready');
+    expect(out).not.toContain('Working');
   });
 
   it('omits usage parts when there is no usage data', async () => {

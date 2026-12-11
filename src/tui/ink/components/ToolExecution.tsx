@@ -1,24 +1,20 @@
-// ToolExecution - hiển thị lời gọi và kết quả công cụ
-// Bắt chước nguyên tắc pi-mono components/tool-execution.ts:
-//   - Hộp nền theo trạng thái: pending / success / error
-//   - Ưu tiên renderCall/renderResult riêng của tool; lỗi thì dùng bản dự phòng
-//   - Trạng thái args: partial -> argsComplete -> executionStarted
-//   - Ảnh trong kết quả hiển thị qua component Image
-//   - Thu gọn hiện số dòng xem trước, Ctrl+T để mở rộng
-// Port sang Ink TSX, khon copy code truc iep.
+// ToolExecution - hiển thị lời gọi và kết quả công cụ (gọn, không viền)
+// Bắt chước nguyên tắc pi-mono (bash-execution.ts / tool-execution.ts):
+//   - Một dòng header: trạng thái + tên tool + args
+//   - Output preview thụt lề, tối đa FALLBACK_PREVIEW_LINES dòng khi thu gọn
+//   - Ctrl+T để mở rộng; lỗi hiện rõ với icon và gợi ý khắc phục
+// Port sang Ink TSX.
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
-import { DynamicBorder } from "./DynamicBorder.js";
-import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { VisualLinePreview } from "./visual-truncate.js";
 import { truncateToWidth } from "../core/index.js";
 import { getToolRenderers } from "./tool-renderers.js";
+import { formatToolCallWithArgs, type ToolCallFormatTheme } from "./tool-call-format.js";
+import { Image } from "./Image.js";
 import { StatusIndicator } from "./StatusIndicator.js";
 import { useElapsedMs } from "./use-elapsed-ms.js";
-import { formatToolCallWithArgs } from "./tool-call-format.js";
-import { Image } from "./Image.js";
 
 const FALLBACK_PREVIEW_LINES = 10;
 
@@ -65,27 +61,13 @@ export interface ToolExecutionProps {
   width?: number;
 }
 
-/** Bản dự phòng cho lời gọi: tên tool + args (thu gọn như pi-mono). */
-function fallbackCall(name: string, args: unknown): string {
-  try {
-    return formatToolCallWithArgs(name, args, { fg: (token, text) => themeishFg(token, text), bold: (text) => textishBold(text) }, false);
-  } catch {
-    // args không tuần tự hóa được: chỉ hiện tên.
-    return name;
-  }
-}
-
-/** Tô màu theo theme hiện tại (mô phỏng ToolRenderContext theme). */
-function themeishFg(token: string, text: string): string {
+/** Theme adapter cho formatToolCallWithArgs (kiểu Ink: fg(token, text)). */
+function makeFormatTheme(): ToolCallFormatTheme {
   const t = getTheme();
-  if (token === "toolTitle") return t.bold(t.fg("accent", text));
-  if (token === "muted") return t.fg("muted", text);
-  if (token === "toolOutput") return t.fg("muted", text);
-  return t.fg("dim", text);
-}
-
-function textishBold(text: string): string {
-  return getTheme().bold(text);
+  return {
+    fg: (token, text) => t.fg(token as never, text),
+    bold: (text) => t.bold(text),
+  };
 }
 
 /** Lấy phần text thuần từ kết quả. */
@@ -113,13 +95,11 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
   const t = getTheme();
   const isPartial = result === undefined;
   const isError = result?.isError ?? false;
-  const showImagesState = showImages;
-  const pad = " ".repeat(outputPad);
   const isRunning = isPartial && executionStarted;
   const elapsedMs = useElapsedMs(isRunning);
+  const formatTheme = useMemo(() => makeFormatTheme(), []);
   const [previewRendered, setPreviewRendered] = useState<string[]>([]);
 
-  const bgKey = isPartial ? "toolPendingBg" : isError ? "toolErrorBg" : "toolSuccessBg";
   const context: ToolRenderContext = {
     args,
     toolCallId,
@@ -127,19 +107,12 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
     argsComplete,
     isPartial,
     expanded,
-    showImages: showImagesState,
+    showImages,
     isError,
     durationMs: result?.durationMs,
     outputPad,
   };
 
-  // Preview đầu ra khi thu gọn.
-  //
-  // The instance is stable and the text is pushed through setText(); building a new
-  // VisualLinePreview per output change (as useMemo([outputText]) did) meant its
-  // width cache could never hit, so the entire output was re-wrapped on every
-  // streamed chunk - O(n^2) over a long run. setText() also invalidates the cache,
-  // so the row re-renders with the new content.
   const outputText = textOf(result);
   const preview = useMemo(
     () =>
@@ -147,115 +120,90 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
         text: "",
         maxVisualLines: FALLBACK_PREVIEW_LINES,
         keep: "end",
-        formatHint: (hidden) => t.fg("muted", `... (${hidden} dòng nữa, Ctrl+T để mở rộng)`),
+        formatHint: (hidden) => t.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
       }),
     [t],
   );
-  // Đẩy text vào preview qua effect thay vì trực tiếp trong render để tránh
-  // side effect trong hàm render (anti-pattern React, có thể gây render loop).
-  // Đẩy text vào preview qua effect để tránh side effect trong render.
-  // setText thay đổi nội dung class nhưng không trigger re-render React,
-  // nên ta dùng setPreviewRendered để force re-render sau khi invalidate.
+  // Đẩy text vào preview qua effect (không đẩy trong render để tránh side effect React).
   useEffect(() => {
     preview.setText(outputText);
     preview.invalidate();
     setPreviewRendered(preview.render(width));
   }, [outputText, width, preview]);
 
+  // --- Header line (status icon + tool name + args) ---
   const callBody = (() => {
-    if (renderers?.renderCall) {
-      try {
-        return renderers.renderCall(args, undefined, {
-          args,
-          toolCallId,
-          executionStarted: executionStarted ?? false,
-          argsComplete: argsComplete ?? false,
-          isPartial: isPartial,
-          expanded,
-          showImages: showImages ?? true,
-          isError: result?.isError ?? false,
-          durationMs: result?.durationMs,
-          outputPad: outputPad ?? 1,
-        });
-      } catch {
-        return fallbackCall(toolName, args);
+    try {
+      if (renderers?.renderCall) {
+        return renderers.renderCall(args, undefined, context);
       }
-    }
-    // Không có renderer riêng: dùng fallback theo TỪNG TOOL nếu biết, không thì chung.
-    const specific = getToolRenderers(toolName);
-    if (specific?.renderCall) {
-      try {
-        return specific.renderCall(args, undefined, {
-          args,
-          toolCallId,
-          executionStarted: executionStarted ?? false,
-          argsComplete: argsComplete ?? false,
-          isPartial: isPartial,
-          expanded,
-          showImages: showImages ?? true,
-          isError: result?.isError ?? false,
-          durationMs: result?.durationMs,
-          outputPad: outputPad ?? 1,
-        });
-      } catch {
-        // Rơi về fallback chung.
+      const specific = getToolRenderers(toolName);
+      if (specific?.renderCall) {
+        return specific.renderCall(args, undefined, context);
       }
+    } catch {
+      // renderer lỗi -> fallback chung
     }
-    return fallbackCall(toolName, args);
+    return formatToolCallWithArgs(toolName, args, formatTheme, expanded);
   })();
 
+  const statusIcon = isPartial ? (executionStarted ? "⠋" : "○") : isError ? "✗" : "✓";
+  const statusColor = isPartial ? "warning" : isError ? "error" : "success";
+  const icon = t.fg(statusColor as never, statusIcon);
+  const headerLine = truncateToWidth(callBody, Math.max(10, width - outputPad * 2 - 2), "…");
+
+  const durationText =
+    !isPartial && result?.durationMs !== undefined ? ` ${t.fg("dim", `(${result.durationMs}ms)`)}` : "";
+
+  // --- Result body ---
   const resultBody = (() => {
     if (!result) return undefined;
     if (renderers?.renderResult) {
       try {
-        return renderers.renderResult({ content: result.content, details: result.details }, { expanded, isPartial }, t, context);
+        return renderers.renderResult(
+          { content: result.content, details: result.details },
+          { expanded, isPartial },
+          t,
+          context,
+        );
       } catch {
-        // Rơi về bản dự phòng.
+        // rơi về dự phòng bên dưới
       }
     }
     if (!outputText) return undefined;
-    if (expanded) return outputText;
-    return previewRendered.join("\n");
+    return expanded ? outputText : previewRendered.join("\n");
   })();
 
   const images = result?.content.filter((c) => c.type === "image" && c.data && c.mimeType) ?? [];
 
   return (
     <Box flexDirection="column">
-      <Text> </Text>
-      <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} width={width} />
-      <Box flexDirection="column">
-        <Text>{`${pad}${t.bg(bgKey, t.bold(t.fg("toolTitle", toolName)))}`}</Text>
-        <Text>{`${pad}${t.bg(bgKey, "")}`.trimEnd()}</Text>
-        {callBody
-          .split("\n")
-          .map((line, i) => (
-            <Text key={`call-${i}`}>{`${pad}${t.bg(bgKey, truncateToWidth(line, Math.max(10, width - outputPad * 2), ""))}`}</Text>
-          ))}
-        {resultBody ? (
-          <Text>{`${pad}${t.bg(bgKey, resultBody)}`}</Text>
-        ) : null}
-        {isRunning ? (
-          <Box flexDirection="row">
-            <Text>{pad}</Text>
-            <StatusIndicator kind="working" message={`Đang chạy... ${(elapsedMs / 1000).toFixed(1)}s`} />
-          </Box>
-        ) : null}
-        {showImagesState
-          ? images.map((img, i) => (
-              <Box key={`img-${i}`} flexDirection="column">
-                <Image base64Data={img.data!} mimeType={img.mimeType!} maxWidthCells={60} />
-              </Box>
-            ))
-          : null}
-        {!isPartial && executionStarted ? (
-          <Text>{`${pad}${t.bg(bgKey, t.fg("muted", result?.durationMs !== undefined ? `(${result.durationMs}ms)` : ""))}`}</Text>
-        ) : null}
-        {isError ? (
-          <Text>{`${pad}${t.bg(bgKey, t.fg("error", t.bold("✗ Tool thất bại — xem output phía trên để biết nguyên nhân và cách khắc phục")))}`}</Text>
-        ) : null}
-      </Box>
-      <DynamicBorder color={(text) => t.fg(isError ? "error" : "border", text)} width={width} />
+      <Text>{" "}</Text>
+      {/* Header: trạng thái + tool name + args */}
+      <Text>{`${t.fg("dim", " ".repeat(outputPad))}${icon} ${headerLine}${durationText}`}</Text>
+      {/* Spinner + thời gian khi tool đang chạy */}
+      {isRunning ? (
+        <Box flexDirection="row" paddingLeft={outputPad + 2}>
+          <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / 1000).toFixed(1)}s`} />
+        </Box>
+      ) : null}
+      {/* Output (preview hoặc full) */}
+      {resultBody
+        ? resultBody.split("\n").map((line, i) => (
+            <Text key={`out-${i}`}>{`${" ".repeat(outputPad + 2)}${t.fg("toolOutput", line)}`}</Text>
+          ))
+        : null}
+      {/* Thông báo lỗi rõ ràng, actionable */}
+      {isError ? (
+        <Text>{`${" ".repeat(outputPad + 2)}${t.fg("error", "✗ Thất bại — xem output phía trên để biết nguyên nhân và cách khắc phục")}`}</Text>
+      ) : null}
+      {showImages
+        ? images.map((img, i) => (
+            <Box key={`img-${i}`} flexDirection="column" paddingLeft={outputPad + 2}>
+              <Image base64Data={img.data!} mimeType={img.mimeType!} maxWidthCells={60} />
+            </Box>
+          ))
+        : null}
     </Box>
   );
 };

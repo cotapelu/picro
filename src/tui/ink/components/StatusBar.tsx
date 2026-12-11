@@ -1,6 +1,6 @@
-// StatusBar - thanh trạng thái dưới cùng (mô phỏng pi-mono FooterComponent):
-//   - Dòng 1: thư mục làm việc (~) - nhánh git - tên phiên
-//   - Dòng 2: thống kê token/cache/cost bên trái, model + thinking + routed bên phải
+// StatusBar - thanh trạng thái dưới cùng (2 dòng):
+//   Dòng trên : thư mục làm việc (~) + nhánh git
+//   Dòng dưới : thống kê token/cache/context bên trái, (provider) model • mức suy nghĩ bên phải
 // Viết lại bằng TSX riêng, không copy code.
 
 import React from "react";
@@ -10,6 +10,7 @@ import { fg } from "../theme/index.js";
 import { formatCwdForFooter } from "./FormatCwd.js";
 import { composeStatusBarLine, truncateVisual } from "./status-bar-layout.js";
 import type { FooterData } from "../../../runtime/footer-data-provider.js";
+
 /**
  * Thống kê phiên cho footer đầy đủ.
  */
@@ -51,30 +52,26 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   tokens,
   contextPercent,
   cwd,
-  sessionName,
   gitBranch,
-  isProcessing,
   thinkingLevel,
   routedModel,
   usage,
   toolsExpanded = false,
   footer,
   experimentalFeatures = false,
-  availableProviderCount = 0,
 }) => {
   const { columns } = useWindowSize();
   const width = columns || 80;
 
-  // --- Dòng 1: pwd, nhánh git, tên phiên -------------------------------------
+  // --- Dòng trên: pwd (~) + nhánh git -------------------------------------
   const home = process.env.HOME || process.env.USERPROFILE;
   let pwd = cwd ? formatCwdForFooter(cwd, home) : ".";
   const footerGitBranch = footer?.git?.branch ?? gitBranch;
   if (footerGitBranch) pwd = `${pwd} (${footerGitBranch})`;
-  const footerSessionName = footer?.session ? `${footer.session.id} • ${footer.session.model}` : sessionName;
-  if (footerSessionName) pwd = `${pwd} • ${footerSessionName}`;
-  // --- Dòng 2: thống kê bên trái, model bên phải -----------------------------
-  const statusText = isProcessing ? fg("warning", "⏳ Working") : fg("success", "● Ready");
-  const leftParts: string[] = [statusText];
+  const line1 = fg("dim", truncateVisual(pwd, width));
+
+  // --- Dòng dưới: thống kê bên trái, model bên phải ------------------------
+  const leftParts: string[] = [];
   if (usage) {
     if (usage.input) leftParts.push(`↑${formatTokens(usage.input)}`);
     if (usage.output) leftParts.push(`↓${formatTokens(usage.output)}`);
@@ -86,61 +83,56 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     if (usage.cost > 0) leftParts.push(`$${usage.cost.toFixed(3)}`);
   }
 
-  // `tokens` có thể là "12345/8000" hoặc một số. Bản cũ parse cả chuỗi nên
-  // hiện "↑↓ 0" dù ngữ cảnh đang có hàng chục nghìn token.
+  // Context: "31.6%/1.0M" = contextPercent / cửa sổ token
   const [usedRaw, windowRaw] = String(tokens ?? "0").split("/");
   const used = Number.parseInt(usedRaw ?? "0", 10);
-  if (Number.isFinite(used) && used > 0) leftParts.push(formatTokens(used));
-  
-  // Color-coded context percentage (pi-mono: error > 90%, warning > 70%)
-  let contextPercentStr = "";
+  const windowTokens = Number.parseInt(windowRaw ?? "0", 10);
+  const ctxParts: string[] = [];
   if (contextPercent && contextPercent !== "0%") {
     const contextPercentValue = parseFloat(contextPercent.replace("%", ""));
-    if (contextPercentValue > 90) {
-      contextPercentStr = fg("error", contextPercent);
-    } else if (contextPercentValue > 70) {
-      contextPercentStr = fg("warning", contextPercent);
-    } else {
-      contextPercentStr = contextPercent;
-    }
-    leftParts.push(contextPercentStr);
+    ctxParts.push(
+      contextPercentValue > 90
+        ? fg("error", contextPercent)
+        : contextPercentValue > 70
+          ? fg("warning", contextPercent)
+          : contextPercent,
+    );
+  } else if (Number.isFinite(used) && used > 0) {
+    ctxParts.push(formatTokens(used));
   }
+  if (Number.isFinite(windowTokens) && windowTokens > 0) {
+    ctxParts.push(`/${formatTokens(windowTokens)}`);
+  }
+  if (ctxParts.length) leftParts.push(ctxParts.join(""));
 
+  // Phải: "(provider) model • thinkingLevel"; provider = đoạn trước dấu "/" đầu tiên.
   const rightParts: string[] = [];
-  if (model) rightParts.push(model);
-  if (thinkingLevel && thinkingLevel !== "off") rightParts.push(`think ${thinkingLevel}`);
+  if (model) {
+    const slash = model.indexOf("/");
+    const provider = slash > 0 ? model.slice(0, slash) : undefined;
+    const modelName = provider ? model.slice(slash + 1) : model;
+    const segments = [provider ? `${fg("muted", `(${provider})`)} ${modelName}` : model];
+    if (thinkingLevel && thinkingLevel !== "off") segments.push(`• ${thinkingLevel}`);
+    rightParts.push(segments.join(" "));
+  } else if (thinkingLevel && thinkingLevel !== "off") {
+    rightParts.push(`• ${thinkingLevel}`);
+  }
   if (routedModel && routedModel !== model) rightParts.push(`→ ${routedModel}`);
   if (toolsExpanded) rightParts.push("tools:expanded");
-  
-  // Provider count in parentheses when multiple providers (pi-mono)
-  if (availableProviderCount > 1 && model) {
-    rightParts.unshift(`(${model.split("/")[0]}) ${model.split("/")[1]}`);
-  }
+  if (experimentalFeatures) rightParts.push(fg("dim", "•") + fg("warning", "xp"));
 
-  // Experimental features badge (pi-mono: xp)
-  if (experimentalFeatures) {
-    rightParts.push(fg("dim", "•") + fg("warning", "xp"));
-  }
+  const extensionStatuses = footer?.extensions?.filter((e) => e.active).map((e) => e.status ?? e.name) ?? [];
+  if (extensionStatuses.length > 0) rightParts.push(extensionStatuses.join(" "));
 
-  // Extension statuses on right side (pi-mono)
-  const extensionStatuses = footer?.extensions?.filter(e => e.active).map(e => e.status ?? e.name) ?? [];
-  if (extensionStatuses.length > 0) {
-    rightParts.push(extensionStatuses.join(" "));
-  }
-
-  // Cột phải tính theo CHIỀU RỘNG KHẢ DỨNG của cột trái (visibleWidth), không
-  // dùng độ dài chuỗi có escape — bản cũ cắt sớm ~9 cột mỗi lần render.
   const { left, right, gap } = composeStatusBarLine({
-    left: leftParts.join("  "),
+    left: leftParts.join(" "),
     rightParts,
     columns: width,
   });
 
-  const pwdLine = truncateVisual(fg("dim", pwd), width);
-
   return (
     <Box flexDirection="column" flexShrink={0}>
-      <Text>{pwdLine}</Text>
+      <Text>{line1}</Text>
       <Text>{`${left}${" ".repeat(gap)}${right}`}</Text>
     </Box>
   );

@@ -79,7 +79,7 @@ describe('App (interactive TUI)', () => {
     expect(out).toContain('hello there');
     expect(out).toContain('Hi! How can I help?');
     expect(out).toContain('bash');
-    expect(out).toContain('test/model');
+    expect(out).toContain('(test) model');
   });
 
   it('does not crash with an empty transcript', async () => {

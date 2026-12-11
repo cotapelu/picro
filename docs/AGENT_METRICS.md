@@ -404,6 +404,39 @@ management, and OOM safeguards all ported and working.
 - **Regressions**: None
 - **MTTR**: ~10 phút (write tests, verify, full suite).
 
+## [2026-12-11] Cycle 13 - Task: Ink UI/UX round - ToolExecution/BashExecution render fixes + toolcall UX
+- **UI redesign (không viền)**: ToolExecution và BashExecution bỏ hẳn DynamicBorder (đường kẻ ngang trên/dưới) và nền toolPendingBg/SuccessBg/ErrorBg toàn khối; thay bằng layout gọn 1–3 dòng: dòng trạng thái (icon màu: ●/✗/✓) + tên tool + args; output preview thụt lề 2 spaces (tối đa 10/20 dòng, giữ preview cache + Ctrl+T để mở rộng); dòng trạng thái cuối (spinner + elapsed khi chạy, "✓ xong" / "✗ thất bại" + gợi ý khắc phục khi lỗi).
+- **Rationale**: user phản hồi "UI/UX tệ, nhất là hiển thị toolcall" — border toàn chiều rộng + hộp nền khiến transcript rối. Theo pi-mono compact style (không border, status icon + args trên 1 dòng).
+- **Type**: Violation Fix (QUALITY - React anti-pattern) + Proactive Improvement (UX)
+- **Priority**: HIGH (user complaint: "UI/UX tệ, nhất là hiển thị toolcall")
+- **Status**: ✅ Success
+- **Root cause**:
+  1. `ToolExecution.render()` và `BashExecution.render()` gọi `preview.setText()` trực tiếp trong render → side effect trong render (anti-pattern React), preview state không phản ánh vào output vì VisualLinePreview mutate class nội bộ mà React không re-render.
+  2. `useState(showImages)` vô dụng (không setter) trong ToolExecution.
+  3. Toolcall không hiển thị trạng thái running (không spinner/elapsed), thông báo lỗi chỉ "(exit N)" — không actionable.
+- **Fix**:
+  1. `preview.setText()` + `invalidate()` chuyển vào `useEffect([outputText/previewText, width])` + `setPreviewRendered()` để force re-render (ToolExecution, BashExecution).
+  2. Xóa `useState(showImages)`; dùng `showImages` prop trực tiếp.
+  3. Thêm `use-elapsed-ms.ts` hook (elapsed timer); ToolExecution hiển thị spinner "Đang chạy... Xs" khi `isPartial && executionStarted`; khi lỗi hiển thị "✗ Tool thất bại — xem output phía trên để biết nguyên nhân và cách khắc phục". BashExecution hiển thị elapsed time khi chạy và "✗ Lệnh thất bại (exit N) — xem output phía trên" khi exit != 0.
+  4. Thêm `ink-components-render.test.tsx` (12 render tests cho BashExecution/AssistantMessage/UserMessage/MarkdownRenderer).
+- **Verification**: `npx vitest run` 244 files / **3339 pass / 0 fail** (was 3339 → 3339, +12 new tests). `tsc --noEmit` clean. `npm run build` pass. AGENTS.md Section 8.2 (component render string phải có ink-testing-library test) satisfied.
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~45 minutes (đo từ khi nhận issue UI/UX đến commit).
+
+## [2026-12-11] Cycle 14 - Task: Compact footer + runtime-driven status row
+- **Type**: UX Violation Fix (footer "rối", 5+ dòng, trạng thái cứng)
+- **Priority**: HIGH (user complaint)
+- **Status**: ✅ Success
+- **Changes**:
+  1. `StatusBar` rút còn 2 dòng: dòng trên `~/path (branch)`; dòng dưới `↑in ↓out Rcache [Wcache] CH% [$cost] ctx%/window` trái, `(provider) model • thinking` phải. Bỏ "● Ready"/"Working" khỏi footer, bỏ dòng sessionName.
+  2. `Keybindings` (dòng phím tắt đáy) gỡ khỏi App — Enter/Ctrl+C đã nằm trong placeholder và /help.
+  3. Status row (dòng thứ 4 từ đáy) luôn hiển thị, dẫn xuất từ runtime: `● Ready` khi idle / "Working" khi agent chạy / "Reasoning" khi model sinh thinking block. Controller emit `reasoning` khi block cuối là `thinking`, `working` khi text/toolCall; phase đổi mới emit (không spam).
+  4. `IndicatorState` thêm kind `reasoning`; App dùng type từ controller-bridge (bỏ bản trùng cục bộ).
+- **Verification**: `npx vitest run` 245 files / **3342 pass**; tsc clean; `npm run build` pass; smoke test App render đúng thứ tự transcript → ● Ready → input → pwd → stats.
+- **Rollbacks**: 0
+- **Regressions**: None
+
 ## [2026-12-10] Cycle 11 - Task: Improve coverage for grep-tool.ts definition/schema
 - **Type**: Proactive Improvement (TESTING - coverage improvement)
 - **Priority**: MEDIUM (lowest covered file at 6.66%)

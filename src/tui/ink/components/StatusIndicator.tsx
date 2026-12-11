@@ -12,7 +12,7 @@ import { Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { truncateToWidth } from "../core/index.js";
 
-export type StatusIndicatorKind = "working" | "retry" | "compaction" | "branchSummary";
+export type StatusIndicatorKind = "working" | "reasoning" | "retry" | "compaction" | "branchSummary";
 
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const FRAME_INTERVAL_MS = 80;

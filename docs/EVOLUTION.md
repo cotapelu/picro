@@ -120,6 +120,26 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   Run `npm run test:coverage:single` and target the lowest-covered backend files;
   raising the global threshold to 85% is a separate decision, not a given.
 
+## Completed (Iteration 24b - 2026-12-11)
+
+- **Compact footer + runtime-driven status row** (user complaint: "dòng dưới cùng rối, có mấy hàng?").
+  - Bottom stack is now exactly 5 rows bottom-up: stats row (`↑/↓/R/W/$/ctx% /window` + `(provider) model • think`), pwd row (`~/path (branch)`), input, status row (`● Ready` / `Working` / `Reasoning`), transcript. `Keybindings` row removed; `● Ready` moved out of footer into its own row.
+  - Status row is derived from runtime phase, not hardcoded: controller tracks `message_update` content blocks (`thinking` → Reasoning, `text`/`toolCall` → Working) and only emits on phase changes; `reasoning` added to `IndicatorState`.
+  - Provider/model rendered as `(provider) model • level` from the `provider/model` string split on the first `/`.
+  - Verification: 245 files / 3342 tests pass; tsc clean; build pass.
+
+## Completed (Iteration 24 - 2026-12-11)
+
+- **Ink UI/UX round — Toolcall display & render correctness** (user complaint: "UI/UX rất tệ, nhất là hiển thị toolcall").
+  - Fixed anti-pattern: `preview.setText()` called directly inside React render in `ToolExecution`/`BashExecution` → moved into `useEffect([outputText, width])` with `previewRendered` state to force re-render.
+  - Added `use-elapsed-ms.ts`: elapsed-time hook used by tool/bash running state.
+  - Toolcall UX: running tools now show animated spinner + elapsed seconds; tool failure shows actionable red message ("✗ Tool thất bại — xem output phía trên..."); bash non-zero exit shows "✗ Lệnh thất bại (exit N)...".
+  - Added `ink-components-render.test.tsx` (12 render tests) — AGENTS.md Section 8.2 satisfied for BashExecution/AssistantMessage/UserMessage/MarkdownRenderer.
+  - Removed dead `useState(showImages)` in ToolExecution.
+  - Width propagation verified end-to-end (App `useWindowSize` → Transcript → TranscriptRow → leaf components); no hardcoded 80 in production path.
+  - Verification: 244 files / 3339 tests pass, `tsc --noEmit` clean, `npm run build` pass.
+  - Next: consider per-tool syntax highlighting of output, and review remaining class-based mutable-state components (ScrollView) for the same render-side-effect pattern.
+
 ## Completed (Iteration 23 - 2026-12-11)
 
 - **Evolution Round 23**: Prompt Craft Integration & Quality Gates.

@@ -34,10 +34,11 @@ export interface ControllerStatus {
   };
 }
 
-/** Chỉ báo trạng thái cho dock nhập liệu (working / compaction / retry). */
+/** Chỉ báo trạng thái cho dock nhập liệu (working / reasoning / compaction / retry). */
 export type IndicatorState =
   | { kind: "none" }
   | { kind: "working"; message: string }
+  | { kind: "reasoning"; message: string }
   | { kind: "compaction"; reason?: string }
   | { kind: "retry"; attempt: number; maxAttempts: number; delayMs: number };
 

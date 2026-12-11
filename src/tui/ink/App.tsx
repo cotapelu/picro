@@ -13,16 +13,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text, useWindowSize } from "ink";
 import { createFooterDataProvider, type FooterData } from "../../runtime/footer-data-provider.js";
-import { getTheme } from "./theme/index.js";
+import { getTheme, fg } from "./theme/index.js";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
-import type { InteractiveControllerLike } from "./controller-bridge.js";
+import type { InteractiveControllerLike, IndicatorState } from "./controller-bridge.js";
 import { ChatViewport } from "./components/ChatViewport.js";
 import { Header } from "./components/Header.js";
 import { MessageInput } from "./components/MessageInput.js";
 import { StatusBar } from "./components/StatusBar.js";
 import { Toast } from "./components/Toast.js";
 import { Modal } from "./components/Modal.js";
-import { Keybindings } from "./components/Keybindings.js";
 import { StatusIndicator } from "./components/StatusIndicator.js";
 import { ModelSelector, type ModelItem } from "./components/ModelSelector.js";
 import { SessionSelector, type SessionInfo } from "./components/SessionSelector.js";
@@ -59,13 +58,6 @@ interface ToastItem {
   duration?: number;
   createdAt: number;
 }
-
-/** Trạng thái chỉ báo đang chạy (working / compaction / retry). */
-type IndicatorState =
-  | { kind: "none" }
-  | { kind: "working"; message: string }
-  | { kind: "compaction"; reason?: string }
-  | { kind: "retry"; attempt: number; maxAttempts: number; delayMs: number };
 
 /** Cửa sổ phụ đang mở, thay thế ô nhập. */
 export type OverlayKind =
@@ -276,7 +268,7 @@ export const App: React.FC<AppProps> = ({
       setFollowingEnd(true);
     });
     controller.onStatusChange((next) => setStatus(next));
-    controller.onIndicator((next) => setIndicator(next as IndicatorState));
+    controller.onIndicator((next) => setIndicator(next));
     controller.onToast((toast, removed) =>
       setToasts((prev) =>
         removed
@@ -550,18 +542,24 @@ export const App: React.FC<AppProps> = ({
         status={
           indicator.kind === "working" ? (
             <StatusIndicator kind="working" message={indicator.message} embedded />
+          ) : indicator.kind === "reasoning" ? (
+            <StatusIndicator kind="reasoning" message={indicator.message || "Reasoning"} embedded />
           ) : indicator.kind === "compaction" ? (
             <StatusIndicator kind="compaction" message="" embedded />
           ) : indicator.kind === "retry" ? (
             <StatusIndicator kind="retry" message="" countdownMs={indicator.delayMs} embedded />
-          ) : null
+          ) : (
+            <Text>
+              {fg("success", "●")} {fg("dim", "Ready")}
+            </Text>
+          )
         }
         footer={
           <StatusBar
             model={status.model}
             tokens={status.tokens}
             footer={footerData}
-            sessionName={status.sessionName}
+            cwd={cwd}
             gitBranch={gitBranch}
             contextPercent={status.contextPercent}
             isProcessing={status.isProcessing}
@@ -572,7 +570,6 @@ export const App: React.FC<AppProps> = ({
           />
         }
       />
-      <Keybindings />
       <Modal modal={{ type: "none" }} width={width} />
     </Box>
   );

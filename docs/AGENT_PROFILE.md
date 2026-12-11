@@ -77,6 +77,12 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
   over-reports ~2× vs the actual truncated request. Footer % accurate-ish but
   not exact. Candidate for follow-up: compute % from real post-truncate request.
 
+## [2026-12-11] Weakness: Side effects in React render (VisualLinePreview.setText trong render)
+- **Fragile point**: Hai component Ink (`ToolExecution`, `BashExecution`) gọi `preview.setText()` trực tiếp trong hàm render → side effect trong render, React không biết class nội bộ thay đổi → preview rỗng/không cập nhật khi output thay đổi.
+- **Why fragile**: `VisualLinePreview` là class ngoài React (mutable), `useMemo` giữ instance nhưng mutate nó trong render không trigger re-render → output không hiện.
+- **Mitigation applied**: `setText`/`invalidate` chuyển vào `useEffect([outputText/previewText, width])`, thêm `previewRendered` state để force re-render; `use-elapsed-ms.ts` hook dùng chung cho timer.
+- **Residual**: Các component Ink khác có cùng pattern (nếu có) cần rà soát tương tự — đặc biệt các component dùng class-based mutable state (ScrollView, VisualTruncate).
+
 ## [2026-12-11] Weakness: GOAL.md content loss (Code Preservation)
 - **Fragile point**: `GOAL.md` (evolution blueprint v3.3, 258 dòng) bị ghi đè bằng nội dung directive thi hành. Nội dung evolution loss nếu không có git restore.
 - **Why fragile**: Directive ghi đè trực tiếp lên file điều hành mà không backup; các thực thể liên quan (GOAL1.md, PROMPT.md) là bản sao directive, không phải nội dung evolution gốc.
