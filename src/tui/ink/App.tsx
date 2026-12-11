@@ -536,9 +536,18 @@ export const App: React.FC<AppProps> = ({
           ) : indicator.kind === "reasoning" ? (
             <StatusIndicator kind="reasoning" message={indicator.message || "Reasoning"} embedded />
           ) : indicator.kind === "compaction" ? (
-            <StatusIndicator kind="compaction" message="" embedded />
+            <StatusIndicator
+              kind="compaction"
+              message={indicator.reason === "manual" ? "Đang nén ngữ cảnh… (Esc để hủy)" : "Tự động nén ngữ cảnh…"}
+              embedded
+            />
           ) : indicator.kind === "retry" ? (
-            <StatusIndicator kind="retry" message="" countdownMs={indicator.delayMs} embedded />
+            <StatusIndicator
+              kind="retry"
+              message={`Thử lại ${indicator.attempt}/${indicator.maxAttempts}…`}
+              countdownMs={indicator.delayMs}
+              embedded
+            />
           ) : (
             <Text>
               {fg("success", "●")} {fg("dim", "Ready")}

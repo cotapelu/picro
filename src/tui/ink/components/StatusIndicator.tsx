@@ -17,9 +17,18 @@ export type StatusIndicatorKind = "working" | "reasoning" | "retry" | "compactio
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const FRAME_INTERVAL_MS = 80;
 
+/** Nhãn mặc định theo từng loại trạng thái — không bao giờ để trống. */
+const DEFAULT_LABEL: Record<StatusIndicatorKind, string> = {
+  working: "Working…",
+  reasoning: "Reasoning…",
+  compaction: "Đang nén ngữ cảnh…",
+  retry: "Đang thử lại…",
+  branchSummary: "Đang tóm tắt nhánh…",
+};
+
 export interface StatusIndicatorProps {
   kind: StatusIndicatorKind;
-  message: string;
+  message?: string;
   /** Thời lượng đếm ngược (ms) cho retry. */
   countdownMs?: number;
   /** Tính năng hiện trong viền editor thay vì dòng riêng. */
@@ -49,7 +58,9 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
 
   const spinner = SPINNER_FRAMES[frame] ?? "";
   const label =
-    kind === "retry" && secondsLeft > 0 ? `Thử lại sau ${secondsLeft}s...` : message;
+    kind === "retry" && secondsLeft > 0
+      ? `Thử lại sau ${secondsLeft}s...`
+      : message || DEFAULT_LABEL[kind];
   const line = `${t.fg("accent", `${spinner} `)}${t.fg("muted", label)}`;
 
   if (embedded) {
