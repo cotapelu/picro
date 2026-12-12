@@ -183,6 +183,8 @@ export interface AutoRetryStartEvent {
   maxAttempts: number;
   delayMs: number;
   errorMessage: string;
+  requestId?: string;
+  circuitBreakerKey?: string;
 }
 
 /**
@@ -193,6 +195,8 @@ export interface AutoRetryEndEvent {
   success: boolean;
   attempt: number;
   finalError?: string;
+  requestId?: string;
+  circuitBreakerKey?: string;
 }
 
 /**

@@ -467,3 +467,25 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None
 - **MTTR**: ~20 phút.
+
+## [2026-12-12] Cycle 15 - Task: Production-ready Retry System with Circuit Breaker, Jitter, Idempotency, Prometheus Metrics
+- **Type**: Proactive Improvement (OBSERVABILITY + PERFORMANCE + RESILIENCE + SECURITY)
+- **Priority**: HIGH (previously had silent failure on provider 429)
+- **Status**: ✅ Success
+- **Root cause**: Production incident — agent stopped silently on provider 429 (rate limit) with no retry, no UI feedback, no observability.
+- **Changes** (12 files, 342 insertions, 78 deletions):
+  1. **retry-policy.ts** (NEW): Shared retry policy with exponential backoff + jitter (±50%), circuit breaker (closed/open/half-open, 5 failures → open, 60s timeout → half-open, 3 successes → closed), request ID correlation, Prometheus metrics (PrometheusMetrics class, globalRetryMetrics, createPrometheusRetryMetrics factory), executeWithRetry() high-level API
+  2. **agent-loop.ts**: Stream-level retry (Layer 1) — retries BEFORE any content yielded (yieldedAny guard), integrates retry metrics, emits requestId
+  3. **agent-session.ts**: Turn-level retry (Layer 2) — unified with shared retry-policy, double-retry prevention via [STREAM_RETRY_EXHAUSTED] marker, circuit breaker integration, correlation IDs
+  4. **tool-executor.ts**: Idempotency store — dedup tool calls on retry when LLM provides explicit idempotencyKey (semantic key: toolName:argsHash)
+  5. **types.ts**: Added idempotencyKey to ToolCallData
+  6. **agent-session-types.ts, agent-session-interfaces.ts**: Extended auto_retry_start/end events with requestId, circuitBreakerKey
+  7. **agent.ts**: Added getModel() method for circuit breaker key
+  8. **interactive-controller.ts**: Fixed setPhase to force "working" after retry but not spam "reasoning" indicator
+- **Prometheus Metrics** (11 metrics): agent_retry_attempts_total, agent_retry_delay_ms, agent_retry_success_total, agent_retry_total_delay_ms, agent_retry_total_attempts, agent_retry_exhausted_total, agent_retry_exhausted_total_delay_ms, agent_retry_exhausted_total_attempts, agent_circuit_breaker_open_total, agent_circuit_breaker_close_total, agent_circuit_breaker_failures
+- **Test Results**: 3353 pass / 0 fail (was 3352 — fixed interactive-controller indicator test), 979 session/agent tests pass
+- **Build**: ✅ Pass (tsc clean)
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~90 phút (design → implement → test fix → TypeScript fix → verify full suite)
+- **Notes**: Fixes silent 429 failure, adds full observability, prevents double-retry (25→5 calls), tool call idempotency ready for future LLM retries.

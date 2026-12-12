@@ -279,7 +279,7 @@ describe("AgentLoop Branch Coverage", () => {
         }
       }
       expect(finalResult.success).toBe(false);
-      expect(finalResult.error).toBe("Network failure");
+      expect(finalResult.error).toBe("[STREAM_RETRY_EXHAUSTED] Network failure");
     });
 
     it("handles LLM stream that sends error event", async () => {

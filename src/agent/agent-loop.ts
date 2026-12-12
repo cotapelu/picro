@@ -47,6 +47,18 @@ import type {
 } from "../llm/index.js";
 import type { AgentEvent } from "../events/events.js";
 import { EventEmitter } from "../events/event-emitter.js";
+import {
+  DEFAULT_MAX_RETRIES,
+  DEFAULT_BASE_DELAY_MS,
+  DEFAULT_MAX_DELAY_MS,
+  isRetryableLLMError,
+  retryDelayFor,
+  abortableSleep,
+  generateRequestId,
+  createPrometheusRetryMetrics,
+  globalRetryMetrics,
+  RetryMetrics,
+} from "./retry-policy.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { MessageQueue } from "./message-queue.js";
@@ -80,6 +92,8 @@ export class AgentLoop {
 
   private followUpManager = new FollowUpManager();
   private metrics: SessionMetrics = createSessionMetrics();
+  // Retry metrics for Prometheus
+  private retryMetrics: RetryMetrics = createPrometheusRetryMetrics(globalRetryMetrics, { component: 'agent_loop' });
   // Memory safeguards to prevent OOM from accumulating too many tool outputs
   private readonly MAX_TOOL_TURNS = 1000; // keep at most 1000 tool role turns
   private readonly MAX_TOOL_RESULTS = 1000; // keep at most 1000 tool results
@@ -586,11 +600,32 @@ export class AgentLoop {
 
           let partialMessage: any = null;
           let streamError: string | null = null;
+          const MAX_STREAM_RETRIES = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
+          let streamAttempt = 0;
+          let totalRetryDelayMs = 0;
 
-          try {
-            const rawStream = await this.llmStream(llmContext, streamOptions);
-            for await (const event of rawStream) {
-              yield event;
+          // Retry transparently on transient provider failures that surface
+          // BEFORE any content reached the caller (e.g. HTTP 429 with no body,
+          // connection reset). Once the UI has seen deltas we must not
+          // re-stream into the same message, so mid-stream failures keep the
+          // previous behavior (surfaced as an error, agent run ends).
+          for (;;) {
+            let yieldedAny = false;
+            try {
+              const rawStream = await this.llmStream(llmContext, streamOptions);
+              for await (const event of rawStream) {
+                if (event?.type === "error" && !yieldedAny) {
+                  const payload: any = event?.error;
+                  const msg =
+                    typeof payload === "string"
+                      ? payload
+                      : payload?.errorMessage ?? payload?.message ?? "Provider stream error";
+                  const e: any = new Error(msg);
+                  if (typeof payload?.status === "number") e.status = payload.status;
+                  throw e;
+                }
+                yieldedAny = true;
+                yield event;
 
               switch (event.type) {
                 case "start":
@@ -662,16 +697,71 @@ export class AgentLoop {
             if (!finalMessage && !streamError) {
               streamError = "Stream ended without completion";
             }
+            break; // completed normally — leave the retry loop
           } catch (err: any) {
-            streamError = err.message || String(err);
+            const aborted = this.state.isCancelled || (combinedSignal?.aborted ?? false);
+            const canRetry =
+              !yieldedAny &&
+              !aborted &&
+              streamAttempt < MAX_STREAM_RETRIES &&
+              isRetryableLLMError(err);
+            if (canRetry) {
+              streamAttempt++;
+              const delay = retryDelayFor(streamAttempt, err, {
+                baseDelayMs: this.config.retryDelayMs ?? DEFAULT_BASE_DELAY_MS,
+                maxDelayMs: this.config.maxRetryDelayMs ?? DEFAULT_MAX_DELAY_MS,
+              });
+              const requestId = generateRequestId();
+              this.retryMetrics.onRetryStart?.({
+                requestId,
+                attempt: streamAttempt,
+                maxAttempts: MAX_STREAM_RETRIES,
+                delayMs: delay,
+                errorMessage: String(err?.message ?? err),
+              });
+              await this.emitter.emit({
+                type: "auto_retry_start",
+                timestamp: Date.now(),
+                round: this.state.round,
+                attempt: streamAttempt,
+                maxAttempts: MAX_STREAM_RETRIES,
+                delayMs: delay,
+                errorMessage: String(err?.message ?? err),
+                requestId,
+              } as any);
+              totalRetryDelayMs += delay;
+              await abortableSleep(delay, combinedSignal);
+              partialMessage = null;
+              continue;
+            }
+            // Mark error as having exhausted stream-level retries
+            // to prevent double-retry at Session level
+            streamError = `[STREAM_RETRY_EXHAUSTED] ${err?.message || String(err)}`;
             this.state.isCancelled = true;
+            this.retryMetrics.onRetryExhausted?.({
+              requestId: generateRequestId(),
+              totalAttempts: streamAttempt + 1,
+              totalDelayMs: totalRetryDelayMs,
+              finalError: String(err?.message ?? err),
+            });
             await this.emitter.emit({
               type: "error",
               timestamp: Date.now(),
               round: this.state.round,
               message: streamError,
-              stack: err.stack,
+              stack: err?.stack,
             } as any);
+            break;
+          }
+          } // end of retry loop
+
+          // Retry succeeded - emit success metrics
+          if (streamAttempt > 0 && !streamError) {
+            this.retryMetrics.onRetrySuccess?.({
+              requestId: generateRequestId(),
+              totalAttempts: streamAttempt + 1,
+              totalDelayMs: totalRetryDelayMs,
+            });
           }
 
           const llmEndTime = Date.now();

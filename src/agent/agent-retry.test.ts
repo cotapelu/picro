@@ -69,7 +69,7 @@ describe('Agent LLM Retry', () => {
 
 
   it('uses exponential backoff with jitter', async () => {
-    const agent = createAgentWithConfig({ maxRetries: 2, retryDelayMs: 10 });
+    const agent = createAgentWithConfig({ maxRetries: 2, retryDelayMs: 20 });
     const { complete } = await import('../llm/index.js');
     let callCount = 0;
     (complete as any).mockImplementation(async () => {
@@ -85,8 +85,8 @@ describe('Agent LLM Retry', () => {
 
     expect(result.content).toBe('OK');
     expect(callCount).toBe(2);
-    // Delay approx baseDelay * 2^0 =10ms + jitter
-    expect(elapsed).toBeGreaterThanOrEqual(8); // at least 8ms
+    // Delay approx baseDelay * 2^0 = 20ms ± jitter (0.5 factor = 10-30ms)
+    expect(elapsed).toBeGreaterThanOrEqual(10); // at least 10ms
   });
 
   it('retry respects maxRetries limit', async () => {

@@ -468,8 +468,9 @@ export class InteractiveController {
           break;
 
         case 'auto_retry_end':
-          this.emitIndicator({ kind: 'none' });
-          if (!event.success) {
+          // Retry finished (success or not): back to normal working state.
+          this.emitIndicator({ kind: 'working', message: 'Working' });
+          if (event.success === false) {
             this.addToast(`Thử lại thất bại sau ${event.attempt ?? 1} lần: ${event.finalError || 'Không rõ'}`, 'error');
           }
           break;
@@ -649,15 +650,21 @@ export class InteractiveController {
     return 'working';
   }
 
-  /** Cập nhật pha hiện tại; chỉ phát indicator khi pha thay đổi. */
+  /**
+   * Cập nhật pha hiện tại.
+   * - Cho 'working': luôn phát lại để clear trạng thái 'Retrying...' sau retry.
+   * - Cho 'reasoning': chỉ phát khi pha thay đổi (tránh spam khi thinking blocks nối tiếp).
+   */
   private setPhase(phase: 'working' | 'reasoning'): void {
-    if (this.phase === phase) return;
+    const shouldEmit = phase === 'working' || this.phase !== phase;
     this.phase = phase;
-    this.emitIndicator(
-      phase === 'reasoning'
-        ? { kind: 'reasoning', message: 'Reasoning' }
-        : { kind: 'working', message: 'Working' },
-    );
+    if (shouldEmit) {
+      this.emitIndicator(
+        phase === 'reasoning'
+          ? { kind: 'reasoning', message: 'Reasoning' }
+          : { kind: 'working', message: 'Working' },
+      );
+    }
   }
 
   /** Cấp độ suy nghĩ đang áp dụng của phiên. */

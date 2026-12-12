@@ -18,6 +18,14 @@ import type {
   ToolDefinition,
 } from "./types.js";
 import { EventEmitter } from "../events/event-emitter.js";
+import {
+  DEFAULT_MAX_RETRIES,
+  DEFAULT_BASE_DELAY_MS,
+  DEFAULT_MAX_DELAY_MS,
+  isRetryableLLMError,
+  retryDelayFor,
+  abortableSleep,
+} from "./retry-policy.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { AgentLoop } from "./agent-loop.js";
@@ -198,20 +206,14 @@ export class Agent {
 
   // LLM call implementations using src/llm
   private _isRetryableError(err: any): boolean {
-    // AbortError not retryable
-    if (err.name === 'AbortError' || err.message?.includes('aborted')) return false;
-    // Network error codes
-    const code = err.code;
-    if (code && ['ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENETUNREACH','EPIPE','ECONNABORTED'].includes(code)) return true;
-    // HTTP status from provider (e.g., 5xx, 429)
-    const status = err.status as number | undefined;
-    if (status && (status >= 500 || status === 429)) return true;
-    return false;
+    // Thin wrapper kept for backward compatibility (tests hit this path).
+    return isRetryableLLMError(err);
   }
 
   private async _callWithRetry<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const maxRetries = this.config.maxRetries ?? 2;
-    const baseDelay = this.config.retryDelayMs ?? 1000;
+    const maxRetries = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
+    const baseDelayMs = this.config.retryDelayMs ?? DEFAULT_BASE_DELAY_MS;
+    const maxDelayMs = this.config.maxRetryDelayMs ?? DEFAULT_MAX_DELAY_MS;
     let lastError: any;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -220,12 +222,13 @@ export class Agent {
       } catch (err: any) {
         lastError = err;
         // Convert AbortError to a standard abort signal
-        if (err.name === 'AbortError') throw new Error('Aborted');
+        if (err?.name === 'AbortError') throw new Error('Aborted');
         if (attempt === maxRetries) break;
         if (!this._isRetryableError(err)) break;
         if (signal?.aborted) throw new Error('Aborted');
-        const delay = baseDelay * Math.pow(2, attempt) + Math.random() * 0.5 * baseDelay;
-        await new Promise(resolve => setTimeout(resolve, delay));
+        // attempt is 0-based for the retry that just failed; attempt+1 is the retry number (1-based).
+        const delay = retryDelayFor(attempt + 1, err, { baseDelayMs, maxDelayMs });
+        await abortableSleep(delay, signal);
       }
     }
     throw lastError;
@@ -823,6 +826,13 @@ export class Agent {
       this.llmComplete = undefined;
       this.llmStream = undefined;
     }
+  }
+
+  /**
+   * Get the current model.
+   */
+  getModel(): Model | undefined {
+    return this.model;
   }
 
   /**

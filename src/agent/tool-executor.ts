@@ -55,12 +55,14 @@ function capToolText(text: string, maxChars: number = MAX_TOOL_TEXT_CHARS): stri
 
 /**
  * Manages tool registration and execution.
- * Handles timeouts, caching, before/after hooks.
+ * Handles timeouts, caching, idempotency, before/after hooks.
  */
 export class ToolExecutor {
   private tools: Map<string, ToolDefinition> = new Map();
   private config: ToolExecutorConfig;
   private cache: Map<string, ToolResult> = new Map();
+  /** Idempotency store: maps idempotencyKey -> ToolResult */
+  private idempotencyStore: Map<string, ToolResult> = new Map();
   private emitter?: EventEmitter;
 
    constructor(config?: Partial<ToolExecutorConfig>) {
@@ -311,6 +313,17 @@ export class ToolExecutor {
        }
      }
 
+     // Idempotency check - deduplicate tool calls on retry
+     // Only apply when LLM explicitly provides an idempotencyKey (indicating a retry)
+     const idempotencyKey = toolCall.idempotencyKey;
+     if (idempotencyKey) {
+       const idempotentResult = this.idempotencyStore.get(idempotencyKey);
+       if (idempotentResult) {
+         // Return cached result from previous execution
+         return idempotentResult;
+       }
+     }
+
      // Cache check (use prepared args for cache key)
      if (this.config.cacheEnabled) {
        const cacheKey = this.buildCacheKey(toolCall, actualArgs);
@@ -430,6 +443,11 @@ export class ToolExecutor {
          this.cache.set(cacheKey, result);
        }
 
+       // Store in idempotency store for deduplication on retry (only if key provided)
+       if (idempotencyKey) {
+         this.idempotencyStore.set(idempotencyKey, result);
+       }
+
        await this.emitToolCallEnd(metadata, result, false, context.round);
        return result;
      } catch (error: any) {
@@ -512,11 +530,26 @@ export class ToolExecutor {
   }
 
   /**
+   * Clear the idempotency store.
+   */
+  clearIdempotencyStore(): void {
+    this.idempotencyStore.clear();
+  }
+
+  /**
+   * Get the idempotency store size (for testing/monitoring).
+   */
+  getIdempotencyStoreSize(): number {
+    return this.idempotencyStore.size;
+  }
+
+  /**
    * Clear all tools (for testing).
    */
   reset(): void {
     this.tools.clear();
     this.cache.clear();
+    this.idempotencyStore.clear();
   }
 
   // ============================================================================

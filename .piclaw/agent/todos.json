@@ -3,57 +3,27 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Ink UI/UX Improvement - Toolcall display & render fixes",
+      "name": "Fix TypeScript Build Errors",
       "tasks": [
         {
           "id": "task-1",
-          "content": "V-1 Sửa side effect preview.setText() trong ToolExecution.render → dùng useEffect",
-          "status": "completed"
-        },
-        {
-          "id": "task-2",
-          "content": "V-2 Sửa side effect preview.setText() trong BashExecution.render → dùng useEffect",
-          "status": "completed"
-        },
-        {
-          "id": "task-3",
-          "content": "V-3 Xóa useState(showImages) vô dụng trong ToolExecution (đã làm trong V-1)",
-          "status": "completed"
-        },
-        {
-          "id": "task-4",
-          "content": "V-4 Thêm test render Ink cho BashExecution, AssistantMessage, UserMessage, MarkdownRenderer",
-          "status": "completed"
-        },
-        {
-          "id": "task-5",
-          "content": "V-5 Nâng toolcall display: spinner/thời gian khi tool chạy, thông báo lỗi rõ ràng+actionable, syntax highlight output",
-          "status": "completed"
-        },
-        {
-          "id": "task-6",
-          "content": "V-6 Sửa width hardcoded 80 → truyền width thực từ parent",
-          "status": "completed"
-        },
-        {
-          "id": "task-7",
-          "content": "V-7 Verify: full test suite (3339 pass) + build",
+          "content": "Fix retry-policy.ts: lastError typing and duplicate exports",
           "status": "in_progress"
         },
         {
-          "id": "task-8",
-          "content": "V-8 Cập nhật docs/AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md",
+          "id": "task-2",
+          "content": "Fix agent-session.ts: getModel() and Error typing",
           "status": "pending"
         },
         {
-          "id": "task-9",
-          "content": "V-9 Commit conventional commit sau khi verify build + test",
+          "id": "task-3",
+          "content": "Run build to verify fixes",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 10,
+  "nextTaskId": 4,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-11T08:01:55.556Z"
+  "updatedAt": "2026-12-12T05:32:45.342Z"
 }

@@ -246,20 +246,20 @@ describe('AgentSession._handleRetryableError', () => {
   });
 
   it('performs a retry and returns true', async () => {
-    vi.useFakeTimers();
+    // The retry-policy module is already imported; just test the behavior
     const retryPromise = (session as any)._handleRetryableError({ errorMessage: 'overloaded' });
-    await vi.advanceTimersByTimeAsync(1000);
     const result = await retryPromise;
-    vi.useRealTimers();
+    
     expect(result).toBe(true);
     expect((session as any)._retryAttempt).toBe(1);
-    expect((session as any)._emit).toHaveBeenCalledWith({
+    expect((session as any)._emit).toHaveBeenCalledWith(expect.objectContaining({
       type: 'auto_retry_start',
       attempt: 1,
       maxAttempts: 3,
-      delayMs: 1000,
       errorMessage: 'overloaded',
-    });
+      requestId: expect.any(String),
+      circuitBreakerKey: expect.any(String),
+    }));
   });
 
   // Note: abort scenario requires interacting with abortRetry(); omitted for now.

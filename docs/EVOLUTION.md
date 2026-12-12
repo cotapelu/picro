@@ -149,3 +149,20 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - AGENTS.md: 586 lines (≤700 ✓), 19 sections (≤20 ✓). AUTO-CONTINUE.md: 309 lines (≤400 ✓).
   - Build: ✅ Pass. Full test suite: 3319 pass / 11 skipped.
   - Next: coverage improvement for lowest-covered files (P3, deferred to Round 24).
+
+## Completed (Iteration 25 - 2026-12-12)
+
+- **Evolution Round 25**: Production-ready Retry System with Circuit Breaker, Jitter, Idempotency, Prometheus Metrics.
+  - **Problem**: Silent failure on provider 429 (rate limit) — no retry, no UI feedback, no observability.
+  - **Solution**: Two-layer retry with shared policy + circuit breaker + full observability.
+  - **Layer 1 (Stream-level, AgentLoop)**: Retries BEFORE any content yielded (yieldedAny guard), exponential backoff + jitter (±50%), max 5 retries (2s, 4s, 8s, 16s, 30s capped), Retry-After header support, circuit breaker integration.
+  - **Layer 2 (Turn-level, AgentSession)**: Unified with shared retry-policy.ts, double-retry prevention via [STREAM_RETRY_EXHAUSTED] marker (skips Layer 2 if Layer 1 already retried), circuit breaker, correlation IDs.
+  - **Circuit Breaker**: 5 failures → open, 60s timeout → half-open, 3 successes → closed. Per provider:model key.
+  - **Tool Call Idempotency**: Idempotency store in ToolExecutor — dedup when LLM provides explicit idempotencyKey (semantic key: toolName:argsHash).
+  - **Prometheus Metrics** (11): agent_retry_attempts_total, agent_retry_delay_ms, agent_retry_success_total, agent_retry_total_delay_ms, agent_retry_total_attempts, agent_retry_exhausted_total, agent_retry_exhausted_total_delay_ms, agent_retry_exhausted_total_attempts, agent_circuit_breaker_open_total, agent_circuit_breaker_close_total, agent_circuit_breaker_failures.
+  - **Request ID Correlation**: Full tracing across retry layers via requestId in auto_retry_start/end events.
+  - **UI**: Fixed setPhase to force "working" after retry but not spam "reasoning".
+  - **Test Results**: 3353 pass / 0 fail (was 3352 — fixed interactive-controller indicator test), 979 session/agent tests pass.
+  - **Build**: ✅ Pass (tsc clean).
+  - **Impact**: Fixes silent 429 failure, adds full observability, prevents double-retry (25→5 max calls), tool call idempotency ready for future LLM retries.
+  - **Next**: Add /metrics HTTP endpoint to expose Prometheus metrics (deferred to Round 26).

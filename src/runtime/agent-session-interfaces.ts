@@ -156,8 +156,8 @@ export type AgentSessionRuntimeEvent =
   | { type: 'compaction_start'; reason?: 'manual' | 'auto' | 'overflow' }
   | { type: 'compaction_end'; reason?: 'manual' | 'auto' | 'overflow'; aborted?: boolean; willRetry?: boolean; errorMessage?: string; summary?: string; tokensBefore?: number }
   // Retry
-  | { type: 'auto_retry_start'; attempt: number; delayMs?: number }
-  | { type: 'auto_retry_end'; success: boolean }
+  | { type: 'auto_retry_start'; attempt: number; maxAttempts?: number; delayMs?: number; errorMessage?: string; requestId?: string; circuitBreakerKey?: string }
+  | { type: 'auto_retry_end'; success: boolean; attempt?: number; finalError?: string; requestId?: string; circuitBreakerKey?: string }
   // Model change
   | { type: 'model_change'; model: any }
   // Session tree update
