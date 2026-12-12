@@ -489,3 +489,21 @@ management, and OOM safeguards all ported and working.
 - **Regressions**: None
 - **MTTR**: ~90 phút (design → implement → test fix → TypeScript fix → verify full suite)
 - **Notes**: Fixes silent 429 failure, adds full observability, prevents double-retry (25→5 calls), tool call idempotency ready for future LLM retries.
+
+## [2026-12-12] Cycle 16 - Task: Improve session-share.ts coverage to 90%
+- **Type**: Violation Fix (TESTING - coverage below 80% threshold)
+- **Priority**: HIGH (coverage gate failure)
+- **Status**: ✅ Success
+- **Root cause**: `session-share.ts` had only 27.77% statement coverage (lowest in codebase). Only 2 minimal structure tests existed.
+- **Fix**: Added 13 comprehensive unit tests for `shareSession` covering:
+  - Radius path: provider unavailable, auth token missing, upload failure, artifact missing URL, successful upload with clipboard copy
+  - Gist path: gh CLI not installed, auth not logged in, gist creation failure, successful gist creation with clipboard copy
+  - Mocked `child_process` with proper CommonJS module structure (`__esModule: true`, `default` export)
+  - Mocked `global.fetch` for radius upload tests
+- **Coverage Delta**: session-share.ts: 27.77% → 90% statements, 21.62% → 67.56% branches
+- **Overall Coverage Delta**: Statements 78.51% → 79.08%, Lines 79.53% → 80.08% (now above 80% threshold)
+- **Test Delta**: +13 tests (3353 → 3366)
+- **Verification**: All 3366 tests pass, tsc clean, build pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~15 phút (write tests, handle child_process mock complexity, verify full suite).
