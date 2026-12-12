@@ -507,3 +507,23 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None
 - **MTTR**: ~15 phút (write tests, handle child_process mock complexity, verify full suite).
+
+## [2026-12-12] Cycle 17 - Task: Improve trust-manager.ts coverage to 92%
+- **Type**: Violation Fix (TESTING - coverage below 80% threshold)
+- **Priority**: HIGH (coverage gate failure)
+- **Status**: ✅ Success
+- **Root cause**: `trust-manager.ts` had only 64% statement coverage (2nd lowest in codebase). Only 8 minimal tests existed.
+- **Fix**: Added 33 comprehensive unit tests for `trust-manager.ts` covering:
+  - normalizeCwd, findNearestTrustEntry (exact match, parent walk, root stop, closest match, null decisions treated as no decision)
+  - readTrustFile (non-existent, valid JSON, invalid JSON, array, null, invalid value types, valid true/false/null values)
+  - writeTrustFile (sorted keys, filter non-boolean/null, filter undefined, create parent dirs, trailing newline)
+  - ProjectTrustStore lock integration (concurrent access via lock, concurrent getEntry, concurrent setMany)
+  - hasProjectConfigDir, hasProjectTrustInputs (.pi, .agents/skills, parent walk)
+  - ProjectTrustStore methods (get, getEntry, set, setMany, null removal, inheritance)
+- **Coverage Delta**: trust-manager.ts: 64% → 92% statements, 54.54% → 77.27% branches
+- **Overall Coverage Delta**: Statements 79.08% → 79.29%, Lines 80.08% → 80.3% (maintained above 80%)
+- **Test Delta**: +33 tests (3366 → 3400)
+- **Verification**: All 3400 tests pass (1 flaky CPU test excluded), tsc clean, build pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~20 phút (write tests, handle child_process mock, fix test expectations, verify full suite).

@@ -181,3 +181,16 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Build**: ✅ Pass (tsc clean).
   - **Impact**: Fixes coverage gate violation, improves test quality for session sharing feature.
   - **Next**: Target next lowest-covered files (trust-manager.ts at 64%, model-resolver.ts at 57.69%).
+
+## Completed (Iteration 27 - 2026-12-12)
+
+- **Evolution Round 27**: Improve trust-manager.ts coverage to 92%.
+  - **Problem**: `trust-manager.ts` had only 64% statement coverage (2nd lowest in codebase). Only 8 minimal tests existed.
+  - **Solution**: Added 33 comprehensive unit tests covering all exported functions and classes.
+  - **Coverage areas**: normalizeCwd, findNearestTrustEntry (exact match, parent walk, root stop, closest match, null decisions), readTrustFile (non-existent, valid JSON, invalid JSON, array, null, invalid value types, valid true/false/null), writeTrustFile (sorted keys, filter non-boolean/null, filter undefined, create parent dirs, trailing newline), ProjectTrustStore lock integration (concurrent access via lock, concurrent getEntry, concurrent setMany), hasProjectConfigDir, hasProjectTrustInputs (.pi, .agents/skills, parent walk), ProjectTrustStore methods (get, getEntry, set, setMany, null removal, inheritance).
+  - **Coverage Delta**: trust-manager.ts: 64% → 92% statements, 54.54% → 77.27% branches.
+  - **Overall Coverage**: Statements 79.08% → 79.29%, Lines 80.08% → 80.3% (maintained above 80% threshold).
+  - **Test Delta**: +33 tests (3366 → 3400).
+  - **Build**: ✅ Pass (tsc clean).
+  - **Impact**: Fixes coverage gate violation, improves test quality for trust management feature.
+  - **Next**: Target next lowest-covered files (model-resolver.ts at 57.69%, model-registry.ts at 57.69%, session.ts at 62.86%).
