@@ -892,6 +892,10 @@ export class InteractiveController {
       }
       if (message.role === "assistant") {
         const thinking = message.thinking ?? this.thinkingById.get(message.id);
+        // Bỏ qua message rỗng (chưa có content và thinking) để tránh render dòng trống
+        // khi stream vừa bắt đầu (assistant message được tạo rỗng trước khi có content).
+        const hasContent = (message.content && message.content.trim()) || thinking;
+        if (!hasContent) return;
         items.push({ ...base, kind: "assistant", thinking, text: message.content });
         return;
       }
