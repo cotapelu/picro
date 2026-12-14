@@ -30,6 +30,8 @@
 
 **Thành công nghĩa là:** tất cả logic viết **một lần** ở backend. Phần viết lại cho Web chỉ là **lớp vẽ + lớp vận chuyển (transport)**. Không có logic nào bị nhân bản.
 
+> ⚠️ **Thực trạng verify được: mục tiêu này CHƯA đạt.** Hiện Ink UI **chưa** phải view thuần — có 3 loại rò rỉ (mục 3.2b). Phải xử lý hết 3 loại đó thì mới đúng nghĩa "2 bên chỉ vẽ, logic 1 bản".
+
 > **Chốt:** `src/tools/` (bash/read/write/edit/ls/grep/find) là Node-only và **KHÔNG phải vấn đề** — nó thuộc backend, Web không đụng tới, chỉ nhận kết quả qua contract.
 
 ---
@@ -122,6 +124,50 @@ Các file `tui/ink/components/*.tsx` là **view thuần** trừ vài chỗ cần
 
 **Nguyên tắc phân loại:** cái gì chỉ có nghĩa trên terminal (`process.stdout`, raw mode, ANSI) thì **được phép** nằm trong Ink UI. Cái gì là **thao tác trên dữ liệu/backend** (xóa file, lọc danh sách, đọc git, `fs`) thì **phải chuyển về backend**.
 
+### 3.2b ⚠️ AUDIT: "UI CHỈ VẼ" ĐÃ ĐẠT CHƯA? → **CHƯA**, 3 loại rò rỉ
+
+**Loại 1 — UI gọi Node trực tiếp (4 file):** đã liệt kê ở 3.2 (`App.tsx` footer, `SessionSelector.tsx` trash/cwd, `MessageInput.tsx` cwd cho gợi ý, `Editor.tsx` editor/rows).
+
+**Loại 2 — UI tự chứa logic thuộc backend (phải chuyển):**
+
+| Ở đâu | Đang làm gì | Phải chuyển đi đâu |
+|---|---|---|
+| `SettingsSelector.tsx:36` `buildFullSettingsList(settingsManager)` | **Trùng y hệt** `controller.buildSettingRows()` (line 742) — cùng ~25 dòng settings đọc trực tiếp `settingsManager`. Hiện **0 caller** → dead duplicate | **XÓA** bản trong UI; chỉ dùng bản backend (đã trả qua `overlay.props.settings`) |
+| `SessionSelector.tsx:99` `buildSessionTree()` | Tự dựng cây phiên từ danh sách | Backend (`listSessions()` trả về đã dựng sẵn) |
+| `SessionSelector.tsx:147` `flattenSessionTree()` | Tự làm phẳng cây — **bộ thứ 3**, cùng loại với `SessionManager.getTree()` (backend) và `TreeSelector.flattenTree()` | Backend hoặc shared pure |
+| `SessionSelector.tsx:169` `filterAndSortSessions()` | Tự lọc (theo tên, fuzzy) + sắp xếp | Backend hoặc shared pure |
+| `SessionSelector.tsx:215` `spawnSync("trash")` | **Xóa file session** | Backend: lệnh `deleteSession` qua contract |
+| `SessionSelector.tsx:271, 397` | Lọc theo `process.cwd()` | Backend trả danh sách đã lọc |
+| `core/Autocomplete.ts` (dùng bởi `Editor`) | `readdirSync`/`homedir` quét gợi ý đường dẫn | Backend trả gợi ý qua contract |
+
+**Loại 3 — Logic thuần nằm trong UI, dùng chung được NGAY (đã verify pure, cần đưa vào danh sách tái dùng):**
+
+*File `.ts` — kiểm tra từng file: **15/16 pure**, chỉ `FormatCwd.ts` cần `path` adapter:*
+
+| File | Dòng | Vai trò logic |
+|---|---|---|
+| `diff.ts` | 169 | Render/sinh diff |
+| `Stack.ts` | 160 | **Tính toán layout flex** (grow/shrink/minSize) |
+| `tool-renderers.ts` | 152 | Logic hiển thị từng tool (theme qua tham số) |
+| `visual-truncate.ts` | 105 | Cắt theo cột hiển thị |
+| `status-bar-layout.ts` | 101 | Bố cục status bar |
+| `markdown-layout.ts` | 116 | Phân loại/cắt dòng markdown |
+| `mermaid.ts` | 97 | Sơ đồ mermaid |
+| `image-layout.ts` | 72 | Bố cục ảnh (theo giao thức terminal) |
+| `provider-brand.ts` | 72 | Màu thương hiệu |
+| `config-filter.ts` | 66 | Lọc cấu hình |
+| `tool-call-format.ts` | 56 | Định dạng lời gọi tool |
+| `markdown-transform.ts` | 54 | Transformer markdown |
+| `use-elapsed-ms.ts` | 23 | Đồng hồ đếm giờ |
+| `settings-cycle.ts` | 14 | Xoay vòng giá trị cài đặt |
+| `FormatTokens.ts` | 17 | Định dạng số token |
+| `FormatCwd.ts` | 21 | CWD → hiển thị (cần `path` adapter) |
+
+*Hàm rời trong `.tsx` cũng pure:*
+`TreeSelector.tsx` → `flattenTree` (80), `isMultiRoot` (562), `clipToWidth` (620) · `AltScreenSearch.tsx` → `buildCorpus` (42), `searchCorpus` (126) · `OAuthSelector.tsx` → `formatAuthType` (32), `formatAuthStatus` (38) · `Editor.tsx` → `parsePastePayload` (178) · `TextInput.tsx` → `removeGrapheme` (53)
+
+**→ Cần viết lại cho Web (không dùng chung được, vì gắn với terminal):** `Transcript.transcriptLineCount`/`sliceTranscript` (phụ thuộc `wrapTextWithAnsi` — cuộn theo dòng ANSI; Web dùng CSS scroll), mọi thứ trong `Editor.tsx` ngoài `parsePastePayload` (dùng `process.stdout.rows`), `image-layout.ts` (nội dung theo protocol Kitty/iTerm2).
+
 ### 3.3 WEB UI — viết mới, NHƯNG chỉ phần vẽ
 
 | File | Ghi chú |
@@ -135,8 +181,11 @@ Các file `tui/ink/components/*.tsx` là **view thuần** trừ vài chỗ cần
 
 - `components/tool-renderers.ts` + `tool-call-format.ts` (nhận theme qua tham số → truyền theme CSS)
 - `components/diff.ts`, `visual-truncate.ts`, `markdown-layout.ts`, `settings-cycle.ts`, `status-bar-layout.ts`, `image-layout.ts`, `config-filter.ts`, `FormatTokens.ts`, `provider-brand.ts`, `markdown-transform.ts`, `mermaid.ts`
+- **`components/Stack.ts` (160 dòng tính layout flex)** — **TODO cũ bỏ sót**
+- Hàm rời pure: `TreeSelector` (`flattenTree`/`isMultiRoot`/`clipToWidth`), `AltScreenSearch` (`buildCorpus`/`searchCorpus`), `OAuthSelector` (`formatAuthType`/`formatAuthStatus`), `Editor` (`parsePastePayload`), `TextInput` (`removeGrapheme`)
 - `core/Latex.ts` (685 dòng), `core/Fuzzy.ts`, `core/KillRing.ts`, `core/UndoStack.ts`, `core/WordNavigation.ts`, `core/TextPredicates.ts`, `core/TerminalColors.ts`, `core/sgr-mouse.ts`, `core/select-window.ts`, `core/ModelSearch.ts`, `core/Keybindings.ts`
 - `theme/theme-tokens.ts` (tên token + màu) — Web render bằng `colorToHex()` từ `core/Colors.ts`, **không** dùng `Theme.fgAnsi`
+- **Phải viết lại cho Web:** `Transcript.transcriptLineCount`/`sliceTranscript` (cuộn theo dòng ANSI → Web dùng CSS scroll), `Editor.tsx` ngoại trừ `parsePastePayload`, nội dung `image-layout.ts` (protocol terminal)
 
 ### 3.4 Những gì PHẢI sửa ở backend để hợp đồng sạch
 
@@ -239,11 +288,17 @@ src/
 - [ ] `tui/ink/controller-bridge.ts` → re-export (không phá Ink)
 - [ ] `npm test` — toàn bộ pass
 
-### Bước 2 — Tách backend khỏi "UI gọi Node trực tiếp" (2-3 giờ)
-- [ ] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract
-- [ ] `SessionSelector.tsx`: bỏ `spawnSync("trash")` + lọc `process.cwd()` → thành lệnh backend
+### Bước 2 — Tách backend khỏi "UI gọi Node trực tiếp" + **dời logic ra khỏi UI** (3-4 giờ)
+- [ ] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract (`getFooterData()`)
+- [ ] `SessionSelector.tsx`: bỏ `spawnSync("trash")` → thành lệnh backend `deleteSession(id)` qua contract
+- [ ] `SessionSelector.tsx`: bỏ lọc `process.cwd()` (271, 397) → backend trả danh sách đã lọc
+- [ ] `SessionSelector.tsx`: chuyển `buildSessionTree`/`flattenSessionTree`/`filterAndSortSessions` về backend hoặc shared (gộp với `flattenTree` của `TreeSelector` thành **một** bộ)
+- [ ] **XÓA** `SettingsSelector.tsx:36 buildFullSettingsList()` — trùng y hệt `controller.buildSettingRows()` (line 742), đang 0 caller
+- [ ] `core/Autocomplete.ts`: gợi ý đường dẫn do backend trả qua contract, UI không tự `readdirSync`
 - [ ] Controller: nhận `env`, `fs`, `platform` qua options (mặc định = impl Node, tương thích ngược)
 - [ ] `theme.ts`: tách resolve màu (`colorToHex`) khỏi sinh ANSI
+- [ ] Đưa 15 file pure + hàm rời (mục 3.2b/3.3) vào thư mục dùng chung để Web import được
+- [ ] `npm test` pass; `picro` chạy y như cũ
 
 ### Bước 3 — Hoàn thiện kênh vận chuyển (2-3 giờ)
 - [ ] Mở rộng `modes/http/http-server.ts`: phủ đủ bề mặt contract cho Web
@@ -341,4 +396,8 @@ Do đó kênh Web↔backend phải có:
 - [ ] `npm run build` — không lỗi TypeScript
 - [ ] `picro` (mặc định) — Ink TUI chạy như cũ
 - [ ] `picro --web` — Chrome `--app` mở, UI chạy, mọi thao tác thực chạy ở backend
-- [ ] Không có UI nào tự đọc `fs`/spawn process cho thao tác backend
+- [ ] **Kiểm tra "UI chỉ vẽ" bằng lệnh:**
+      `grep -rlE "node:|process\.|child_process|from ['\"]fs" src/tui/ink/components src/tui/ink/App.tsx`
+      → chỉ được phép còn: `Editor.tsx` (rows/editor env), `MessageInput.tsx` (cwd gợi ý), `AuthUrl`, `AltScreen`, `PiLogo`, `StatusBar`, `FormatCwd` — **các thứ chỉ có nghĩa trên terminal**. Nếu thấy thao tác dữ liệu (trash, lọc session, đọc settings manager, quét thư mục) → **chưa xong**.
+- [ ] `grep -c "tui/ink" src/modes/interactive/interactive-controller.ts` → **0**
+- [ ] Không có logic nào bị viết 2 lần (đã xóa `buildFullSettingsList`, gộp 3 bộ flatten tree thành 1)
