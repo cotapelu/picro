@@ -128,7 +128,6 @@ export const TextInput: React.FC<TextInputProps> = ({
 
   useInput((input, key) => {
     if (disabled) return;
-    if (key.ctrl && input === "\u0003") return;
 
     // Dịch sự kiện Ink thành DANH TÍNH phím (giống Keys.ts), rồi mới so khớp.
     // Ink không giao byte thô: Ctrl+C -> ("c", key.ctrl), Esc -> ("", key.escape).
