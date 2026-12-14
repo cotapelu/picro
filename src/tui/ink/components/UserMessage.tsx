@@ -1,8 +1,6 @@
 // UserMessage - render tin nhắn người dùng
 // Bắt chước nguyên tắc pi-mono components/user-message.ts:
 //   - Markdown với nền userMessageBg, chữ userMessageText
-//   - Giữ marker danh sách có thứ tự và escape dấu backslash như nguồn
-//   - Dòng đầu/cuối đánh dấu vùng OSC133 để terminal nhận diện prompt
 // Port sang Ink TSX, khon copy code truc iep.
 
 import React, { useMemo } from "react";
@@ -10,10 +8,6 @@ import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
-
-const OSC133_START = "\x1b]133;A\x07";
-const OSC133_END = "\x1b]133;B\x07";
-const OSC133_FINAL = "\x1b]133;C\x07";
 
 export interface UserMessageProps {
   text: string;
@@ -42,12 +36,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
 
   return (
     <Box flexDirection="column">
-      {/* Ink không render chuỗi đặt trực tiếp trong Box (nó cần <Text>);
-          background zone lines must be wrapped or the whole subtree renders
-          blank. */}
-      <Box paddingX={outputPad}>
-        <Text>{`${OSC133_START}${pad}${t.bg("userMessageBg", "")}`.trimEnd()}</Text>
-      </Box>
+      {/* OSC133 markers không render thành Text để tránh tạo dòng trống */}
       <MarkdownRenderer
         content={text}
         width={Math.max(20, width - outputPad * 2)}
@@ -55,9 +44,6 @@ export const UserMessage: React.FC<UserMessageProps> = ({
         paddingX={outputPad}
         color="userMessageText"
       />
-      <Box paddingX={outputPad}>
-        <Text>{`${OSC133_END}${OSC133_FINAL}${pad}${t.bg("userMessageBg", "")}`.trimEnd()}</Text>
-      </Box>
     </Box>
   );
 };

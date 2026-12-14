@@ -55,9 +55,38 @@ src/tools/: bash-executor, bash-tool, bash, read-tool, read, write-tool, write,
 - **`src/agent/` (5726 dòng)**: chỉ `agent-loop.ts` dùng `node:crypto` (`randomUUID`). Còn lại (`agent.ts`, `context-manager.ts`, `follow-up-manager.ts`, `loop-strategy.ts`, `message-queue.ts`, `proxy-stream.ts`, `retry-policy.ts`, `tool-executor.ts`, `types.ts`, `pi-ai-shim.ts`) **không import Node**
 - **`src/session/`**: `compaction.ts`, `branch-summarization.ts`, `convert-to-llm.ts`, `model-resolver.ts`, `agent-session-types.ts` → **pure**. `agent-session.ts` chỉ dùng `randomUUID`
 - **`src/runtime/`**: `system-prompt.ts`, `slash-commands.ts`, `stream-utils.ts`, `telemetry.ts`, `settings-validator.ts` → **pure** (không import gì hoặc chỉ type)
-- **`src/memory/` (1720 dòng)** → **pure**
+- **`src/memory/`: 1567/1720 dòng pure** (`agent-app.ts` 175, `engine.ts` 521, `retrieval.ts` 526, `engine-dedup.ts` 92, `events.ts` 69, `types.ts` 70, `index.ts` 14). **Chỉ `storage.ts` (253 dòng) cần abstract** — import `fs/promises`, `crypto`, `zlib` (lưu JSONL gzip). Lưu ý: phần *parse* trong `storage.ts` chỉ đọc `fileBuffer[0] === 0x1f` nên chạy được trên `Uint8Array` — tách I/O ra là dùng lại được.
+- **`src/llm/models.generated.ts` (4709 dòng)** → **pure data** (`MODELS` constant) — dùng chung trực tiếp
+- **`src/extensions/`**: `runner.ts`, `types.ts`, `wrapper.ts` → **pure**; chỉ `loader.ts` dùng fs
+- **`src/cli/`**: `initial-message.ts`, `list-models.ts` → **pure**; `file-processor.ts` (fs), `session-picker.ts` (readline) là CLI-only
+- **`src/tui/ink/core/` PURE**: `Fuzzy.ts`(102), `KillRing.ts`(40), `UndoStack.ts`(26), `WordNavigation.ts`(70), `TextPredicates.ts`(26), **`Latex.ts`(685)**, `TerminalProtocol.ts`(29), `TerminalColors.ts`(79), `sgr-mouse.ts`(144), `select-window.ts`(36), `ModelSearch.ts`(52), `Keybindings.ts`(218)
 - **`src/tui/ink/components/*.ts`** (17/18 file): chỉ `FormatCwd.ts` dùng `node:path`. Pure gồm `tool-renderers.ts`, `tool-call-format.ts`, `diff.ts`, `visual-truncate.ts`, `markdown-*.ts`, `mermaid.ts`, `settings-cycle.ts`, `status-bar-layout.ts`, `image-layout.ts`, `config-filter.ts`, `FormatTokens.ts`, `provider-brand.ts`, `Stack.ts`, `use-elapsed-ms.ts`
   → `tool-renderers.ts` + `tool-call-format.ts` nhận **theme qua tham số** nên **Web tái dùng được** nếu truyền theme CSS
+
+## C2. Node-only trong `core/` — bản đồ đầy đủ (sweep vòng 2)
+
+| File | Dòng | Hit | Vai trò |
+|---|---|---|---|
+| `core/Terminal.ts` | 747 | 60 | stdin/stdout + Kitty + OSC |
+| `core/TerminalImage.ts` | 370 | 20 | Ghi ảnh ra terminal (fs) |
+| `core/StdinBuffer.ts` | 297 | 8 | Parse escape |
+| `core/NativePlatform.ts` | 91 | 7 | clipboard xsel/wl-paste |
+| `core/ExternalEditor.ts` | 67 | 6 | spawn editor |
+| `core/NativeModulePath.ts` | 38 | 6 | resolve native module |
+| `core/SessionShare.ts` | 245 | 4 | **Bản sao chết** — xem mục E |
+| `core/ProgramStatus.ts` | 51 | 3 | OSC 7501 (không dùng Node, chỉ `Buffer` base64) |
+| **`core/Autocomplete.ts`** | **227** | **3** | **`readdirSync`/`homedir` cho gợi ý đường dẫn** — TODO cũ không nhắc. Web cần provider riêng (hoặc bỏ gợi ý path) |
+| `core/WheelScroll.ts` | 72 | 2 | escape chuột |
+| `core/Keys.ts` | 785 | 1 | legacy/Kitty key matching (đọc `process.env.WT_SESSION`) |
+| `core/TUI.ts` | — | 0 trực tiếp | **transitive**: import `ProcessTerminal` → vẫn Node-only |
+
+## C3. `events/` — gần như portable
+- `event-emitter.ts` + `prioritized-event-emitter.ts` chỉ dùng `process.hrtime.bigint()` để đo ms → đổi sang `performance.now()` là chạy được.
+- `events/event-recorder.ts` dùng fs → ghi sự kiện ra disk.
+
+## C4. Pattern portable đáng copy
+- `src/utils/truncate.ts:55` đã có fallback `runtimeBuffer.byteLength(...)` (dùng `Buffer` nếu có, không thì `TextEncoder`) → **đây là mẫu nên áp dụng** cho code muốn chạy cả hai môi trường.
+- Ngược lại `src/tools/truncate.ts` dùng `Buffer.byteLength` trần (4 chỗ) → chỉ chạy được nếu bundler có polyfill.
 
 ## D. Node-only backend còn thiếu trong TODO cũ
 
