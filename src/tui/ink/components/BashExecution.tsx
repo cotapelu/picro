@@ -102,15 +102,16 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
         maxVisualLines: PREVIEW_LINES,
         keep: "end",
         formatHint: (hidden) => t.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
+        expanded,
       }),
-    [t],
+    [t, expanded],
   );
   // Đẩy text vào preview qua effect (không đẩy trong render để tránh side effect React).
   useEffect(() => {
     preview.setText(previewText);
     preview.invalidate();
     setPreviewRendered(preview.render(width));
-  }, [previewText, width, preview]);
+  }, [previewText, width, expanded, preview]);
 
   const outputLinesToShow = expanded ? view.available : previewRendered;
   const icon = status === "running" ? "⠋" : status === "cancelled" ? "○" : status === "error" ? "✗" : "✓";

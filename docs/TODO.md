@@ -1,510 +1,344 @@
-# TODO: Chia sẻ logic giữa Ink TUI và Web Chrome `--app`
-
-## Mục tiêu
-- CLI mặc định (`picro` không cờ): chạy **TUI Ink** như hiện tại.
-- CLI với cờ `--web` (`picro --web`): chạy **Web mode**, render React DOM, mở Chrome `--app`.
-- **Business logic dùng chung**: `interactive-controller.ts`, `src/agent/`, `src/session/` logic, auth, LLM, slash commands, settings — phần lớn đã thuần hoặc seam đã có.
-- Chỉ phần **UI components** và **terminal framework** mới tách riêng (Ink vs React DOM).
-- ⚠️ **Ngoại lệ lớn**: `src/tools/` (read/write/edit/bash/ls/grep/find) là Node-only và **không thể dùng chung từ browser** — xem **mục A** trước khi lập kế hoạch.
+# TODO: Ink UI và Web UI cùng dùng MỘT backend
 
 ---
 
-# ⚠️ AUDIT SAU KHI SỤC SẠO TOÀN BỘ CODE (61,816 dòng / ~240 file)
-
-> Phần này **ghi đè** các phân tích bên dưới ở những chỗ mâu thuẫn. Đã verify bằng grep toàn `src/` + đọc file then chốt.
-
-## A. LỖ HỔNG NGHIÊM TRỌNG: TODO CŨ KHÔNG HỀ NHẮC TỚI TOOLS
-
-**Toàn bộ `src/tools/` (16 file, 2288 dòng) là Node-only** và đây là **năng lực thật sự của agent**:
+## 1. MỤC TIÊU
 
 ```
-src/tools/: bash-executor, bash-tool, bash, read-tool, read, write-tool, write,
-             edit-tool, edit, ls-tool, ls, grep-tool, find-tool,
-             file-mutation-queue, path-utils, truncate
+                 ┌──────────────────────────────┐
+                 │      BACKEND (Node)          │
+                 │  InteractiveController       │
+                 │  + agent / session / LLM     │
+                 │  + tools (bash/read/write…)  │
+                 │  + auth / settings / fs      │
+                 └──────────────┬───────────────┘
+                                │  chỉ gọi qua CONTRACT
+                                │  (không import lẫn nhau)
+              ┌─────────────────┴─────────────────┐
+              ▼                                   ▼
+   ┌────────────────────┐            ┌────────────────────┐
+   │  Ink UI            │            │  Web UI            │
+   │  (TUI terminal)    │            │  (Chrome --app)    │
+   │  CHỈ VẼ           │            │  CHỈ VẼ           │
+   └────────────────────┘            └────────────────────┘
 ```
 
-- Đăng ký tại `src/session/agent-session-services.ts:299-308`:
-  `createBashToolDefinition(cwd)`, `createReadToolDefinition(cwd)`, `createWriteToolDefinition(cwd)`,
-  `createEditToolDefinition(cwd)`, `createLsToolDefinition(cwd)`, `createGrepToolDefinition(cwd)`, `createFindToolDefinition(cwd)`
-- `bash-executor.ts` import: `child_process.spawn`, `fs`, `os.constants`, `tmpdir`, `path`
-- Các tool còn lại dùng `readFileSync/writeFileSync/existsSync/statSync/readdirSync` + `path`
-- Interface trung gian ĐÃ sạch: `ToolDefinition.handler?: (args, ctx: ToolContext) => ...` (`src/agent/types.ts:113-136`), `ToolContext` chỉ có `round`/`runtimeState`/`signal`/`metadata` — **không lộ Node**
+- **Ink UI**: chỉ biết vẽ ra terminal (`Box`, `Text`, `useInput`) và gọi `controller` qua contract.
+- **Web UI**: chỉ biết vẽ ra DOM (`<div>`, `<input>`) và gọi **cùng đúng** contract đó.
+- **Backend**: chạy mọi thứ — đọc file, chạy bash, gọi LLM, lưu session, kiểm tra auth. **Không biết UI là ai.**
+- **CLI**: `picro` → bật Ink UI. `picro --web` → bật Web UI. **Cùng một backend** phía sau.
 
-**Hệ quả cho Web mode:** Từ Chrome `--app`, agent **không thể** đọc/ghi file hay chạy bash trên máy. Nếu chỉ port UI + controller như TODO cũ mô tả, Web app sẽ là agent **mù và cụt tay**.
+**Thành công nghĩa là:** tất cả logic viết **một lần** ở backend. Phần viết lại cho Web chỉ là **lớp vẽ + lớp vận chuyển (transport)**. Không có logic nào bị nhân bản.
 
-**Các phương án (phải chọn 1 trước khi code):**
-1. **Thin client + backend Node sẵn có**: Web chỉ là UI, mọi tool chạy qua HTTP/WS. *Codebase ĐÃ CÓ sẵn pattern này* — `src/modes/http/http-server.ts` (`--mode http`). Rẻ nhất, tái dùng nhất.
-2. **Browser-native tools**: `read/write/edit/ls` dùng File System Access API hoặc IndexedDB/OPFS; `bash`/`grep`/`find` phải tự cài trong browser. Tự chứa được nhưng tốn công và khác hành vi.
-3. **Hybrid**: File System Access API cho file người dùng chọn, phần còn lại qua backend.
+> **Chốt:** `src/tools/` (bash/read/write/edit/ls/grep/find) là Node-only và **KHÔNG phải vấn đề** — nó thuộc backend, Web không đụng tới, chỉ nhận kết quả qua contract.
 
-> **Lưu ý bảo mật đã có trong code**: `http-server.ts:58-68` cảnh báo `/prompt` cho phép chạy bash trên máy **không có auth**. Nếu Web dùng phương án 1, **phải** xử lý auth (tối thiểu token/localhost-only), không được bê nguyên pattern HTTP hiện tại.
+---
 
-## B. Abstraction seam ĐÃ TỒN TẠI — TODO cũ đề xuất tạo song song là thừa
+## 2. KIẾN TRÚC CHI TIẾT
 
-| Seam | Đã có sẵn ở đâu | Kết luận |
+### 2.1 Ba tầng
+
+| Tầng | Chứa gì | Biết gì về tầng khác |
 |---|---|---|
-| `AuthStorageBackend` interface | `src/session/auth-storage.ts:37-40` | **ĐÃ CÓ.** Kèm `InMemoryAuthStorageBackend`, `AuthStorage.fromStorage()`, `AuthStorage.inMemory()` |
-| `SettingsStorage` interface | `src/runtime/settings-manager.ts:156-158` | **ĐÃ CÓ.** Kèm `InMemorySettingsStorage`, `SettingsManager.fromStorage()`, `SettingsManager.inMemory()` |
-| `FooterDataProvider` interface | `src/runtime/footer-data-provider.ts:63` | **ĐÃ CÓ** (`DefaultFooterDataProvider` là impl Node/git) |
-| `ResourceLoader` interface | dùng làm type ở `agent-session.ts` | ĐÃ CÓ |
+| **Backend** | `interactive-controller.ts` + `agent/` + `session/` + `tools/` + `llm/` + `auth/` + `memory/` + `events/` | Chỉ biết **contract** (interface type). Không import module UI. |
+| **Ink UI** (`src/tui/ink/`) | Components React/Ink + `core/` (Terminal, Keys, Colors…) | Chỉ biết **contract**. Gọi controller **trực tiếp trong cùng tiến trình**. |
+| **Web UI** (`src/web/`) | Components React DOM | Chỉ biết **contract** + **transport**. Gọi controller **qua HTTP/WS** tới tiến trình Node. |
 
-→ **Không tạo** `modes/interactive/auth/backend.ts` song song. Chỉ cần: giữ nguyên seam, cho Web cung cấp backend impl riêng.
+### 2.2 Contract — điểm chạm duy nhất
 
-## C. PURE — dùng chung được ngay, KHÔNG cần tách (TODO cũ không liệt kê)
+`InteractiveControllerLike` (đã có sẵn ở `src/tui/ink/controller-bridge.ts`, 181 dòng) là **hợp đồng UI↔backend**:
 
-- **`src/agent/` (5726 dòng)**: chỉ `agent-loop.ts` dùng `node:crypto` (`randomUUID`). Còn lại (`agent.ts`, `context-manager.ts`, `follow-up-manager.ts`, `loop-strategy.ts`, `message-queue.ts`, `proxy-stream.ts`, `retry-policy.ts`, `tool-executor.ts`, `types.ts`, `pi-ai-shim.ts`) **không import Node**
-- **`src/session/`**: `compaction.ts`, `branch-summarization.ts`, `convert-to-llm.ts`, `model-resolver.ts`, `agent-session-types.ts` → **pure**. `agent-session.ts` chỉ dùng `randomUUID`
-- **`src/runtime/`**: `system-prompt.ts`, `slash-commands.ts`, `stream-utils.ts`, `telemetry.ts`, `settings-validator.ts` → **pure** (không import gì hoặc chỉ type)
-- **`src/memory/`: 1567/1720 dòng pure** (`agent-app.ts` 175, `engine.ts` 521, `retrieval.ts` 526, `engine-dedup.ts` 92, `events.ts` 69, `types.ts` 70, `index.ts` 14). **Chỉ `storage.ts` (253 dòng) cần abstract** — import `fs/promises`, `crypto`, `zlib` (lưu JSONL gzip). Lưu ý: phần *parse* trong `storage.ts` chỉ đọc `fileBuffer[0] === 0x1f` nên chạy được trên `Uint8Array` — tách I/O ra là dùng lại được.
-- **`src/llm/models.generated.ts` (4709 dòng)** → **pure data** (`MODELS` constant) — dùng chung trực tiếp
-- **`src/extensions/`**: `runner.ts`, `types.ts`, `wrapper.ts` → **pure**; chỉ `loader.ts` dùng fs
-- **`src/cli/`**: `initial-message.ts`, `list-models.ts` → **pure**; `file-processor.ts` (fs), `session-picker.ts` (readline) là CLI-only
-- **`src/tui/ink/core/` PURE**: `Fuzzy.ts`(102), `KillRing.ts`(40), `UndoStack.ts`(26), `WordNavigation.ts`(70), `TextPredicates.ts`(26), **`Latex.ts`(685)**, `TerminalProtocol.ts`(29), `TerminalColors.ts`(79), `sgr-mouse.ts`(144), `select-window.ts`(36), `ModelSearch.ts`(52), `Keybindings.ts`(218)
-- **`src/tui/ink/components/*.ts`** (17/18 file): chỉ `FormatCwd.ts` dùng `node:path`. Pure gồm `tool-renderers.ts`, `tool-call-format.ts`, `diff.ts`, `visual-truncate.ts`, `markdown-*.ts`, `mermaid.ts`, `settings-cycle.ts`, `status-bar-layout.ts`, `image-layout.ts`, `config-filter.ts`, `FormatTokens.ts`, `provider-brand.ts`, `Stack.ts`, `use-elapsed-ms.ts`
-  → `tool-renderers.ts` + `tool-call-format.ts` nhận **theme qua tham số** nên **Web tái dùng được** nếu truyền theme CSS
+- Đọc: `getMessages()`, `getStatus()`, `getToasts()`, `getTranscript()`, `getQueue()`, `getHistory()`, `getToolsExpanded()`…
+- Ghi: `sendMessage(text)`, `runCommand(id, args)`, `queueFollowUp(text)`, `restoreQueue()`, `updateSetting(id, v)`…
+- Lắng nghe: `onMessage`, `onStatusChange`, `onToast`, `onIndicator`, `onOverlayRequest`, `onOverlayClose`, `onQueueChange`…
+- Hành động: `handleCtrlC/D/Z`, `handleEscape`, `cycleModel`, `toggleToolExpansion`, `pasteFromClipboard`…
 
-## C2. Node-only trong `core/` — bản đồ đầy đủ (sweep vòng 2)
+**Ink** dùng impl `InteractiveController` (cùng tiến trình).
+**Web** dùng impl `HttpControllerBridge` (cùng hành vi, nhưng mỗi lần gọi = một request HTTP/WS).
 
-| File | Dòng | Hit | Vai trò |
-|---|---|---|---|
-| `core/Terminal.ts` | 747 | 60 | stdin/stdout + Kitty + OSC |
-| `core/TerminalImage.ts` | 370 | 20 | Ghi ảnh ra terminal (fs) |
-| `core/StdinBuffer.ts` | 297 | 8 | Parse escape |
-| `core/NativePlatform.ts` | 91 | 7 | clipboard xsel/wl-paste |
-| `core/ExternalEditor.ts` | 67 | 6 | spawn editor |
-| `core/NativeModulePath.ts` | 38 | 6 | resolve native module |
-| `core/SessionShare.ts` | 245 | 4 | **Bản sao chết** — xem mục E |
-| `core/ProgramStatus.ts` | 51 | 3 | OSC 7501 (không dùng Node, chỉ `Buffer` base64) |
-| **`core/Autocomplete.ts`** | **227** | **3** | **`readdirSync`/`homedir` cho gợi ý đường dẫn** — TODO cũ không nhắc. Web cần provider riêng (hoặc bỏ gợi ý path) |
-| `core/WheelScroll.ts` | 72 | 2 | escape chuột |
-| `core/Keys.ts` | 785 | 1 | legacy/Kitty key matching (đọc `process.env.WT_SESSION`) |
-| `core/TUI.ts` | — | 0 trực tiếp | **transitive**: import `ProcessTerminal` → vẫn Node-only |
+→ Nhờ vậy `web/App.tsx` có thể viết **gần như song song** với `tui/ink/App.tsx`, chỉ khác cách gắn controller.
 
-## C3. `events/` — gần như portable
-- `event-emitter.ts` + `prioritized-event-emitter.ts` chỉ dùng `process.hrtime.bigint()` để đo ms → đổi sang `performance.now()` là chạy được.
-- `events/event-recorder.ts` dùng fs → ghi sự kiện ra disk.
+### 2.3 Kiểu dữ liệu dùng chung
 
-## C4. Pattern portable đáng copy
-- `src/utils/truncate.ts:55` đã có fallback `runtimeBuffer.byteLength(...)` (dùng `Buffer` nếu có, không thì `TextEncoder`) → **đây là mẫu nên áp dụng** cho code muốn chạy cả hai môi trường.
-- Ngược lại `src/tools/truncate.ts` dùng `Buffer.byteLength` trần (4 chỗ) → chỉ chạy được nếu bundler có polyfill.
+Các type phải nằm ở chỗ **trung tính** để cả hai UI import được mà không kéo theo Node/Ink:
 
-## D. Node-only backend còn thiếu trong TODO cũ
+`IndicatorState`, `OverlayRequest`, `ChatMessageLike`, `ToastLike`, `TranscriptItem`, `ControllerStatus`, `SettingRow`, `MarkdownTransformer`, `MarkdownTransformContext`.
 
-| File | Dùng gì | Ảnh hưởng Web |
+### 2.4 Vận chuyện (transport) cho Web
+
+Chrome `--app` tải trang web → **không thể** gọi Node trực tiếp. Phải có kênh. Codebase **đã có sẵn** nguyên mẫu:
+
+- `src/modes/http/http-server.ts` — HTTP REST + WebSocket, đã nhận `runtime` + `controller`, đã có `/prompt`, và đã stream sự kiện qua WS.
+- → Dùng lại/đánh bóng thành kênh chính thức cho Web (`--web`).
+
+### 2.5 Luồng `picro --web`
+
+```
+picro --web
+  └─ main.ts
+       ├─ tạo services (auth/settings/modelRegistry…)
+       ├─ tạo session + runtime + InteractiveController   ← BACKEND
+       ├─ mở kênh HTTP/WS (127.0.0.1 + token)
+       ├─ serve bundle web/
+       └─ mở Chrome:  google-chrome --app=http://127.0.0.1:<port>
+```
+
+Trang web nạp `web/App.tsx` → `HttpControllerBridge` → gọi backend qua kênh trên.
+
+---
+
+## 3. KẾT QUẢ SỤC SẠO TOÀN BỘ CODE (61,816 dòng / ~240 file)
+
+> Đã verify bằng grep toàn bộ `src/` + đọc file then chốt. Phần này quyết định việc gì thuộc backend, việc gì thuộc UI.
+
+### 3.1 BACKEND — giữ nguyên, không sửa (hoặc sửa rất ít)
+
+| Vùng | Dòng | Trạng thái |
 |---|---|---|
-| `session/session-manager.ts` (1253) | `node:crypto`, `fs/promises`, `path`; tree/hành vi phiên + JSONL | Logic tree/search/branch **shareable**, persistence phải abstract |
-| `runtime/resource-loader.ts`, `skills.ts`, `prompt-templates.ts`, `keybindings.ts` | `fs`, `path`, `homedir()` | Autocomplete, system prompt, bảng `/settings`, theme — **TODO cũ không nhắc** |
-| `runtime/footer-data-provider.ts` | `spawnSync` (git) + `fs` | `App.tsx` import trực tiếp → Ink view đã phụ thuộc Node module |
-| `llm/index.ts`, `llm/env-api-keys.ts`, `llm/api-registry.ts` | `fs` (đọc `auth.json`/`secrets.json`/`models.json`), `process.env` | Web cần nguồn key riêng |
-| `runtime/diagnostics.ts`, `output-guard.ts`, `package-manager.ts`, `truncate.ts` | `os`, `fs`, `path` | Ít quan trọng hơn |
-| `extensions/loader.ts`, `cli/*`, `utils/{clipboard,child-process,paths,shell,timings,image-convert}.ts` | `fs`, `child_process`, `os` | Tooling phụ trợ |
-| `config.ts`, `migrations.ts`, `main.ts` | `fs`, `path`, `homedir()` | CLI-only |
+| `src/agent/` | 5726 | **Thuần TS**, chỉ `agent-loop.ts` dùng `node:crypto` (`randomUUID`). Không cần đụng. |
+| `src/session/` logic | ~5500 | `compaction.ts`, `branch-summarization.ts`, `convert-to-llm.ts`, `model-resolver.ts`, `agent-session-types.ts` → **pure**. `agent-session.ts` chỉ dùng `randomUUID`. |
+| `src/tools/` | 2288 | Node-only (fs/child_process) — **đúng nhiệm vụ**, giữ ở backend. |
+| `src/llm/models.generated.ts` | 4709 | Pure data (`MODELS`). Dùng chung được. |
+| `src/memory/` | 1720 | 1567 dòng pure; chỉ `storage.ts` (253) dùng `fs/crypto/zlib` — thuộc backend, không cần đụng. |
+| `src/extensions/` | 1255 | `runner.ts`/`types.ts`/`wrapper.ts` pure; `loader.ts` (fs) thuộc backend. |
+| `src/events/` | 1115 | `event-emitter.ts` chỉ dùng `process.hrtime.bigint()`; thuộc backend. |
+| `src/modes/interactive/interactive-controller.ts` | 2262 | **Trái tim backend.** Phải làm sạch coupling với `tui/ink/` (xem 3.4). |
 
-## E. Vấn đề khác phát hiện khi sục sạo
+→ **~80% khối lượng code thuộc backend và không cần đụng tới.**
 
-1. **`SessionSelector.tsx` (view Ink) chứa business logic + side-effect nguy hiểm**: line 215 `spawnSync("trash", ...)` **xóa session file**, line 271/397 logic lọc session theo `process.cwd()`. Đây là logic bị **mắc kẹt trong view** — nếu Web muốn dùng lại phải tách ra khỏi component.
-2. **`theme.ts`**: lớp `Theme` **precompute** `fgAnsi`/`bgAnsi` (line 132-135) → không dùng được cho Web. Nhưng `colorToHex()` đã có sẵn trong `core/Colors.ts` → Web cần adapter trả hex/CSS, không phải viết lại bảng màu.
-3. **`theme.ts` còn `loadBuiltinTheme`/`loadThemeFromFile` đọc fs** — Web phải embed theme JSON vào bundle.
-4. **`llm/api-registry.ts` import SDK `openai`** — cần xem xét bundler cho browser.
+### 3.2 INK UI — giữ nguyên, chỉ dọn những chỗ "UI gọi Node trực tiếp"
 
-## F. Kết luận: đề xuất cũ chuẩn tới đâu?
+Các file `tui/ink/components/*.tsx` là **view thuần** trừ vài chỗ cần chuyển sang đi qua contract/backend:
 
-| Hạng mục trong TODO cũ | Verdict |
+| File | Chỗ vi phạm "UI chỉ vẽ" | Xử lý |
+|---|---|---|
+| `App.tsx:15, 320-321` | import trực tiếp `runtime/footer-data-provider` (dùng `spawnSync` git + fs) | Footer phải do backend cung cấp qua contract |
+| `SessionSelector.tsx:215` | `spawnSync("trash", …)` **xóa session file** | Chuyển thành lệnh backend (qua `runCommand`) |
+| `SessionSelector.tsx:271, 397` | lọc session theo `process.cwd()` | Backend trả danh sách đã lọc |
+| `Editor.tsx:156-161, 870, 1275` | `process.stdout.rows`, `process.env.EDITOR/VISUAL` | Ink-only, được phép (chỉ chạy trên Ink) — nhưng **không dùng chung** |
+| `MessageInput.tsx:190` | `process.cwd()` cho gợi ý đường dẫn | Ink-only, được phép |
+| `AuthUrl.tsx:25, 57` | `process.platform`, `process.stdout.write` (OSC 52) | Ink-only, được phép |
+| `AltScreen.tsx:104`, `PiLogo.tsx:50`, `StatusBar.tsx:67` | `process.stdout`, `process.platform`, `process.env.HOME` | Ink-only, được phép |
+
+**Nguyên tắc phân loại:** cái gì chỉ có nghĩa trên terminal (`process.stdout`, raw mode, ANSI) thì **được phép** nằm trong Ink UI. Cái gì là **thao tác trên dữ liệu/backend** (xóa file, lọc danh sách, đọc git, `fs`) thì **phải chuyển về backend**.
+
+### 3.3 WEB UI — viết mới, NHƯNG chỉ phần vẽ
+
+| File | Ghi chú |
 |---|---|
-| Đặt logic chung ở `modes/interactive/` (không phải `src/shared/`) | ✅ **Chuẩn** |
-| Ink = view TUI, Web = view Chrome `--app`, controller chung | ✅ **Chuẩn** |
-| Login/auth logic không viết lại, chỉ viết lại UI form | ✅ **Chuẩn** |
-| Tách types/controller-bridge/renderers khỏi `tui/ink/` | ✅ **Chuẩn** |
-| Isolate Node-only side-effects trong controller (env/fs/platform) | ✅ **Chuẩn, nhưng THIẾU** `fs` cho `/export`, `/bug`, `clearCrashLog` (đã ghi ở phần trước) |
-| `interactive-mode.ts` là file dư thừa | ✅ **Chuẩn** (đã chứng minh bằng `dist/`) |
-| Tạo `auth/backend.ts` + `auth/storage.ts` mới | ❌ **Sai** — seam đã tồn tại, chỉ cần tái sử dụng |
-| Bảng tỷ lệ "Session, LLM, agent runtime 100%" | ⚠️ **Đúng nhưng gây hiểu nhầm** — phải ghi rõ `src/tools/` là 0% |
-| **Không nhắc gì tới tools** | ❌ **Thiếu nghiêm trọng** — xem mục A |
-| Không nhắc resource-loader/skills/prompt-templates/keybindings | ❌ **Thiếu** — xem mục D |
-| Không nhắc rủi ro bảo mật RCE khi Web gọi tool qua backend | ❌ **Thiếu** |
-| Không nhắc `SessionSelector.tsx` nhét logic trong view | ❌ **Thiếu** |
+| `web/main.tsx` | Bootstrap: mount React, tạo `HttpControllerBridge` |
+| `web/App.tsx` | Song song với `tui/ink/App.tsx`: đọc contract, render DOM |
+| `web/components/*` | Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast |
+| `http-controller-bridge.ts` | Impl `InteractiveControllerLike` qua HTTP/WS |
 
----
+**Tái dùng được từ codebase cũ** (đã verify pure / nhận theme qua tham số):
 
-## PHÂN TÍCH HIỆN TẠI (đã đọc full code)
+- `components/tool-renderers.ts` + `tool-call-format.ts` (nhận theme qua tham số → truyền theme CSS)
+- `components/diff.ts`, `visual-truncate.ts`, `markdown-layout.ts`, `settings-cycle.ts`, `status-bar-layout.ts`, `image-layout.ts`, `config-filter.ts`, `FormatTokens.ts`, `provider-brand.ts`, `markdown-transform.ts`, `mermaid.ts`
+- `core/Latex.ts` (685 dòng), `core/Fuzzy.ts`, `core/KillRing.ts`, `core/UndoStack.ts`, `core/WordNavigation.ts`, `core/TextPredicates.ts`, `core/TerminalColors.ts`, `core/sgr-mouse.ts`, `core/select-window.ts`, `core/ModelSearch.ts`, `core/Keybindings.ts`
+- `theme/theme-tokens.ts` (tên token + màu) — Web render bằng `colorToHex()` từ `core/Colors.ts`, **không** dùng `Theme.fgAnsi`
 
-### Entry point: `src/main.ts` (438 dòng)
-- Parse CLI args → tạo `createAgentSessionServices()` → `createAgentSessionFromServices()` → `new AgentSessionRuntime` → `new InteractiveController({ runtime })` → nhánh:
-  - `parsed.mode === "http" || parsed.mode === "rpc"` → `startHttpServer()`
-  - ngược lại → `startInteractiveApp()` (Ink TUI, line 425)
-- **Chưa có cờ `--web`.** Lưu ý: `--mode` hiện nhận `"tty" | "http" | "rpc"` (`src/runtime/cli-args.ts`), nên `--web` có thể là cờ riêng HOẶC thêm giá trị `--mode web`. **Cần quyết định thiết kế trước khi code.**
+### 3.4 Những gì PHẢI sửa ở backend để hợp đồng sạch
 
-### Trung tâm business logic: `src/modes/interactive/interactive-controller.ts` (2262 dòng)
-Làm: `sendMessage()`, `runCommand()` (**33 case label, 32 lệnh unique** — `changelog` bị trùng), `queueFollowUp()`, `restoreQueue()`, `getTranscript()`, lắng nghe session events, quản lý status/toasts/modal/overlay, auth check, `shutdown()`, `dispose()`.
+**A. `interactive-controller.ts` — 9 import từ `tui/ink/` (line 4-19):**
 
-### `src/modes/interactive/interactive-mode.ts` (345 dòng) — **FILE DƯ THỪA**
-
-> **Lưu ý: "app chạy được" KHÔNG mâu thuẫn với điểm này — ngược lại, app chạy được chính là BẰNG CHỨNG cho thấy nó không dùng `InteractiveMode`.** App đi theo đường khác (xem trace bên dưới).
-
-**Bằng chứng (verify trực tiếp trên `dist/` build thật):**
-- `grep -c "InteractiveMode" dist/main.js` → **0**
-- `grep -c "startInteractiveApp" dist/main.js` → **3**
-- `grep -c "InteractiveController" dist/main.js` → **2**
-- `runInteractiveMode` (line 344) **không được gọi ở bất kỳ đâu trong `dist/`**
-- **MỌI method của class đều 0 caller ngoài file** — đã đếm từng method: `getUserInput`, `handleSubmit`, `handleTerminalInput`, `drainStatus`, `refreshCatalogs`, `checkShutdownRequested`, `handleCtrlC/D/Z` → tất cả **0**
-- Chuỗi `"interactive-mode"` chỉ xuất hiện ở **2 dòng comment** trong dist: `agent-session.js:1352` và `interactive-controller.js:905` — không phải import
-- Không test nào tham chiếu `InteractiveMode`; `StatusEntry`, `InteractiveModeOptions` không ai dùng
-
-**Trace thực tế khi chạy `picro`:**
-```
-node dist/cli.js
-  → import("./main.js")
-    → dist/main.js
-      → new InteractiveController({ runtime })              (main.ts:386)
-      → startInteractiveApp({ runtime, controller, ... })   (main.ts:425)
-        → ink render(<App runtime controller initialMessages />)
-```
-→ Chuỗi này **không có `InteractiveMode`**.
-
-#### InteractiveController đã THAY THẾ những gì của InteractiveMode?
-
-**Có — đã thay gần hết.** Mapping method-by-method:
-
-| `InteractiveMode` | Đã được thay bởi | Trùng? |
+| Line | Import | Xử lý |
 |---|---|---|
-| `start()` (tạo runtime + controller) | `main.ts:376-386` | ✅ |
-| `init()` (terminal.start + subscribe) | `interactive-app.tsx` (Ink render) | ✅ |
-| `run()` (vòng REPL) | `startInteractiveApp` + Ink UI | ✅ |
-| `getUserInput()` / `handleSubmit()` | `startFallbackRepl` (readline) trong `interactive-app.tsx` | ✅ |
-| `handleCtrlC/handleCtrlD/handleCtrlZ` | Controller line 1114-1155 | ✅ |
-| *(không có `handleEscape`)* | Controller line 1163 | controller có **thêm** |
-| `clearEditor()` / `getEditorText()` | Controller line 994 / 999 | ✅ |
-| `programStatus` (OSC 7501) | Controller line 1053 | ✅ |
-| `subscribeToSession()` / `handleEvent()` | Controller line 296 (giàu hơn nhiều: compaction, retry, truncation, tool partial…) | ✅ |
-| `showStatus/showError/showWarning` | Controller `addToast()` | ✅ |
-| `stop()` / `shutdown()` | `interactive-app.tsx` unmount + `main.ts` signal | ✅ |
-| `registerSignalHandlers()` | `main.ts:412-418` | ✅ |
+| 5 | `IndicatorState, OverlayRequest` ← `controller-bridge.js` | Type thuần → chuyển sang chỗ trung tính |
+| 6 | `TranscriptItem` ← `components/Transcript.js` | Type thuần → chuyển |
+| 7 | `SettingRow` ← `components/SettingsSelector.js` | Type thuần → chuyển |
+| 8 | `MarkdownTransformer` ← `components/markdown-transform.js` | Type thuần → chuyển |
+| 9 | `extractMessageText, extractThinkingText` | **DEAD IMPORT** (không dùng) → xóa |
+| 10 | `createMermaidMarkdownTransformer` | Pure fn → chuyển |
+| 11 | `getTheme` ← `theme/theme.js` | Sinh ANSI → cần theme adapter |
+| 12 | `ProgramStatusReporter` ← `core/…` | Node/terminal-only → qua platform adapter |
+| 19 | `resolve` ← `'path'` | Node-only → qua `fs` adapter |
 
-#### Còn lại phần nào KHÔNG trùng (độc nhất của file này)?
+**Ngoài ra:**
+- **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` tại **line 163, 1059, 1065** → phải sửa cả 3, không phải 1 dòng import.
+- **Dead import khác**: `readCrashLog` (line 15), `serializeSessionBranch` (line 16), `createShareTrailingEntries` (line 17) — **không dùng**, xóa.
+- **Side-effect Node trong controller** (không phải business logic): `changelog` (1706-1710 đọc `node:fs/url/path`), `/export` (2041 `node:fs`), `/bug` (2103-2116 ghi file + `process.cwd()`), `handleCtrlZ` (1134-1153 signal), `shutdown` (1969 `process.exit`), `copyText` (1945, 2127 `writeClipboardText`), `openExternalEditor` (1195 + `process.env` 1197), `applyTheme` (2182-2185 `theme.js` + `RenderBus`) → đưa qua adapter.
 
-| Thành phần | Trạng thái thực tế |
-|---|---|
-| `drainStatus()` + `pendingStatus[]` hàng đợi trạng thái | **Độc nhất nhưng 0 caller.** Ink đọc `controller.getToasts()` thay thế. |
-| `refreshCatalogs(signal)` | **Độc nhất, 0 caller, và là NO-OP ngay cả khi gọi**: đọc `runtime.services?.modelRuntime` nhưng `AgentSessionServices` **không có field `modelRuntime`** (chỉ có: cwd, agentDir, sessionDir, authStorage, settingsManager, modelRegistry, resourceLoader, diagnostics, extensionRunner). `modelRuntime` chỉ tồn tại trong **mock của test** `bug-report.test.ts` / `session-share.test.ts`. → luôn return sớm. |
-| `handleTerminalInput()` (OSC 10/11 color reply) | **Độc nhất, 0 caller.** |
-| `checkShutdownRequested()` | **Độc nhất, 0 caller.** |
-| `InteractiveModeOptions` / `StatusEntry` types | **Không ai dùng.** |
-
-→ Tức là: **~85% nội dung trùng** (controller/main.ts/interactive-app.tsx đã làm tốt hơn), **~15% độc nhất nhưng chết** (hoặc 0 caller, hoặc no-op).
-
-**Hệ quả khác:**
-- `tsc` vẫn compile + ship file này vào `dist/` (11.5KB) → dead weight.
-- **`src/tui/ink/core/ModelCatalogRefresh.ts` cũng là collateral dead code**: chỉ `interactive-mode.ts` import nó, không ai khác.
-- File couple nặng với `tui/ink/core/`: `ProcessTerminal`, `ProgramStatusReporter`, `ModelCatalogRefresh`, `RenderBus` + `process.exit`, `process.kill`, `process.platform`.
-- Vì không ai import nó, nó **không chặn Web port** — nhưng là **bẫy coupling**: nếu sau này ai tạo `modes/interactive/index.ts` barrel, sẽ vô tình kéo `tui/ink/core/` vào browser bundle.
-- Comment trong chính controller (line 1037-1038) xác nhận: *"Các phương thức này từng nằm trong interactive-mode.ts, nhưng startInteractiveApp không bao giờ khởi tạo InteractiveMode"*.
-
-#### Hành động đề xuất (chờ owner quyết định — KHÔNG tự xóa)
-Theo quy tắc dự án **không xóa code**, có 3 lựa chọn:
-1. **Xóa hẳn** `interactive-mode.ts` (và `core/ModelCatalogRefresh.ts` nếu đồng ý) — vì `InteractiveController` đã thay toàn bộ, phần độc nhất đều chết.
-2. **Giữ** như API dự phòng — chấp nhận 11.5KB dead weight + rủi ro coupling.
-3. **Cứu phần `refreshCatalogs`** — nhưng phải thêm `modelRuntime` vào `AgentSessionServices` trước (hiện đang no-op).
-
-Trong mọi trường hợp: **CẤM tạo barrel `modes/interactive/index.ts` export file này.**
-
----
-
-## COUPLING CHÍNH XÁC (đã verify bằng grep, kèm số dòng)
-
-### A. Import coupling trong `interactive-controller.ts` (line 4-19)
-
-| Dòng | Import | Loại | Xử lý |
-|------|--------|------|-------|
-| 5 | `IndicatorState, OverlayRequest` từ `controller-bridge.js` | Type thuần | **Tách** ra shared |
-| 6 | `TranscriptItem` từ `components/Transcript.js` | Type thuần | **Tách** ra shared |
-| 7 | `SettingRow` từ `components/SettingsSelector.js` | Type thuần | **Tách** ra shared |
-| 8 | `MarkdownTransformer` từ `components/markdown-transform.js` | Type thuần | **Tách** ra shared |
-| 9 | `extractMessageText, extractThinkingText` từ `components/Transcript.js` | Pure fn **NHƯNG KHÔNG DÙNG** | **XÓA** — dead import |
-| 10 | `createMermaidMarkdownTransformer` từ `components/mermaid.js` | Pure fn | **Tách** ra shared |
-| 11 | `getTheme` từ `theme/theme.js` | **ANSI-dependent** | Cần **theme adapter**, không chỉ di chuyển |
-| 12 | `ProgramStatusReporter, BlockedStatus` từ `core/ProgramStatusReporter.js` | **Node-only** | Cần **adapter/no-op** cho Web |
-| 13 | `buildBugReportBundle, writeBugReportArchive` từ `session/bug-report.js` | Keo: `bug-report.ts` dùng `fs`, `path`, `crypto` | **Tách backend** (`/bug` ghi ra disk) |
-| 14 | `shareSession` từ `session/session-share.js` | Kéo: `session-share.ts` dùng `fs`, `os`, `child_process`, `spawnSync`, và **`require("fs")` kiểu CJS ở line 83 & 139** | **Tách backend** + lỗi ESM sẵn có |
-| 15 | `readCrashLog, clearCrashLog` từ `session/crash-log.js` | `readCrashLog` **KHÔNG DÙNG** (dead); `clearCrashLog` dùng ở line 2116. `crash-log.ts` dùng `fs`, `os`, `homedir()` | **XÓA** `readCrashLog`; **tách backend** cho `clearCrashLog` |
-| 16 | `serializeSessionBranch` từ `session/session-export.js` | **KHÔNG DÙNG** (dead import) | **XÓA** |
-| 17 | `createShareTrailingEntries` từ `session/bug-report.js` | **KHÔNG DÙNG** (dead import) | **XÓA** |
-| 18 | `formatContextPercent, formatTokensUsage, formatContextUsageLine` từ `utils/context-usage.js` | **Thuần, không import gì** | Giữ nguyên, dùng chung được ngay |
-| 19 | `resolve` từ `'path'` | **Node-only** (`node:path`) | **Tách** qua `pathAdapter`; dùng ở line 2106 |
-
-> **Lưu ý quan trọng:** file **KHÔNG** có top-level `import type { Terminal }`. Thay vào đó là **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` tại **line 163, 1059, 1065**. Sửa phải sửa cả 3 chỗ, không phải xóa 1 dòng import.
->
-> `import type { AgentSessionRuntimeInterface }` (line 4) là **type-only** nên bị erase lúc compile — an toàn cho browser bundle.
-
-### B. Node-only side-effects trong controller (đã verify đủ)
-
-| Vị trí (line) | Code | Vấn đề cho Web |
-|--------------|------|----------------|
-| 1197 | `process.env.PICRO_EDITOR \|\| VISUAL \|\| EDITOR` trong `openExternalEditor()` | Env var |
-| 1134-1153 | `process.platform`, `process.kill(0,'SIGTSTP')`, `process.on/once/removeListener('SIGINT'/'SIGCONT')` trong `handleCtrlZ()` | Process signal |
-| 1706-1710 | `await import('node:fs'/'node:url'/'node:path')` trong `case 'changelog'` | Đọc file disk |
-| 1969 | `process.exit(0)` trong `shutdown()` | Process exit |
-| 2041 | `await import('node:fs')` trong `/export` | **Ghi file disk** |
-| 2103-2116 | `buildBugReportBundle` + `writeBugReportArchive(bundle, archivePath)` trong `/bug` | Ghi file disk |
-| 2106 | `resolve(process.cwd(), 'pi-bug-report-...jsonl')` | Node path + cwd |
-| 2116 | `clearCrashLog()` | `crash-log.ts` dùng `fs`/`os` |
-| 2123 | `shareSession(...)` → `session-share.ts` | `fs`/`child_process`/`require()` CJS |
-| 1059-1072 | `setTerminal()`, `ProgramStatusReporter`, OSC 7501 | Terminal-only |
-| 1078-1081 | `getTheme().fg(...)` dựng **chuỗi ANSI** cho `createMermaidMarkdownTransformer` | **Cần CSS theme cho Web, không phải bỏ qua** |
-| 2180-2185 | `applyTheme()`: dynamic import `theme/theme.js` + `RenderBus.publish()` | Ink theme bus |
-| 1945, 2127 | `writeClipboardText` từ `utils/clipboard.js` (file đó dùng `execSync`, `process.platform`) | Native clipboard |
-
-### C. Lỗi kiến trúc: `src/runtime/agent-session-interfaces.ts` (167 dòng)
+**B. `src/runtime/agent-session-interfaces.ts:9`** — runtime type import từ UI:
 ```ts
 import type { MarkdownTransformer } from "../tui/ink/components/markdown-transform.js";
 ```
-Runtime type import từ UI component → **phải tách `MarkdownTransformer` ra khỏi `tui/ink/`**.
+→ Lỗi kiến trúc (runtime phụ thuộc UI). Sửa để import từ chỗ trung tính.
+
+**C. Seam ĐÃ TỒN TẠI — tái dùng, KHÔNG tạo song song:**
+
+| Seam | Đã có ở đâu |
+|---|---|
+| `AuthStorageBackend` + `AuthStorage.fromStorage()/inMemory()` | `session/auth-storage.ts:37` |
+| `SettingsStorage` + `SettingsManager.fromStorage()/inMemory()` | `runtime/settings-manager.ts:156` |
+| `FooterDataProvider` | `runtime/footer-data-provider.ts:63` |
+| `ResourceLoader` (dùng làm type) | `session/agent-session.ts` |
+
+### 3.5 Vận chuyển: dùng lại `modes/http/`
+
+`src/modes/http/http-server.ts` đã có:
+- HTTP REST + WebSocketServer
+- Nhận `runtime` + `controller` qua options
+- Có endpoint `/prompt` điều khiển được tool (kể cả bash)
+- Đã stream sự kiện phiên qua WS
+
+→ Làm sạch + mở rộng thành kênh chính thức cho Web. **Phải thêm auth** (xem mục 6).
 
 ---
 
-## SẴN CÓ TRONG MÔI TRƯỜNG (đã verify `package.json` / config)
+## 4. VỊ TRÍ CODE DÙNG CHUNG ĐẶT Ở ĐÂU
 
-| Thành phần | Trạng thái |
-|-----------|-----------|
-| `vite` | **CHƯA CÓ** — chỉ có `vitest`, `tsup`. Có thể dùng `tsup` thay Vite. |
-| `react-dom` ^19.2.6 | ✅ ĐÃ CÓ (devDeps) |
-| `@types/react-dom` ^19.0.0 | ✅ ĐÃ CÓ |
-| `jsdom` ^29.1.1 | ✅ ĐÃ CÓ |
-| `@testing-library/react` ^16.3.2 | ✅ ĐÃ CÓ |
-| `@testing-library/jest-dom` ^6.4.2 | ✅ ĐÃ CÓ |
-| `tsconfig.json` → `lib: ["ES2022","dom"]`, `jsx: "react-jsx"` | ✅ ĐÃ HỢP LỆ cho Web |
-| `vitest.config.ts` → `environment: 'jsdom'`, `setupFiles: ['./src/tui/ink/test-setup.ts']` | ⚠️ Setup file nằm trong `tui/` — Web test cần setup riêng hoặc tách setup ra chỗ trung tính |
-| `vitest.config.ts` → coverage `exclude: ['src/tui/**','src/cli/**']`` | ⚠️ `src/web/**` sẽ bị tính vào coverage (phải quyết định exclude hay giữ) |
-| Build hiện tại | `tsc && node scripts/copy-assets.mjs && chmod +x dist/cli.js` — Web cần script build riêng |
-
----
-
-## CẤU TRÚC MỤC TIÊU
+**Quyết định: đặt trong `src/modes/interactive/`**, vì controller đã sống ở đó và đây là domain của chế độ tương tác.
 
 ```
 src/
 ├── modes/
-│   ├── interactive/                 ← LOGIC DÙNG CHUNG (100% pure TS)
-│   │   ├── interactive-controller.ts   ← Sửa import + nhận adapter qua options
-│   │   ├── interactive-mode.ts         ← KHÔNG dùng khi chạy app (xem phần chứng minh). Ghi chú + chờ owner quyết định, không refactor, không xóa
-│   │   ├── types.ts                    ← IndicatorState, OverlayRequest, TranscriptItem, SettingRow,
-│   │   │                                  MarkdownTransformer, MarkdownTransformContext, ChatMessage,
-│   │   │                                  ToastItem, ControllerStatus, ModalState,
-│   │   │                                  AuthStatus, AuthCredential
-│   │   ├── controller-bridge.ts        ← InteractiveControllerLike (contract)
-│   │   ├── auth/
-│   │   │   ├── backend.ts              ← AuthStorageBackend interface
-│   │   │   └── storage.ts              ← AuthStorage business logic
-│   │   ├── renderers/
-│   │   │   ├── markdown-transform.ts   ← MarkdownTransformer, createMarkdownTransform
-│   │   │   └── mermaid.ts              ← createMermaidMarkdownTransformer
-│   │   └── utils/
-│   │       ├── format.ts               ← formatContextPercent, formatTokensUsage, truncateMiddle
-│   │       ├── env.ts                  ← EnvReader interface
-│   │       ├── fs.ts                   ← FileSystem interface (read/write/exists) cho /export, /bug, /changelog
-│   │       └── platform.ts             ← PlatformAdapter (shutdown, editor, clipboard, terminal status, theme)
-│   ├── http/
-│   └── ...
-├── tui/
-│   └── ink/                            ← CHỈ LÀ VIEW CHO TUI MODE
-│       ├── App.tsx
-│       ├── components/                 ← Ink components (LoginDialog, OAuthSelector, ...)
-│       ├── core/                       ← Terminal framework (Node-only)
-│       ├── theme/                      ← Theme ANSI implementation
-│       └── controller-bridge.ts        ← re-export từ modes/interactive/controller-bridge.ts
-├── web/                                ← MỚI: CHỈ LÀ VIEW CHO WEB MODE
-│   ├── App.tsx                         ← React DOM root
-│   ├── components/                     ← React DOM components (LoginForm, OAuthList, ...)
-│   ├── auth/
-│   │   └── browser-auth-backend.ts     ← BrowserAuthStorageBackend
-│   └── main.tsx                        ← entry point, bootstrap runtime + controller
-├── runtime/                            ← services layer
-├── session/                            ← auth-storage, model-registry, agent-session
-└── main.ts                             ← CLI entry (thêm nhánh --web)
+│   └── interactive/                    ← BACKEND + CONTRACT
+│       ├── interactive-controller.ts       ← trái tim backend, sửa import
+│       ├── interactive-mode.ts             ← KHÔNG ĐỤNG (file dư thừa, xem mục 7)
+│       ├── controller-bridge.ts            ← InteractiveControllerLike (CONTRACT)
+│       ├── types.ts                        ← các type dùng chung cho cả 2 UI
+│       ├── renderers/
+│       │   ├── markdown-transform.ts
+│       │   └── mermaid.ts
+│       └── utils/
+│           ├── env.ts                      ← EnvReader interface
+│           ├── fs.ts                       ← FileSystem interface
+│           ├── format.ts
+│           └── platform.ts                 ← PlatformAdapter
+├── tui/ink/                             ← UI CHO TUI (chỉ vẽ)
+│   ├── App.tsx, components/, core/, theme/
+│   └── controller-bridge.ts              ← re-export từ modes/interactive
+├── web/                                 ← UI CHO CHROME --app (chỉ vẽ)
+│   ├── main.tsx
+│   ├── App.tsx
+│   ├── http-controller-bridge.ts         ← impl contract qua HTTP/WS
+│   ├── components/
+│   └── auth/ settings/ footer/           ← impl backend-side cho browser
+├── agent/  session/  tools/  llm/  memory/  events/   ← BACKEND (giữ nguyên)
+├── runtime/                             ← services backend
+└── main.ts                              ← CLI: chọn Ink hay Web
 ```
 
 ---
 
-## TỶ LỆ DÙNG CHUNG THỰC TẾ
+## 5. ROADMAP
 
-| Thành phần | Chia sẻ | Ghi chú |
-|------------|---------|---------|
-| InteractiveController (logic cốt lõi) | **~90%** | Mấy nhánh I/O (`/export`, `/bug`, `/share`, `changelog`, `handleCtrlZ`, `shutdown`) cần adapter |
-| **`src/agent/` (5726 dòng)** | **~100%** | Chỉ `agent-loop.ts` dùng `node:crypto` |
-| **`src/session/` logic** | **~100%** | `compaction`, `branch-summarization`, `convert-to-llm`, `model-resolver`, `agent-session-types` pure; `agent-session.ts` chỉ `randomUUID`; `session-manager.ts` logic shareable, persistence phải abstract |
-| **`src/memory/` (1720 dòng)** | **100%** | Không import Node |
-| `runtime/system-prompt.ts`, `slash-commands.ts`, `stream-utils.ts`, `telemetry.ts`, `settings-validator.ts` | 100% | Pure |
-| Types (IndicatorState, OverlayRequest, TranscriptItem, SettingRow, MarkdownTransformer, ControllerStatus, ModalState, ToastItem) | 100% | `modes/interactive/types.ts` |
-| controller-bridge (`InteractiveControllerLike`) | 100% | Pure type |
-| MarkdownTransformer, createMarkdownTransform, mermaid | 100% | Pure fn (theme colors phải abstract) |
-| **`components/tool-renderers.ts` + `tool-call-format.ts` + `diff.ts` + `visual-truncate.ts`** | **100%** | Pure, nhận theme qua tham số → Web tái dùng được |
-| AuthStorage business logic | 100% | Seam `AuthStorageBackend` **đã có sẵn** trong `session/auth-storage.ts` |
-| SettingsManager business logic | 100% | Seam `SettingsStorage` **đã có sẵn** trong `runtime/settings-manager.ts` |
-| ModelRegistry.hasConfiguredAuth / getApiKeyAndHeaders | 100% | Sau khi abstract `process.env` |
-| `utils/context-usage.ts` | 100% | Đã thuần sẵn |
-| **`src/tools/` (2288 dòng) — read/write/edit/bash/ls/grep/find** | **0%** | **Toàn bộ Node-only.** Web cần kiến trúc riêng — xem mục A |
-| `runtime/resource-loader.ts`, `skills.ts`, `prompt-templates.ts`, `keybindings.ts` | 0% backend | Logic discovery shareable, I/O phải abstract |
-| `runtime/footer-data-provider.ts` | 0% backend | Interface `FooterDataProvider` đã có |
-| `llm/index.ts`, `llm/env-api-keys.ts`, `llm/api-registry.ts` | 0% backend | Đọc `auth.json`/`secrets.json`/`models.json` + `process.env` |
-| UI components (React/Ink) | 0% | Ink vs React DOM |
-| Terminal framework (`core/`) | 0% | Chỉ chạy Node |
-| Theme ANSI implementation (`Theme.fgAnsi/bgAnsi`) | 0% | Web dùng `colorToHex()` → CSS |
+### Bước 0 — Dọn rác trong controller (0.5-1 giờ)
+- [ ] Xóa 5 dead import: `extractMessageText`, `extractThinkingText` (line 9), `readCrashLog` (15), `serializeSessionBranch` (16), `createShareTrailingEntries` (17)
+- [ ] Xóa case `changelog` bị trùng trong `runCommand()` (case sau unreachable)
+- [ ] `npm test` — phải pass
 
-**Tổng business logic thuần: ~90%.**
-**Tổng hệ thống chạy được end-to-end cho Web: KHÔNG THỂ NÓI TRƯỚC** — phụ thuộc hoàn toàn vào phương án xử lý `src/tools/` (mục A). Nếu chọn thin-client + backend Node sẵn có thì tỷ lệ tái dùng cao nhất; nếu chọn browser-native tools thì phải viết mới ~2288 dòng tương đương.
+### Bước 1 — Tách CONTRACT ra chỗ trung tính (2-3 giờ)
+- [ ] Tạo `modes/interactive/types.ts` (các type dùng chung)
+- [ ] Tạo `modes/interactive/controller-bridge.ts` (chuyển nguyên `InteractiveControllerLike`)
+- [ ] Tạo `modes/interactive/renderers/markdown-transform.ts`, `mermaid.ts`
+- [ ] Sửa `src/runtime/agent-session-interfaces.ts` import từ chỗ mới
+- [ ] Sửa `interactive-controller.ts`: import từ `./types.js`, `./controller-bridge.js`, `./renderers/`
+- [ ] Sửa **3 inline annotation** Terminal (line 163, 1059, 1065)
+- [ ] `tui/ink/controller-bridge.ts` → re-export (không phá Ink)
+- [ ] `npm test` — toàn bộ pass
 
----
+### Bước 2 — Tách backend khỏi "UI gọi Node trực tiếp" (2-3 giờ)
+- [ ] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract
+- [ ] `SessionSelector.tsx`: bỏ `spawnSync("trash")` + lọc `process.cwd()` → thành lệnh backend
+- [ ] Controller: nhận `env`, `fs`, `platform` qua options (mặc định = impl Node, tương thích ngược)
+- [ ] `theme.ts`: tách resolve màu (`colorToHex`) khỏi sinh ANSI
 
-## ROADMAP CHI TIẾT
+### Bước 3 — Hoàn thiện kênh vận chuyển (2-3 giờ)
+- [ ] Mở rộng `modes/http/http-server.ts`: phủ đủ bề mặt contract cho Web
+  - gọi: `sendMessage`, `runCommand`, `queueFollowUp`, `restoreQueue`, `updateSetting`, `handleCtrlC/D/Z`, `cycleModel`, `toggleToolExpansion`…
+  - đọc: `getMessages`, `getStatus`, `getToasts`, `getTranscript`, `getQueue`, `getHistory`
+  - stream: `onMessage`, `onStatusChange`, `onToast`, `onIndicator`, `onOverlayRequest/Close`, `onQueueChange`
+- [ ] **Thêm auth cho kênh** (xem mục 6)
+- [ ] Viết `web/http-controller-bridge.ts` — impl `InteractiveControllerLike` qua HTTP/WS
 
-### 🔴 BƯỚC BLOCKER — Quyết định kiến trúc TOOLS trước khi code bất cứ thứ gì
-
-Không có bước này, mọi việc còn lại có thể vô nghĩa. Xem mục A.
-
-- [ ] **Chọn 1 trong 3 phương án** cho `src/tools/` trong Web mode:
-  - (1) **Thin client + backend Node** — Web chỉ là UI, tool chạy qua HTTP/WS. Tái dùng `src/modes/http/http-server.ts` đã có. Rẻ nhất.
-  - (2) **Browser-native tools** — File System Access API / OPFS cho read/write/edit/ls; bash/grep/find tự cài trong browser.
-  - (3) **Hybrid**
-- [ ] Nếu chọn (1): **thiết kế auth cho kênh Web↔backend** (mặc định không có, và `/prompt` = RCE — xem cảnh báo `http-server.ts:58-68`)
-- [ ] Ghi quyết định + lý do vào file này trước khi sang Bước 0
-- [ ] Nếu chọn (2): lập danh sách tool nào thay thế được, tool nào phải giới hạn/bo
-
-### Bước 0: Dọn dead import + ghi chú dead code (0.5 giờ)
-- [ ] Xóa 4 dead import trong `interactive-controller.ts`: `extractMessageText`, `extractThinkingText` (line 9), `readCrashLog` (line 15), `serializeSessionBranch` (line 16), `createShareTrailingEntries` (line 17)
-- [ ] Xóa case `changelog` trùng trong `runCommand()` (case sau là unreachable)
-- [ ] Ghi chú `interactive-mode.ts` là dead code trong tài liệu, **KHÔNG xóa file**
-- [ ] Chạy `npm test` — phải pass
-
-### Bước 1: Tách types + pure helpers vào `modes/interactive/` (2-3 giờ)
-- [ ] Tạo `modes/interactive/types.ts` — di chuyển IndicatorState, OverlayRequest, TranscriptItem, SettingRow, MarkdownTransformer, MarkdownTransformContext, ChatMessage, ToastItem, ControllerStatus, ModalState, AuthStatus, AuthCredential
-- [ ] Tạo `modes/interactive/controller-bridge.ts` — di chuyển InteractiveControllerLike
-- [ ] Tạo `modes/interactive/renderers/markdown-transform.ts`
-- [ ] Tạo `modes/interactive/renderers/mermaid.ts`
-- [ ] Sửa `src/runtime/agent-session-interfaces.ts`: import MarkdownTransformer từ `modes/interactive/renderers/markdown-transform.js`
-- [ ] Sửa `interactive-controller.ts`: import từ `./types.js`, `./controller-bridge.js`, `./renderers/...`
-- [ ] Sửa **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` (line 163, 1059, 1065) → dùng type từ `types.ts` hoặc `utils/platform.ts`
-- [ ] Giữ `tui/ink/controller-bridge.ts` làm re-export để không phá Ink
-- [ ] Chạy `npm test` — tất cả test Ink pass
-
-### Bước 2: Abstract backend — **tái dùng seam đã có, KHÔNG tạo song song** (2-3 giờ)
-- [ ] **KHÔNG tạo** `auth/backend.ts`. `AuthStorageBackend` đã có ở `session/auth-storage.ts:37`; `AuthStorage.fromStorage()`/`inMemory()` đã có. Web chỉ viết `BrowserAuthStorageBackend` impl interface đó.
-- [ ] **KHÔNG tạo** settings backend interface. `SettingsStorage` đã có ở `runtime/settings-manager.ts:156`; `SettingsManager.fromStorage()`/`inMemory()` đã có.
-- [ ] Tạo `modes/interactive/utils/env.ts` — interface EnvReader
-- [ ] Sửa `session/model-registry.ts`: abstract `process.env` qua EnvReader (3 chỗ: line 102, 159)
-- [ ] Tạo `modes/interactive/utils/fs.ts` — interface FileSystem (read/write/exists/mkdir) cho `/export`, `/bug`, `/changelog`, `clearCrashLog`, `shareSession`
-- [ ] Abstract `session/session-manager.ts`: tách persistence (JSONL/fs) khỏi logic tree/branch/search
-- [ ] Abstract `runtime/resource-loader.ts` + `skills.ts` + `prompt-templates.ts` + `keybindings.ts`: tách phần quét `fs` khỏi logic parse/merge
-- [ ] `runtime/footer-data-provider.ts`: dùng interface `FooterDataProvider` đã có, Web impl riêng (không `spawnSync` git)
-
-### Bước 3: Isolate Node-only side-effects (2-3 giờ)
-- [ ] Tạo `modes/interactive/utils/platform.ts` — PlatformAdapter: `shutdown`, `openExternalEditor`, `copyToClipboard`, `readClipboardText`, `showChangelog`, `setProgramStatus`, `applyTheme`, `signals` (SIGINT/SIGCONT/SIGTSTP)
-- [ ] Controller nhận `env`, `fs`, `platform` qua constructor options (tương thích ngược: mặc định = Node impl)
-- [ ] Ink impl: `process.exit`, `editInExternalEditor`, `writeClipboardText`, đọc `CHANGELOG.md`, `RenderBus`
-- [ ] Web impl: `window.close()`, no-op editor, Clipboard API, embed changelog vào bundle, CSS theme cho mermaid
-- [ ] Xử lý riêng `session/session-share.ts` dùng `require("fs")` (line 83, 139) — sửa thành import ESM (lỗi sẵn có, ảnh hưởng cả Node ESM)
-
-### Bước 4: Nhánh `--web` trong `main.ts` (1-2 giờ)
-- [ ] **Quyết định thiết kế trước**: cờ `--web` riêng hay `--mode web`
-- [ ] Parse `parsed.web`
-- [ ] Tạo `startWebMode()`: bootstrap React DOM, kết nối với cùng `InteractiveController`
+### Bước 4 — Nhánh `--web` trong `main.ts` (1-2 giờ)
+- [ ] Quyết định: cờ `--web` riêng hay `--mode web` (`--mode` hiện nhận `tty|http|rpc`)
+- [ ] `startWebMode()`: tạo backend → mở kênh → serve bundle → mở Chrome `--app`
 - [ ] Không cờ → Ink TUI như hiện tại
-- [ ] `picro --web` → React DOM + Chrome `--app`
 
-### Bước 5: Viết Web UI (4-8 giờ)
-- [ ] Chọn bundler: thêm `vite` HOẶC dùng `tsup` đã có
-- [ ] Tách `src/tui/ink/test-setup.ts` ra chỗ trung tính (Web test cũng dùng được)
-- [ ] Viết `web/App.tsx` + components: Transcript, MessageInput, Header, StatusBar, LoginForm, OAuthList, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast
-- [ ] Kết nối với cùng `InteractiveController` qua `InteractiveControllerLike`
-- [ ] Quyết định coverage `exclude` cho `src/web/**` trong `vitest.config.ts`
+### Bước 5 — Viết Web UI (4-8 giờ)
+- [ ] Bundler: thêm `vite` hoặc dùng `tsup` đã có
+- [ ] `web/main.tsx` + `web/App.tsx` (song song Ink App)
+- [ ] Components: Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast
+- [ ] Tái dùng phần pure ở 3.3 (tool-renderers, diff, markdown, Latex…)
+- [ ] Tách `src/tui/ink/test-setup.ts` nếu Web test dùng chung
+- [ ] Quyết định coverage cho `src/web/**` trong `vitest.config.ts`
 
-### Bước 6: Entry point & Chrome `--app` (1-2 giờ)
-- [ ] Script build web riêng trong `package.json`
-- [ ] `google-chrome --app=file:///path/to/dist/index.html`
-
----
-
-## LOGIN/AUTH — VIẾT LẠI KHÔNG?
-
-Toàn bộ logic login/auth **không nằm trong Ink UI**:
-
-```
-interactive-controller.ts (pure TS, dùng chung)
-├── sendMessage(): kiểm tra hasConfiguredAuth() → requestOverlay({ kind: 'login' })
-├── runCommand('login'/'logout'): requestOverlay('login')
-└── getMarkdownTransformers(), getPromptTemplates(), ...
-
-session/model-registry.ts (pure logic)
-├── hasConfiguredAuth(model): authStorage + custom keys + env var
-└── getApiKeyAndHeaders(model): authStorage + custom + env
-
-session/auth-storage.ts (pure logic)
-├── hasAuth(provider): stored + runtime + env + fallback
-├── getApiKey(provider)
-├── setApiKey(provider, key)
-└── remove(provider)
-```
-
-**Kết luận:** Logic login/auth viết **một lần**, dùng chung. Chỉ **UI form login** khác nhau (Ink `LoginDialog` → Web `LoginForm`). Controller không viết lại.
+### Bước 6 — Build & Chrome `--app` (1 giờ)
+- [ ] Script build/run web trong `package.json`
+- [ ] `google-chrome --app=http://127.0.0.1:<port>` (hoặc `file://` nếu bundle tĩnh)
 
 ---
 
-## LƯU Ý QUAN TRỌNG KHÁC
+## 6. BẢO MẬT (bắt buộc trước khi chạy được)
 
-1. **`session/session-share.ts` dùng `require("fs")` (line 83, 139)** trong package ESM (`"type": "module"`). Đây là **lỗi sẽ crash khi chạy `/share`** ở Node ESM, không chỉ là vấn đề Web. Sửa khi refactor.
-2. **`getTheme()` tại line 1078-1081** dựng chuỗi ANSI cho mermaid transformer. Web cần theme trả CSS string hoặc bỏ tô màu mermaid — không được bỏ qua việc refactor này.
-3. **`ModalState` + `getModal()` + `onModalChange()`** chỉ được **test** dùng; view Ink (`App.tsx`) dùng `onOverlayRequest`. Vẫn giữ trong `types.ts` để test pass.
-4. **6 file test của controller** (`src/modes/interactive/*.test.ts`) phải pass sau mỗi bước sửa.
-5. **`tui/ink/app-integration.test.tsx`** là test end-to-end App + Controller — đây là bằng chứng contract View↔Controller đang đúng. Sau refactor, test này là "hợp đồng" cho Web App cũng phải pass tương tự.
+Codebase **đã tự cảnh báo** ở `modes/http/http-server.ts:58-68`:
+
+> `/prompt` cho phép chạy bash trên máy, **không có auth**. Bind ra ngoài loopback = **RCE cho toàn mạng**.
+
+Do đó kênh Web↔backend phải có:
+- [ ] Bind **chỉ** `127.0.0.1` (không `0.0.0.0`)
+- [ ] Token ngẫu nhiên sinh mỗi lần khởi động, nhúng vào URL khi mở Chrome `--app`
+- [ ] Kiểm tra token trên mọi request/WS handshake
+- [ ] Không log token; đóng kênh khi tiến trình thoát
+- [ ] Nếu sau này muốn truy cập từ xa: bắt buộc auth thật + HTTPS, không nới loopback
 
 ---
 
-## FILES CẦN TẠO MỚI
+## 7. LƯU Ý QUAN TRỌNG PHÁT HIỆN KHI SỤC SẠO
+
+1. **`interactive-mode.ts` là FILE DƯ THỪA** — `runInteractiveMode()` 0 caller; `dist/main.js` chứa 0 lần `"InteractiveMode"` nhưng 2 lần `"InteractiveController"`. Comment trong controller (line 1037-1038) xác nhận chức năng đã dồn về controller. **Không xóa tự ý**, chỉ ghi chú. **Cấm tạo barrel `modes/interactive/index.ts`** export file này — sẽ kéo `tui/ink/core/` vào Web bundle.
+2. **Có 2 `shareSession` trùng tên**: `core/SessionShare.ts` (chết, chỉ re-export qua barrel) vs `session/session-share.ts` (sống, controller dùng).
+3. **`session/session-share.ts` dùng `require("fs")` kiểu CJS** (line 83, 139) trong package ESM → **lỗi sẽ crash khi chạy `/share`** ở cả Node. Sửa khi refactor.
+4. **Có 3 cặp trùng tên dễ nhầm**: `core/Keybindings` (pure, UI) vs `runtime/keybindings` (đọc file); `utils/truncate` (có fallback Buffer — portable) vs `tools/truncate` (Buffer trần).
+5. **`core/Autocomplete.ts` (227 dòng) dùng `readdirSync`/`homedir`** cho gợi ý đường dẫn → Web không tự gợi ý được path máy local; phải do backend trả gợi ý qua contract.
+6. **`theme.ts` precompute `fgAnsi`/`bgAnsi`** (line 132-135) → không dùng cho Web; dùng `colorToHex()` từ `core/Colors.ts`.
+7. **`llm/index.ts` dùng `fs` để quét thư mục model tuỳ chỉnh lúc import** → Web bundle phải nhận MODELS sẵn (`models.generated.ts` đã pure).
+
+---
+
+## 8. FILES CẦN TẠO MỚI
 
 1. `src/modes/interactive/types.ts`
 2. `src/modes/interactive/controller-bridge.ts`
 3. `src/modes/interactive/renderers/markdown-transform.ts`
 4. `src/modes/interactive/renderers/mermaid.ts`
-5. ~~`src/modes/interactive/auth/backend.ts`~~ — **BỎ**: seam `AuthStorageBackend` đã có trong `session/auth-storage.ts`
-6. ~~`src/modes/interactive/auth/storage.ts`~~ — **BỎ**: dùng `AuthStorage` tại chỗ, Web chỉ impl backend
-7. `src/modes/interactive/utils/env.ts`
-8. `src/modes/interactive/utils/fs.ts`
-9. `src/modes/interactive/utils/platform.ts`
-10. `src/web/main.tsx`
-11. `src/web/App.tsx`
-12. `src/web/components/LoginForm.tsx`
-13. `src/web/components/OAuthList.tsx`
-14. `src/web/components/Transcript.tsx`
-15. `src/web/components/MessageInput.tsx`
-16. `src/web/components/Header.tsx`
-17. `src/web/components/StatusBar.tsx`
-18. `src/web/auth/browser-auth-backend.ts` — impl `AuthStorageBackend` (chrome.storage/IndexedDB)
-19. `src/web/settings/browser-settings-storage.ts` — impl `SettingsStorage`
-20. `src/web/footer/browser-footer-provider.ts` — impl `FooterDataProvider` (không spawnSync git)
-21. `src/web/tools/*` hoặc `src/tools/browser/*` — **chỉ tạo nếu chọn phương án (2)/(3)** ở Bước BLOCKER
-22. Config bundler cho web (`vite.config.ts` hoặc cấu hình `tsup`)
+5. `src/modes/interactive/utils/env.ts`
+6. `src/modes/interactive/utils/fs.ts`
+7. `src/modes/interactive/utils/platform.ts`
+8. `src/web/main.tsx`
+9. `src/web/App.tsx`
+10. `src/web/http-controller-bridge.ts`
+11. `src/web/components/*` (Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast)
+12. Config bundler cho web (`vite.config.ts` hoặc cấu hình `tsup`)
 
-## FILES CẦN SỬA
+## 9. FILES CẦN SỬA
 
 1. `src/main.ts` — thêm nhánh `--web`
-2. `src/modes/interactive/interactive-controller.ts` — sửa import, xóa dead import, nhận adapter, sửa 3 inline Terminal annotation
-3. `src/runtime/agent-session-interfaces.ts` — sửa import MarkdownTransformer
-4. `src/session/model-registry.ts` — abstract `process.env` (3 chỗ)
-5. `src/session/session-manager.ts` — tách persistence khỏi logic
-6. `src/runtime/resource-loader.ts`, `skills.ts`, `prompt-templates.ts`, `keybindings.ts` — tách I/O khỏi logic
-7. `src/session/session-share.ts` — sửa `require()` → ESM import (lỗi sẵn có)
-8. `src/tui/ink/components/SessionSelector.tsx` — **tách logic** (tree flatten, lọc theo cwd) + `spawnSync("trash")` ra khỏi view
-9. `src/tui/ink/App.tsx` — bỏ import trực tiếp `footer-data-provider` (Node-only), đi qua seam
-10. `src/tui/ink/controller-bridge.ts` — re-export từ `modes/interactive/controller-bridge.ts`
-11. `src/tui/ink/theme/theme.ts` — tách phần resolve màu (dùng `colorToHex`) khỏi phần sinh ANSI
-12. `src/tui/ink/test-setup.ts` — cân nhắc tách ra chỗ trung tính nếu Web test dùng chung
-13. `vitest.config.ts` — quyết định exclude `src/web/**`
-14. `package.json` — thêm script build/run web
+2. `src/modes/interactive/interactive-controller.ts` — sửa import, xóa 5 dead import, nhận adapter, sửa 3 inline Terminal
+3. `src/modes/http/http-server.ts` — mở rộng đủ bề mặt contract + **thêm auth**
+4. `src/runtime/agent-session-interfaces.ts` — sửa import MarkdownTransformer
+5. `src/session/model-registry.ts` — abstract `process.env` (3 chỗ: line 102, 159)
+6. `src/session/session-share.ts` — `require()` → ESM import
+7. `src/tui/ink/App.tsx` — bỏ import trực tiếp `footer-data-provider`
+8. `src/tui/ink/components/SessionSelector.tsx` — tách logic + `spawnSync("trash")` ra backend
+9. `src/tui/ink/controller-bridge.ts` — re-export từ `modes/interactive/controller-bridge.ts`
+10. `src/tui/ink/theme/theme.ts` — tách resolve màu khỏi sinh ANSI
+11. `src/tui/ink/test-setup.ts` — cân nhắc tách ra chỗ trung tính
+12. `vitest.config.ts` — quyết định exclude `src/web/**`
+13. `package.json` — thêm script build/run web
 
-## KHÔNG ĐỤNG TỚI
+## 10. KHÔNG ĐỤNG TỚI
 
-- `src/modes/interactive/interactive-mode.ts` — file dư thừa, không refactor, không xóa tự ý; chờ owner quyết định. **Cấm tạo barrel `index.ts` export file này** (sẽ kéo `tui/ink/core/` vào Web bundle)
+- `src/modes/interactive/interactive-mode.ts` — file dư thừa; không refactor, không xóa tự ý; **cấm export qua barrel**
+- `src/agent/`, `src/tools/`, `src/llm/models.generated.ts`, `src/memory/`, `src/events/` — backend thuần, giữ nguyên
 
-## KIỂM TRA SAU MỖI BƯỚC
-- [ ] `npm test` — tất cả test pass (6 test controller + app-integration + toàn bộ suite)
+## 11. KIỂM TRA SAU MỖI BƯỚC
+
+- [ ] `npm test` — pass toàn bộ (6 test controller + app-integration + suite)
 - [ ] `npm run build` — không lỗi TypeScript
-- [ ] `picro` (mặc định) — chạy Ink TUI bình thường
-- [ ] `picro --web` — chạy Web, mở Chrome `--app`
+- [ ] `picro` (mặc định) — Ink TUI chạy như cũ
+- [ ] `picro --web` — Chrome `--app` mở, UI chạy, mọi thao tác thực chạy ở backend
+- [ ] Không có UI nào tự đọc `fs`/spawn process cho thao tác backend

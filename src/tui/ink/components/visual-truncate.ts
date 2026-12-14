@@ -41,12 +41,15 @@ export interface VisualLinePreviewOptions {
   keep: "start" | "end";
   /** Dòng gợi ý với số dòng bị ẩn. */
   formatHint: (hidden: number) => string;
+  /** Trạng thái mở rộng: true = hiển thị toàn bộ, false = cắt theo maxVisualLines. */
+  expanded?: boolean;
 }
 
 /** Bản xem trước đầu ra công cụ/bash đã cắt theo dòng hiển thị. */
 export class VisualLinePreview {
   private options: VisualLinePreviewOptions;
   private cachedWidth: number | undefined;
+  private cachedExpanded: boolean | undefined;
   private cachedLines: string[] | undefined;
 
   constructor(options: VisualLinePreviewOptions) {
@@ -54,23 +57,38 @@ export class VisualLinePreview {
   }
 
   render(width: number): string[] {
-    if (this.cachedLines === undefined || this.cachedWidth !== width) {
-      const { text, maxVisualLines, keep, formatHint } = this.options;
-      const preview = truncateToVisualLines(text, maxVisualLines, width, 0, keep);
-      const lines = preview.visualLines;
-      if (preview.skippedCount > 0) {
-        const hint = truncateToWidth(formatHint(preview.skippedCount), width, "...");
-        this.cachedLines = keep === "start" ? [...lines, hint] : [hint, ...lines];
+    const expanded = this.options.expanded ?? false;
+    if (
+      this.cachedLines === undefined ||
+      this.cachedWidth !== width ||
+      this.cachedExpanded !== expanded
+    ) {
+      const { text, maxVisualLines, keep, formatHint, expanded: isExpanded } = this.options;
+      if (isExpanded) {
+        // Khi expanded: hiển thị toàn bộ text, không cắt
+        const contentWidth = Math.max(1, width - 0); // paddingX = 0 trong VisualLinePreview
+        const all = wrapTextWithAnsi(text.replace(/\t/g, "   "), contentWidth);
+        this.cachedLines = all;
       } else {
-        this.cachedLines = lines;
+        // Khi collapsed: cắt theo maxVisualLines
+        const preview = truncateToVisualLines(text, maxVisualLines, width, 0, keep);
+        const lines = preview.visualLines;
+        if (preview.skippedCount > 0) {
+          const hint = truncateToWidth(formatHint(preview.skippedCount), width, "...");
+          this.cachedLines = keep === "start" ? [...lines, hint] : [hint, ...lines];
+        } else {
+          this.cachedLines = lines;
+        }
       }
       this.cachedWidth = width;
+      this.cachedExpanded = expanded;
     }
     return this.cachedLines ?? [];
   }
 
   invalidate(): void {
     this.cachedWidth = undefined;
+    this.cachedExpanded = undefined;
     this.cachedLines = undefined;
   }
 

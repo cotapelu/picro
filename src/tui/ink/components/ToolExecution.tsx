@@ -121,15 +121,16 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
         maxVisualLines: FALLBACK_PREVIEW_LINES,
         keep: "end",
         formatHint: (hidden) => t.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
+        expanded,
       }),
-    [t],
+    [t, expanded],
   );
   // Đẩy text vào preview qua effect (không đẩy trong render để tránh side effect React).
   useEffect(() => {
     preview.setText(outputText);
     preview.invalidate();
     setPreviewRendered(preview.render(width));
-  }, [outputText, width, preview]);
+  }, [outputText, width, expanded, preview]);
 
   // --- Header line (status icon + tool name + args) ---
   const callBody = (() => {
