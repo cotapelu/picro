@@ -1,5 +1,9 @@
 # TODO: Ink UI và Web UI cùng dùng MỘT backend
 
+> **Quy ước định vị:** mọi tham chiếu **ưu tiên dùng TÊN HÀM / TÊN LỆNH / TÊN BIẾN** (grep được, không lệch). Số dòng chỉ mang tính minh hoạ tại thời điểm viết, **có thể lệch** — luôn `grep` lại tên để xác nhận trước khi sửa.
+>
+> Trạng thái verify: đã đối chiếu toàn bộ số dòng trong file này với code (1 lần). Các số đúng tại thời điểm kiểm; `interactive-controller.ts` = 2266 dòng.
+
 ---
 
 ## 1. MỤC TIÊU
@@ -89,7 +93,61 @@ Trang web nạp `web/App.tsx` → `HttpControllerBridge` → gọi backend qua k
 
 ---
 
-## 3. KẾT QUẢ SỤC SẠO TOÀN BỘ CODE (61,816 dòng / ~240 file)
+## 3. ⚠️ BA RÀO CẢN CHƯA XỬ LÝ (phát hiện khi đối chiếu lại ARCH/TODO với code)
+
+Phát hiện khi kiểm tra lại contract: có **3 thứ trong `InteractiveControllerLike` không thể qua HTTP/WS được**. Nếu không xử lý, kế hoạch Bước 3-5 sẽ kẹt.
+
+### Rào cản 1 — Contract **đồng bộ 100%**, không thể hiện thực qua mạng
+
+Đã đếm: **0 trong 15** API `get*` của contract trả `Promise`:
+```
+getMessages(): ChatMessageLike[]          ← đồng bộ
+getStatus(): ControllerStatus             ← đồng bộ
+getTranscript(): TranscriptItem[]         ← đồng bộ
+getToasts / getQueue / getHistory / getToolsExpanded / getEditorText / getMarkdownTransformers …
+```
+`HttpControllerBridge` **không thể** trả dữ liệu đồng bộ khi dữ liệu nằm ở tiến trình Node khác.
+
+**Cách xử lý (chọn 1):**
+1. ✅ **Web pre-fetch + cache** (khuyến nghị): `HttpControllerBridge` gọi `GET /api/state` khi khởi tạo, các `getX()` trả từ cache (vẫn đồng bộ), `onX` cập nhật cache. Thêm `bridge.ready(): Promise<void>` vào contract, Web gọi `await bridge.ready()` trước khi mount lần đầu. **Ink không cần sửa gì.**
+2. ❌ Đổi toàn bộ contract sang async → phải sửa ~40 file Ink UI. Đắt, không đáng.
+3. ❌ Web tự quản state riêng → mất lợi thế "App song song", lại nhân bản logic.
+
+### Rào cản 2 — `getMarkdownTransformers()` trả **function**, không serialize được
+
+```ts
+export type MarkdownTransformer = (markdown: string, context: MarkdownTransformContext) => string | undefined;
+getMarkdownTransformers?(): readonly MarkdownTransformer[];
+```
+Backend sẽ trả transformer của **extension** (mermaid + extension người dùng). Qua HTTP, function không truyền được.
+
+**Cách xử lý:** backend chỉ trả **metadata** (`{ type: 'mermaid' }` + cấu hình), Web tự có các transformer tương đương dùng chung (file `renderers/mermaid.ts` đã pure). Transformer của extension người dùng chỉ chạy được trên Ink trừ khi viết thêm cơ chế riêng.
+
+### Rào cản 3 — Controller **gọi ngược vào view**, không qua wire được
+
+Các API mà backend chủ động gọi UI (đã verify dùng thật):
+
+| API | Gọi từ đâu | Vấn đề với Web |
+|---|---|---|
+| `onEditorClear()` | trong `clearEditor()` | Backend không thể xóa DOM input của browser |
+| `onEditorRead()` | trong `getEditorText()` | Backend không thể đọc DOM input |
+| `onEditorSetText()` / `onEditorInsert()` / `getEditorCursor()` | trong `restoreQueue()`, `pasteFromClipboard()`, `spacedForInsert()` | Không thể đặt/chèn text ở browser |
+| `onSuspend()` / `onResume()` | trong `handleCtrlZ()` | SIGTSTP không tồn tại trên web |
+| `setTerminal(terminal)` | field `terminal` + `programStatus` | Không có terminal |
+| `onShutdown(cb)` | `/quit`, Ctrl+C lần 2 | Backend không cần khôi phục terminal của browser |
+
+**Cách xử lý:** đảo chiều — biến thành "UI báo cho backend" thay vì "backend gọi UI":
+- Backend phát **command** qua WS (`{type:'editor.clear'}`, `{type:'editor.setText', text}`, `{type:'editor.insert', text}`) → Web UI tự thực thi. 
+- `getEditorText()`/`getEditorCursor()`: Ink giữ state trong controller như cũ (cùng tiến trình); Web gửi ngược state lên backend khi cần (`POST /api/editor-state`) hoặc backend hỏi qua `request/response` trước khi quyết định (vd Ctrl+D chỉ thoát khi rỗng → UI kiểm tra rồi gọi `handleCtrlD`).
+- `handleCtrlZ`/`setTerminal`/`onShutdown`: Web impl thành no-op/toast, Ink giữ nguyên.
+
+### Rào cản phụ — props overlay phải JSON-serializable
+
+`OverlayRequest.props` chuyển sang Web phải serialize. Đã rà: `models`, `settings`, `themes`, `levels`, `tree`, `messages` (fork) → **được**. Riêng **`sessions[].modified` là kiểu `Date`** (`listSessions()` trả `modified?: Date`) → qua JSON sẽ mất kiểu. Cẩn `modified` thành ISO string.
+
+---
+
+## 3A. KẾT QUẢ SỤC SẠO TOÀN BỘ CODE (61,838 dòng / ~240 file)
 
 > Đã verify bằng grep toàn bộ `src/` + đọc file then chốt. Phần này quyết định việc gì thuộc backend, việc gì thuộc UI.
 
@@ -104,9 +162,9 @@ Trang web nạp `web/App.tsx` → `HttpControllerBridge` → gọi backend qua k
 | `src/memory/` | 1720 | 1567 dòng pure; chỉ `storage.ts` (253) dùng `fs/crypto/zlib` — thuộc backend, không cần đụng. |
 | `src/extensions/` | 1255 | `runner.ts`/`types.ts`/`wrapper.ts` pure; `loader.ts` (fs) thuộc backend. |
 | `src/events/` | 1115 | `event-emitter.ts` chỉ dùng `process.hrtime.bigint()`; thuộc backend. |
-| `src/modes/interactive/interactive-controller.ts` | 2262 | **Trái tim backend.** Phải làm sạch coupling với `tui/ink/` (xem 3.4). |
+| `src/modes/interactive/interactive-controller.ts` | 2266 | **Trái tim backend.** Phải làm sạch coupling với `tui/ink/` (xem 3.4). |
 
-→ **~80% khối lượng code thuộc backend và không cần đụng tới.**
+→ **~40% tổng khối lượng dòng là logic backend, và phần này không cần đụng tới.**
 
 ### 3.2 INK UI — giữ nguyên, chỉ dọn những chỗ "UI gọi Node trực tiếp"
 
@@ -204,9 +262,25 @@ Các file `tui/ink/components/*.tsx` là **view thuần** trừ vài chỗ cần
 | 19 | `resolve` ← `'path'` | Node-only → qua `fs` adapter |
 
 **Ngoài ra:**
-- **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` tại **line 163, 1059, 1065** → phải sửa cả 3, không phải 1 dòng import.
-- **Dead import khác**: `readCrashLog` (line 15), `serializeSessionBranch` (line 16), `createShareTrailingEntries` (line 17) — **không dùng**, xóa.
-- **Side-effect Node trong controller** (không phải business logic): `changelog` (1706-1710 đọc `node:fs/url/path`), `/export` (2041 `node:fs`), `/bug` (2103-2116 ghi file + `process.cwd()`), `handleCtrlZ` (1134-1153 signal), `shutdown` (1969 `process.exit`), `copyText` (1945, 2127 `writeClipboardText`), `openExternalEditor` (1195 + `process.env` 1197), `applyTheme` (2182-2185 `theme.js` + `RenderBus`) → đưa qua adapter.
+- **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` — tại `fallbackTerminal` (đầu file), `private terminal` (field), `setTerminal()` (signature). Tìm bằng `grep -n "core/Terminal.js').Terminal"` → phải sửa cả 3, không phải 1 dòng import.
+- **Dead import khác**: `readCrashLog`, `serializeSessionBranch`, `createShareTrailingEntries` — **không dùng**, xóa.
+- **Side-effect Node trong controller** (không phải business logic), định vị bằng **tên hàm/lệnh** (không dùng số dòng vì dễ lệch khi code thay đổi):
+
+| Việc | Định vị bằng grep | Xử lý |
+|---|---|---|
+| `/changelog` đọc file | `await import('node:fs'/'node:url'/'node:path')` trong `case 'changelog'` | `fs` adapter |
+| `/export` ghi JSONL | `import('node:fs')` trong `handleExportCommand` | `fs` adapter |
+| `/bug` ghi archive | `writeBugReportArchive` + `resolve(process.cwd(), …)` trong `handleBugReportCommand` | `fs` adapter |
+| `/share` | `shareSession(...)` trong `handleShareCommand` | backend-only, Web không bật |
+| Ctrl+Z | `process.kill(0,'SIGTSTP')` trong `handleCtrlZ` | `platform.suspend()` |
+| Thoát | `process.exit(0)` trong `shutdown()` | `platform.shutdown()` |
+| Copy | `writeClipboardText` trong `copyText()` và `/share` | `platform.copyToClipboard()` |
+| Editor ngoài | `editInExternalEditor` + `process.env.PICRO_EDITOR/VISUAL/EDITOR` | `platform.openExternalEditor()` + `env` |
+| Đổi theme | `setThemeInstance`/`loadBuiltinTheme` + `requestRenderBus.publish()` trong `applyTheme()` | `platform.applyTheme()` |
+| Cấp màu mermaid | `getTheme().fg(...)` trong khai báo `mermaidMarkdownTransformer` | theme adapter (CSS cho Web) |
+| Trạng thái OSC 7501 | `new ProgramStatusReporter(...)` (field `programStatus`) | `platform.setProgramStatus()` |
+
+> **Lưu ý kỹ thuật:** file này hiện **2266 dòng**. Các số dòng trong tài liệu cũ đã lệch +4 sau đoạn giữa file do code thay đổi — nên từ đây **định vị bằng tên hàm/lệnh**, không ghi số dòng.
 
 **B. `src/runtime/agent-session-interfaces.ts:9`** — runtime type import từ UI:
 ```ts
@@ -218,8 +292,8 @@ import type { MarkdownTransformer } from "../tui/ink/components/markdown-transfo
 
 | Seam | Đã có ở đâu |
 |---|---|
-| `AuthStorageBackend` + `AuthStorage.fromStorage()/inMemory()` | `session/auth-storage.ts:37` |
-| `SettingsStorage` + `SettingsManager.fromStorage()/inMemory()` | `runtime/settings-manager.ts:156` |
+| `AuthStorageBackend` + `AuthStorage.fromStorage()/inMemory()` | `session/auth-storage.ts` (grep `export interface AuthStorageBackend`) |
+| `SettingsStorage` + `SettingsManager.fromStorage()/inMemory()` | `runtime/settings-manager.ts` (grep `export interface SettingsStorage`) |
 | `FooterDataProvider` | `runtime/footer-data-provider.ts:63` |
 | `ResourceLoader` (dùng làm type) | `session/agent-session.ts` |
 
@@ -264,17 +338,30 @@ src/
 │   ├── http-controller-bridge.ts         ← impl contract qua HTTP/WS
 │   ├── components/
 │   └── auth/ settings/ footer/           ← impl backend-side cho browser
+├── ui-shared/                           ← MỚI: LOGIC UI THUẦN, CẢ 2 UI IMPORT
+│   ├── layout/                          ← Stack.ts (flex math), status-bar-layout, image-layout
+│   ├── text/                            ← visual-truncate, FormatTokens, FormatCwd
+│   ├── markdown/                        ← markdown-layout, markdown-transform, mermaid
+│   ├── tool-render/                     ← tool-renderers, tool-call-format, diff
+│   ├── select/                          ← flattenTree, isMultiRoot, clipToWidth, config-filter
+│   ├── editor/                          ← removeGrapheme, parsePastePayload
+│   ├── search/                          ← buildCorpus, searchCorpus
+│   ├── fuzzy/                           ← Fuzzy, WordNavigation, KillRing, UndoStack
+│   ├── latex/                           ← Latex.ts (685 dòng)
+│   └── theme-tokens/                    ← theme-tokens + colorToHex (KHÔNG sinh ANSI)
 ├── agent/  session/  tools/  llm/  memory/  events/   ← BACKEND (giữ nguyên)
 ├── runtime/                             ← services backend
 └── main.ts                              ← CLI: chọn Ink hay Web
 ```
+
+> **Quy tắc vàng:** `web/` **KHÔNG được** import từ `tui/ink/` (và ngược lại). Mọi thứ dùng chung nằm ở `modes/interactive/` (contract) hoặc `ui-shared/` (logic trình bày thuần). Nhờ vậy đổi/bỏ 1 UI không ảnh hưởng UI kia.
 
 ---
 
 ## 5. ROADMAP
 
 ### Bước 0 — Dọn rác trong controller (0.5-1 giờ)
-- [ ] Xóa 5 dead import: `extractMessageText`, `extractThinkingText` (line 9), `readCrashLog` (15), `serializeSessionBranch` (16), `createShareTrailingEntries` (17)
+- [ ] Xóa 5 dead import: `extractMessageText`, `extractThinkingText`, `readCrashLog`, `serializeSessionBranch`, `createShareTrailingEntries` (định vị bằng tên, không dùng số dòng)
 - [ ] Xóa case `changelog` bị trùng trong `runCommand()` (case sau unreachable)
 - [ ] `npm test` — phải pass
 
@@ -284,7 +371,8 @@ src/
 - [ ] Tạo `modes/interactive/renderers/markdown-transform.ts`, `mermaid.ts`
 - [ ] Sửa `src/runtime/agent-session-interfaces.ts` import từ chỗ mới
 - [ ] Sửa `interactive-controller.ts`: import từ `./types.js`, `./controller-bridge.js`, `./renderers/`
-- [ ] Sửa **3 inline annotation** Terminal (line 163, 1059, 1065)
+- [ ] Sửa **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` (tìm bằng grep, tại `fallbackTerminal`, field `private terminal`, signature `setTerminal`)
+- [ ] Thêm `ready?(): Promise<void>` vào contract (chuẩn bị cho Rào cản 1)
 - [ ] `tui/ink/controller-bridge.ts` → re-export (không phá Ink)
 - [ ] `npm test` — toàn bộ pass
 
@@ -300,24 +388,46 @@ src/
 - [ ] Đưa 15 file pure + hàm rời (mục 3.2b/3.3) vào thư mục dùng chung để Web import được
 - [ ] `npm test` pass; `picro` chạy y như cũ
 
-### Bước 3 — Hoàn thiện kênh vận chuyển (2-3 giờ)
-- [ ] Mở rộng `modes/http/http-server.ts`: phủ đủ bề mặt contract cho Web
-  - gọi: `sendMessage`, `runCommand`, `queueFollowUp`, `restoreQueue`, `updateSetting`, `handleCtrlC/D/Z`, `cycleModel`, `toggleToolExpansion`…
-  - đọc: `getMessages`, `getStatus`, `getToasts`, `getTranscript`, `getQueue`, `getHistory`
-  - stream: `onMessage`, `onStatusChange`, `onToast`, `onIndicator`, `onOverlayRequest/Close`, `onQueueChange`
+### Bước 3 — Hoàn thiện kênh vận chuyển + **giải quyết 3 rào cản** (4-5 giờ)
+
+**3a. Mở rộng `modes/http/http-server.ts`** — phủ đủ bề mặt contract:
+- [ ] gọi: `sendMessage`, `runCommand`, `queueFollowUp`, `restoreQueue`, `updateSetting`, `handleCtrlC/D/Z`, `handleEscape`, `cycleModel`, `cycleThinkingLevel`, `toggleToolExpansion`, `toggleThinkingBlock`, `pasteFromClipboard`
+- [ ] đọc: `getMessages`, `getStatus`, `getToasts`, `getTranscript`, `getQueue`, `getHistory`, `getToolsExpanded`, `getThinkingBlockHidden`, `getPromptTemplates`, `getExtensionCommands`, `getSkillCommands`, `getFooterData` (mới)
+- [ ] stream (WS): `onMessage`, `onStatusChange`, `onToast`, `onIndicator`, `onOverlayRequest/Close`, `onQueueChange`, `onToolsExpandedChange`, `onThinkingBlockChange`
+- [ ] command ngược (WS server→client): `editor.clear`, `editor.setText`, `editor.insert` (giải Rào cản 3)
 - [ ] **Thêm auth cho kênh** (xem mục 6)
-- [ ] Viết `web/http-controller-bridge.ts` — impl `InteractiveControllerLike` qua HTTP/WS
+
+**3b. Giải Rào cản 1 (contract đồng bộ):**
+- [ ] Thêm `ready?(): Promise<void>` vào `InteractiveControllerLike`
+- [ ] `GET /api/state` trả snapshot: messages, status, transcript, toasts, queue, history, footer, toolsExpanded…
+- [ ] `HttpControllerBridge` pre-fetch snapshot, `getX()` trả từ cache (vẫn đồng bộ), `onX` cập nhật cache
+- [ ] Ink impl: `ready()` = `Promise.resolve()` (không cần sửa App)
+
+**3c. Giải Rào cản 2 (transformer là function):**
+- [ ] Backend trả metadata transformer (`{type, config}`), không trả function
+- [ ] Web dùng `renderers/mermaid.ts` dùng chung; transformer của extension chỉ báo "không khả dụng trên Web"
+
+**3d. Giải Rào cản 3 (controller gọi ngược view):**
+- [ ] `editor.clear/setText/insert/cursor` → WS command từ backend, Web tự thực thi
+- [ ] `getEditorText()`/`getEditorCursor()` → Web gửi state lên (`POST /api/editor-state`) hoặc UI tự kiểm tra trước khi gọi `handleCtrlD`
+- [ ] `handleCtrlZ`/`setTerminal`/`onShutdown` → Web impl no-op/toast
+
+**3e. Viết `web/http-controller-bridge.ts`** — impl `InteractiveControllerLike` qua HTTP/WS
+
+**3f. Rào cản phụ:** cẩn `sessions[].modified` (`Date`) → ISO string trong mọi payload.
 
 ### Bước 4 — Nhánh `--web` trong `main.ts` (1-2 giờ)
 - [ ] Quyết định: cờ `--web` riêng hay `--mode web` (`--mode` hiện nhận `tty|http|rpc`)
 - [ ] `startWebMode()`: tạo backend → mở kênh → serve bundle → mở Chrome `--app`
 - [ ] Không cờ → Ink TUI như hiện tại
 
-### Bước 5 — Viết Web UI (4-8 giờ)
+### Bước 5 — Viết Web UI (6-10 giờ)
 - [ ] Bundler: thêm `vite` hoặc dùng `tsup` đã có
 - [ ] `web/main.tsx` + `web/App.tsx` (song song Ink App)
 - [ ] Components: Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast
-- [ ] Tái dùng phần pure ở 3.3 (tool-renderers, diff, markdown, Latex…)
+- [ ] Tái dùng `ui-shared/` (tool-renderers, diff, markdown, Latex, flattenTree, Stack…)
+- [ ] Thực thi WS command: `editor.clear/setText/insert` (Rào cản 3)
+- [ ] Thay thế tương đương Ink-only: `useWindowSize` → CSS; `wrapTextWithAnsi` + cuộn theo dòng → CSS overflow; ảnh Kitty/iTerm2 → `<img>`; OSC52 clipboard → Clipboard API; alt-screen search → overlay DOM
 - [ ] Tách `src/tui/ink/test-setup.ts` nếu Web test dùng chung
 - [ ] Quyết định coverage cho `src/web/**` trong `vitest.config.ts`
 
@@ -344,7 +454,7 @@ Do đó kênh Web↔backend phải có:
 
 ## 7. LƯU Ý QUAN TRỌNG PHÁT HIỆN KHI SỤC SẠO
 
-1. **`interactive-mode.ts` là FILE DƯ THỪA** — `runInteractiveMode()` 0 caller; `dist/main.js` chứa 0 lần `"InteractiveMode"` nhưng 2 lần `"InteractiveController"`. Comment trong controller (line 1037-1038) xác nhận chức năng đã dồn về controller. **Không xóa tự ý**, chỉ ghi chú. **Cấm tạo barrel `modes/interactive/index.ts`** export file này — sẽ kéo `tui/ink/core/` vào Web bundle.
+1. **`interactive-mode.ts` là FILE DƯ THỪA** — `runInteractiveMode()` 0 caller; `dist/main.js` chứa 0 lần `"InteractiveMode"` nhưng 2 lần `"InteractiveController"`. Comment trong controller (đoạn *"Các phương thức này từng nằm trong interactive-mode.ts…"*) xác nhận chức năng đã dồn về controller. **Không xóa tự ý**, chỉ ghi chú. **Cấm tạo barrel `modes/interactive/index.ts`** export file này — sẽ kéo `tui/ink/core/` vào Web bundle.
 2. **Có 2 `shareSession` trùng tên**: `core/SessionShare.ts` (chết, chỉ re-export qua barrel) vs `session/session-share.ts` (sống, controller dùng).
 3. **`session/session-share.ts` dùng `require("fs")` kiểu CJS** (line 83, 139) trong package ESM → **lỗi sẽ crash khi chạy `/share`** ở cả Node. Sửa khi refactor.
 4. **Có 3 cặp trùng tên dễ nhầm**: `core/Keybindings` (pure, UI) vs `runtime/keybindings` (đọc file); `utils/truncate` (có fallback Buffer — portable) vs `tools/truncate` (Buffer trần).
@@ -363,11 +473,12 @@ Do đó kênh Web↔backend phải có:
 5. `src/modes/interactive/utils/env.ts`
 6. `src/modes/interactive/utils/fs.ts`
 7. `src/modes/interactive/utils/platform.ts`
-8. `src/web/main.tsx`
-9. `src/web/App.tsx`
-10. `src/web/http-controller-bridge.ts`
-11. `src/web/components/*` (Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast)
-12. Config bundler cho web (`vite.config.ts` hoặc cấu hình `tsup`)
+8. `src/ui-shared/*` — nơi dựng lại 15 file pure + hàm rời đang nằm trong `tui/ink/` (layout, text, markdown, tool-render, select, editor, search, fuzzy, latex, theme-tokens)
+9. `src/web/main.tsx`
+10. `src/web/App.tsx`
+11. `src/web/http-controller-bridge.ts`
+12. `src/web/components/*` (Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast)
+13. Config bundler cho web (`vite.config.ts` hoặc cấu hình `tsup`)
 
 ## 9. FILES CẦN SỬA
 
@@ -390,7 +501,7 @@ Do đó kênh Web↔backend phải có:
 - `src/modes/interactive/interactive-mode.ts` — file dư thừa; không refactor, không xóa tự ý; **cấm export qua barrel**
 - `src/agent/`, `src/tools/`, `src/llm/models.generated.ts`, `src/memory/`, `src/events/` — backend thuần, giữ nguyên
 
-## 11. KIỂM TRA SAU MỖI BƯỚC
+## 11. KIỂM TRA SAU MỖI BƯỚC VÀ SAU KHI XONG
 
 - [ ] `npm test` — pass toàn bộ (6 test controller + app-integration + suite)
 - [ ] `npm run build` — không lỗi TypeScript
@@ -401,3 +512,10 @@ Do đó kênh Web↔backend phải có:
       → chỉ được phép còn: `Editor.tsx` (rows/editor env), `MessageInput.tsx` (cwd gợi ý), `AuthUrl`, `AltScreen`, `PiLogo`, `StatusBar`, `FormatCwd` — **các thứ chỉ có nghĩa trên terminal**. Nếu thấy thao tác dữ liệu (trash, lọc session, đọc settings manager, quét thư mục) → **chưa xong**.
 - [ ] `grep -c "tui/ink" src/modes/interactive/interactive-controller.ts` → **0**
 - [ ] Không có logic nào bị viết 2 lần (đã xóa `buildFullSettingsList`, gộp 3 bộ flatten tree thành 1)
+
+### Kiểm tra kiến trúc (sau khi xong toàn bộ)
+- [ ] **Quy tắc vàng:** `grep -rl "tui/ink" src/web/` → **0**; `grep -rl "src/web" src/tui/` → **0**. Hai UI không bao giờ import nhau.
+- [ ] **Contract là ranh giới duy nhất:** `grep -rlE "from '.*(agent|session|tools|llm|runtime)/" src/web/` → chỉ được phép ở `http-controller-bridge.ts` (và chỉ kiểu `import type`), không được ở `components/`.
+- [ ] **Không còn số dòng cứng trong tài liệu** — mọi tham chiếu định vị bằng tên hàm/lệnh (đã lệch +4 một lần, không được tái diễn).
+- [ ] Đo lại tỷ lệ: `wc -l` trên `agent+session+tools+llm+memory+events+extensions+modes/interactive` ÷ tổng → phải cho **~40% dòng là logic backend dùng chung**.
+- [ ] Web chạy được khi **tắt terminal** (chứng minh không phụ thuộc Ink).
