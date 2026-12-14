@@ -97,9 +97,5 @@ export const BranchSummaryStatusIndicator: React.FC = () => (
   <StatusIndicator kind="branchSummary" message="Đang tóm tắt nhánh... (Esc để hủy)" />
 );
 
-/** Chỉ báo rỗng: hai dòng khoảng trắng. */
-export const IdleStatus: React.FC = () => (
-  <Text>
-    {"\n\n"}
-  </Text>
-);
+/** Chỉ báo rỗng: không render gì. */
+export const IdleStatus: React.FC = () => <></>;

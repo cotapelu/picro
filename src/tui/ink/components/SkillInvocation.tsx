@@ -55,7 +55,7 @@ export const SkillInvocation: React.FC<SkillInvocationProps> = ({
           <Text>{`${pad}${t.bg("customMessageBg", t.bold(t.fg("customMessageLabel", "[skill]")))}`}</Text>
           <Text>{`${pad}${t.bg("customMessageBg", "")}`.trimEnd()}</Text>
           <MarkdownRenderer
-            content={`**${skillBlock.name}**\n\n${skillBlock.content}`}
+            content={`**${skillBlock.name}**\n${skillBlock.content}`}
             width={Math.max(20, width - outputPad * 2)}
             transform={transform}
             paddingX={outputPad}

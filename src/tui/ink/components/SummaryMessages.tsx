@@ -49,7 +49,7 @@ export const CompactionSummary: React.FC<CompactionSummaryProps> = ({
       <Text>{`${pad}${t.bg("customMessageBg", "")}`.trimEnd()}</Text>
       {expanded ? (
         <MarkdownRenderer
-          content={`**Nén từ ${tokens} token**\n\n${summary}`}
+          content={`**Nén từ ${tokens} token**\n${summary}`}
           width={Math.max(20, width - outputPad * 2)}
           transform={transform}
           paddingX={outputPad}
@@ -95,7 +95,7 @@ export const BranchSummary: React.FC<BranchSummaryProps> = ({
       <Text>{`${pad}${t.bg("customMessageBg", "")}`.trimEnd()}</Text>
       {expanded ? (
         <MarkdownRenderer
-          content={`**Tóm tắt nhánh**\n\n${summary}`}
+          content={`**Tóm tắt nhánh**\n${summary}`}
           width={Math.max(20, width - outputPad * 2)}
           transform={transform}
           paddingX={outputPad}

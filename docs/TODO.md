@@ -19,7 +19,7 @@
 ### Trung tâm business logic: `src/modes/interactive/interactive-controller.ts` (2262 dòng)
 Làm: `sendMessage()`, `runCommand()` (**33 case label, 32 lệnh unique** — `changelog` bị trùng), `queueFollowUp()`, `restoreQueue()`, `getTranscript()`, lắng nghe session events, quản lý status/toasts/modal/overlay, auth check, `shutdown()`, `dispose()`.
 
-### `src/modes/interactive/interactive-mode.ts` (345 dòng) — **KHÔNG ĐƯỢC DÙNG KHI CHẠY APP**
+### `src/modes/interactive/interactive-mode.ts` (345 dòng) — **FILE DƯ THỪA**
 
 > **Lưu ý: "app chạy được" KHÔNG mâu thuẫn với điểm này — ngược lại, app chạy được chính là BẰNG CHỨNG cho thấy nó không dùng `InteractiveMode`.** App đi theo đường khác (xem trace bên dưới).
 
@@ -28,8 +28,9 @@ Làm: `sendMessage()`, `runCommand()` (**33 case label, 32 lệnh unique** — `
 - `grep -c "startInteractiveApp" dist/main.js` → **3**
 - `grep -c "InteractiveController" dist/main.js` → **2**
 - `runInteractiveMode` (line 344) **không được gọi ở bất kỳ đâu trong `dist/`**
-- Chuỗi `"interactive-mode"` chỉ xuất hiện ở **2 ch comment** trong dist: `agent-session.js:1352` và `interactive-controller.js:905` — không phải import
-- Không test nào tham chiếu `InteractiveMode`
+- **MỌI method của class đều 0 caller ngoài file** — đã đếm từng method: `getUserInput`, `handleSubmit`, `handleTerminalInput`, `drainStatus`, `refreshCatalogs`, `checkShutdownRequested`, `handleCtrlC/D/Z` → tất cả **0**
+- Chuỗi `"interactive-mode"` chỉ xuất hiện ở **2 dòng comment** trong dist: `agent-session.js:1352` và `interactive-controller.js:905` — không phải import
+- Không test nào tham chiếu `InteractiveMode`; `StatusEntry`, `InteractiveModeOptions` không ai dùng
 
 **Trace thực tế khi chạy `picro`:**
 ```
@@ -39,16 +40,54 @@ node dist/cli.js
       → new InteractiveController({ runtime })              (main.ts:386)
       → startInteractiveApp({ runtime, controller, ... })   (main.ts:425)
         → ink render(<App runtime controller initialMessages />)
-          → App.tsx → components → gọi API của controller
 ```
 → Chuỗi này **không có `InteractiveMode`**.
 
-**Hệ quả:**
-- `tsc` vẫn compile và ship file này vào `dist/` (11.5KB) nhưng **không ai import** → dead weight.
+#### InteractiveController đã THAY THẾ những gì của InteractiveMode?
+
+**Có — đã thay gần hết.** Mapping method-by-method:
+
+| `InteractiveMode` | Đã được thay bởi | Trùng? |
+|---|---|---|
+| `start()` (tạo runtime + controller) | `main.ts:376-386` | ✅ |
+| `init()` (terminal.start + subscribe) | `interactive-app.tsx` (Ink render) | ✅ |
+| `run()` (vòng REPL) | `startInteractiveApp` + Ink UI | ✅ |
+| `getUserInput()` / `handleSubmit()` | `startFallbackRepl` (readline) trong `interactive-app.tsx` | ✅ |
+| `handleCtrlC/handleCtrlD/handleCtrlZ` | Controller line 1114-1155 | ✅ |
+| *(không có `handleEscape`)* | Controller line 1163 | controller có **thêm** |
+| `clearEditor()` / `getEditorText()` | Controller line 994 / 999 | ✅ |
+| `programStatus` (OSC 7501) | Controller line 1053 | ✅ |
+| `subscribeToSession()` / `handleEvent()` | Controller line 296 (giàu hơn nhiều: compaction, retry, truncation, tool partial…) | ✅ |
+| `showStatus/showError/showWarning` | Controller `addToast()` | ✅ |
+| `stop()` / `shutdown()` | `interactive-app.tsx` unmount + `main.ts` signal | ✅ |
+| `registerSignalHandlers()` | `main.ts:412-418` | ✅ |
+
+#### Còn lại phần nào KHÔNG trùng (độc nhất của file này)?
+
+| Thành phần | Trạng thái thực tế |
+|---|---|
+| `drainStatus()` + `pendingStatus[]` hàng đợi trạng thái | **Độc nhất nhưng 0 caller.** Ink đọc `controller.getToasts()` thay thế. |
+| `refreshCatalogs(signal)` | **Độc nhất, 0 caller, và là NO-OP ngay cả khi gọi**: đọc `runtime.services?.modelRuntime` nhưng `AgentSessionServices` **không có field `modelRuntime`** (chỉ có: cwd, agentDir, sessionDir, authStorage, settingsManager, modelRegistry, resourceLoader, diagnostics, extensionRunner). `modelRuntime` chỉ tồn tại trong **mock của test** `bug-report.test.ts` / `session-share.test.ts`. → luôn return sớm. |
+| `handleTerminalInput()` (OSC 10/11 color reply) | **Độc nhất, 0 caller.** |
+| `checkShutdownRequested()` | **Độc nhất, 0 caller.** |
+| `InteractiveModeOptions` / `StatusEntry` types | **Không ai dùng.** |
+
+→ Tức là: **~85% nội dung trùng** (controller/main.ts/interactive-app.tsx đã làm tốt hơn), **~15% độc nhất nhưng chết** (hoặc 0 caller, hoặc no-op).
+
+**Hệ quả khác:**
+- `tsc` vẫn compile + ship file này vào `dist/` (11.5KB) → dead weight.
+- **`src/tui/ink/core/ModelCatalogRefresh.ts` cũng là collateral dead code**: chỉ `interactive-mode.ts` import nó, không ai khác.
 - File couple nặng với `tui/ink/core/`: `ProcessTerminal`, `ProgramStatusReporter`, `ModelCatalogRefresh`, `RenderBus` + `process.exit`, `process.kill`, `process.platform`.
-- Vì không ai import nó, nó **không chặn Web port** — nhưng là **bẫy coupling**: nếu sau này ai đó tạo `modes/interactive/index.ts` barrel export, sẽ vô tình kéo `tui/ink/core/` vào browser bundle.
-- Comment trong chính controller (line 1037-1038) xác nhận trách nhiệm đã dồn về controller: *"Các phương thức này từng nằm trong interactive-mode.ts, nhưng startInteractiveApp không bao giờ khởi tạo InteractiveMode"*.
-- **Theo quy tắc dự án: KHÔNG xóa code. Hành động đúng = ghi chú + chờ owner quyết định** (wire-in hoặc xóa), không phải "để mãi không ai biết".
+- Vì không ai import nó, nó **không chặn Web port** — nhưng là **bẫy coupling**: nếu sau này ai tạo `modes/interactive/index.ts` barrel, sẽ vô tình kéo `tui/ink/core/` vào browser bundle.
+- Comment trong chính controller (line 1037-1038) xác nhận: *"Các phương thức này từng nằm trong interactive-mode.ts, nhưng startInteractiveApp không bao giờ khởi tạo InteractiveMode"*.
+
+#### Hành động đề xuất (chờ owner quyết định — KHÔNG tự xóa)
+Theo quy tắc dự án **không xóa code**, có 3 lựa chọn:
+1. **Xóa hẳn** `interactive-mode.ts` (và `core/ModelCatalogRefresh.ts` nếu đồng ý) — vì `InteractiveController` đã thay toàn bộ, phần độc nhất đều chết.
+2. **Giữ** như API dự phòng — chấp nhận 11.5KB dead weight + rủi ro coupling.
+3. **Cứu phần `refreshCatalogs`** — nhưng phải thêm `modelRuntime` vào `AgentSessionServices` trước (hiện đang no-op).
+
+Trong mọi trường hợp: **CẤM tạo barrel `modes/interactive/index.ts` export file này.**
 
 ---
 
@@ -316,7 +355,7 @@ session/auth-storage.ts (pure logic)
 
 ## KHÔNG ĐỤNG TỚI
 
-- `src/modes/interactive/interactive-mode.ts` — không dùng khi chạy app; giữ nguyên, chỉ ghi chú. **Cấm tạo barrel `index.ts` export file này** (sẽ kéo `tui/ink/core/` vào Web bundle)
+- `src/modes/interactive/interactive-mode.ts` — file dư thừa, không refactor, không xóa tự ý; chờ owner quyết định. **Cấm tạo barrel `index.ts` export file này** (sẽ kéo `tui/ink/core/` vào Web bundle)
 
 ## KIỂM TRA SAU MỖI BƯỚC
 - [ ] `npm test` — tất cả test pass (6 test controller + app-integration + toàn bộ suite)

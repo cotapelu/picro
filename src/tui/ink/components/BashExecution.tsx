@@ -94,7 +94,7 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
         ? "error"
         : "complete";
 
-  const previewText = `\n${view.preview.map((line) => t.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`;
+  const previewText = `${view.preview.map((line) => t.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`;
   const preview = useMemo(
     () =>
       new VisualLinePreview({
@@ -118,7 +118,6 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
 
   return (
     <Box flexDirection="column">
-      <Text>{" "}</Text>
       {/* Header: trạng thái + lệnh */}
       <Text>{`${pad}${t.fg(iconColor as never, icon)} ${t.fg(commandColor as never, t.bold(`$ ${command}`))}`}</Text>
       {/* Đầu ra */}
