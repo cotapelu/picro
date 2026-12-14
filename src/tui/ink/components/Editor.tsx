@@ -1212,9 +1212,9 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       onAppAction?.(appAction);
       return;
     }
-    /** Khớp một hành động theo cả hai đường: byte thô (test/terminal thuần) và danh tính Ink. */
+    /** Khớp một hành động theo danh tính Ink (từ inkKeyId) — Ink đã chuyển byte thô sang danh tính, không so byte trực tiếp. */
     const hit = (action: string): boolean =>
-      kb.matches(data, action) || (keyId !== undefined && matchesKeyId(keyId, action));
+      keyId !== undefined && kb.matchesKeyId(keyId, action);
 
     // --- Gợi ý đang mở: điều hướng + chọn ---
     if (autocompleteRef.current) {
@@ -1339,6 +1339,15 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
 
     if (hit("tui.input.submit")) {
       const line = stateRef.current.lines[stateRef.current.cursorLine] ?? "";
+      // Nếu đang nhập slash command, chọn item đầu tiên thay vì submit raw text
+      // (pi-mono: Enter chọn lệnh slash đã gợi ý).
+      if (line.trimStart().startsWith("/") && autocompleteProvider) {
+        refreshAutocomplete(true);
+        if (autocompleteRef.current) {
+          applyAutocomplete();
+          return;
+        }
+      }
       // Dấu "\" ở cuối dòng => xuống dòng thay vì gửi (terminal không có Shift+Enter).
       if (stateRef.current.cursorCol > 0 && line[stateRef.current.cursorCol - 1] === "\\") {
         handleBackspace();

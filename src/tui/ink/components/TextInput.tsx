@@ -4,6 +4,7 @@
 //   - Cửa sổ cuộn ngang: giữ con trỏ trong khung, căn nửa khung
 //   - Con trỏ dịch theo grapheme (xử lý emoji/kết hợp)
 //   - Hỗ trợ placeholder khi rỗng
+//   - Dùng danh tính phím (inkKeyId + KeybindingsManager) thay vì so byte thô
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -11,8 +12,11 @@ import { Box, Text, useInput } from "ink";
 import { theme, fg, bg } from "../theme/index.js";
 import { KillRing } from "../core/KillRing.js";
 import { UndoStack } from "../core/UndoStack.js";
+import { visibleWidth } from "../core/TerminalText.js";
 import { findWordBackward, findWordForward } from "../core/WordNavigation.js";
-import { matchesKey, decodePrintableKey } from "../core/Keys.js";
+import { decodePrintableKey } from "../core/Keys.js";
+import { inkKeyId } from "../core/InkKeys.js";
+import { getKeybindings } from "../core/Keybindings.js";
 import { parsePastePayload } from "./Editor.js";
 
 export interface TextInputProps {
@@ -120,9 +124,24 @@ export const TextInput: React.FC<TextInputProps> = ({
   const pasteBuffer = useRef("");
   const pasteActive = useRef(false);
 
+  const kb = getKeybindings();
+
   useInput((input, key) => {
     if (disabled) return;
     if (key.ctrl && input === "\u0003") return;
+
+    // Dịch sự kiện Ink thành DANH TÍNH phím (giống Keys.ts), rồi mới so khớp.
+    // Ink không giao byte thô: Ctrl+C -> ("c", key.ctrl), Esc -> ("", key.escape).
+    const keyId = inkKeyId(input, key);
+
+    // keyId là undefined khi Ink không thể dịch thành danh tính phím
+    // (ví dụ ký tự in được thuần không có modifier). Xử lý ngay ở đây.
+    if (keyId === undefined) {
+      const printable = decodePrintableKey(input) ??
+        (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= 32 ? input : undefined);
+      if (printable !== undefined) insertAtCursor(printable);
+      return;
+    }
 
     // --- Bracketed paste (chunk đầu hoặc chunk tiếp theo) ---
     if (pasteActive.current || input.includes("\x1b[200~")) {
@@ -147,32 +166,32 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Gửi ---
-    if (matchesKey(input, "enter")) {
+    if (keyId === "enter") {
       onSubmit?.(ref.current.text);
       apply("", 0);
       return;
     }
 
     // --- Thoát ---
-    if (input === "\x1b" && !key.ctrl && !key.meta) {
+    if (keyId === "escape") {
       onEscape?.();
       return;
     }
 
     // --- Xóa ---
-    if (matchesKey(input, "backspace") || (key.backspace && !key.ctrl)) {
+    if (kb.matches(keyId, "tui.editor.deleteCharBackward") || keyId === "shift+backspace") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       const next = removeGrapheme(ref.current.text, ref.current.cursor, "backward");
       apply(next.text, next.cursor);
       return;
     }
-    if (matchesKey(input, "delete") || (key.delete && !key.ctrl)) {
+    if (kb.matches(keyId, "tui.editor.deleteCharForward") || keyId === "shift+delete") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       const next = removeGrapheme(ref.current.text, ref.current.cursor, "forward");
       apply(next.text, next.cursor);
       return;
     }
-    if (matchesKey(input, "deleteWordBackward") || (key.ctrl && input === "w")) {
+    if (kb.matches(keyId, "tui.editor.deleteWordBackward") || keyId === "ctrl+w" || keyId === "alt+backspace") {
       const target = findWordBackward(ref.current.text, ref.current.cursor);
       killRing.current.push(ref.current.text.slice(target, ref.current.cursor), {
         prepend: true,
@@ -182,7 +201,7 @@ export const TextInput: React.FC<TextInputProps> = ({
       apply(ref.current.text.slice(0, target) + ref.current.text.slice(ref.current.cursor), target);
       return;
     }
-    if (matchesKey(input, "deleteToLineStart") || (key.ctrl && input === "u")) {
+    if (kb.matches(keyId, "tui.editor.deleteToLineStart") || keyId === "ctrl+u") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       if (ref.current.cursor > 0) {
         killRing.current.push(ref.current.text.slice(0, ref.current.cursor), {
@@ -190,11 +209,11 @@ export const TextInput: React.FC<TextInputProps> = ({
           accumulate: lastAction.current === "kill",
         });
         lastAction.current = "kill";
+        apply(ref.current.text.slice(ref.current.cursor), 0);
       }
-      apply(ref.current.text.slice(ref.current.cursor), 0);
       return;
     }
-    if (matchesKey(input, "deleteToLineEnd") || (key.ctrl && input === "k")) {
+    if (kb.matches(keyId, "tui.editor.deleteToLineEnd") || keyId === "ctrl+k") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       if (ref.current.cursor < ref.current.text.length) {
         killRing.current.push(ref.current.text.slice(ref.current.cursor), {
@@ -202,13 +221,13 @@ export const TextInput: React.FC<TextInputProps> = ({
           accumulate: lastAction.current === "kill",
         });
         lastAction.current = "kill";
+        apply(ref.current.text.slice(0, ref.current.cursor), ref.current.cursor);
       }
-      apply(ref.current.text.slice(0, ref.current.cursor), ref.current.cursor);
       return;
     }
 
     // --- Kill ring ---
-    if (matchesKey(input, "yank")) {
+    if (kb.matches(keyId, "tui.editor.yank") || keyId === "ctrl+y") {
       const text = killRing.current.peek();
       if (text) {
         insertAtCursor(text);
@@ -216,7 +235,7 @@ export const TextInput: React.FC<TextInputProps> = ({
       }
       return;
     }
-    if (matchesKey(input, "yankPop")) {
+    if (kb.matches(keyId, "tui.editor.yankPop") || keyId === "alt+y") {
       if (lastAction.current === "yank" && killRing.current.length > 1) {
         const prev = killRing.current.peek() ?? "";
         const stripped =
@@ -229,7 +248,7 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Hoàn tác ---
-    if (matchesKey(input, "undo") || (key.ctrl && input === "-")) {
+    if (kb.matches(keyId, "tui.editor.undo") || keyId === "ctrl+-") {
       const snapshot = undoStack.current.pop();
       if (snapshot) {
         apply(snapshot.value, snapshot.cursor);
@@ -238,31 +257,31 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Di chuyển con trỏ ---
-    if (matchesKey(input, "cursorLeft")) {
+    if (kb.matches(keyId, "tui.editor.cursorLeft") || keyId === "ctrl+b") {
       const g = toGraphemes(ref.current.text.slice(0, ref.current.cursor));
       const len = g.at(-1)?.length ?? 1;
       setCursor(Math.max(0, ref.current.cursor - len));
       return;
     }
-    if (matchesKey(input, "cursorRight")) {
+    if (kb.matches(keyId, "tui.editor.cursorRight") || keyId === "ctrl+f") {
       const g = toGraphemes(ref.current.text.slice(ref.current.cursor));
       const len = g[0]?.length ?? 1;
       setCursor(Math.min(ref.current.text.length, ref.current.cursor + len));
       return;
     }
-    if (matchesKey(input, "cursorWordLeft")) {
+    if (kb.matches(keyId, "tui.editor.cursorWordLeft") || keyId === "alt+left" || keyId === "ctrl+left" || keyId === "alt+b") {
       setCursor(findWordBackward(ref.current.text, ref.current.cursor));
       return;
     }
-    if (matchesKey(input, "cursorWordRight")) {
+    if (kb.matches(keyId, "tui.editor.cursorWordRight") || keyId === "alt+right" || keyId === "ctrl+right" || keyId === "alt+f") {
       setCursor(findWordForward(ref.current.text, ref.current.cursor));
       return;
     }
-    if (matchesKey(input, "cursorLineStart")) {
+    if (kb.matches(keyId, "tui.editor.cursorLineStart") || keyId === "home" || keyId === "ctrl+a") {
       setCursor(0);
       return;
     }
-    if (matchesKey(input, "cursorLineEnd")) {
+    if (kb.matches(keyId, "tui.editor.cursorLineEnd") || keyId === "end" || keyId === "ctrl+e") {
       setCursor(ref.current.text.length);
       return;
     }
@@ -273,14 +292,11 @@ export const TextInput: React.FC<TextInputProps> = ({
       return;
     }
 
-    // --- Ký tự in được (CSI-u / modifyOtherKeys hoặc ký tự thường) ---
+    // --- Ký tự in được (có modifier nhưng không khớp keybinding) ---
     const printable = decodePrintableKey(input);
     if (printable !== undefined) {
       insertAtCursor(printable);
       return;
-    }
-    if (input && input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= 32) {
-      insertAtCursor(input);
     }
   });
 

@@ -6,7 +6,7 @@
 //   - getSelectPageIndex: tính vị trí chọn sau PageUp/PageDown
 // Port sang TSX riêng, khong copy code truc iep.
 
-import { matchesKey } from "./Keys.js";
+import { matchesKey, matchesKeyId } from "./Keys.js";
 
 /** Danh tính hành động cần gán phím. */
 export type Keybinding =
@@ -148,6 +148,14 @@ export class KeybindingsManager {
   matches(data: string, keybinding: string): boolean {
     for (const key of this.keysById.get(keybinding) ?? []) {
       if (matchesKey(data, key)) return true;
+    }
+    return false;
+  }
+
+  /** Khớp DANH TÍNH phím Ink (từ inkKeyId) với một action keybinding. */
+  matchesKeyId(keyId: string, keybinding: string): boolean {
+    for (const key of this.keysById.get(keybinding) ?? []) {
+      if (matchesKeyId(keyId, key)) return true;
     }
     return false;
   }
