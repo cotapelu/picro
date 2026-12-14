@@ -70,7 +70,6 @@ import {
   isRetryableLLMError,
   retryDelayFor,
   abortableSleep,
-  getCircuitBreaker,
   checkCircuitBreaker,
   recordCircuitBreakerFailure,
   recordCircuitBreakerSuccess,
@@ -78,6 +77,8 @@ import {
   createPrometheusRetryMetrics,
   globalRetryMetrics,
   RetryMetrics,
+  isStreamRetryExhaustedMessage,
+  stripStreamRetryMarker,
 } from "../agent/retry-policy.js";
 
 // ============================================================================
@@ -1863,17 +1864,14 @@ export class AgentSession {
    * Prevents double-retry between Layer 1 (stream) and Layer 2 (turn).
    */
   private _isStreamRetryExhausted(errorMessage: string): boolean {
-    return errorMessage.startsWith("[STREAM_RETRY_EXHAUSTED]");
+    return isStreamRetryExhaustedMessage(errorMessage);
   }
 
   /**
    * Extract the original error message without the stream retry marker.
    */
   private _stripStreamRetryMarker(errorMessage: string): string {
-    const marker = "[STREAM_RETRY_EXHAUSTED] ";
-    return errorMessage.startsWith(marker)
-      ? errorMessage.slice(marker.length)
-      : errorMessage;
+    return stripStreamRetryMarker(errorMessage);
   }
 
   /**

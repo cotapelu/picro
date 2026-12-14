@@ -106,22 +106,17 @@ describe('Agent LLM Stream Retry', () => {
     vi.clearAllMocks();
   });
 
-  it('retries stream on error and returns iterable', async () => {
+  it('stream errors propagate without hidden inner retry (agent loop owns stream retries)', async () => {
+    // _llmStream deliberately does NOT retry: the agent loop's stream path
+    // retries pre-first-token failures with backoff, circuit breaking and
+    // auto_retry_start events (covered by agent-loop.stream-retry.test.ts).
     const agent = createAgentWithConfig({ maxRetries: 1, retryDelayMs: 10 });
     const { stream } = await import('../llm/index.js');
-    // First call throws, second returns an async generator
     (stream as any).mockRejectedValueOnce({ code: 'ECONNRESET' });
-    (stream as any).mockResolvedValueOnce({
-      [Symbol.asyncIterator]: async function* () {
-        yield { type: 'text_delta', delta: 'Hello' };
-        yield { type: 'done', reason: 'stop', usage: { totalTokens: 2 } };
-      },
-    });
 
     const context = { messages: [], systemPrompt: '', tools: [] } as any;
-    const result = await (agent as any)._llmStream(context);
-    expect(result).toBeDefined();
-    expect(stream).toHaveBeenCalledTimes(2);
+    await expect((agent as any)._llmStream(context)).rejects.toMatchObject({ code: 'ECONNRESET' });
+    expect(stream).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry stream on non-retryable error', async () => {

@@ -90,6 +90,6 @@ describe('ToolExecutor Retry', () => {
     await executor.execute(call, context);
     const elapsed = Date.now() - start;
     // Should wait about base*2^0 + jitter ~20ms + random(0,10)
-    expect(elapsed).toBeGreaterThanOrEqual(15);
+    expect(elapsed).toBeGreaterThanOrEqual(10); // retryDelayMs full-jitter floor: base 20ms * 0.5
   });
 });

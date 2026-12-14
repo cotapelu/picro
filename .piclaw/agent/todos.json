@@ -3,27 +3,54 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Fix TypeScript Build Errors",
+      "name": "Fix failing tests & commit Round 29",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Fix retry-policy.ts: lastError typing and duplicate exports",
-          "status": "in_progress"
+          "content": "Fix createMockSessionManager to apply overrides (fixes 14 test failures)",
+          "status": "completed",
+          "notes": "Overrides parameter was ignored - now merged into mock object"
         },
         {
           "id": "task-2",
-          "content": "Fix agent-session.ts: getModel() and Error typing",
-          "status": "pending"
+          "content": "Fix flaky CPU test in performance-tracker.cpu.test.ts (1 failure)",
+          "status": "completed",
+          "notes": "Increased burnCpu from 30ms to 100ms"
         },
         {
           "id": "task-3",
-          "content": "Run build to verify fixes",
-          "status": "pending"
+          "content": "Run full test suite to verify all tests pass",
+          "status": "completed",
+          "notes": "3557 tests pass, 0 failures"
+        },
+        {
+          "id": "task-4",
+          "content": "Run build and typecheck verification",
+          "status": "completed",
+          "notes": "npm run build pass, tsc clean"
+        },
+        {
+          "id": "task-5",
+          "content": "Commit all uncommitted changes",
+          "status": "in_progress",
+          "notes": "Conventional commit for Round 29 + test fixes"
+        },
+        {
+          "id": "task-6",
+          "content": "Update AGENT_METRICS.md and EVOLUTION.md with Round 29 completion",
+          "status": "pending",
+          "notes": "Per AGENTS.md Section 3 evolution framework"
+        },
+        {
+          "id": "task-7",
+          "content": "Check coverage ≥80% and npm audit status",
+          "status": "pending",
+          "notes": "Quality gate verification"
         }
       ]
     }
   ],
-  "nextTaskId": 4,
+  "nextTaskId": 8,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-12T05:32:45.342Z"
+  "updatedAt": "2026-12-14T00:38:47.520Z"
 }

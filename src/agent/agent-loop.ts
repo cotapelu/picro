@@ -58,6 +58,10 @@ import {
   createPrometheusRetryMetrics,
   globalRetryMetrics,
   RetryMetrics,
+  checkCircuitBreaker,
+  recordCircuitBreakerFailure,
+  recordCircuitBreakerSuccess,
+  withStreamRetryExhaustedMarker,
 } from "./retry-policy.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
@@ -91,6 +95,8 @@ export class AgentLoop {
   private lastTurnNewMessages: ConversationTurn[] = [];
 
   private followUpManager = new FollowUpManager();
+  /** Optional provider for the circuit-breaker key (e.g. "provider:model"). */
+  private circuitBreakerKeyProvider?: () => string | undefined;
   private metrics: SessionMetrics = createSessionMetrics();
   // Retry metrics for Prometheus
   private retryMetrics: RetryMetrics = createPrometheusRetryMetrics(globalRetryMetrics, { component: 'agent_loop' });
@@ -114,7 +120,11 @@ export class AgentLoop {
     llmComplete: (context: Context, options?: any) => Promise<LLMResponse>,
     llmStream: (context: Context, options?: any) => Promise<AsyncIterable<any>>,
     tools: AgentTool[] = [],
+    /** Optional: provider:model key used for circuit-breaking the stream path. */
+    circuitBreakerKey?: string | (() => string | undefined),
   ) {
+    this.circuitBreakerKeyProvider =
+      typeof circuitBreakerKey === 'function' ? circuitBreakerKey : () => circuitBreakerKey;
     this.config = config;
     this.emitter = emitter;
     this.toolExecutor = toolExecutor;
@@ -612,6 +622,18 @@ export class AgentLoop {
           for (;;) {
             let yieldedAny = false;
             try {
+              // Fail fast when the provider circuit is open: don't even call
+              // the provider. Thrown as a synthetic error so the shared
+              // catch block handles marking/emitting uniformly.
+              const cbKeyPre = this.circuitBreakerKeyProvider?.();
+              if (cbKeyPre) {
+                const pre = checkCircuitBreaker(cbKeyPre);
+                if (!pre.allowed) {
+                  const e: any = new Error(`Circuit breaker open: ${pre.reason ?? 'too many failures'}`);
+                  e.isCircuitBreakerOpen = true;
+                  throw e;
+                }
+              }
               const rawStream = await this.llmStream(llmContext, streamOptions);
               for await (const event of rawStream) {
                 if (event?.type === "error" && !yieldedAny) {
@@ -700,11 +722,24 @@ export class AgentLoop {
             break; // completed normally — leave the retry loop
           } catch (err: any) {
             const aborted = this.state.isCancelled || (combinedSignal?.aborted ?? false);
+            // Circuit breaker: count provider-side (retryable) failures and stop
+            // retrying when the circuit is open. Non-retryable client errors
+            // (e.g. 400) must NOT trip the breaker. Note: an open circuit is
+            // only consulted after a failure — the first request after the
+            // circuit opened still goes through (fail-fast would need a
+            // pre-flight check; kept deliberately simple).
+            const cbKey = this.circuitBreakerKeyProvider?.();
+            const cbOpen = (err as any)?.isCircuitBreakerOpen === true;
+            const retryable = !cbOpen && !aborted && isRetryableLLMError(err);
+            if (cbKey && retryable) recordCircuitBreakerFailure(cbKey);
+            const cbCheck = cbKey && retryable
+              ? checkCircuitBreaker(cbKey)
+              : { allowed: true as const, reason: undefined as string | undefined };
             const canRetry =
               !yieldedAny &&
-              !aborted &&
+              retryable &&
               streamAttempt < MAX_STREAM_RETRIES &&
-              isRetryableLLMError(err);
+              cbCheck.allowed;
             if (canRetry) {
               streamAttempt++;
               const delay = retryDelayFor(streamAttempt, err, {
@@ -736,7 +771,11 @@ export class AgentLoop {
             }
             // Mark error as having exhausted stream-level retries
             // to prevent double-retry at Session level
-            streamError = `[STREAM_RETRY_EXHAUSTED] ${err?.message || String(err)}`;
+            streamError = withStreamRetryExhaustedMarker(
+              !cbCheck.allowed
+                ? `Circuit breaker open: ${cbCheck.reason ?? 'too many failures'}`
+                : String(err?.message ?? err),
+            );
             this.state.isCancelled = true;
             this.retryMetrics.onRetryExhausted?.({
               requestId: generateRequestId(),
@@ -754,6 +793,12 @@ export class AgentLoop {
             break;
           }
           } // end of retry loop
+
+          // Circuit breaker: record success (closes/half-closes the circuit)
+          const cbKeyAfter = this.circuitBreakerKeyProvider?.();
+          if (cbKeyAfter && !streamError) {
+            recordCircuitBreakerSuccess(cbKeyAfter);
+          }
 
           // Retry succeeded - emit success metrics
           if (streamAttempt > 0 && !streamError) {

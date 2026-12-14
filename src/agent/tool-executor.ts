@@ -22,6 +22,7 @@ import type {
   ImageBlock,
 } from './types.js';
 import { EventEmitter } from '../events/event-emitter.js';
+import { retryDelayMs } from './retry-policy.js';
 import { validateToolArguments } from '../llm/validation.js';
 import { truncateHeadTail } from '../utils/text-truncate.js';
 
@@ -128,11 +129,9 @@ export class ToolExecutor {
         // Max retries reached?
         const maxRetry = maxRetries ?? this.config.toolMaxRetries!;
         if (n >= maxRetry) throw error;
-        // Delay with jitter
+        // Delay with jitter (shared policy with LLM retries)
         const base = (baseDelayMs ?? this.config.toolRetryDelayMs!) as number;
-        const backoff = base * Math.pow(2, n);
-        const jitter = Math.random() * (base * 0.5);
-        const delay = backoff + jitter;
+        const delay = retryDelayMs(n, { baseDelayMs: base });
         await new Promise(resolve => setTimeout(resolve, delay));
         return attempt(n + 1);
       }

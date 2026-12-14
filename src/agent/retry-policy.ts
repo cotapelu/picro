@@ -12,7 +12,12 @@
 // Defaults: 5 retries, base delay 2s, delay = base * 2^n * (0.5 + random()), capped at 30s
 // (2s, 4s, 8s, 16s, 30s). Tunable via AgentConfig.maxRetries / retryDelayMs.
 
-/** 5 retries after the initial attempt; delays 2/4/8/16/30s. */
+/**
+ * Agent/LLM-level retry budget per call (stream pre-first-token retry in the
+ * agent loop). NOT the session-resume budget — see session/defaults.ts
+ * (DEFAULT_MAX_RETRIES = 3), and tool-level toolMaxRetries (default 1).
+ * 5 attempts with delays 2/4/8/16/30s, tuned for provider 429 storms.
+ */
 export const DEFAULT_MAX_RETRIES = 5;
 export const DEFAULT_BASE_DELAY_MS = 2000;
 export const DEFAULT_MAX_DELAY_MS = 30_000;
@@ -307,6 +312,29 @@ export function generateRequestId(): string {
 }
 
 /**
+ * Marker prefix embedded in the final (exhausted) stream-level retry error.
+ * The session layer checks it to avoid a redundant session-level retry of a
+ * turn that already burned its stream-level retry budget.
+ *
+ * NOTE: historical magic string — kept as a shared constant so the producer
+ * (agent-loop) and consumer (agent-session) cannot drift apart.
+ */
+export const STREAM_RETRY_EXHAUSTED_MARKER = '[STREAM_RETRY_EXHAUSTED]';
+
+export function withStreamRetryExhaustedMarker(message: string): string {
+  return `${STREAM_RETRY_EXHAUSTED_MARKER} ${message}`;
+}
+
+export function isStreamRetryExhaustedMessage(message?: string | null): boolean {
+  return !!message && message.startsWith(STREAM_RETRY_EXHAUSTED_MARKER);
+}
+
+export function stripStreamRetryMarker(message: string): string {
+  const prefix = `${STREAM_RETRY_EXHAUSTED_MARKER} `;
+  return message.startsWith(prefix) ? message.slice(prefix.length) : message;
+}
+
+/**
  * Metrics callback type for retry events.
  * Implement to push to Prometheus, DataDog, etc.
  */
@@ -350,128 +378,6 @@ export interface RetryMetrics {
 
 /** No-op metrics by default. */
 export const noopRetryMetrics: RetryMetrics = {};
-
-/**
- * Execute a function with retry policy, circuit breaker, and metrics.
- * This is the high-level API combining all retry features.
- */
-export async function executeWithRetry<T>(
-  fn: (attempt: number) => Promise<T>,
-  options: {
-    maxRetries?: number;
-    baseDelayMs?: number;
-    maxDelayMs?: number;
-    jitterFactor?: number;
-    circuitBreakerKey?: string;
-    circuitBreakerOptions?: CircuitBreakerOptions;
-    requestId?: string;
-    metrics?: RetryMetrics;
-    signal?: AbortSignal;
-    isRetryable?: (err: unknown) => boolean;
-  } = {},
-): Promise<T> {
-  const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
-  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
-  const jitterFactor = options.jitterFactor ?? 0.5;
-  const circuitBreakerKey = options.circuitBreakerKey;
-  const circuitBreakerOptions = options.circuitBreakerOptions;
-  const requestId = options.requestId ?? generateRequestId();
-  const metrics = options.metrics ?? noopRetryMetrics;
-  const signal = options.signal;
-  const isRetryable = options.isRetryable ?? isRetryableLLMError;
-
-  let lastError: Error | unknown;
-  let totalDelayMs = 0;
-
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    if (signal?.aborted) {
-      const err = new Error('Aborted');
-      err.name = 'AbortError';
-      throw err;
-    }
-
-    // Check circuit breaker before each attempt (except first)
-    if (attempt > 0 && circuitBreakerKey) {
-      const cbResult = checkCircuitBreaker(circuitBreakerKey, circuitBreakerOptions);
-      if (!cbResult.allowed) {
-        const waitMs = cbResult.retryAfterMs ?? maxDelayMs;
-        metrics.onRetryStart?.({
-          requestId,
-          attempt,
-          maxAttempts: maxRetries,
-          delayMs: waitMs,
-          errorMessage: `Circuit breaker open: ${cbResult.reason}`,
-          circuitBreakerKey,
-        });
-        await abortableSleep(waitMs, signal);
-        continue;
-      }
-    }
-
-    try {
-      const result = await fn(attempt);
-      if (attempt > 0) {
-        metrics.onRetrySuccess?.({ requestId, totalAttempts: attempt + 1, totalDelayMs });
-      }
-      if (circuitBreakerKey) {
-        recordCircuitBreakerSuccess(circuitBreakerKey, circuitBreakerOptions);
-      }
-      return result;
-    } catch (err: any) {
-      lastError = err;
-
-      // Convert AbortError to standard abort
-      if (err?.name === 'AbortError') {
-        const e = new Error('Aborted');
-        e.name = 'AbortError';
-        throw e;
-      }
-
-      if (attempt === maxRetries) break;
-      if (!isRetryable(err)) break;
-      if (signal?.aborted) {
-        const e = new Error('Aborted');
-        e.name = 'AbortError';
-        throw e;
-      }
-
-      // Record failure for circuit breaker
-      if (circuitBreakerKey) {
-        recordCircuitBreakerFailure(circuitBreakerKey, circuitBreakerOptions);
-      }
-
-      const delay = retryDelayFor(attempt + 1, err, {
-        baseDelayMs,
-        maxDelayMs,
-        jitterFactor,
-        circuitBreakerKey,
-        circuitBreakerOptions,
-      });
-      totalDelayMs += delay;
-
-      metrics.onRetryStart?.({
-        requestId,
-        attempt: attempt + 1,
-        maxAttempts: maxRetries,
-        delayMs: delay,
-        errorMessage: String(err?.message ?? err),
-        circuitBreakerKey,
-      });
-
-      await abortableSleep(delay, signal);
-    }
-  }
-
-  metrics.onRetryExhausted?.({
-    requestId,
-    totalAttempts: maxRetries + 1,
-    totalDelayMs,
-    finalError: lastError instanceof Error ? lastError.message : String(lastError),
-  });
-
-  throw lastError;
-}
 
 // ============================================================================
 // Prometheus Metrics
@@ -625,25 +531,3 @@ export function createPrometheusRetryMetrics(prom: PrometheusMetrics, defaultLab
  */
 export const globalRetryMetrics = new PrometheusMetrics();
 
-/**
- * Default retry metrics with global labels.
- * Call createPrometheusRetryMetrics(globalRetryMetrics, { service: 'picro' }) to get instrumented metrics.
- */
-export const defaultPrometheusRetryMetrics = createPrometheusRetryMetrics(globalRetryMetrics);
-
-/**
- * Metric names for reference (for dashboard/alerting).
- */
-export const RETRY_METRIC_NAMES = {
-  RETRY_ATTEMPTS_TOTAL: 'agent_retry_attempts_total',
-  RETRY_DELAY_MS: 'agent_retry_delay_ms',
-  RETRY_SUCCESS_TOTAL: 'agent_retry_success_total',
-  RETRY_TOTAL_DELAY_MS: 'agent_retry_total_delay_ms',
-  RETRY_TOTAL_ATTEMPTS: 'agent_retry_total_attempts',
-  RETRY_EXHAUSTED_TOTAL: 'agent_retry_exhausted_total',
-  RETRY_EXHAUSTED_TOTAL_DELAY_MS: 'agent_retry_exhausted_total_delay_ms',
-  RETRY_EXHAUSTED_TOTAL_ATTEMPTS: 'agent_retry_exhausted_total_attempts',
-  CIRCUIT_BREAKER_OPEN_TOTAL: 'agent_circuit_breaker_open_total',
-  CIRCUIT_BREAKER_CLOSE_TOTAL: 'agent_circuit_breaker_close_total',
-  CIRCUIT_BREAKER_FAILURES: 'agent_circuit_breaker_failures',
-} as const;

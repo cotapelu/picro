@@ -180,6 +180,12 @@ export class Agent {
         return this.llmStream(context, options) as Promise<AsyncIterable<any>>;
       },
       this.tools,
+      // Circuit breaker key for the stream path (provider:model) — evaluated
+      // lazily per attempt so setModel() mid-session is reflected.
+      () => {
+        const m = this.model;
+        return m ? `${m.provider}:${m.id}` : undefined;
+      },
     );
 
     // Set model if provided
@@ -291,16 +297,16 @@ export class Agent {
     options?: any,
   ): Promise<AsyncIterable<any>> => {
     if (!this.model) throw new Error("Model not set");
-    const signal = options?.signal;
     const model = this.model;
-    return this._callWithRetry(async () => {
-      const llmOptions: any = { ...options };
-      if (this.config.getApiKey) {
-        const apiKey = await this.config.getApiKey(model.provider);
-        if (apiKey) llmOptions.apiKey = apiKey;
-      }
-      return await stream(model, context, llmOptions);
-    }, signal);
+    // No inner retry here: the agent loop's stream path (AgentLoop.executeLoop)
+    // already retries pre-first-token failures with backoff, circuit breaking
+    // and auto_retry_start events. Retrying here too would double the attempts.
+    const llmOptions: any = { ...options };
+    if (this.config.getApiKey) {
+      const apiKey = await this.config.getApiKey(model.provider);
+      if (apiKey) llmOptions.apiKey = apiKey;
+    }
+    return stream(model, context, llmOptions);
   };
 
   private _resolveConfig(input: Partial<AgentConfig>): AgentConfig {

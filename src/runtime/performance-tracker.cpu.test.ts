@@ -63,7 +63,7 @@ describe('PerformanceTracker - CPU deltas', () => {
   it('reports real CPU for an interval that did work', async () => {
     const tracker = new PerformanceTracker();
     tracker.record();
-    burnCpu(30);
+    burnCpu(100);
     tracker.record();
 
     const samples = tracker.getSamples();

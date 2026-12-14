@@ -527,3 +527,55 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None
 - **MTTR**: ~20 phút (write tests, handle child_process mock, fix test expectations, verify full suite).
+
+## [2026-12-12] Cycle 18 - Task: Improve model-resolver.ts (94%) and model-registry.ts (99%) coverage
+- **Type**: Violation Fix (TESTING - coverage below 80% threshold)
+- **Priority**: HIGH (coverage gate failure)
+- **Status**: ✅ Success
+- **Root cause**: `model-resolver.ts` and `model-registry.ts` both at 57.69% statement coverage (lowest in codebase). Combined they had only ~16 existing tests.
+- **Fix**: Added 93 comprehensive unit tests across two new test files:
+  - model-resolver.comprehensive.test.ts (50 tests): parseModelPattern, resolveModelScope, resolveCliModel, findInitialModel, restoreModelFromSession, isAlias detection, exact matching, edge cases
+  - model-registry.comprehensive.test.ts (43 tests): DefaultModelRegistry constructor, find, getAll, getProviders, getProviderDisplayName, hasConfiguredAuth, getApiKeyAndHeaders, setApiKey, setModelApiKey, registerProvider, isUsingOAuth, getOAuthProviders, getProviderAuthStatus, createModelRegistry, PROVIDER_API_KEYS, refresh, getAvailable
+- **Coverage Delta**: model-resolver.ts: 57.69% → 94.23% statements, 60.6% → 89.39% branches; model-registry.ts: 57.69% → 98.71% statements, 60.6% → 93.61% branches
+- **Overall Coverage Delta**: Statements 79.29% → 79.8%, Lines 80.3% → 80.79% (maintained above 80%)
+- **Test Delta**: +93 tests (3401 → 3494)
+- **Verification**: All 3494 tests pass, tsc clean, build pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~25 phút (write tests, handle child_process mock complexity, fix test expectations, verify full suite).
+
+## [2026-12-19] Cycle 19 - Retry system consolidation (per docs/RETRY_SYSTEM_ANALYSIS.md)
+- **Type**: Architecture Fix (retry policy)
+- **Priority**: HIGH (production incident follow-up: 429 silent stall)
+- **Status**: ✅ Success
+- **Findings (code-grounded audit)**:
+  1. `executeWithRetry` was dead code (0 call sites); stream path had double retry (agent.ts `_llmStream` wrapped in `_callWithRetry` AND agent-loop retried the same stream) → up to 36 attempts per call.
+  2. Circuit breaker was wired only into the session layer, which the stream path short-circuits via the `[STREAM_RETRY_EXHAUSTED]` marker → CB never engaged for the primary path.
+  3. `[STREAM_RETRY_EXHAUSTED]` magic string duplicated in two files.
+  4. tool-executor used its own ad-hoc backoff instead of shared `retryDelayMs()`.
+  5. `DEFAULT_MAX_RETRIES` defaults documented nowhere; agent (5) vs session (3) intentional split undocumented.
+- **Fix**:
+  - Removed dead code: `executeWithRetry`, `defaultPrometheusRetryMetrics`, `RETRY_METRIC_NAMES`.
+  - Removed double retry: `_llmStream` no longer wrapped in `_callWithRetry` (agent-loop stream retry is the single retry owner).
+  - Circuit breaker now enforced in agent-loop stream path: pre-flight fail-fast check + per-failure `recordCircuitBreakerFailure` + `recordCircuitBreakerSuccess` on success. Key = `provider:model`, wired from `Agent` via AgentLoop constructor param.
+  - Marker centralized: `STREAM_RETRY_EXHAUSTED_MARKER` + `with/is/stripStreamRetryMarker` helpers in retry-policy.ts; agent-loop and agent-session both use them.
+  - tool-executor uses shared `retryDelayMs()` (symmetric jitter, cap 30s).
+  - Documented the two-level retry budget split (agent-level 5 / session resume 3 / tool 1).
+- **New tests**: `agent-loop.circuit-breaker.test.ts` (breaker opens after 5 failures, next run fails fast without provider call). agent-retry stream test updated to assert no hidden inner retry.
+- **Verification**: tsc clean; src/agent 474/474 pass; src/session 655 pass (15 pre-existing failures in agent-session.comprehensive.test.ts, verified pre-existing via git stash).
+- **Rollbacks**: 0
+- **Regressions**: None
+
+### Iteration 30 (2026-12-13)
+
+- **Focus**: Fix failing tests in agent-session.comprehensive.test.ts and performance-tracker.cpu.test.ts
+- **Priority**: HIGH (16 test failures blocking green suite)
+- **Status**: ✅ Success
+- **Root cause 1**: `createMockSessionManager(overrides)` accepted `overrides` parameter but never applied it → tests passing `{ getLeafId: vi.fn().mockReturnValue(null) }` etc. were ignored, causing 14 failures in agent-session.comprehensive.test.ts
+- **Fix 1**: Merge `overrides` into the defaults mock via `{ ...defaults, ...overrides }` so per-test overrides take effect
+- **Root cause 2**: `performance-tracker.cpu.test.ts` "reports real CPU for an interval that did work" burned CPU for 30ms wall-clock but required >10ms CPU time → flaky on loaded/slow CI machines
+- **Fix 2**: Increased `burnCpu` from 30ms to 100ms to reliably produce >10ms CPU time
+- **Test changes**: Also fixed `getSessionStats` tests to populate `_agentState.history` (the implementation reads from `_agentState.history`, not `sessionManager.getEntries()`) and corrected property paths (`stats.tokens.input` instead of `stats.totalInputTokens`, `stats.cost` instead of `stats.totalCost`)
+- **Verification**: Full suite 3557 tests pass (0 failures), tsc clean, build pass
+- **Rollbacks**: 0
+- **Regressions**: None
