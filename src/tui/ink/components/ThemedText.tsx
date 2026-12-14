@@ -19,7 +19,7 @@ export interface ThemedTextProps {
   deps?: unknown[];
 }
 
-export const ThemedText: React.FC<ThemedTextProps> = ({ build, paddingX = 1, paddingY = 1, deps = [] }) => {
+export const ThemedText: React.FC<ThemedTextProps> = ({ build, paddingX = 1, paddingY = 0, deps = [] }) => {
   const [content, setContent] = useState(() => build());
 
   useEffect(() => {

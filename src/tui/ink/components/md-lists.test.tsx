@@ -62,6 +62,6 @@ describe('MarkdownRenderer lists', () => {
 
   it('keeps lists inside a larger document', () => {
     const lines = renderMd('Intro\n\n1. one\n2. two\n\nOutro');
-    expect(lines).toEqual(['Intro', '', '1. one', '2. two', '', 'Outro']);
+    expect(lines).toEqual(['Intro', '1. one', '2. two', 'Outro']);
   });
 });

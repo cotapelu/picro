@@ -3,36 +3,48 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Giảm khoảng cách giữa các hàng trong UI",
+      "name": "Scan toàn bộ code tìm nguyên nhân giãn cách lớn giữa các dòng tin nhắn",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Sửa MessageList.tsx: giảm marginTop giữa các message từ 1 → 0",
-          "status": "completed",
-          "notes": "Xóa marginTop giữa các tin nhắn"
+          "content": "Tìm mọi file render tin nhắn (MessageList, Transcript, UserMessage, AssistantMessage, ToolExecution, BashExecution, CustomMessage, SummaryMessages, MarkdownRenderer)",
+          "status": "in_progress",
+          "notes": "Dùng find + grep"
         },
         {
           "id": "task-2",
-          "content": "Sửa AssistantMessage.tsx pushVisible: không thêm dòng trống không cần thiết giữa các block",
-          "status": "completed",
-          "notes": "Xóa spacer <Text> </Text> và biến needsSpacer"
+          "content": "Tìm mọi dòng chèn spacer/dòng trống: <Text>{' '}</Text>, <Text> </Text>, out.push(\"\"), marginTop, paddingY, gap, flexDirection column giữa các block",
+          "status": "pending",
+          "notes": "Grep cho patterns: marginTop, paddingY, out.push, sp-\", \" \", blank line"
         },
         {
           "id": "task-3",
-          "content": "Chạy test suite verify không regression",
-          "status": "completed",
-          "notes": "3557 tests pass"
+          "content": "Tìm mọi file trong src/tui/ink/components và src/tui/ink/core có thể tạo khoảng cách",
+          "status": "pending",
+          "notes": "List tất cả file component"
         },
         {
           "id": "task-4",
-          "content": "Build và commit",
-          "status": "in_progress",
-          "notes": "npm run build pass, git commit"
+          "content": "Tìm mọi việc liên quan đến Transcript/itemToLines, scrollView, virtual message list",
+          "status": "pending",
+          "notes": "Transcript render từng item cách nhau bao nhiêu dòng"
+        },
+        {
+          "id": "task-5",
+          "content": "Đánh giá và sửa các chỗ gây giãn cách lớn",
+          "status": "pending",
+          "notes": "Sửa theo nguyên tắc pi-mono, gọn gàng như footer"
+        },
+        {
+          "id": "task-6",
+          "content": "Chạy test, build, commit",
+          "status": "pending",
+          "notes": "Verify không regression"
         }
       ]
     }
   ],
-  "nextTaskId": 5,
+  "nextTaskId": 7,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-14T01:26:09.442Z"
+  "updatedAt": "2026-12-14T01:39:17.512Z"
 }

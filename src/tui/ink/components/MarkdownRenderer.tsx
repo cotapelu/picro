@@ -323,7 +323,6 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, wid
     const out: string[] = [];
 
     blocks.forEach((block, blockIndex) => {
-      if (blockIndex > 0) out.push("");
       if (block.fenced) {
         const language = block.language ?? "text";
         // Tô sáng từng dòng bằng tokenizer; dòng không nhận diện ngôn ngữ thì

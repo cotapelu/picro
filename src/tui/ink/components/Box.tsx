@@ -47,7 +47,7 @@ function flatten(node: React.ReactNode): string {
 export const Box: React.FC<BoxProps> = ({
   children,
   paddingX = 1,
-  paddingY = 1,
+  paddingY = 0,
   width,
   background = theme.bgBlack as unknown as (text: string) => string,
 }) => {
