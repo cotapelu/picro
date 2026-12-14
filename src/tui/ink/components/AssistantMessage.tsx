@@ -66,11 +66,8 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
 
   const hasToolCalls = message.content.some((c) => c.type === "toolCall");
   const blocks: React.ReactNode[] = [];
-  let needsSpacer = true;
 
   const pushVisible = (node: React.ReactNode, key: string) => {
-    if (needsSpacer) blocks.push(<Text key={`sp-${key}`}> </Text>);
-    needsSpacer = false;
     blocks.push(node);
   };
 
@@ -120,7 +117,6 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({
         ),
         `th-${i}`,
       );
-      needsSpacer = true;
     }
   }
 

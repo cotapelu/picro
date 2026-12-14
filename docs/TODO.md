@@ -1,164 +1,219 @@
-# picro - Autonomous Evolution TODO
+# TODO: Chia sẻ logic giữa Ink TUI và Web Chrome `--app`
 
-**Goal**: Continuous production readiness improvement  
-**Strategy**: Self-implement, follow AGENTS.md quality gates, NO code deletion  
-**Scope**: Entire codebase - agent, session, runtime, tools, TUI, LLM
-
----
-
-## 📊 **Current State vs Target**
-
-| Area | Current | Target |
-|------|---------|--------|
-| Build | ✅ Pass | ✅ Pass |
-| Tests | ✅ 3314 pass | ✅ ≥3300 pass |
-| Typecheck | ✅ Clean | ✅ Clean |
-| Unhandled Errors | ✅ 0 | ✅ 0 |
-| Coverage | ~79-80% all metrics | ≥85% all metrics |
-| Security Audit | 6 moderate (test deps) | 0 high/critical |
-| UI/UX Render | ✅ Fixed (DynamicBorder, ChatViewport, Bash/Tool) | ✅ Complete |
+## Mục tiêu
+- CLI mặc định (`picro` không cờ): chạy **TUI Ink** như hiện tại.
+- CLI với cờ `--web` (`picro --web`): chạy **Web mode**, render React DOM, mở Chrome `--app`.
+- **Toàn bộ business logic dùng chung 100%**: `interactive-controller.ts`, auth, session, LLM, slash commands, settings.
+- Chỉ phần **UI components** và **terminal framework** mới tách riêng (Ink vs React DOM).
 
 ---
 
-## ✅ **COMPLETED (Recent Evolution Rounds)**
+## PHÂN TÍCH HIỆN TẠI (đã đọc full code)
 
-### Round 11 (2026-12-10)
-- ✅ **Improve coverage for grep-tool.ts definition/schema** (Testing)
-  - Added 4 comprehensive unit tests for `createGrepToolDefinition`
-  - Coverage: grep-tool.ts 6.66% → ~7% statements (definition only)
-  - Test delta: +4 tests (3310 → 3314)
-  - Function tests skipped due to mock complexity
+### Entry point: `src/main.ts`
+- Parse CLI args → tạo runtime → tạo `InteractiveController` → nhánh:
+  - `parsed.mode === "http"` → HTTP server
+  - ngược lại → `startInteractiveApp()` (Ink TUI)
+- **Chưa có cờ `--web`**
 
-### Round 10 (2026-12-10)
-- ✅ **Improve coverage for session-share.ts** (Testing)
-  - Added 4 comprehensive unit tests for `shareSession` and `tryShareViaRadius`
-  - Coverage: session-share.ts 27.77% → 29.48% statements
-  - Test delta: +4 tests (3308 → 3312)
+### Trung tâm business logic: `src/modes/interactive/interactive-controller.ts` (~2300 dòng)
+Làm: `sendMessage()`, `runCommand()` (~30 lệnh slash), `queueFollowUp()`, `restoreQueue()`, `getTranscript()`, lắng nghe session events, quản lý status/toasts/modal/overlay, auth check, shutdown/dispose.
 
-### Round 9 (2026-12-10)
-- ✅ **npm audit remediation** (Security)
-  - Upgraded `@earendil-works/pi-coding-agent` from 0.79.1 to 1.9.0
-  - Reduced vulnerabilities: 19 → 6 (removed all 9 high, 2 critical)
-  - Remaining: 6 moderate (vitest/mocker, glob/minimatch) - require breaking changes
-- ✅ **Fix test parse error** (Quality)
-  - `src/agent/create-proxy-stream.test.ts:32`: Fixed `vi.fn()` in type annotation → `() => void`
-  - OXC transpiler strict mode caught this
+### Coupling controller → `tui/ink/` (PHẢI TÁCH RA)
+```ts
+import type { IndicatorState, OverlayRequest } from '../../tui/ink/controller-bridge.js';
+import type { TranscriptItem } from '../../tui/ink/components/Transcript.js';
+import type { SettingRow } from '../../tui/ink/components/SettingsSelector.js';
+import type { MarkdownTransformer } from '../../tui/ink/components/markdown-transform.js';
+import { extractMessageText, extractThinkingText } from '../../tui/ink/components/Transcript.js';
+import { createMermaidMarkdownTransformer } from '../../tui/ink/components/mermaid.js';
+import { getTheme } from '../../tui/ink/theme/theme.js'; // ← sinh ANSI escape
+import { ProgramStatusReporter, type BlockedStatus } from '../../tui/ink/core/ProgramStatusReporter.js';
+import type { Terminal } from '../../tui/ink/core/Terminal.js';
+```
 
-### Round 8 (2026-12-10)
-- ✅ **Fix unhandled rejection in calculateContextTokens** (`src/session/compaction.ts`)
-  - Added guard for undefined `usage` parameter
-  - Verified: 3308 tests pass, 0 unhandled errors (was 5)
+### Node-only side-effects trong controller (không phải business logic)
+| Vị trí | Code | Vấn đề cho Web |
+|--------|------|----------------|
+| `case 'changelog'` | `node:fs/url/path` | Đọc file disk |
+| `handleCtrlZ()` | `process.platform/kill/on` | Process signal |
+| `shutdown()` | `process.exit(0)` | Process exit |
+| `setTerminal()` / `programStatus` | OSC 7501 qua Terminal | Terminal-only |
+| `copyText()` | `writeClipboardText` | Native clipboard |
+| `openExternalEditor()` | `editInExternalEditor` | `spawn`, `fs` |
+| `applyTheme()` | `tui/ink/theme/theme.js` + `RenderBus` | Ink theme |
 
-### Round 7 (2026-12-09)
-- ✅ **UI/UX Render Fixes** (Ink TUI)
-  - `DynamicBorder.tsx`: Use `width` prop instead of `useWindowSize()`
-  - `ChatViewport.tsx`: Pass `width` to `ScrollView`
-  - `BashExecution.tsx`: Remove `pad` from command line, add `width` to DynamicBorder
-  - `ToolExecution.tsx`: Add `width` to DynamicBorder
-  - `ModelSelector.tsx`, `BorderedLoader.tsx`, `Modal.tsx`: Add `width` to DynamicBorder
-  - `App.tsx`: Root Box `width={width}`, pass to ChatViewport and Modal
-
-### Round 6 (2026-12-09)
-- ✅ **Context-usage estimate accuracy** (compaction path)
-  - `compaction.ts`: Cap tool/toolResult text at 30k chars
-  - `context-manager.ts`: Mirror provider truncation
-
-### Round 5 (2026-12-09)
-- ✅ **Context-usage estimate accuracy** (context-manager path)
-  - `context-manager.ts`: serializeTurn caps tool-result at 30k
-
-### Round 4 (2026-12-09)
-- ✅ **Fix _llmComplete regression** (block-array handling)
-  - `agent.ts`: Tolerate both string + block-array content shapes
-
-### Round 3 (2026-12-09)
-- ✅ **Cap tool output + context usage accuracy** (tool-executor)
-  - `tool-executor.ts`: Cap tool text at 100k chars
-  - `openai-compatible.ts`: Provider truncates at 30k
-  - `getActualContextUsage()` for footer/controller
-
-### Round 2 (2025-12-08)
-- ✅ **NVIDIA API 400 Fix** (compat-detection + openai-compatible)
-- ✅ **Duplicate User Message Fix** (interactive-controller)
-- ✅ **Test Stabilization** (test isolation with shared controller)
-- ✅ **System Audit** (10-dimension, 89.8/100)
-
-### Earlier Rounds (2025-07-05)
-- ✅ Keyboard Protocol (Kitty CSI-u + modifyOtherKeys + legacy)
-- ✅ Terminal Class (ProcessTerminal with protocol negotiation)
-- ✅ Stdin Buffer, Layout Engine, Base TUI Classes
-- ✅ Editor rewrite, SelectList, SettingsList, Theme System
+### Lỗi kiến trúc: `src/runtime/agent-session-interfaces.ts`
+```ts
+import type { MarkdownTransformer } from "../tui/ink/components/markdown-transform.js";
+```
+Runtime type import từ UI component → phải tách `MarkdownTransformer` ra khỏi `tui/ink/`.
 
 ---
 
-## 🔄 **REMAINING / IN PROGRESS**
+## CẤU TRÚC MỤC TIÊU
 
-### [T] Coverage gate ≥80% (VIOLATION - currently ~79-80%)
-- **Issue**: Global coverage below 80% threshold (lines 79.76%, functions 79.34%, statements 78.79%, branches 70.07%)
-- **Lowest files**: find-tool.ts (10.71%), grep-tool.ts (6.66%), session-share.ts (29.48%), clipboard-image.ts (28.78%), model-resolver.ts (57.69%)
-- **Action**: Write tests for lowest-covered files
-- **Estimated**: 60 min per file
-
-### [P] Auto-compaction earlier trigger (BLOCKED)
-- **Issue**: `DEFAULT_COMPACTION_SETTINGS.reserveTokens` = 16384 (default)
-- **Blocked by**: 4 settings-manager test files hard-assert 16384 default
-- **Files**: `settings-manager.test.ts`, `settings-manager.branches.test.ts`, `settings-manager-methods.branches.test.ts`, `settings-manager.extra.test.ts`
-- **Action**: Coordinated multi-file edit + full-suite verification needed
-- **Estimated**: 30-45 min (fresh context session required)
-
-### [S] npm audit remaining (moderate only)
-- **Issue**: 6 moderate in test deps (vitest/mocker, glob/minimatch)
-- **Action**: Require breaking changes (vitest 5.x, glob 15.x) or upstream fixes
-- **Estimated**: 30 min (when major versions stabilize)
-
-### [C] GDPR Compliance
-- **Action**: Add `/export` and `/delete` slash commands for user data export/deletion
-- **Estimated**: 60 min
-
-### [C] SOC2 Controls Documentation
-- **Action**: Document formal audit control mapping
-- **Estimated**: 30 min
-
-### [P] Model Catalog Auto-Refresh
-- **Action**: ETag caching, 24h periodic refresh, local overrides preserved
-- **File**: `src/llm/model-catalog.ts` (new)
-- **Estimated**: 90 min
-
-### [P] Cache TTL for ToolExecutor
-- **Action**: Add TTL-based expiration (currently LRU only)
-- **Estimated**: 30 min
-
-### [R] Remaining DynamicBorder width propagation (selectors/dialogs)
-- **Components**: SessionSelector, ThemeSelector, SettingsSelector, TreeSelector, TrustSelector, ExtensionSelector, ConfigSelector, FirstTimeSetup, OAuthSelector, LoginDialog, RadiusLoginSelector, ScopedModelsSelector, ShowImagesSelector, ThinkingSelector, ExtensionInput, ExtensionEditor, SettingsSubmenu, UserMessageSelector
-- **Impact**: Low (overlay dialogs with own width context)
-- **Action**: Add `width` prop to DynamicBorder calls when time permits
-- **Estimated**: 20 min
+```
+src/
+├── modes/
+│   ├── interactive/                 ← LOGIC DÙNG CHUNG (100% pure TS)
+│   │   ├── interactive-controller.ts   ← GỬI NGUYÊN, chỉ sửa import
+│   │   ├── interactive-mode.ts
+│   │   ├── types.ts                    ← ChatMessage, TranscriptItem, ControllerStatus, OverlayRequest, ModalState, SettingRow, ToastItem, AuthStatus, AuthCredential
+│   │   ├── controller-bridge.ts        ← InteractiveControllerLike (contract)
+│   │   ├── auth/
+│   │   │   ├── backend.ts              ← AuthStorageBackend interface
+│   │   │   └── storage.ts              ← AuthStorage business logic
+│   │   ├── renderers/
+│   │   │   ├── markdown-transform.ts   ← MarkdownTransformer, createMarkdownTransform
+│   │   │   └── mermaid.ts              ← createMermaidMarkdownTransformer
+│   │   └── utils/
+│   │       ├── format.ts               ← formatContextPercent, formatTokensUsage, truncateMiddle
+│   │       └── env.ts                  ← EnvReader interface
+│   ├── http/
+│   └── ...
+├── tui/
+│   └── ink/                            ← CHỈ LÀ VIEW CHO TUI MODE
+│       ├── App.tsx
+│       ├── components/                 ← Ink components (LoginDialog, OAuthSelector, ...)
+│       ├── core/                       ← Terminal framework (Node-only)
+│       ├── theme/                      ← Theme ANSI implementation
+│       └── controller-bridge.ts        ← re-export từ modes/interactive/controller-bridge.ts
+├── web/                                ← MỚI: CHỈ LÀ VIEW CHO WEB MODE
+│   ├── App.tsx                         ← React DOM root
+│   ├── components/                     ← React DOM components (LoginForm, OAuthList, ...)
+│   ├── auth/
+│   │   └── browser-auth-backend.ts     ← BrowserAuthStorageBackend
+│   └── main.tsx                        ← entry point, bootstrap runtime + controller
+├── runtime/                            ← services layer (giữ nguyên)
+├── session/                            ← auth-storage, model-registry, agent-session (giữ nguyên)
+└── main.ts                             ← CLI entry (thêm nhánh --web)
+```
 
 ---
 
-## 📋 **DEFINITION OF DONE PER TASK**
+## TỶ LỆ DÙNG CHUNG THỰC TẾ
 
-| Task | Done When |
-|------|-----------|
-| Unhandled rejection fix | 0 unhandled errors in `npm test`, tsc clean, build pass |
-| UI/UX render fix | Visual verification + no regression in app-smoke test |
-| Auto-compaction trigger | Tests pass with new default, compaction fires earlier in heavy scan |
-| npm audit fix | `npm audit` shows 0 high/critical |
-| GDPR commands | `/export` `/delete` implemented + integration test |
-| Coverage gate ≥80% | `npm run test:coverage:single` shows all metrics ≥80% |
+| Thành phần | Chia sẻ | Ghi chú |
+|------------|---------|---------|
+| InteractiveController | 100% | Pure TS |
+| Types (ControllerStatus, OverlayRequest, TranscriptItem, ...) | 100% | `modes/interactive/types.ts` |
+| controller-bridge (InteractiveControllerLike) | 100% | Pure type |
+| MarkdownTransformer, createMarkdownTransform | 100% | Pure function |
+| createMermaidMarkdownTransformer | 100% | Pure function |
+| AuthStorage business logic | 100% | `modes/interactive/auth/storage.ts` |
+| ModelRegistry.hasConfiguredAuth, getApiKeyAndHeaders | 100% | Sau khi abstract process.env |
+| SettingsManager business logic | 100% | Sau khi abstract FileStorage |
+| Session, LLM, agent runtime | 100% | Pure TS |
+| UI components | 0% | Ink vs React DOM |
+| Terminal framework (core/) | 0% | Chỉ chạy Node |
+| Theme ANSI implementation | 0% | Web dùng CSS |
+| Storage backend (file vs browser) | 0% | Nhưng AuthStorage logic dùng chung |
 
----
-
-## 🚫 **OUT OF SCOPE (Explicitly NOT Doing)**
-
-- OAuth / Auth system (API key only)
-- Non-OpenAI-compatible providers (Anthropic native, Google, Bedrock, etc.)
-- Image generation models
-- Classifier models
-- MCP servers
-- Telemetry
-- Plugin system
+**Tổng: 85-95% business logic dùng chung.**
 
 ---
 
-*Auto-updated per AUTO-CONTINUE.md workflow. Last update: 2026-12-10 Cycle 11.*
+## ROADMAP CHI TIẾT
+
+### Bước 1: Tách types + pure helpers vào `modes/interactive/` (2-3 giờ)
+- [ ] Tạo `modes/interactive/types.ts` — di chuyển IndicatorState, OverlayRequest, TranscriptItem, SettingRow, MarkdownTransformer, MarkdownTransformContext, ChatMessage, ToastItem, ControllerStatus, ModalState, AuthStatus, AuthCredential
+- [ ] Tạo `modes/interactive/controller-bridge.ts` — di chuyển InteractiveControllerLike từ `tui/ink/controller-bridge.ts`
+- [ ] Tạo `modes/interactive/renderers/markdown-transform.ts` — copy MarkdownTransformer, createMarkdownTransform, applyMarkdownTransformers
+- [ ] Tạo `modes/interactive/renderers/mermaid.ts` — copy createMermaidMarkdownTransformer
+- [ ] Sửa `src/runtime/agent-session-interfaces.ts`: import MarkdownTransformer từ `modes/interactive/renderers/markdown-transform.js` thay vì `tui/ink/`
+- [ ] Sửa `src/modes/interactive/interactive-controller.ts`: import từ `./types.js`, `./controller-bridge.js`, `./renderers/...` thay vì `tui/ink/`
+- [ ] Giữ `tui/ink/controller-bridge.ts` làm re-export từ `modes/interactive/controller-bridge.ts` để không phá Ink
+- [ ] Chạy `npm test` — tất cả test Ink phải pass
+
+### Bước 2: Tách auth logic vào `modes/interactive/auth/` (1-2 giờ)
+- [ ] Tạo `modes/interactive/auth/backend.ts` — interface AuthStorageBackend (withLock, get, set, remove, list, has)
+- [ ] Tạo `modes/interactive/auth/storage.ts` — copy AuthStorage class từ `session/auth-storage.ts`, import AuthStorageBackend từ `./backend.js`
+- [ ] Sửa `session/auth-storage.ts`: import AuthStorageBackend từ `modes/interactive/auth/backend.js`, giữ FileAuthStorageBackend ở đây
+- [ ] Tạo `modes/interactive/utils/env.ts` — interface EnvReader (get(key))
+- [ ] Sửa `session/model-registry.ts`: import auth helpers từ `modes/interactive/auth/`, abstract process.env qua EnvReader
+
+### Bước 3: Isolate Node-only side-effects (1-2 giờ)
+- [ ] Tạo `modes/interactive/utils/platform.ts` — interface PlatformAdapter (shutdown, openExternalEditor, copyClipboard, readClipboard, showChangelog)
+- [ ] Controller nhận env và platform qua constructor options
+- [ ] Ink implementation: dùng process.exit, editInExternalEditor, writeClipboardText, đọc CHANGELOG.md
+- [ ] Web implementation: window.close(), no-op editor, Clipboard API, embed changelog vào bundle
+
+### Bước 4: Thêm nhánh `--web` vào `main.ts` (1-2 giờ)
+- [ ] Parse `parsed.web` trong `main.ts`
+- [ ] Tạo `startWebMode()`: bootstrap React DOM, kết nối với InteractiveController
+- [ ] CLI mặc định (không cờ) → Ink TUI như hiện tại
+- [ ] `picro --web` → React DOM + Chrome `--app`
+
+### Bước 5: Viết Web UI (4-8 giờ)
+- [ ] Thêm Vite cho `web/`
+- [ ] Viết `web/App.tsx` + components: Transcript, MessageInput, Header, StatusBar, LoginForm, OAuthList, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast
+- [ ] Kết nối với cùng InteractiveController qua InteractiveControllerLike
+
+### Bước 6: Entry point & Chrome `--app` (1-2 giờ)
+- [ ] Build web: `npx vite build --config web/vite.config.ts`
+- [ ] Chạy: `google-chrome --app=file:///path/to/dist/index.html`
+
+---
+
+## LOGIN/AUTH — VIẾT LẠI KHÔNG?
+
+Toàn bộ logic login/auth **không nằm trong Ink UI**:
+
+```
+interactive-controller.ts (pure TS, dùng chung)
+├── sendMessage(): kiểm tra hasConfiguredAuth() → requestOverlay({ kind: 'login' })
+├── runCommand('login'/'logout'): requestOverlay('login')
+└── getMarkdownTransformers(), getPromptTemplates(), ...
+
+session/model-registry.ts (pure logic, dùng chung)
+├── hasConfiguredAuth(model): authStorage + env var
+└── getApiKeyAndHeaders(model): authStorage + custom + env
+
+session/auth-storage.ts (pure logic, dùng chung)
+├── hasAuth(provider): stored + runtime + env + fallback
+├── getApiKey(provider)
+├── setApiKey(provider, key)
+└── remove(provider)
+```
+
+**Kết luận:** Logic login/auth viết **một lần**, dùng chung cho Ink và Web. Chỉ phần **UI form login** khác nhau (Ink `LoginDialog` → Web `LoginForm`). Controller không cần viết lại.
+
+---
+
+## FILES CẦN TẠO MỚI
+
+1. `src/modes/interactive/types.ts`
+2. `src/modes/interactive/controller-bridge.ts`
+3. `src/modes/interactive/renderers/markdown-transform.ts`
+4. `src/modes/interactive/renderers/mermaid.ts`
+5. `src/modes/interactive/auth/backend.ts`
+6. `src/modes/interactive/auth/storage.ts`
+7. `src/modes/interactive/utils/env.ts`
+8. `src/modes/interactive/utils/platform.ts`
+9. `src/web/main.tsx`
+10. `src/web/App.tsx`
+11. `src/web/vite.config.ts`
+12. `src/web/index.html`
+13. `src/web/components/LoginForm.tsx`
+14. `src/web/components/OAuthList.tsx`
+15. `src/web/components/Transcript.tsx`
+16. `src/web/components/MessageInput.tsx`
+17. `src/web/components/Header.tsx`
+18. `src/web/components/StatusBar.tsx`
+19. `src/web/auth/browser-auth-backend.ts`
+
+## FILES CẦN SỬA
+
+1. `src/main.ts` — thêm nhánh `--web`
+2. `src/modes/interactive/interactive-controller.ts` — sửa import từ `tui/ink/` → `./types.js`, `./controller-bridge.js`, `./renderers/...`
+3. `src/runtime/agent-session-interfaces.ts` — sửa import MarkdownTransformer
+4. `src/session/auth-storage.ts` — import AuthStorageBackend từ shared
+5. `src/session/model-registry.ts` — abstract process.env
+6. `src/tui/ink/controller-bridge.ts` — re-export từ `modes/interactive/controller-bridge.ts`
+
+## KIỂM TRA SAU MỖI BƯỚC
+- [ ] `npm test` — tất cả test Ink pass
+- [ ] `npm run build` — không lỗi TypeScript
+- [ ] `picro` (mặc định) — chạy Ink TUI bình thường
+- [ ] `picro --web` — chạy Web, mở Chrome `--app`

@@ -58,20 +58,17 @@ export const MessageList: React.FC<MessageListProps> = ({
 
   return (
     <Box flexDirection="column" paddingX={1}>
-      {messages.map((msg, index) => {
-        const isFirst = index === 0;
-        return (
-          <Box key={msg.id} flexDirection="column" marginTop={isFirst ? 0 : 1}>
-            {msg.role === "user" ? (
-              <UserMessageBlock text={msg.content} />
-            ) : msg.role === "assistant" ? (
-              <AssistantMessageBlock text={msg.content} width={viewportWidth} />
-            ) : (
-              <SystemMessageBlock text={msg.content} />
-            )}
-          </Box>
-        );
-      })}
+      {messages.map((msg) => (
+        <Box key={msg.id} flexDirection="column">
+          {msg.role === "user" ? (
+            <UserMessageBlock text={msg.content} />
+          ) : msg.role === "assistant" ? (
+            <AssistantMessageBlock text={msg.content} width={viewportWidth} />
+          ) : (
+            <SystemMessageBlock text={msg.content} />
+          )}
+        </Box>
+      ))}
     </Box>
   );
 };

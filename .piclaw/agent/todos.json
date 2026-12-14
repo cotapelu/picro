@@ -3,54 +3,36 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Fix failing tests & commit Round 29",
+      "name": "Giảm khoảng cách giữa các hàng trong UI",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Fix createMockSessionManager to apply overrides (fixes 14 test failures)",
+          "content": "Sửa MessageList.tsx: giảm marginTop giữa các message từ 1 → 0",
           "status": "completed",
-          "notes": "Overrides parameter was ignored - now merged into mock object"
+          "notes": "Xóa marginTop giữa các tin nhắn"
         },
         {
           "id": "task-2",
-          "content": "Fix flaky CPU test in performance-tracker.cpu.test.ts (1 failure)",
+          "content": "Sửa AssistantMessage.tsx pushVisible: không thêm dòng trống không cần thiết giữa các block",
           "status": "completed",
-          "notes": "Increased burnCpu from 30ms to 100ms"
+          "notes": "Xóa spacer <Text> </Text> và biến needsSpacer"
         },
         {
           "id": "task-3",
-          "content": "Run full test suite to verify all tests pass",
+          "content": "Chạy test suite verify không regression",
           "status": "completed",
-          "notes": "3557 tests pass, 0 failures"
+          "notes": "3557 tests pass"
         },
         {
           "id": "task-4",
-          "content": "Run build and typecheck verification",
-          "status": "completed",
-          "notes": "npm run build pass, tsc clean"
-        },
-        {
-          "id": "task-5",
-          "content": "Commit all uncommitted changes",
-          "status": "completed",
-          "notes": "Committed as a1d7b0a"
-        },
-        {
-          "id": "task-6",
-          "content": "Update AGENT_METRICS.md and EVOLUTION.md with Round 30 completion",
-          "status": "completed",
-          "notes": "Added Iteration 30 entry to both files"
-        },
-        {
-          "id": "task-7",
-          "content": "Check coverage ≥80% and npm audit status",
-          "status": "completed",
-          "notes": "Branches 71.36% (<80%, pre-existing), 6 moderate/low audit vulns (pre-existing)"
+          "content": "Build và commit",
+          "status": "in_progress",
+          "notes": "npm run build pass, git commit"
         }
       ]
     }
   ],
-  "nextTaskId": 8,
+  "nextTaskId": 5,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-14T00:42:46.970Z"
+  "updatedAt": "2026-12-14T01:26:09.442Z"
 }
