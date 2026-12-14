@@ -119,6 +119,7 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
 
   return (
     <Box flexDirection="column">
+      <Text>{" "}</Text>
       {/* Header: trạng thái + lệnh */}
       <Text>{`${pad}${t.fg(iconColor as never, icon)} ${t.fg(commandColor as never, t.bold(`$ ${command}`))}`}</Text>
       {/* Đầu ra */}
