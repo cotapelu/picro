@@ -15,7 +15,7 @@ import React, { useMemo } from "react";
 import { Box, Text } from "ink";
 import { theme, fg } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
-import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
+import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 
 export interface AssistantContent {
   type: string;

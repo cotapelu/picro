@@ -360,21 +360,22 @@ src/
 
 ## 5. ROADMAP
 
-### Bước 0 — Dọn rác trong controller (0.5-1 giờ)
-- [ ] Xóa 5 dead import: `extractMessageText`, `extractThinkingText`, `readCrashLog`, `serializeSessionBranch`, `createShareTrailingEntries` (định vị bằng tên, không dùng số dòng)
-- [ ] Xóa case `changelog` bị trùng trong `runCommand()` (case sau unreachable)
-- [ ] `npm test` — phải pass
+### Bước 0 — Dọn rác trong controller (0.5-1 giờ) — ✅ ĐÃ XONG (verify 2026-12-15)
+- [x] Xóa 5 dead import: `extractMessageText`, `extractThinkingText`, `readCrashLog`, `serializeSessionBranch`, `createShareTrailingEntries` (định vị bằng tên, không dùng số dòng) — verified: 0 hit trong `interactive-controller.ts` (grep), là dead-từ-HEAD
+- [x] Xóa case `changelog` bị trùng trong `runCommand()` (case sau unreachable) — verified: chỉ còn 1 `case 'changelog'`
+- [x] `npm test` — 3566/3566 pass (253 files)
 
-### Bước 1 — Tách CONTRACT ra chỗ trung tính (2-3 giờ)
-- [ ] Tạo `modes/interactive/types.ts` (các type dùng chung)
-- [ ] Tạo `modes/interactive/controller-bridge.ts` (chuyển nguyên `InteractiveControllerLike`)
-- [ ] Tạo `modes/interactive/renderers/markdown-transform.ts`, `mermaid.ts`
-- [ ] Sửa `src/runtime/agent-session-interfaces.ts` import từ chỗ mới
-- [ ] Sửa `interactive-controller.ts`: import từ `./types.js`, `./controller-bridge.js`, `./renderers/`
-- [ ] Sửa **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` (tìm bằng grep, tại `fallbackTerminal`, field `private terminal`, signature `setTerminal`)
-- [ ] Thêm `ready?(): Promise<void>` vào contract (chuẩn bị cho Rào cản 1)
-- [ ] `tui/ink/controller-bridge.ts` → re-export (không phá Ink)
-- [ ] `npm test` — toàn bộ pass
+### Bước 1 — Tách CONTRACT ra chỗ trung tính — ✅ ĐÃ XONG (2026-12-15)
+- [x] Tạo `modes/interactive/types.ts` (các type dùng chung: ChatMessageLike, ToastLike, TranscriptItem, ControllerStatus, IndicatorState, OverlayRequest, SettingRow, ControllerTerminal)
+- [x] Tạo `modes/interactive/controller-bridge.ts` (chuyển nguyên `InteractiveControllerLike` + thêm `ready?()`)
+- [x] Tạo `modes/interactive/renderers/markdown-transform.ts`, `mermaid.ts` (git mv kèm `mermaid.test.ts`)
+- [x] Sửa `src/runtime/agent-session-interfaces.ts` import từ chỗ mới (`../modes/interactive/renderers/markdown-transform.js`)
+- [x] Sửa `interactive-controller.ts`: import từ `./types.js`, `./controller-bridge.js`, `./renderers/`
+- [x] Sửa **3 inline annotation** `import('../../tui/ink/core/Terminal.js').Terminal` → `ControllerTerminal` (types.ts); `ProgramStatusReporter` nhận `StatusTerminal` tối thiểu (không còn tham chiếu Terminal trong reporter)
+- [x] Thêm `ready?(): Promise<void>` vào contract (chuẩn bị cho Rào cản 1)
+- [x] `tui/ink/controller-bridge.ts` → re-export (không phá Ink); MessageList/Toast/Transcript/SettingsSelector re-export type từ chỗ trung tính
+- [x] `npm test` — 3566/3566 pass; `tsc --noEmit` clean; `npm run lint` 0 errors (1309 warnings)
+- **Còn lại ở controller (đúng kế hoạch Bước 2)**: `getTheme`, `ProgramStatusReporter`, `ExternalEditor`, `theme`, `RenderBus` (5 tham chiếu `tui/ink`)
 
 ### Bước 2 — Tách backend khỏi "UI gọi Node trực tiếp" + **dời logic ra khỏi UI** (3-4 giờ)
 - [ ] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract (`getFooterData()`)

@@ -10,7 +10,7 @@ import React, { useMemo, useState } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
-import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
+import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 
 const EXPAND_HINT = "Ctrl+T để mở rộng";
 

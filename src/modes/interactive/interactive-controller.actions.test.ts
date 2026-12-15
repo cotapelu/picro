@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { InteractiveController } from './interactive-controller.js';
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { SettingRow } from '../../tui/ink/components/SettingsSelector.js';
+import type { SettingRow } from './types.js';
 
 type FakeSession = {
   subscribe(listener: (event: unknown) => void): () => void;

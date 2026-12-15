@@ -11,7 +11,7 @@
 import React, { useMemo } from "react";
 import { Box } from "ink";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
-import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
+import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 
 export interface UserMessageProps {
   text: string;

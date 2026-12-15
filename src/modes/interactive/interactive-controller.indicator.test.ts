@@ -4,7 +4,7 @@
 // agent_end -> none. Compaction and retry keep their own kinds.
 import { describe, it, expect, afterEach } from 'vitest';
 import { InteractiveController } from './interactive-controller.js';
-import type { IndicatorState } from '../../tui/ink/controller-bridge.js';
+import type { IndicatorState } from './controller-bridge.js';
 
 type Listener = (event: unknown) => void;
 

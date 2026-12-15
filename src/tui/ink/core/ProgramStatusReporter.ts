@@ -7,10 +7,18 @@
 //     không bao giờ báo prompt hay đầu ra trợ lý
 // Port sang TSX riêng, khon copy code truc iep.
 
-import type { Terminal } from "./Terminal.js";
 import { type ProgramStatus } from "./ProgramStatus.js";
 
 export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };
+
+/**
+ * Terminal tối thiểu reporter cần. Cố ý không tham chiếu interface Terminal:
+ * controller (backend trung tính) truyền được ControllerTerminal, Web/no-op
+ * terminal cũng thoả. Terminal thật (Ink) thoả structural typing.
+ */
+export interface StatusTerminal {
+  setProgramStatus(status: unknown): void;
+}
 
 /** Sự kiện phiên tối thiểu cần cho báo cáo. */
 export interface StatusEvent {
@@ -26,7 +34,7 @@ function firstLine(text: string | undefined): string {
 }
 
 export class ProgramStatusReporter {
-  private readonly getTerminal: () => Terminal;
+  private readonly getTerminal: () => StatusTerminal;
   private readonly getSessionName: () => string | undefined;
   private runActive = false;
   private compacting = false;
@@ -38,7 +46,7 @@ export class ProgramStatusReporter {
   private readonly blocked = new Map<string, BlockedStatus>();
   private lastReport: string | undefined;
 
-  constructor(getTerminal: () => Terminal, getSessionName: () => string | undefined) {
+  constructor(getTerminal: () => StatusTerminal, getSessionName: () => string | undefined) {
     this.getTerminal = getTerminal;
     this.getSessionName = getSessionName;
   }

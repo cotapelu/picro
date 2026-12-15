@@ -7,14 +7,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Text } from "ink";
 import { theme } from "../theme/index.js";
+import type { ToastLike } from "../../../modes/interactive/types.js";
 
-export interface ToastLike {
-  id: string;
-  message: string;
-  type: "info" | "success" | "error" | "warning";
-  duration?: number;
-  createdAt: number;
-}
+export type { ToastLike };
 
 interface ToastProps {
   toasts: ToastLike[];

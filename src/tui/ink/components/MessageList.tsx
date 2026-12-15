@@ -9,14 +9,9 @@ import React from "react";
 import { Box, Text } from "ink";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { fg } from "../theme/index.js";
+import type { ChatMessageLike } from "../../../modes/interactive/types.js";
 
-export interface ChatMessageLike {
-  id: string;
-  /** "bash" là lệnh chạy trực tiếp từ chế độ tương tác ("!ls"). */
-  role: "user" | "assistant" | "system" | "tool" | "bash";
-  content: string;
-  timestamp: number;
-}
+export type { ChatMessageLike };
 
 interface MessageListProps {
   messages: ChatMessageLike[];

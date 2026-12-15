@@ -1,0 +1,137 @@
+// Types dùng chung cho CẢ HAI UI (Ink + Web) và backend.
+// Nằm ở chỗ trung tính: không import React/Ink/node — cả 2 tầng view đều
+// import được mà không kéo theo phụ thuộc của nhau.
+
+/** Tin nhắn hiển thị trong transcript (dạng đã trích, sẵn sàng render). */
+export interface ChatMessageLike {
+  id: string;
+  /** "bash" là lệnh chạy trực tiếp từ chế độ tương tác ("!ls"). */
+  role: "user" | "assistant" | "system" | "tool" | "bash";
+  content: string;
+  timestamp: number;
+}
+
+/** Thông báo tạm (toast). */
+export interface ToastLike {
+  id: string;
+  message: string;
+  type: "info" | "success" | "error" | "warning";
+  duration?: number;
+  createdAt: number;
+}
+
+/** Một mục trong transcript. */
+export interface TranscriptItem {
+  id: string;
+  kind:
+    | "user"
+    | "assistant"
+    | "tool"
+    | "bash"
+    | "custom"
+    | "skill"
+    | "compaction"
+    | "branch"
+    | "system";
+  /** Nội dung text (đã trích) cho user/assistant/system. */
+  text?: string;
+  /** Khối thinking của assistant. */
+  thinking?: string;
+  /** Trạng thái kết thúc của assistant. */
+  stopReason?: string;
+  errorMessage?: string;
+  /** Tool call. */
+  toolName?: string;
+  toolArgs?: unknown;
+  toolResult?: {
+    content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
+    isError: boolean;
+    durationMs?: number;
+  };
+  toolPartial?: boolean;
+  toolExpanded?: boolean;
+  /** Bash execution. */
+  command?: string;
+  output?: string;
+  exitCode?: number;
+  running?: boolean;
+  cancelled?: boolean;
+  excludeFromContext?: boolean;
+  /** Custom/summary. */
+  customType?: string;
+  label?: string;
+  summary?: string;
+  tokensBefore?: number;
+  expanded?: boolean;
+  /** Thứ tự trong mảng (giữ ổn định key). */
+  index: number;
+}
+
+/** Trạng thái hiển thị tối thiểu mà view cần. */
+export interface ControllerStatus {
+  model: string;
+  tokens: string;
+  cwd: string;
+  isProcessing: boolean;
+  /** Phần trăm ngữ cảnh đã dùng, ví dụ "42%". */
+  contextPercent?: string;
+  /** Cấp độ suy nghĩ đang dùng. */
+  thinkingLevel?: string;
+  /** Model thực sự được route tới (virtual model). */
+  routedModel?: string;
+  /** Tên phiên. */
+  sessionName?: string;
+  /** Thống kê token/cache/cost cho footer đầy đủ. */
+  usage?: {
+    input: number;
+    output: number;
+    cacheRead: number;
+    cacheWrite: number;
+    cost: number;
+    cacheHitPercent?: number;
+  };
+}
+
+/** Chỉ báo trạng thái cho dock nhập liệu (working / reasoning / compaction / retry). */
+export type IndicatorState =
+  | { kind: "none" }
+  | { kind: "working"; message: string }
+  | { kind: "reasoning"; message: string }
+  | { kind: "compaction"; reason?: string }
+  | { kind: "retry"; attempt: number; maxAttempts: number; delayMs: number };
+
+/** Cửa sổ phụ yêu cầu mở (model/session/settings/theme/thinking/help/login/tree/fork/trust). */
+export interface OverlayRequest {
+  kind:
+    | "none"
+    | "model"
+    | "session"
+    | "settings"
+    | "theme"
+    | "thinking"
+    | "help"
+    | "login"
+    | "tree"
+    | "fork"
+    | "trust";
+  props?: Record<string, unknown>;
+}
+
+/** Một hàng trong bảng cài đặt (view chỉ render, controller sinh). */
+export interface SettingRow {
+  id: string;
+  label: string;
+  value: string;
+  description?: string;
+  /** Danh sách giá trị để xoay vòng; bỏ trống = chỉ hiển thị. */
+  values?: string[];
+}
+
+/**
+ * Terminal tối thiểu mà controller cần — chỉ để báo cáo trạng thái OSC 7501.
+ * Không tham chiếu tui/ink: cả terminal thật (Ink) lẫn no-op (test/headless/Web)
+ * đều thoả interface này.
+ */
+export interface ControllerTerminal {
+  setProgramStatus(status: unknown): void;
+}

@@ -2,11 +2,9 @@
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { IndicatorState, OverlayRequest } from '../../tui/ink/controller-bridge.js';
-import type { TranscriptItem } from '../../tui/ink/components/Transcript.js';
-import type { SettingRow } from '../../tui/ink/components/SettingsSelector.js';
-import type { MarkdownTransformer } from '../../tui/ink/components/markdown-transform.js';
-import { createMermaidMarkdownTransformer } from '../../tui/ink/components/mermaid.js';
+import type { ControllerTerminal, IndicatorState, OverlayRequest, TranscriptItem, SettingRow } from './types.js';
+import type { MarkdownTransformer } from './renderers/markdown-transform.js';
+import { createMermaidMarkdownTransformer } from './renderers/mermaid.js';
 import { getTheme } from '../../tui/ink/theme/theme.js';
 import { ProgramStatusReporter, type BlockedStatus } from '../../tui/ink/core/ProgramStatusReporter.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
@@ -155,9 +153,9 @@ export interface InteractiveControllerOptions {
  * Terminal dự phòng khi chưa có terminal thật (test, mode headless).
  * Mọi thao tác đều no-op nên báo cáo trạng thái không bao giờ ném lỗi.
  */
-const fallbackTerminal = {
+const fallbackTerminal: ControllerTerminal = {
   setProgramStatus: () => {},
-} as unknown as import('../../tui/ink/core/Terminal.js').Terminal;
+};
 
 /** Loại hộp thoại ứng với từng overlay, cho báo cáo "blocked" (OSC 7501). */
 const OVERLAY_BLOCKED_STATUS: Partial<Record<OverlayRequest['kind'], BlockedStatus>> = {
@@ -1057,13 +1055,13 @@ export class InteractiveController {
   );
 
   /** Terminal mà app (Ink/HTTP) gắn vào; mặc định là no-op fallback. */
-  private terminal: import('../../tui/ink/core/Terminal.js').Terminal = fallbackTerminal;
+  private terminal: ControllerTerminal = fallbackTerminal;
 
   /**
    * Gắn terminal thật để báo cáo trạng thái OSC 7501 hoạt động.
    * View (interactive-app) gọi một lần sau khi khởi tạo Terminal.
    */
-  setTerminal(terminal: import('../../tui/ink/core/Terminal.js').Terminal): void {
+  setTerminal(terminal: ControllerTerminal): void {
     this.terminal = terminal ?? fallbackTerminal;
     try {
       this.programStatus.report();

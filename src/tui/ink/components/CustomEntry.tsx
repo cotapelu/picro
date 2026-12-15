@@ -9,7 +9,7 @@ import React from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
-import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
+import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 
 export interface CustomEntryInput<_T = unknown> {
   customType: string;

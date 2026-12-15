@@ -21,54 +21,10 @@ import { CustomMessage } from "./CustomMessage.js";
 import { SkillInvocation } from "./SkillInvocation.js";
 import { SummaryMessages } from "./SummaryMessages.js";
 import { wrapTextWithAnsi } from "../core/TerminalText.js";
-import type { MarkdownTransformer } from "./markdown-transform.js";
+import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
+import type { TranscriptItem } from "../../../modes/interactive/types.js";
 
-/** Một mục trong transcript. */
-export interface TranscriptItem {
-  id: string;
-  kind:
-    | "user"
-    | "assistant"
-    | "tool"
-    | "bash"
-    | "custom"
-    | "skill"
-    | "compaction"
-    | "branch"
-    | "system";
-  /** Nội dung text (đã trích) cho user/assistant/system. */
-  text?: string;
-  /** Khối thinking của assistant. */
-  thinking?: string;
-  /** Trạng thái kết thúc của assistant. */
-  stopReason?: string;
-  errorMessage?: string;
-  /** Tool call. */
-  toolName?: string;
-  toolArgs?: unknown;
-  toolResult?: {
-    content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>;
-    isError: boolean;
-    durationMs?: number;
-  };
-  toolPartial?: boolean;
-  toolExpanded?: boolean;
-  /** Bash execution. */
-  command?: string;
-  output?: string;
-  exitCode?: number;
-  running?: boolean;
-  cancelled?: boolean;
-  excludeFromContext?: boolean;
-  /** Custom/summary. */
-  customType?: string;
-  label?: string;
-  summary?: string;
-  tokensBefore?: number;
-  expanded?: boolean;
-  /** Thứ tự trong mảng (giữ ổn định key). */
-  index: number;
-}
+export type { TranscriptItem };
 
 export interface TranscriptProps {
   items: TranscriptItem[];

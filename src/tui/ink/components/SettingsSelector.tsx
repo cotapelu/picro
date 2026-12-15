@@ -10,15 +10,9 @@ import React, { useMemo, useState, useCallback } from "react";
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
+import type { SettingRow } from "../../../modes/interactive/types.js";
 
-export interface SettingRow {
-  id: string;
-  label: string;
-  value: string;
-  description?: string;
-  /** Danh sách giá trị để xoay vòng; bỏ trống = chỉ hiển thị. */
-  values?: string[];
-}
+export type { SettingRow };
 
 export interface SettingsSelectorProps {
   settings: SettingRow[];

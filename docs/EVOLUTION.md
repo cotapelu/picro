@@ -265,3 +265,11 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
     - Commit toàn bộ in-flight Iterations 31-33 sau khi verify.
   - **Build**: ✅ `npm run check` 0 errors (1310 warnings); 3566/3566 tests (253 files); build pass; secrets scan 0.
   - **Next (Round 35)**: (a) warning-debt plan — `--max-warnings` gate ở mức hợp lý (500) rồi siết dần, ưu tiên `any` ở public API `src/llm`, `src/tools`; (b) skills CI enforcement: check directory name == YAML name + 5 frontmatter keys + Output Format + Khi nào dùng; (c) branch coverage 71.36% → ≥80% (target file coverage thấp: clipboard-image.ts, truncate.ts, clipboard.ts); (d) guard chống framework-docs stale: mỗi evolution round phải chạm đủ 7 file hoặc ghi lý do skip.
+
+## Completed (Iteration 35 - 2026-12-15)
+
+- **Evolution Round 35 (Web UI unification, Bước 0+1)**: Contract tách ra chỗ trung tính.
+  - **Problem**: Backend (`interactive-controller.ts`, `runtime/agent-session-interfaces.ts`) phụ thuộc type/value từ `tui/ink/` → Web UI không thể dùng chung contract; TODO.md Bước 0 checkbox stale (thực tế đã xong).
+  - **Solution**: `modes/interactive/types.ts` (8 type trung tính) + `controller-bridge.ts` (InteractiveControllerLike + `ready?()`) + `renderers/` (markdown-transform, mermaid, mermaid.test — git mv); tui re-export; ControllerTerminal thay 3 inline annotation Terminal; ProgramStatusReporter nhận StatusTerminal tối thiểu.
+  - **Build**: ✅ tsc clean, 3566/3566 tests, lint 0 errors (1309 warnings).
+  - **Next (Bước 2)**: dời logic khỏi UI — App.tsx footer qua `getFooterData()`, SessionSelector (trash/cwd/tree/flatten/filter) về backend, xóa `buildFullSettingsList` dead-dup, Autocomplete gợi ý qua contract; controller nhận adapter env/fs/platform; theme tách `colorToHex` khỏi ANSI; dời 15 file pure + hàm rời vào `ui-shared/`.

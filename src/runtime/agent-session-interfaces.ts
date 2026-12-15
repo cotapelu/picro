@@ -6,7 +6,7 @@
 
 import type { SessionTreeNode } from "../session/session-manager.js";
 import type { SessionStats } from "../session/agent-session-types.js";
-import type { MarkdownTransformer } from "../tui/ink/components/markdown-transform.js";
+import type { MarkdownTransformer } from "../modes/interactive/renderers/markdown-transform.js";
 import type { ContextUsage } from "../utils/context-usage.js";
 
 /**

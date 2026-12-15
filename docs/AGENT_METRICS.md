@@ -652,3 +652,19 @@ management, and OOM safeguards all ported and working.
 - **Verification**: `npm run check` PASS (0 errors, 1310 warnings); `npm test` PASS 3566/3566 (253 files); `npm run build` PASS; secrets scan toàn bộ `.md`: 0; skills metadata consistency 11/11 = 100%; AGENTS.md 589 lines/19 sections; AUTO-CONTINUE.md 359 lines.
 - **Rollbacks**: 0 — **Regressions**: None (3566 tests + tsc clean xác nhận) — **MTTR**: ~1 giờ
 - **Lesson**: (1) Framework docs (GOAL/AGENTS/AUTO-CONTINUE) drift khi các vòng code chạy nhanh mà không chạm đủ 7 file — checklist Section 3.2 phải là gate, không phải gợi ý; (2) tham chiếu path sai trong docs (`skills/` vs `.agents/skills/`) chỉ lộ ra khi đối chiếu với loader thực tế — terminology sync phải verify từ code, không từ trí nhớ; (3) deep content validation cần một target rõ (AGENTS.md Section 8) — tham chiếu file không tồn tại (`/SELF-AUDIT.md`) là lỗi tài liệu nguy hiểm.
+
+### Iteration 35 (2026-12-15)
+
+- **Focus**: Web UI unification — Bước 0 (verify) + Bước 1: tách CONTRACT ra chỗ trung tính
+- **Status**: ✅ Success
+- **Tags**: R, D, T
+- **Tasks Completed**:
+  - Verify Bước 0 đã xong từ trước: 5 dead import (`extractMessageText`, `extractThinkingText`, `readCrashLog`, `serializeSessionBranch`, `createShareTrailingEntries`) = 0 hit trong controller; `case 'changelog'` chỉ còn 1 → cập nhật checkbox TODO.md (trước đó stale).
+  - Tạo `src/modes/interactive/types.ts`: 8 type dùng chung (ChatMessageLike, ToastLike, TranscriptItem, ControllerStatus, IndicatorState, OverlayRequest, SettingRow, ControllerTerminal) — trung tính, không import React/Ink/node.
+  - Chuyển `InteractiveControllerLike` → `src/modes/interactive/controller-bridge.ts` (thêm `ready?(): Promise<void>` chuẩn bị Rào cản 1); `src/tui/ink/controller-bridge.ts` thành re-export tương thích ngược.
+  - git mv `markdown-transform.ts`, `mermaid.ts`, `mermaid.test.ts` → `src/modes/interactive/renderers/`; cập nhật 7 component import + bỏ 2 dòng barrel trong `components/index.ts`.
+  - Controller: import type từ `./types.js`, `./controller-bridge.js`, `./renderers/`; sửa 3 inline annotation `Terminal` → `ControllerTerminal`; `ProgramStatusReporter` nhận `StatusTerminal` tối thiểu (bỏ import Terminal).
+  - Sửa `runtime/agent-session-interfaces.ts` + 2 test import về chỗ trung tính.
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 3566/3566 pass (253 files); `npm run lint` 0 errors (1309 warnings).
+- **Rollbacks**: 0 — **Regressions**: None (3566 tests + tsc clean xác nhận; TUI behavior không đổi — type-only + move, không sửa logic) — **MTTR**: ~1 giờ
+- **Lesson**: (1) ổn định đường dẫn tương đối: từ `tui/ink/components/` cần `../../../modes/...` (3 cấp) — lần đầu viết nhầm 2 cấp, tsc bắt được ngay; (2) re-export type tại chỗ cũ (MessageList/Toast/Transcript/SettingsSelector) giữ tương thích ngược cho ~40 file UI mà không sửa hàng loạt; (3) việc "định vị bằng tên hàm" trong TODO.md giúp verify Bước 0 chỉ bằng grep, không cần đọc 2266 dòng.
