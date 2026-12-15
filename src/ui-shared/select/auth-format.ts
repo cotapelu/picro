@@ -1,7 +1,7 @@
 // auth-format — bộ định dạng nhãn/ trạng thái xác thực, tách từ
-// component OAuthSelector.tsx (thuần, chỉ formatAuthStatus dùng theme
-// để tô màu — sẽ tách theme ở bước của LEAD).
-import { getTheme } from "../../tui/ink/theme/index.js";
+// component OAuthSelector.tsx (thuần; formatAuthStatus nhận theme qua
+// tham số — Ink truyền getTheme(), Web truyền undefined → text thuần).
+import { paint, type ThemeLike } from "../theme-like.js";
 
 export type AuthType = "oauth" | "api_key";
 
@@ -24,8 +24,8 @@ export function formatAuthType(type: AuthType, subscription?: boolean): string {
 }
 
 /** Hậu tố mô tả cách nhà cung cấp đã được cấu hình. */
-export function formatAuthStatus(provider: AuthSelectorProvider): string {
-  const t = getTheme();
+export function formatAuthStatus(provider: AuthSelectorProvider, theme?: ThemeLike): string {
+  const t = { fg: (token: string, text: string) => paint(theme, token, text) };
   if (!provider.status) return t.fg("muted", " • chưa cấu hình");
   if (provider.status.type !== provider.authType) {
     const label = `${formatAuthType(provider.status.type, provider.subscription)} đã cấu hình`;

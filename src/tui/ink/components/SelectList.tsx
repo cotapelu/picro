@@ -12,7 +12,7 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState, forwardRef } from "react";
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
-import { truncateToWidth, visibleWidth } from "../core/TerminalText.js";
+import { truncateToWidth, visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 import { matchesKey } from "../core/Keys.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import { Focusable } from "../core/TuiTypes.js";

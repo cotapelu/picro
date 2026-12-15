@@ -109,6 +109,6 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 
 - **Static assets sau auth** (đã fix): server mới chỉ test bằng HTTP API — curl trang chủ + curl bundle mới lộ ra browser không tải được `/app.js` khi asset nằm sau auth. Bài học: verify transport = mô phỏng CHÍNH trình duyệt (tải HTML rồi tải asset không token).
 - **Song song subagent trong 1 working tree**: commit của subagent từng quét rename của subagent khác (fix = reset --soft + commit pathspec). Cần quy tắc: subagent KHÔNG bao giờ `git add -A`.
-- **ui-shared chưa độc lập hoàn toàn**: 10 file ui-shared import `tui/ink/core/{TerminalText,Colors}` hoặc `theme` — Web bundle chạy được (module thuần) nhưng vi phạm tinh thần "2 UI không biết nhau". Cần relocate 3 module sang ui-shared hoặc modes/interactive.
+- ~~**ui-shared chưa độc lập hoàn toàn**~~ — ✅ ĐÃ XỬ LÝ (Iteration 38): relocate Colors/TerminalText/config-types + inject theme qua tham số. `grep import tui/ink src/ui-shared` = 0.
 - **Web UI phiên bản đầu**: markdown render bằng text thuần (chưa HTML renderer), thiếu ảnh/OSC52/alt-screen; overlay kind login/tree/fork/trust chỉ có JSON fallback.
 - **`ws` chưa khai báo dependency**: http-server (runtime) import `ws` nhưng package.json chỉ có nó dạng transitive qua tsup/esbuild — nên thêm vào dependencies khi ổn định.

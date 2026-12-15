@@ -290,3 +290,12 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Bug chạy mới thấy**: static assets bị auth chặn → browser không tải app.js → miễn auth cho `/`, `/index.html`, `/app.js`.
   - **Nợ còn lại (đã ghi)**: (a) controller còn 2 import tui/ink (getTheme, ProgramStatusReporter); (b) ui-shared → tui/ink/core (TerminalText, Colors) + theme — cần relocate 3 module đó để ui-shared độc lập; (c) Web UI phiên bản đầu: chưa có ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search, markdown HTML renderer (render text thuần); (d) `ws` là transitive dep chưa khai báo trong package.json.
   - **Next**: bổ sung 8 selector còn lại cho Web (login/tree/fork/trust/help), markdown HTML renderer, relocate TerminalText/Colors/theme ra khỏi tui/ink.
+
+## Completed (Iteration 38 - 2026-12-15)
+
+- **Evolution Round 38**: ui-shared độc lập hoàn toàn + quick wins.
+  - **Relocate**: Colors → `ui-shared/color/`, TerminalText → `ui-shared/text/`, config-types → `ui-shared/select/` (đi kèm tests) — 14 importer cập nhật.
+  - **Theme injection**: `ThemeLike`/`paint`/`paintStyle`; auth-format/diff/provider-brand nhận theme qua tham số (Web = text thuần).
+  - **Quick wins**: `ws` vào dependencies (+lockfile); web mode `quiet` không log token; PROJECT_STATE sync.
+  - **Verify**: tsc 0 errors; 3572/3572 tests (255 files); lint 0 errors; build + build:web pass; golden rules đạt (web→tui 0, ui-shared→tui 0, ui-shared→node 0); backend logic 60% dòng.
+  - **Next**: bổ sung 8 selector còn lại cho Web (login/tree/fork/trust/help), markdown HTML renderer, ảnh/OSC52/alt-screen; controller 2 import tui/ink còn lại (getTheme, ProgramStatusReporter).

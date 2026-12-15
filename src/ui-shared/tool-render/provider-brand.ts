@@ -5,8 +5,8 @@
 //   - Chỉ áp cho dòng đang chọn; hoạt hình cập nhật theo requestRender
 // Port sang TSX riêng, khon copy code truc iep.
 
-import { type Color, foregroundAnsi, mixColors, parseColor } from "../../tui/ink/core/Colors.js";
-import { getTheme } from "../../tui/ink/theme/index.js";
+import { type Color, foregroundAnsi, mixColors, parseColor } from "../color/Colors.js";
+import { paint, type ThemeLike } from "../theme-like.js";
 
 /** Hàm tô màu chữ theo thời gian (ms). */
 export type ProviderBrandStyle = (text: string, elapsedMs: number) => string;
@@ -23,8 +23,8 @@ const CHARS_PER_COLOR = 4;
 const CHARS_PER_SECOND = 10;
 
 /** Tô chữ với bốn màu logo Radius chảy trái sang phải. */
-export function radiusShimmer(text: string, elapsedMs: number): string {
-  const t = getTheme();
+export function radiusShimmer(text: string, elapsedMs: number, theme?: ThemeLike): string {
+  const t = { fg: (token: string, text: string) => paint(theme, token, text), getColorMode: () => (theme ? theme.getColorMode() : "truecolor"), appearance: theme?.appearance ?? "dark" };
   const mode = t.getColorMode();
   const cycle = RADIUS_COLORS.length * CHARS_PER_COLOR;
   const offset = (elapsedMs / 1000) * CHARS_PER_SECOND;
@@ -52,8 +52,8 @@ const GLOW_PERIOD_MS = 2400;
 const ANIMATION_FRAME_MS = 50;
 
 /** Tô chữ màu thương hiệu OpenRouter, sáng mờ chậm. */
-function openRouterGlow(text: string, elapsedMs: number): string {
-  const t = getTheme();
+function openRouterGlow(text: string, elapsedMs: number, theme?: ThemeLike): string {
+  const t = { appearance: theme?.appearance ?? "dark", getColorMode: () => (theme ? theme.getColorMode() : "truecolor") };
   const { base, peak } = OPENROUTER_GLOW[t.appearance];
   const amount = (1 - Math.cos((2 * Math.PI * elapsedMs) / GLOW_PERIOD_MS)) / 2;
   return `${foregroundAnsi(mixColors(base, peak, amount, "oklch"), t.getColorMode())}${text}\x1b[39m`;

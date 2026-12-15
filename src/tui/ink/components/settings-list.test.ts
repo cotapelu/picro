@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { nextCycleValue } from '../../../ui-shared/settings/settings-cycle.js';
-import { truncateToWidth } from '../core/TerminalText.js';
+import { truncateToWidth } from '../../../ui-shared/text/TerminalText.js';
 
 describe('nextCycleValue', () => {
   it('advances one step', () => {

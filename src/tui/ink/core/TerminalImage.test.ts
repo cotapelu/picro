@@ -24,7 +24,7 @@ import {
   isImageLine,
   truncateToWidthCompat,
 } from './TerminalImage.js';
-import { visibleWidth } from './TerminalText.js';
+import { visibleWidth } from '../../../ui-shared/text/TerminalText.js';
 
 // --- header builders -------------------------------------------------------
 

@@ -10,7 +10,7 @@
  * dropped in favour of the other's.
  */
 
-import type { FlatEntry, ResourceGroup, ResourceItem, ResourceSubgroup } from '../../tui/ink/components/ConfigSelector.js';
+import type { FlatEntry, ResourceGroup, ResourceItem, ResourceSubgroup } from './config-types.js';
 
 /** Does `entry` match the query on display name, resource type or path? */
 export function itemMatchesQuery(item: ResourceItem, query: string): boolean {

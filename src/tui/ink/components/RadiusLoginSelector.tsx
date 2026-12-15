@@ -82,7 +82,7 @@ export const RadiusLoginSelector: React.FC<RadiusLoginSelectorProps> = ({
         const isSelected = index === selected;
         const isRadius = radiusOption !== undefined && option === radiusOption.label;
         const text = isSelected && isRadius && radiusOption
-          ? `${t.fg("accent", "→ ")}${radiusShimmer(radiusOption.text, now)}${option.slice(radiusOption.text.length)}`
+          ? `${t.fg("accent", "→ ")}${radiusShimmer(radiusOption.text, now, t)}${option.slice(radiusOption.text.length)}`
           : isSelected
             ? `${t.fg("accent", "→ ")}${t.fg("accent", option)}`
             : `  ${t.fg("text", option)}`;

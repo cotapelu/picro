@@ -7,7 +7,8 @@
 //   - Tab -> 3 khoảng trắng
 // Port sang TSX riêng, khon copy code truc iep.
 
-import { getTheme } from "../../tui/ink/theme/index.js";
+
+import { paint, paintStyle, type ThemeLike } from "../theme-like.js";
 
 interface ParsedLine {
   prefix: string;
@@ -65,7 +66,7 @@ interface IntraLineResult {
   addedLine: string;
 }
 
-function renderIntraLine(oldContent: string, newContent: string): IntraLineResult {
+function renderIntraLine(oldContent: string, newContent: string, theme?: ThemeLike): IntraLineResult {
   let commonIndent = 0;
   while (
     commonIndent < oldContent.length &&
@@ -78,7 +79,10 @@ function renderIntraLine(oldContent: string, newContent: string): IntraLineResul
   const indent = oldContent.slice(0, commonIndent);
   const parts = wordDiff(oldContent.slice(commonIndent), newContent.slice(commonIndent));
 
-  const t = getTheme();
+  const t = {
+    fg: (token: string, text: string) => paint(theme, token, text),
+    style: (text: string, style: { inverse?: boolean }) => paintStyle(theme, text, style),
+  };
   let removedLine = indent;
   let addedLine = indent;
   let firstRemoved = true;
@@ -117,8 +121,11 @@ export interface RenderDiffOptions {
 }
 
 /** Render chuỗi diff thành văn bản có màu. */
-export function renderDiff(diffText: string, _options: RenderDiffOptions = {}): string {
-  const t = getTheme();
+export function renderDiff(diffText: string, _options: RenderDiffOptions = {}, theme?: ThemeLike): string {
+  const t = {
+    fg: (token: string, text: string) => paint(theme, token, text),
+    style: (text: string, style: { inverse?: boolean }) => paintStyle(theme, text, style),
+  };
   const lines = diffText.split("\n");
   const result: string[] = [];
   let i = 0;
@@ -150,7 +157,7 @@ export function renderDiff(diffText: string, _options: RenderDiffOptions = {}): 
       if (removed.length === 1 && added.length === 1) {
         const r = removed[0]!;
         const a = added[0]!;
-        const intra = renderIntraLine(replaceTabs(r.content), replaceTabs(a.content));
+        const intra = renderIntraLine(replaceTabs(r.content), replaceTabs(a.content), theme);
         result.push(t.fg("toolDiffRemoved", `-${r.lineNum} ${intra.removedLine}`));
         result.push(t.fg("toolDiffAdded", `+${a.lineNum} ${intra.addedLine}`));
       } else {

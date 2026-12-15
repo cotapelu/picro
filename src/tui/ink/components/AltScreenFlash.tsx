@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Text } from "ink";
 import { theme } from "../theme/index.js";
-import { visibleWidth } from "../core/TerminalText.js";
+import { visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 import { requestRenderBus } from "../core/RenderBus.js";
 
 const DEFAULT_DURATION_MS = 1000;

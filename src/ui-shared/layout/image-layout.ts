@@ -11,7 +11,7 @@
  * the block rows+1 lines tall, so following content was overwritten.
  */
 
-import { visibleWidth } from "../../tui/ink/core/TerminalText.js";
+import { visibleWidth } from "../text/TerminalText.js";
 
 export type ImageProtocol = "kitty" | "iterm2";
 

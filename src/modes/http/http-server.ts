@@ -19,6 +19,8 @@ interface HttpServerOptions {
   runtime: AgentSessionRuntimeInterface;
   controller: InteractiveController;
   authToken?: string;
+  /** true = không in token ra console (Web mode in URL với token một lần). */
+  quiet?: boolean;
 }
 
 /** Hard cap on request bodies: unbounded accumulation let any client OOM the agent process. */
@@ -133,7 +135,9 @@ export class HttpServer {
         const port = typeof addr === "object" && addr ? addr.port : this.options.port;
         const bindHost = this.options.host || "0.0.0.0";
         console.log(`Picro HTTP API server listening on ${bindHost}:${port}`);
-        console.log(`Auth token: ${this.authToken}`);
+        if (!this.options.quiet) {
+          console.log(`Auth token: ${this.authToken}`);
+        }
         // Cảnh báo nếu bind ra ngoài loopback
         if (!isLoopbackHost(bindHost)) {
           console.warn(

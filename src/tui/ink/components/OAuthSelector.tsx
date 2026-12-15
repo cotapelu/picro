@@ -79,7 +79,7 @@ export const OAuthSelector: React.FC<{
           const typeLabel = showTypes
             ? t.fg("muted", ` [${formatAuthType(provider.authType, provider.subscription)}]`)
             : "";
-          const status = formatAuthStatus(provider);
+          const status = formatAuthStatus(provider, t);
           const name = isSelected ? t.fg("accent", provider.name) : t.fg("text", provider.name);
           return (
             <Text key={`${provider.id}-${provider.authType}`}>

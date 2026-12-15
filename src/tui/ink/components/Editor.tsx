@@ -14,7 +14,7 @@ import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
 import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
 import { findWordBackward, findWordForward } from "../../../ui-shared/fuzzy/WordNavigation.js";
-import { visibleWidth, wrapTextWithAnsi } from "../core/TerminalText.js";
+import { visibleWidth, wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import { isWhitespaceChar } from "../../../ui-shared/fuzzy/TextPredicates.js";
 import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
 export { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";

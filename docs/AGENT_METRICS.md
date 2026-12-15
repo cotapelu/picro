@@ -699,3 +699,19 @@ management, and OOM safeguards all ported and working.
 - **Verification**: tsc 0 errors; full suite **3572/3572 (255 files)**; lint 0 errors (1328 warnings); build pass; build:web pass; golden rules: web→tui/ink = 0 import, web→node = 0, ui-shared→node/process = 0.
 - **Rollbacks**: 0 — **Regressions**: None (Ink behavior không đổi — 0 test fail) — **MTTR**: ~3 giờ (song song 2 subagent + lead)
 - **Lesson**: (1) Chạy THẬT bắt được bug mà test không bắt: file tĩnh bị chặn auth → browser không tải được bundle (curl trang chủ + curl /app.js là gate bắt buộc); (2) Song song 2 subagent trong 1 working tree cần ranh giới file tuyệt đối + commit bằng pathspec — 1 lần commit của subagent quét rename của subagent kia (đã strip sạch bằng reset --soft); (3) Node global WebSocket (undici) xung đột Event với vitest — inject `ws` qua wsFactory; (4) "Fail không liên quan" phải được phân biệt bằng re-run sạch (2 lần 216-file-fail giả do chạy test trùng lặp).
+
+### Iteration 38 (2026-12-15)
+
+- **Focus**: Round 38 — ui-shared độc lập hoàn toàn (relocate TerminalText/Colors/config-types, inject theme), ws chính thức, không log token ở web mode, PROJECT_STATE sync
+- **Status**: ✅ Success
+- **Tags**: R, S, D
+- **Tasks Completed**:
+  - Relocate `core/Colors.ts` → `ui-shared/color/Colors.ts`, `core/TerminalText.ts` → `ui-shared/text/TerminalText.ts`; tests đi kèm (Colors.ansi/Colors.parse → ui-shared/color); 14 importer cập nhật.
+  - Inject theme: `ThemeLike` + `paint`/`paintStyle` (`ui-shared/theme-like.ts`); auth-format/diff/provider-brand nhận theme qua tham số (Web truyền undefined → text thuần); caller Ink truyền `getTheme()`.
+  - `config-types.ts` (`ResourceType/ResourceItem/ResourceGroup/ResourceSubgroup/FlatEntry/…`) → `ui-shared/select/`; ConfigSelector import + re-export tương thích.
+  - `ws` khai báo vào dependencies (trước đây chỉ transitive) + lockfile sync.
+  - Web mode `quiet: true` — HttpServer không in token (TODO §6 "Không log token"); URL in đúng một lần trong `startWebMode`.
+  - PROJECT_STATE.md sync (trước đó stale từ 2026-12-10/round 11).
+- **Verification**: tsc 0 errors; **npm test 3572/3572 (255 files)**; lint 0 errors (1328 warnings); build + build:web pass; golden rules: web→tui/ink 0 import, ui-shared→tui/ink 0 import, ui-shared→node 0.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
+- **Lesson**: (1) Relocate file thuẫn phải relocate CẢ test cùng thư mục — 3 file test củ bị bỏ lại làm mất 51 test khỏi suite (task: thêm bước "grep test cùng tên module" vào quy trình move); (2) việc "inject theme" cho ui-shared phải dựa trên API thực (t.style ngoài t.fg) — đọc call-site trước khi thiết kế interface.

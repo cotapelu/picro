@@ -16,7 +16,7 @@ import {
   padMarkdownLine,
   stripAnsiSequences,
 } from './markdown-layout.js';
-import { visibleWidth } from '../../tui/ink/core/TerminalText.js';
+import { visibleWidth } from '../text/TerminalText.js';
 
 const C = (text: string, code = "36") => `\x1b[${code}m${text}\x1b[39m`;
 

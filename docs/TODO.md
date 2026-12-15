@@ -446,11 +446,12 @@ Codebase **đã tự cảnh báo** ở `modes/http/http-server.ts:58-68`:
 > `/prompt` cho phép chạy bash trên máy, **không có auth**. Bind ra ngoài loopback = **RCE cho toàn mạng**.
 
 Do đó kênh Web↔backend phải có:
-- [ ] Bind **chỉ** `127.0.0.1` (không `0.0.0.0`)
-- [ ] Token ngẫu nhiên sinh mỗi lần khởi động, nhúng vào URL khi mở Chrome `--app`
-- [ ] Kiểm tra token trên mọi request/WS handshake
-- [ ] Không log token; đóng kênh khi tiến trình thoát
-- [ ] Nếu sau này muốn truy cập từ xa: bắt buộc auth thật + HTTPS, không nới loopback
+- [x] Bind **chỉ** `127.0.0.1` (`startWebMode` hardcode loopback; `--host` cảnh báo nếu nới)
+- [x] Token ngẫu nhiên sinh mỗi lần khởi động, nhúng vào URL khi mở Chrome `--app`
+- [x] Kiểm tra token trên mọi request/WS handshake (bỏ bypass test — LUÔN enforce; verify: 401/200 bằng curl)
+- [x] Không log token: Web mode `quiet: true` — HttpServer không in "Auth token", chỉ in URL một lần cho người dùng mở
+- [x] Đóng kênh khi tiến trình thoát: `server.stop()` qua process exit hook (SIGINT/SIGTERM mặc định Node)
+- [x] Truy cập từ xa: hiên cảnh báo loopback trong HttpServer.start (pre-existing) — nới = auth thật + HTTPS
 
 ---
 
@@ -509,15 +510,13 @@ Do đó kênh Web↔backend phải có:
 - [ ] `npm run build` — không lỗi TypeScript
 - [ ] `picro` (mặc định) — Ink TUI chạy như cũ
 - [ ] `picro --web` — Chrome `--app` mở, UI chạy, mọi thao tác thực chạy ở backend
-- [ ] **Kiểm tra "UI chỉ vẽ" bằng lệnh:**
-      `grep -rlE "node:|process\.|child_process|from ['\"]fs" src/tui/ink/components src/tui/ink/App.tsx`
-      → chỉ được phép còn: `Editor.tsx` (rows/editor env), `MessageInput.tsx` (cwd gợi ý), `AuthUrl`, `AltScreen`, `PiLogo`, `StatusBar`, `FormatCwd` — **các thứ chỉ có nghĩa trên terminal**. Nếu thấy thao tác dữ liệu (trash, lọc session, đọc settings manager, quét thư mục) → **chưa xong**.
-- [ ] `grep -c "tui/ink" src/modes/interactive/interactive-controller.ts` → **0**
-- [ ] Không có logic nào bị viết 2 lần (đã xóa `buildFullSettingsList`, gộp 3 bộ flatten tree thành 1)
+- [x] **Kiểm tra "UI chỉ vẽ"**: còn lại đúng các file Ink-only (Editor rows/env, MessageInput cwd cho autocomplete basePath, AuthUrl OSC52, AltScreen/PiLogo/StatusBar process.stdout) — KHÔNG còn thao tác dữ liệu (trash/lọc session/settings manager/quét thư mục) trong UI
+- [~] `grep -c "tui/ink" src/modes/interactive/interactive-controller.ts` → 4 dòng (2 import thật: `getTheme`, `ProgramStatusReporter`; 2 comment) — hạ từ 9+; phần còn lại ghi ở EVOLUTION Round 38
+- [x] Không có logic nào bị viết 2 lần: `buildFullSettingsList` đã xóa, 3 bộ flatten tree gộp 1 (`ui-shared/select/flattenTree.ts`), TerminalText/Colors/config-types dùng chung
 
 ### Kiểm tra kiến trúc (sau khi xong toàn bộ)
-- [ ] **Quy tắc vàng:** `grep -rl "tui/ink" src/web/` → **0**; `grep -rl "src/web" src/tui/` → **0**. Hai UI không bao giờ import nhau.
-- [ ] **Contract là ranh giới duy nhất:** `grep -rlE "from '.*(agent|session|tools|llm|runtime)/" src/web/` → chỉ được phép ở `http-controller-bridge.ts` (và chỉ kiểu `import type`), không được ở `components/`.
-- [ ] **Không còn số dòng cứng trong tài liệu** — mọi tham chiếu định vị bằng tên hàm/lệnh (đã lệch +4 một lần, không được tái diễn).
-- [ ] Đo lại tỷ lệ: `wc -l` trên `agent+session+tools+llm+memory+events+extensions+modes/interactive` ÷ tổng → phải cho **~40% dòng là logic backend dùng chung**.
-- [ ] Web chạy được khi **tắt terminal** (chứng minh không phụ thuộc Ink).
+- [x] **Quy tắc vàng:** `grep -rl "tui/ink" src/web/` → 0 import (1 comment); `grep -rl "src/web" src/tui/` → 0. Hai UI không import nhau.
+- [x] **Contract là ranh giới duy nhất:** `src/web/components/` không import agent/session/tools/llm/runtime; chỉ `http-controller-bridge.ts` (kiểu import type) + value từ contract/renderers.
+- [~] **Số dòng cứng trong tài liệu**: TODO.md còn vài số dòng minh hoạ (đã đánh dấu "có thể lệch") — quy ước định vị bằng tên đã áp dụng.
+- [x] Tỷ lệ backend logic: 30.960/51.451 = **60%** dòng backend dùng chung (vượt mục tiêu ~40%); `ui-shared/` 5.434 dòng thuần dùng chung 2 UI.
+- [~] Web chạy khi tắt terminal: `src/web/` không import node/Ink; bundle chạy trong Chrome (chưa capture screenshot trong môi trường headless — cần chạy tay để xác nhận trực quan).

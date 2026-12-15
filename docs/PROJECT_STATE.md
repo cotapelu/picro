@@ -6,7 +6,7 @@
 **Tech Stack:** TypeScript, Node.js, Ink TUI (raw-mode TTY only)  
 **Architecture:** Session-based agent runtime với LLM providers, tools, và interactive TUI.
 
-## Current State (as of 2026-12-10, post evolution round 11)
+## Current State (as of 2026-12-15, post evolution round 37 — Web UI unification hoàn tất)
 
 ### Components
 
@@ -15,14 +15,18 @@
 - `src/runtime/` – AgentSessionRuntime, settings, resource loader, diagnostics
 - `src/tools/` – Built-in tools (read, write, edit, bash, grep, find, ls)
 - `src/tui/ink/` – Ink TUI: `core/` (terminal layer), `components/`, `theme/`
+- `src/modes/interactive/` – Backend + CONTRACT trung tính: `types.ts`, `controller-bridge.ts`, `renderers/`, `utils/{env,fs,platform,path-suggest}.ts`
+- `src/web/` – Web UI (Chrome --app): `WebApp.tsx`, `http-controller-bridge.ts`, `components/` (+ 5 selectors)
+- `src/ui-shared/` – Logic thuần dùng chung 2 UI (11 nhóm: layout/text/markdown/tool-render/select/editor/search/fuzzy/latex/window/color/settings)
 - `src/modes/interactive/` – interactive-mode + interactive-controller (logic ⇄ UI seam)
 - `src/llm/` – LLM providers (OpenAI-compatible, NVIDIA, etc.), model schema, cache warming
 
 ### CLI Modes
 
-Only TTY mode supported (no print/json/rpc).  
-Entry: `src/main.ts` → creates runtime → Ink TUI (`interactive-app.tsx`),
-readline fallback khi stdin không phải TTY.
+- `picro` (default): Ink TUI
+- `picro --mode http|rpc`: REST/WS API (loopback + token)
+- `picro --mode web` / `picro --web`: Web UI — backend + HttpServer (127.0.0.1 + token) + serve `dist/web` + Chrome `--app`
+- Entry: `src/main.ts` → creates runtime → mode branch; `startWebMode()` cho web
 
 ### Slash Commands (Ink TUI)
 
@@ -47,10 +51,11 @@ readline fallback khi stdin không phải TTY.
 ### Metrics (post-evolution round 11)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 3314 pass | 5 skipped | 0 unhandled errors (243 test files)
+- Tests: ✅ 3572 pass | 0 fail (255 test files)
 - Typecheck: ✅ `npx tsc --noEmit` clean
+- Lint: ✅ `npm run lint` 0 errors (1328 warnings — debt ghi trong AGENT_PROFILE)
 - Security: ✅ 0 high/critical vulns (6 moderate remain in test deps)
-- Coverage: ⚠️ 79.76% lines, 79.34% functions, 78.79% statements, 70.07% branches (below 80% threshold)
+- Coverage: ⚠️ ~80% lines/functions/statements, ~71% branches (below 80% branch threshold — pre-existing, xem EVOLUTION.md)
 - Complexity: core modules được tách; component render mỗi cái <20 dòng JSX body
 
 ---
@@ -97,4 +102,4 @@ readline fallback khi stdin không phải TTY.
 
 ---
 
-*Last updated: 2026-12-10 – grep-tool.ts definition/schema test coverage improved; 3314 tests pass; coverage still below 80% threshold.*
+*Last updated: 2026-12-15 – Roadmap "Ink UI + Web UI cùng dùng MỘT backend" (docs/TODO.md Bước 0→6) hoàn tất: `picro --web` chạy thật (loopback + token, Chrome --app). 3572 tests pass (255 files); tsc 0 errors; lint 0 errors (1328 warnings).*

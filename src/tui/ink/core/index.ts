@@ -1,8 +1,8 @@
 // Core - xuất toàn bộ tiện ích nền tảng của TUI Ink
 export * from "./Keys.js";
 export * from "./Keybindings.js";
-export * from "./Colors.js";
-export * from "./TerminalText.js";
+export * from "../../../ui-shared/color/Colors.js";
+export * from "../../../ui-shared/text/TerminalText.js";
 export * from "./TextPredicates.js";
 export * from "./Fuzzy.js";
 export * from "../../../ui-shared/fuzzy/UndoStack.js";

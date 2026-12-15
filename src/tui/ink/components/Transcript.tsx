@@ -20,7 +20,7 @@ import { BashExecution } from "./BashExecution.js";
 import { CustomMessage } from "./CustomMessage.js";
 import { SkillInvocation } from "./SkillInvocation.js";
 import { SummaryMessages } from "./SummaryMessages.js";
-import { wrapTextWithAnsi } from "../core/TerminalText.js";
+import { wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 import type { TranscriptItem } from "../../../modes/interactive/types.js";
 

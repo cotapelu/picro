@@ -38,7 +38,7 @@ async function startWebMode(
   const port = requestedPort ?? 0; // 0 = cổng tự do
   const authToken = randomBytes(32).toString("hex");
 
-  const server = new HttpServer({ port, host, runtime, controller, authToken });
+  const server = new HttpServer({ port, host, runtime, controller, authToken, quiet: true });
   await server.start();
   const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
   const actualPort = typeof bound === "object" && bound ? bound.port ?? port : port;

@@ -10,8 +10,8 @@
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { TerminalColorMode } from "./Colors.js";
-import { visibleWidth } from "./TerminalText.js";
+import type { TerminalColorMode } from "../../../ui-shared/color/Colors.js";
+import { visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 
 export type ImageProtocol = "kitty" | "iterm2" | null;
 

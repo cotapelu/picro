@@ -1,7 +1,7 @@
 // buildCorpus — tách từ component AltScreenSearch.tsx (logic thuần).
 // Dựng chỉ mục tìm kiếm từ các dòng đã có escape bị lược bỏ. Intl.Segmenter là
 // API chuẩn (thuần, chạy được trên Web).
-import { stripTerminalSequences, visibleWidth } from "../../tui/ink/core/TerminalText.js";
+import { stripTerminalSequences, visibleWidth } from "../text/TerminalText.js";
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 

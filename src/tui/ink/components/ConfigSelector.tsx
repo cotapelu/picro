@@ -18,36 +18,26 @@ import { filterConfigEntries } from "../../../ui-shared/select/config-filter.js"
 import { selectWindow } from "../../../ui-shared/window/select-window.js";
 import { matchesKey } from "../core/Keys.js";
 
-export type ResourceType = "extensions" | "skills" | "prompts" | "themes";
-export type ConfigWriteScope = "global" | "project";
-export type ProjectOverrideState = "inherit" | "load" | "unload";
+import type {
+  ConfigWriteScope,
+  FlatEntry,
+  ProjectOverrideState,
+  ResourceGroup,
+  ResourceItem,
+  ResourceSubgroup,
+  ResourceType,
+} from "../../../ui-shared/select/config-types.js";
 
-export interface ResourceItem {
-  path: string;
-  enabled: boolean;
-  resourceType: ResourceType;
-  /** Tên hiển thị (vd "extension.ts"). */
-  displayName: string;
-  /** Nguồn: "npm:...", "git:...", "auto", "builtin", "local". */
-  source: string;
-  scope: "user" | "project" | "temporary";
-  origin: "package" | "top-level";
-  baseDir?: string;
-}
-
-export interface ResourceSubgroup {
-  type: ResourceType;
-  label: string;
-  items: ResourceItem[];
-}
-
-export interface ResourceGroup {
-  label: string;
-  scope: "user" | "project" | "temporary";
-  origin: "package" | "top-level";
-  source: string;
-  subgroups: ResourceSubgroup[];
-}
+// Re-export tương thích ngược: các import cũ từ ConfigSelector vẫn chạy.
+export type {
+  ConfigWriteScope,
+  FlatEntry,
+  ProjectOverrideState,
+  ResourceGroup,
+  ResourceItem,
+  ResourceSubgroup,
+  ResourceType,
+};
 
 /** Số dòng tối đa hiển thị trong bảng cấu hình. */
 const CONFIG_MAX_VISIBLE = 12;
@@ -70,12 +60,6 @@ export interface ConfigSelectorProps {
   writeScope?: ConfigWriteScope;
   width?: number;
 }
-
-/** Danh sách phẳng để điều hướng: nhóm / nhóm con / mục. */
-export type FlatEntry =
-  | { type: "group"; group: ResourceGroup }
-  | { type: "subgroup"; subgroup: ResourceSubgroup; group: ResourceGroup }
-  | { type: "item"; item: ResourceItem };
 
 export const ConfigSelector: React.FC<ConfigSelectorProps> = ({
   groups,

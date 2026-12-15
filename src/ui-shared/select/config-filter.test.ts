@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { itemMatchesQuery, filterConfigEntries } from './config-filter.js';
-import type { FlatEntry, ResourceGroup, ResourceItem } from '../../tui/ink/components/ConfigSelector.js';
+import type { FlatEntry, ResourceGroup, ResourceItem } from './config-types.js';
 
 function item(path: string, displayName: string, resourceType: ResourceItem['resourceType'] = 'extensions'): ResourceItem {
   return { path, displayName, resourceType, enabled: true, source: 'local', scope: 'user', origin: 'top-level' };
