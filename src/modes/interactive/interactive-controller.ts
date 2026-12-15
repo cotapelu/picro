@@ -2,7 +2,7 @@
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, TranscriptItem, SettingRow } from './types.js';
+import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow } from './types.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { createMermaidMarkdownTransformer } from './renderers/mermaid.js';
@@ -744,14 +744,48 @@ export class InteractiveController {
 
   /** Mở SessionSelector với danh sách phiên khả dụng. */
   private async openSessionSelector(): Promise<void> {
-    let sessions: Array<{ id: string; path: string; cwd: string }>;
-    try {
-      sessions = typeof this.runtime.listSessions === 'function' ? await this.runtime.listSessions() : [];
-    } catch (err: any) {
-      this.addToast(`Không đọc được danh sách phiên: ${err?.message || 'lỗi'}`, 'error');
-      return;
-    }
+    const sessions = await this.getSessions(this.sessionScope);
+    if (sessions.length === 0 && this.lastSessionListFailed) return;
     this.requestOverlay({ kind: 'session', props: { sessions } });
+  }
+
+  /**
+   * Danh sách phiên theo phạm vi — backend lọc theo cwd và chuẩn hóa kiểu
+   * (modified: Date → ms) để cả HTTP bridge đều serialize được. Web/UI KHÔNG
+   * được tự lọc (trước đây UI dùng process.cwd — không chạy được trên Web).
+   * Lỗi: toast + trả về [] (contract không trả undefined).
+   */
+  async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
+    let raw: Array<{ id: string; path: string; cwd: string; modified?: Date; name?: string; firstMessage?: string; parentSessionPath?: string; messageCount?: number }>;
+    try {
+      raw = typeof this.runtime.listSessions === 'function' ? await this.runtime.listSessions() : [];
+      this.lastSessionListFailed = false;
+    } catch (err: any) {
+      this.lastSessionListFailed = true;
+      this.addToast(`Không đọc được danh sách phiên: ${err?.message || 'lỗi'}`, 'error');
+      return [];
+    }
+    const sessions: SessionInfo[] = raw.map((s) => ({
+      id: s.id,
+      name: s.name,
+      cwd: s.cwd,
+      modified: s.modified ? new Date(s.modified).getTime() : undefined,
+      path: s.path,
+      parentSessionPath: s.parentSessionPath,
+      messageCount: s.messageCount,
+      firstMessage: s.firstMessage,
+    }));
+    if (scope === 'current') {
+      const cwd = this.runtime.cwd || process.cwd();
+      return sessions.filter((s) => s.cwd && s.cwd === cwd);
+    }
+    return sessions;
+  }
+
+  /** Đổi phạm vi danh sách phiên (contract `setSessionScope`). */
+  async setSessionScope(scope: SessionScope): Promise<void> {
+    this.sessionScope = scope;
+    await this.openSessionSelector();
   }
 
   /** Dựng các dòng cài đặt cho bảng /settings. */
@@ -1069,6 +1103,10 @@ export class InteractiveController {
 
   private lastSigintTime = 0;
   private lastEscapeTime = 0;
+  /** Phạm vi danh sách phiên (backend giữ trạng thái — UI không lọc cwd). */
+  private sessionScope: SessionScope = 'current';
+  /** Lần đọc danh sách phiên gần nhất có lỗi không (tránh mở overlay rỗng). */
+  private lastSessionListFailed = false;
   private toolsExpanded = false;
   private bashMode = false;
   private compactionQueue: Array<{ text: string; mode: 'steer' | 'followUp' }> = [];

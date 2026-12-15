@@ -172,3 +172,23 @@ export interface FooterData {
   /** Custom key-value pairs */
   custom: Record<string, string>;
 }
+
+/** Thông tin phiên cho danh sách chọn phiên (backend sinh, UI chỉ render). */
+export interface SessionInfo {
+  id: string;
+  name?: string;
+  cwd?: string;
+  /** Thời điểm sửa đổi gần nhất (ms). */
+  modified?: number;
+  /** Đường dẫn file phiên. */
+  path?: string;
+  /** Đường dẫn phiên cha (cho threaded view). */
+  parentSessionPath?: string;
+  /** Số lượng tin nhắn. */
+  messageCount?: number;
+  /** Tin nhắn đầu tiên (dùng làm preview). */
+  firstMessage?: string;
+}
+
+/** Phạm vi danh sách phiên: thư mục hiện tại hoặc tất cả. */
+export type SessionScope = "current" | "all";

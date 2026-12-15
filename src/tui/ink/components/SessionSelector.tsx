@@ -17,22 +17,9 @@ import { TextInput } from "./TextInput.js";
 import { selectWindow } from "../core/select-window.js";
 import { fuzzyFilter } from "../core/Fuzzy.js";
 import { canonicalizePath, getPathComparisonKey, shortenHomePath } from "../../../utils/paths.js";
+import type { SessionInfo, SessionScope } from "../../../modes/interactive/types.js";
 
-export interface SessionInfo {
-  id: string;
-  name?: string;
-  cwd?: string;
-  /** Thời điểm sửa đổi gần nhất (ms). */
-  modified?: number;
-  /** Đường dẫn file phiên. */
-  path?: string;
-  /** Đường dẫn phiên cha (cho threaded view). */
-  parentSessionPath?: string;
-  /** Số lượng tin nhắn. */
-  messageCount?: number;
-  /** Tin nhắn đầu tiên (dùng làm preview). */
-  firstMessage?: string;
-}
+export type { SessionInfo, SessionScope };
 
 export interface SessionSelectorProps {
   sessions: SessionInfo[];
@@ -46,7 +33,6 @@ export interface SessionSelectorProps {
   width?: number;
 }
 
-type SessionScope = "current" | "all";
 type SortMode = "threaded" | "recent" | "relevance";
 type NameFilter = "all" | "named";
 
@@ -200,8 +186,6 @@ function filterAndSortSessions(
   return sorted;
 }
 
-/** Xóa file phiên, thử `trash` CLI trước, sau đó fallback unlink. */
-
 export const SessionSelector: React.FC<SessionSelectorProps> = ({
   sessions,
   onSelect,
@@ -220,26 +204,23 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   const [renameMode, setRenameMode] = useState<{ sessionId: string; currentName: string } | null>(null);
   const [renameInput, setRenameInput] = useState("");
 
+  // Danh sách đã được BACKEND lọc theo phạm vi (current = cùng cwd) — UI chỉ
+  // trình bày, không đọc process.cwd (Web không có process).
   const allSessions = sessions;
-  const currentSessions = useMemo(
-    () => sessions.filter((s) => s.cwd && s.cwd === process.cwd()),
-    [sessions],
-  );
 
   const sorted = useMemo(() => {
-    const sourceSessions = scope === "current" ? currentSessions : allSessions;
+    const sourceSessions = allSessions;
     if (sortMode === "threaded" && !query.trim()) {
       // Trả về cây cho threaded mode
       return sourceSessions;
     }
     return filterAndSortSessions(sourceSessions, query, sortMode, nameFilter);
-  }, [scope, sortMode, nameFilter, query, allSessions, currentSessions]);
+  }, [scope, sortMode, nameFilter, query, allSessions]);
 
   // Xử lý tree flatten cho threaded mode
   const displayNodes = useMemo(() => {
     if (sortMode === "threaded" && !query.trim()) {
-      const sourceSessions = scope === "current" ? currentSessions : allSessions;
-      const roots = buildSessionTree(sourceSessions);
+      const roots = buildSessionTree(allSessions);
       return flattenSessionTree(roots);
     }
     // Chế độ phẳng: bọc mỗi session vào FlatSessionNode
@@ -249,7 +230,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
       isLast: true,
       ancestorContinues: [],
     }));
-  }, [sorted, sortMode, query, scope, allSessions, currentSessions]);
+  }, [sorted, sortMode, query, allSessions]);
 
   const window = selectWindow(selected, displayNodes.length, MAX_VISIBLE);
   const clamped = window.clamped;
@@ -299,10 +280,10 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
       return;
     }
     if (input === "\t") {
-      if (onScopeToggle) {
-        setScope((prev: SessionScope) => prev === "current" ? "all" : "current");
-        onScopeToggle(scope === "current");
-      }
+      const nextScope: SessionScope = scope === "current" ? "all" : "current";
+      setScope(nextScope);
+      // Backend lọc lại danh sách theo phạm vi mới và mở lại overlay.
+      if (onScopeToggle) onScopeToggle(nextScope === "all");
       return;
     }
     if (key.escape) {

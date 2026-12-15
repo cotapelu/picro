@@ -695,6 +695,9 @@ function renderOverlay(options: {
             onClose();
           }}
           onCancel={onClose}
+          onScopeToggle={(all) => {
+            void controller.setSessionScope?.(all ? "all" : "current");
+          }}
           width={width}
         />
       );

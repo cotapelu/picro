@@ -6,11 +6,11 @@
 // src/tui/ink/controller-bridge.ts chỉ còn re-export từ đây (tương thích ngược).
 // Bắt chước vai trò của AgentSession/InteractiveMode bridge trong pi-mono.
 
-import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, ToastLike } from "./types.js";
+import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike } from "./types.js";
 import type { TranscriptItem } from "./types.js";
 import type { MarkdownTransformer } from "./renderers/markdown-transform.js";
 
-export type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, ToastLike, TranscriptItem };
+export type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike, TranscriptItem };
 
 /** Giao diện view cần từ controller — không phụ thuộc lớp cụ thể bên app. */
 export interface InteractiveControllerLike {
@@ -133,6 +133,13 @@ export interface InteractiveControllerLike {
   getFooterData?(): FooterData;
   /** Đăng ký nghe footer thay đổi; trả về hàm hủy đăng ký. */
   onFooterDataChange?(callback: (data: FooterData) => void): () => void;
+  /**
+   * Danh sách phiên theo phạm vi — BACKEND lọc theo cwd (Web không đọc
+   * process.cwd). `modified` là ms số (Date đã được chuẩn hóa) để JSON-serializable.
+   */
+  getSessions?(scope: SessionScope): Promise<SessionInfo[]>;
+  /** Đổi phạm vi danh sách phiên và mở lại selector với dữ liệu mới. */
+  setSessionScope?(scope: SessionScope): Promise<void>;
   /**
    * View chạy một lần trước khi mount lần đầu — chờ dữ liệu sẵn sàng.
    * Ink (cùng tiến trình): Promise.resolve(). Web (HTTP bridge): pre-fetch
