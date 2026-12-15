@@ -23,6 +23,38 @@ import { SessionManager } from "./session/session-manager.js";
 import { AgentSessionRuntime } from "./runtime/agent-session-runtime.js";
 import { getAgentDir, VERSION } from "./config.js";
 import { resetTimings, time, printTimings } from "./utils/timings.js";
+
+/**
+ * Web mode (`--mode web` / `--web`): dựng backend + kênh HTTP/WS rồi mở
+ * Chrome --app với token nhúng trong URL. Token KHÔNG log; nếu không mở được
+ * Chrome thì in URL để người dùng tự mở.
+ */
+async function startWebMode(
+  runtime: import("./runtime/index.js").AgentSessionRuntimeInterface,
+  controller: InteractiveController,
+  requestedPort?: number,
+): Promise<void> {
+  const host = "127.0.0.1"; // chỉ loopback — kênh này cho phép chạy bash trên máy
+  const port = requestedPort ?? 0; // 0 = cổng tự do
+  const authToken = randomBytes(32).toString("hex");
+
+  const server = new HttpServer({ port, host, runtime, controller, authToken });
+  await server.start();
+  const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
+  const actualPort = typeof bound === "object" && bound ? bound.port ?? port : port;
+  const url = `http://${host}:${actualPort}/?token=${authToken}`;
+
+  console.log(`Web UI đang chạy: ${url}`);
+  try {
+    const child = spawn("google-chrome", ["--app", url], {
+      detached: true,
+      stdio: "ignore",
+    });
+    child.unref();
+  } catch {
+    console.log("Không mở được Chrome tự động — hãy mở URL trên bằng tay.");
+  }
+}
 import { handleConfigCommand } from "./package-manager-cli.js";
 import { runMigrations, showDeprecationWarnings } from "./migrations.js";
 import type { Model } from "./llm/index.js";
@@ -30,6 +62,8 @@ import { startInteractiveApp } from "./tui/ink/interactive-app.js";
 import { InteractiveController } from "./modes/interactive/interactive-controller.js";
 import { nodePlatform } from "./modes/interactive/utils/platform.js";
 import { startHttpServer } from "./modes/http/index.js";
+import { HttpServer } from "./modes/http/http-server.js";
+import { spawn } from "node:child_process";
 
 /**
  * Đăng ký nhận sự kiện phiên (chỉ dùng khi bật VERBOSE).
@@ -424,7 +458,7 @@ async function main(): Promise<void> {
   const initialMessageToSend = initialResult.initialMessage;
   const cliMessagesToSend = [...parsed.messages];
 
-  // Chọn mode: TTY (Ink) hoặc HTTP API
+  // Chọn mode: TTY (Ink), HTTP API, hoặc Web UI (--mode web / --web)
   if (parsed.mode === "http" || parsed.mode === "rpc") {
     const port = parsed.port || 3000;
     // Mặc định bind chỉ loopback để tránh RCE qua mạng
@@ -446,6 +480,10 @@ async function main(): Promise<void> {
       console.error("Failed to start HTTP server:", err);
       process.exit(1);
     });
+  } else if (parsed.mode === "web") {
+    // Web UI: backend + kênh HTTP/WS (loopback + token) + Chrome --app.
+    // Backend không biết UI là ai — WebUI nói chuyện qua contract (bridge).
+    await startWebMode(runtime, controller, parsed.port);
   } else {
     // Default: Ink TUI mode
     // Cung cấp danh sách lệnh slash built-in cho gợi ý trong ô nhập.

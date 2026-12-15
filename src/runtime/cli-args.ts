@@ -13,7 +13,7 @@ export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhi
 export interface Args {
   provider?: string;
   model?: string;
-  mode?: string; // "tty" | "http" | "rpc"
+  mode?: string; // "tty" | "http" | "rpc" | "web"
   port?: number;
   host?: string;
   apiKey?: string;
@@ -128,12 +128,15 @@ export function parseArgs(args: string[]): Args {
       }
     } else if (arg === "--host" && i + 1 < args.length) {
       result.host = args[++i];
+    } else if (arg === "--web") {
+      // alias của --mode web
+      result.mode = "web";
     } else if (arg === "--mode" && i + 1 < args.length) {
       const mode = args[++i];
-      if (mode === "tty" || mode === "http" || mode === "rpc") {
+      if (mode === "tty" || mode === "http" || mode === "rpc" || mode === "web") {
         result.mode = mode;
       } else {
-        result.diagnostics.push({ type: "warning", message: `Invalid mode: ${mode}. Valid values: tty, http, rpc` });
+        result.diagnostics.push({ type: "warning", message: `Invalid mode: ${mode}. Valid values: tty, http, rpc, web` });
       }
     } else if (arg === "--extension" || arg === "-e") {
       if (i + 1 < args.length) {
