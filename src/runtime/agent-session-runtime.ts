@@ -7,8 +7,6 @@
  */
 
 import * as fs from "node:fs";
-import { join, dirname } from "node:path";
-import { homedir } from "node:os";
 
 import { AgentSession } from "../session/agent-session.js";
 import type { AgentSessionServices } from "../session/agent-session-services.js";

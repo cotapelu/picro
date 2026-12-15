@@ -3,16 +3,13 @@
  * Comprehensive unit tests for model-resolver.ts
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   parseModelPattern,
   resolveModelScope,
   resolveCliModel,
   findInitialModel,
   restoreModelFromSession,
-  isAlias,
-  findExactModelReferenceMatch,
-  tryMatchModel,
   defaultModelPerProvider,
 } from './model-resolver.js';
 import type { ModelEntry, ModelRegistry } from './model-registry.js';
@@ -44,21 +41,6 @@ const TEST_MODELS: ModelEntry[] = [
   model('groq', 'openai/gpt-oss-120b', 'Groq/openai/gpt-oss-120b'),
 ];
 
-const REGISTRY: ModelRegistry = {
-  getAll: () => TEST_MODELS,
-  find: (provider: string, modelId: string) => TEST_MODELS.find(m => m.provider === provider && m.id === modelId),
-  hasConfiguredAuth: () => true,
-  getAvailable: async () => TEST_MODELS,
-  getAll: () => TEST_MODELS,
-  getProviders: () => [...new Set(TEST_MODELS.map(m => m.provider))],
-  getProviderDisplayName: (p: string) => p,
-  getOAuthProviders: () => [],
-  getProviderAuthStatus: () => 'api_key',
-  registerProvider: vi.fn(),
-  isUsingOAuth: () => false,
-  getApiKeyAndHeaders: vi.fn(),
-  setApiKey: vi.fn(),
-};
 
 describe('model-resolver - alias detection (via parseModelPattern behavior)', () => {
   it('prefers -latest models when pattern matches', () => {

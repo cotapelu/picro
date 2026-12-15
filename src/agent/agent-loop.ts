@@ -14,17 +14,13 @@ import type {
   ToolCallData,
   ToolResult,
   ToolContext,
-  LLMStreamEvent,
   LoopStrategy,
   AgentTool,
-  ConvertToLlmFn,
   StopReason,
   ToolTurn,
   AssistantTurn,
   SystemTurn,
   AgentContext,
-  PrepareNextTurnContext,
-  PrepareNextTurnOverride,
   TextBlock,
   ImageBlock,
   ThinkingBlock,
@@ -42,10 +38,7 @@ import {
 } from "@earendil-works/pi-ai";
 import type {
   Context,
-  Message as LlmMessage,
-  Tool as LlmTool,
 } from "../llm/index.js";
-import type { AgentEvent } from "../events/events.js";
 import { EventEmitter } from "../events/event-emitter.js";
 import {
   DEFAULT_MAX_RETRIES,
@@ -530,7 +523,7 @@ export class AgentLoop {
     const combinedSignal = this._initializeExecution(initialPrompt, initialTurns, resetState, signal);
 
     const runStartTime = Date.now();
-    let totalContextBuildingTime = 0;
+    const totalContextBuildingTime = 0;
     let totalLLMRequestTime = 0;
     let totalToolExecutionTime = 0;
     // No pendingTurns needed - steering messages directly pushed to history
@@ -893,7 +886,7 @@ export class AgentLoop {
           if (finalMessage?.usage?.totalTokens) {
             this.state.lastActualTokens = finalMessage.usage.totalTokens;
           }
-          const assistantTurn = this._finalizeAssistantTurn(finalMessage);
+          this._finalizeAssistantTurn(finalMessage)
         } else {
           const llmResponse = await this.llmComplete(llmContext, {
             signal: combinedSignal,
@@ -944,24 +937,15 @@ export class AgentLoop {
         // Clear streaming flag after response
         // Determine tool calls and response for strategy
         let toolCalls: ToolCallData[] = [];
-        let shouldContinueResponse: any = null;
 
         if (isStreaming) {
           // finalMessage is guaranteed to be set at this point (errors handled above)
           toolCalls = (finalMessage.content || []).filter(
             (c: any) => c.type === "toolCall",
           ) as ToolCallData[];
-          shouldContinueResponse = {
-            content: "",
-            toolCalls,
-            stopReason: finalMessage.stopReason,
-            usage: finalMessage.usage,
-            errorMessage: finalMessage.errorMessage,
-          };
         } else {
           // Non-streaming: toolCalls are extracted by _llmComplete
           toolCalls = response!.toolCalls || [];
-          shouldContinueResponse = response!;
         }
 
         if (toolCalls.length > 0) {
@@ -1380,7 +1364,7 @@ export class AgentLoop {
   /** 
    * Copy a system message with its tool fields replaced by changes.
    */
-  private withToolChanges(message: SystemTurn, changes: { toolsAdded?: any[]; toolsRemoved?: any[] }): SystemTurn {
+  private withToolChanges(message: SystemTurn, _changes: { toolsAdded?: any[]; toolsRemoved?: any[] }): SystemTurn {
     const { toolsAdded, toolsRemoved, ...rest } = message;
     return {
       ...rest,

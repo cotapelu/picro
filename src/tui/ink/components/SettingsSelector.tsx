@@ -8,7 +8,7 @@
 
 import React, { useMemo, useState, useCallback } from "react";
 import { Box, Text, useInput } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 
 export interface SettingRow {

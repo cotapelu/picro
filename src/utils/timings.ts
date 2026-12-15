@@ -60,7 +60,7 @@ export function now(): number {
  */
 export function measure<T>(fn: () => T): number {
   const start = now();
-  const result = fn();
+  fn()
   const end = now();
   return end - start;
 }

@@ -170,7 +170,7 @@ export function validateOutput(
   const originalLength = output.length;
   const warnings: string[] = [];
 
-  let sanitized = output;
+
 
   // Check for binary
   const isBinary = isBinaryString(output);
@@ -187,7 +187,7 @@ export function validateOutput(
   }
 
   // Sanitize
-  sanitized = sanitizeOutput(output, { ...options, truncateIndicator: truncated ? '...' : undefined });
+  const sanitized = sanitizeOutput(output, { ...options, truncateIndicator: truncated ? '...' : undefined });
 
   return {
     valid: !isBinary,

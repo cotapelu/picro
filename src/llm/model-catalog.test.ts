@@ -2,9 +2,8 @@
  * Model Catalog Tests
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ModelCatalog, createModelCatalog } from './model-catalog.js';
-import type { Model } from './types.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createModelCatalog } from './model-catalog.js';
 
 describe('ModelCatalog', () => {
   let catalog: ReturnType<typeof createModelCatalog>;

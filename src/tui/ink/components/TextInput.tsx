@@ -9,10 +9,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Text, useInput } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../core/KillRing.js";
 import { UndoStack } from "../core/UndoStack.js";
-import { visibleWidth } from "../core/TerminalText.js";
 import { findWordBackward, findWordForward } from "../core/WordNavigation.js";
 import { decodePrintableKey } from "../core/Keys.js";
 import { inkKeyId } from "../core/InkKeys.js";
@@ -105,12 +104,10 @@ export const TextInput: React.FC<TextInputProps> = ({
       setText(value);
       setCursor(ref.current.cursor);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   useEffect(() => {
     onChange?.(text);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
   const apply = useCallback((nextText: string, nextCursor: number) => {
@@ -305,7 +302,7 @@ export const TextInput: React.FC<TextInputProps> = ({
   const AVAILABLE = Math.max(1, viewportWidth - prompt.length);
   const total = text.length;
   let visibleText = text;
-  let start = 0;
+  let start: number;
   let cursorCol = cursor;
 
   if (total > AVAILABLE) {

@@ -3,7 +3,7 @@
  * Edge case tests for ToolExecutor to increase coverage to ≥90%.
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { ToolExecutor } from "./tool-executor.js";
 import { EventEmitter } from "../events/event-emitter.js";
 import type { ToolCallData } from "./types.js";
@@ -36,7 +36,7 @@ describe("ToolExecutor - Edge Cases", () => {
 
   describe("Tool Execution Edge Cases", () => {
     it("handles tool returning null", async () => {
-      const tool = createMockTool("nullTool", async (args: any) => null);
+      const tool = createMockTool("nullTool", async (_args: any) => null);
       executor.registerTool(tool);
 
       const result = await executor.execute({
@@ -50,7 +50,7 @@ describe("ToolExecutor - Edge Cases", () => {
     });
 
     it("handles tool returning undefined", async () => {
-      const tool = createMockTool("undefinedTool", async (args: any) => undefined);
+      const tool = createMockTool("undefinedTool", async (_args: any) => undefined);
       executor.registerTool(tool);
 
       const result = await executor.execute({

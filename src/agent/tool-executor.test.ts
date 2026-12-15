@@ -14,7 +14,7 @@ function createTool(name: string, fn: (...args: any[]) => any): ToolDefinition {
     name,
     description: `Test tool ${name}`,
     parameters: { type: 'object', properties: {} },
-    handler: async (input: any, context: ToolContext, onProgress?: any) => fn(input, context),
+    handler: async (input: any, context: ToolContext, _onProgress?: any) => fn(input, context),
   } as any;
 }
 

@@ -14,35 +14,12 @@ import type { AgentConfig, LLMResponse } from "./types.js";
 import type { Context } from "../llm/index.js";
 
 // Helper to create mock LLM complete with abort signal detection
-const createMockLLMCompleteWithAbort = (shouldWaitForAbort: boolean = true) => {
-  return async (context: Context, options?: any): Promise<LLMResponse> => {
-    if (shouldWaitForAbort && options?.signal) {
-      await new Promise((resolve, reject) => {
-        const onAbort = () => reject(new Error("aborted"));
-        options.signal.addEventListener("abort", onAbort, { once: true });
-        // Never resolve normally; wait for abort
-      });
-    }
-    // Should not reach here if aborted
-    return {
-      content: "Should not reach",
-      stopReason: "stop",
-      usage: {
-        input: 1,
-        output: 1,
-        totalTokens: 2,
-        cost: { input: 0, output: 0, total: 0 },
-      },
-      toolCalls: [],
-    };
-  };
-};
 
 // Helper to create mock LLM stream that errors before finalMessage
 const createMockLLMStreamErrorNoDone = (chunks: string[], errorMsg: string) => {
   return async function* (
-    context: Context,
-    options?: any,
+    _context: Context,
+    _options?: any,
   ): AsyncGenerator<any> {
     for (const chunk of chunks) {
       yield { type: "text_delta", delta: chunk };
@@ -53,8 +30,8 @@ const createMockLLMStreamErrorNoDone = (chunks: string[], errorMsg: string) => {
 };
 
 const defaultLLMComplete = async (
-  context: Context,
-  options?: any,
+  _context: Context,
+  _options?: any,
 ): Promise<LLMResponse> => ({
   content: "Mock response",
   stopReason: "stop",
@@ -69,8 +46,8 @@ const defaultLLMComplete = async (
 
 const createMockLLMStream = (chunks: string[]) => {
   return async function* (
-    context: Context,
-    options?: any,
+    _context: Context,
+    _options?: any,
   ): AsyncGenerator<any> {
     for (const chunk of chunks) {
       yield { type: "text_delta", delta: chunk };
@@ -80,13 +57,13 @@ const createMockLLMStream = (chunks: string[]) => {
 };
 
 class SimpleStrategy implements LoopStrategy {
-  shouldContinue(response: any, state: any): boolean {
+  shouldContinue(_response: any, _state: any): boolean {
     return false;
   }
-  formatResults(results: any[]): string {
+  formatResults(_results: any[]): string {
     return "";
   }
-  transformPrompt?(prompt: string, state: any): string {
+  transformPrompt?(prompt: string, _state: any): string {
     return prompt;
   }
 }
@@ -284,8 +261,8 @@ describe("AgentLoop Branch Coverage", () => {
 
     it("handles LLM stream that sends error event", async () => {
       const streamWithError = async function* (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): AsyncGenerator<any> {
         yield { type: "text_delta", delta: "Hi" };
         yield { type: "error", error: { errorMessage: "Service unavailable" } };
@@ -387,8 +364,8 @@ describe("AgentLoop Branch Coverage", () => {
 
       let callCount = 0;
       const multiRoundLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount <= 2) {
@@ -490,8 +467,8 @@ describe("AgentLoop Branch Coverage", () => {
       // Make LLM return a tool call
       let llmCount = 0;
       const llmWithTool = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         llmCount++;
         return {
@@ -542,8 +519,8 @@ describe("AgentLoop Branch Coverage", () => {
   describe("LLM response edge cases", () => {
     it("handles empty content arrays in assistant turn creation", async () => {
       const llmReturnEmpty = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: [] as any[],
         stopReason: "stop",
@@ -628,8 +605,8 @@ describe("AgentLoop Branch Coverage", () => {
       ]);
 
       const llm = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "use tool",
         stopReason: "toolUse",
@@ -692,8 +669,8 @@ describe("AgentLoop Branch Coverage", () => {
 
       let callCount = 0;
       const llm = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {

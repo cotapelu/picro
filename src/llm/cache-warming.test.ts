@@ -2,8 +2,8 @@
  * Cache Warming Tests
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { CacheWarmer, createCacheWarmer } from './cache-warming.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createCacheWarmer } from './cache-warming.js';
 import type { Model } from './types.js';
 
 describe('CacheWarmer', () => {
@@ -155,21 +155,14 @@ describe('CacheWarmer - callbacks', () => {
   });
 
   it('should call onError callback on failure', async () => {
-    let errorReceived: Error | null = null;
     const warmer = createCacheWarmer({
       concurrency: 1,
-      onError: (err) => { errorReceived = err; },
+      onError: () => {},
     });
 
     // Create a model that will cause an error - use a model with no baseUrl
     // The current implementation simulates success, so we test the error path
     // by checking that the callback structure works
-    const model = {
-      id: 'test-model',
-      name: 'Test Model',
-      provider: 'invalid',
-      baseUrl: '',
-    } as any;
 
     // The current implementation simulates success, so we can't easily test error
     // Instead, verify the callback structure is correct

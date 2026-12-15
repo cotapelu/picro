@@ -9,25 +9,10 @@
 import { getModel, getProviders, getModels } from "../llm/index.js";
 import type { Model } from "../llm/index.js";
 
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { homedir } from "node:os";
 
 import { AuthStorage } from "./auth-storage.js";
 
 /** Model config from JSON */
-interface ModelConfig {
-  provider: string;
-  id: string;
-  name?: string;
-  apiKeyEnv?: string;
-  apiBaseUrl?: string;
-  extraHeaders?: Record<string, string>;
-  reasoning?: boolean;
-  vision?: boolean;
-  audio?: boolean;
-  imageInput?: boolean;
-}
 
 // ModelEntry is just an alias for llm's Model
 export type ModelEntry = Model;

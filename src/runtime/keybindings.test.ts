@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   mkdirSync,
   rmSync,
-  unlinkSync,
   existsSync,
   writeFileSync,
 } from 'node:fs';

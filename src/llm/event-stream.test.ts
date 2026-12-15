@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { AssistantMessageEventStream } from './event-stream.js';
 import type { AssistantMessageEvent, TextDelta, ThinkingDelta, ToolCallDelta, DoneEvent, ErrorEvent } from './types.js';
 
@@ -72,7 +72,7 @@ describe('AssistantMessageEventStream', () => {
       // Should only get done event delivering result (maybe also event itself). Actually push of done also queues? The code: if event.type done/error, sets done and calls resolveFinal(result). Also then waiter logic: if there is a waiting, it will deliver the done event as a normal event? In the async iterator, when you yield, you yield the event. So the done/error event is also yielded. In our loop, we should see the done event.
       // The done event was delivered before iteration started? Actually push puts into queue or resolves immediately. We should see it.
       // After done, further push should return without queuing.
-      const result = await stream.result();
+      await stream.result()
       // result already captured
       expect(events).toHaveLength(1);
       expect(events[0].type).toBe('done');

@@ -15,7 +15,6 @@ import {
   enableMouseSequence,
   disableMouseSequence,
   nextClickCount,
-  type MouseEvent,
 } from './sgr-mouse.js';
 
 describe('isSgrMouseSequence', () => {

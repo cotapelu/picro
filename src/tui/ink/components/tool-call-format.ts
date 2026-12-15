@@ -29,7 +29,7 @@ export function formatToolCallWithArgs(
   expanded: boolean,
 ): string {
   const header = theme ? theme.fg("toolTitle", theme.bold(title)) : title;
-  if (args == null) return header;
+  if (args === null || args === undefined) return header;
 
   const entries: Array<[string, unknown]> =
     typeof args === "object" && !Array.isArray(args)

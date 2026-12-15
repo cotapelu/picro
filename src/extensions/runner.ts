@@ -3,7 +3,7 @@
  * Extensions Runner - Run extensions and emit events
  */
 
-import type { Extension, ExtensionRuntime, ExtensionAPI, ExtensionCommand, LoadExtensionsResult } from "./types.js";
+import type { Extension, ExtensionRuntime, ExtensionCommand, LoadExtensionsResult } from "./types.js";
 import type { BeforeAgentStartEventResult, InputEventResult } from "./types.js";
 
 /**
@@ -19,10 +19,13 @@ export function createExtensionRuntime(): ExtensionRuntime {
 /**
  * ExtensionRunner - manages extension execution
  */
+/** Handler extension nhận event payload (emit(event: any) nen payload giữ any). */
+type ExtensionEventHandler = (event: any) => unknown;
+
 export class ExtensionRunner {
   private extensions: Extension[] = [];
   private runtime: ExtensionRuntime;
-  private handlers: Map<string, Set<Function>> = new Map();
+  private handlers: Map<string, Set<ExtensionEventHandler>> = new Map();
   private _uiContext?: any;
   private _commandContextActions?: any;
   private _errorListener?: (error: any) => void;
@@ -50,7 +53,7 @@ export class ExtensionRunner {
   /**
    * Register a handler for an event
    */
-  on(eventType: string, handler: Function): () => void {
+  on(eventType: string, handler: ExtensionEventHandler): () => void {
     if (!this.handlers.has(eventType)) {
       this.handlers.set(eventType, new Set());
     }
@@ -190,7 +193,7 @@ export class ExtensionRunner {
   /**
    * Invalidate the runner
    */
-  invalidate(message: string): void {
+  invalidate(_message: string): void {
     // Clear all handlers
     this.handlers.clear();
     this.extensions = [];
@@ -252,35 +255,35 @@ export class ExtensionRunner {
   /**
    * Provide autocomplete suggestions
    */
-  async provideAutocomplete(context: any): Promise<any[]> {
+  async provideAutocomplete(_context: any): Promise<any[]> {
     return [];
   }
 
   /**
    * Render a message (for extended message rendering)
    */
-  async renderMessage(message: any, options?: any): Promise<any | null> {
+  async renderMessage(_message: any, _options?: any): Promise<any | null> {
     return null;
   }
 
   /**
    * Render tool execution result
    */
-  async renderToolExecution(toolName: string, input: any, output: any, options?: any): Promise<any> {
+  async renderToolExecution(_toolName: string, _input: any, _output: any, _options?: any): Promise<any> {
     return {};
   }
 
   /**
    * Create a widget
    */
-  async createWidget(options: any): Promise<void> {
+  async createWidget(_options: any): Promise<void> {
     // no-op
   }
 
   /**
    * Select string (e.g., file picker)
    */
-  async selectString(options: any): Promise<string | undefined> {
+  async selectString(_options: any): Promise<string | undefined> {
     return undefined;
   }
 
@@ -299,14 +302,14 @@ export class ExtensionRunner {
     return commands;
   }
 
-  getShortcuts(resolvedKeybindings: any): Map<any, any> {
+  getShortcuts(_resolvedKeybindings: any): Map<any, any> {
     // Return empty map; extensions can provide shortcuts
     return new Map();
   }
 
   getShortcutDiagnostics(): any[] { return []; }
   getCommandDiagnostics(): any[] { return []; }
-  getMessageRenderer(customType: string): any { return undefined; }
+  getMessageRenderer(_customType: string): any { return undefined; }
   getAllRegisteredTools(): any[] {
     const tools: any[] = [];
     for (const ext of this.extensions) {

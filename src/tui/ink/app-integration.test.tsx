@@ -3,7 +3,7 @@
 // Covers what a manual run showed: after submitting, the user's text must appear
 // in the transcript, the editor must be cleared, and a runtime failure must be
 // surfaced as an in-UI message (not raw stdout).
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { render } from 'ink-testing-library';
 import { App } from './App.js';

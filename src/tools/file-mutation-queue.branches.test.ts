@@ -3,9 +3,9 @@
  * Branch coverage tests for FileMutationQueue.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { FileMutationQueue } from './file-mutation-queue.js';
-import { mkdir, rm, writeFile, readFile, unlink } from 'node:fs/promises';
+import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 

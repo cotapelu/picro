@@ -9,8 +9,8 @@ import type { Context } from "../llm/index.js";
 
 // Default non-streaming LLM provider
 const defaultLLMComplete = async (
-  context: Context,
-  options?: any,
+  _context: Context,
+  _options?: any,
 ): Promise<LLMResponse> => ({
   content: "Response",
   stopReason: "stop",
@@ -25,8 +25,8 @@ const defaultLLMComplete = async (
 
 // Dummy streaming provider (not used)
 const dummyStreamProvider = async (
-  context: Context,
-  options?: any,
+  _context: Context,
+  _options?: any,
 ): Promise<AsyncIterable<any>> => {
   return {
     [Symbol.asyncIterator]: async function* () {
@@ -109,7 +109,7 @@ describe("AgentLoop Hooks Branch Coverage", () => {
 
   describe("transformContext error", () => {
     it("catches transformContext error and returns failure", async () => {
-      const badTransform = async (turns: any[], signal?: AbortSignal) => {
+      const badTransform = async (_turns: any[], _signal?: AbortSignal) => {
         throw new Error("transform failed");
       };
       const configWithTransform = defaultConfig({

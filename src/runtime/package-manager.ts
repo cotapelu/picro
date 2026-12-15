@@ -9,9 +9,9 @@
  * - Resolve package resources
  */
 
-import { existsSync, mkdirSync, readdirSync, statSync, readFileSync } from 'fs';
-import { join, basename } from 'path';
-import { fileURLToPath } from 'url'; // if needed
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
+ // if needed
 
 export async function fetchJson(url: string): Promise<any> {
   try {

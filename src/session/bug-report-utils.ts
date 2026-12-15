@@ -1,7 +1,7 @@
 // Bug Report Utils - thu thập metadata và diagnostics cho bug report
 // Bắt chước pi-mono core/bug-report.ts
 
-import { readCrashLog, type CrashEntry } from "./crash-log.js";
+import { type CrashEntry } from "./crash-log.js";
 import { randomUUID } from "crypto";
 
 export const BUG_REPORT_CUSTOM_ENTRY_TYPE = "pi.bug-report";

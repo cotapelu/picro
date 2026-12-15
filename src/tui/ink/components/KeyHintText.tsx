@@ -6,7 +6,7 @@
 
 import React from "react";
 import { Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 
 export interface KeyHintTextProps {
   /** Nhãn phím, ví dụ "ctrl+c" hoặc "up/down". */

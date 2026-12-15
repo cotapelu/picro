@@ -70,7 +70,7 @@ export async function grepTool(
       }
     });
 
-    child.on("close", (code) => {
+    child.on("close", (_code) => {
       if (matchCount === 0) {
         resolvePromise({
           content: [{ type: "text", text: "No matches found" }],

@@ -12,27 +12,22 @@
  * Uses a mock LLM provider to avoid real API calls.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { existsSync, mkdirSync, rmSync, readFileSync } from 'fs';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { AgentSession } from './agent-session.js';
 import { SessionManager } from './session-manager.js';
 import { SettingsManager } from '../runtime/settings-manager.js';
-import { DefaultModelRegistry } from './model-registry.js';
 import { DefaultResourceLoader } from '../runtime/resource-loader.js';
 import { AuthStorage } from './auth-storage.js';
-import { ExtensionRunner } from '../extensions/runner.js';
-import { createExtensionRuntime } from '../extensions/runner.js';
 import { Agent } from '../agent/agent.js';
 import { ToolExecutor } from '../agent/tool-executor.js';
-import { ContextBuilder } from '../agent/context-manager.js';
-import { EventEmitter } from '../events/event-emitter.js';
 import type { Model } from '../llm/index.js';
 
 // Mock LLM that returns a simple response without tool calls
 function createMockLLM(response: string, toolCalls: any[] = []) {
-  return async (prompt: string, tools: any[], options?: any): Promise<any> => {
+  return async (_prompt_: string, _tools_: any[], _options?: any): Promise<any> => {
     return {
       content: response,
       stopReason: 'stop',
@@ -45,7 +40,7 @@ function createMockLLM(response: string, toolCalls: any[] = []) {
 // Mock LLM with sequential responses
 function createSequentialMockLLM(responses: string[]) {
   let idx = 0;
-  return async (prompt: string, tools: any[], options?: any): Promise<any> => {
+  return async (_prompt_: string, _tools_: any[], _options?: any): Promise<any> => {
     const response = responses[idx % responses.length];
     idx++;
     return {
@@ -128,9 +123,9 @@ async function createTestServices(testDir: string) {
 }
 
 // Helper to create Agent with simple tools (bash, read, write, edit, ls)
-function createTestAgent(cwd: string, customTools?: any[]) {
+function createTestAgent(_cwd: string, _customTools?: any[]) {
   // We'll use ToolExecutor directly to build tools
-  const toolExecutor = new ToolExecutor();
+  new ToolExecutor()
   // Register tools would be done via AgentSession
   return new Agent(undefined, [], {
     maxRounds: 5,

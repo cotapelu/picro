@@ -5,9 +5,8 @@ import {
   validateOutput,
   safeReadFile,
   cleanupTempFile,
-  DEFAULT_MAX_OUTPUT_SIZE,
 } from './output-guard.js';
-import { writeFileSync, mkdirSync, existsSync, unlinkSync } from 'fs';
+import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
@@ -53,7 +52,7 @@ describe('output-guard', () => {
 
     it('handles binary-like input', () => {
       // Binary detection may trigger; just ensure no crash
-      const result = sanitizeOutput('\0\1\2');
+      const result = sanitizeOutput('\x00\x01\x02');
       expect(typeof result).toBe('string');
       expect(result.length).toBeGreaterThan(0);
     });
@@ -68,7 +67,7 @@ describe('output-guard', () => {
     });
 
     it('allows sanitized binary to be marked invalid', () => {
-      const result = validateOutput('\0binary');
+      const result = validateOutput('\x00binary');
       expect(result.valid).toBe(false);
     });
 
@@ -125,7 +124,7 @@ describe('output-guard', () => {
 
     it('sanitizes binary content', () => {
       const path = join(tempDir, 'bin.txt');
-      writeFileSync(path, '\0\1\2');
+      writeFileSync(path, '\x00\x01\x02');
       const result = safeReadFile(path);
       expect(result.content).toMatch(/\[Binary output:/);
     });

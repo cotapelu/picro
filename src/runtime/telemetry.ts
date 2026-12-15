@@ -224,7 +224,7 @@ export function telemetryMethod(
   eventName: TelemetryEvent,
   options: { trackSuccess?: boolean; trackError?: boolean } = {}
 ) {
-  return function <T extends (...args: any[]) => any>(target: any, propertyKey: string, descriptor: PropertyDescriptor) {
+  return function <_T extends (...args: any[]) => any>(target: any, propertyKey: string, descriptor: PropertyDescriptor) {
     const originalMethod = descriptor.value;
     const telemetry = getTelemetry();
 

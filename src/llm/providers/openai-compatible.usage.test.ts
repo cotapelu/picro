@@ -45,7 +45,7 @@ vi.mock('../models.js', () => ({
   calculateCost: vi.fn(),
 }));
 
-import { stream, complete } from './openai-compatible.js';
+import { complete } from './openai-compatible.js';
 import { apiRegistry } from '../api-registry.js';
 
 const baseModel: Model = {

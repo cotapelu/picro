@@ -4,7 +4,7 @@
  */
 
 import { readdirSync, statSync } from 'fs';
-import { join, resolve } from 'path';
+import { join } from 'path';
 import { resolveToCwd, validatePathWithinBase } from './path-utils.js';
 
 /**
@@ -75,7 +75,7 @@ export function createLsToolDefinition(cwd: string) {
           }
         }
       } catch (err: any) {
-        throw new Error(`Failed to read directory ${dir}: ${err.message || err}`);
+        throw new Error(`Failed to read directory ${dir}: ${err.message || err}`, { cause: err });
       }
     };
 
@@ -90,7 +90,7 @@ export function createLsToolDefinition(cwd: string) {
   };
 
   // Handler method for Agent tool execution (returns formatted text blocks)
-  const handler = async (input: LsToolInput, context?: any, onProgress?: any) => {
+  const handler = async (input: LsToolInput, _context?: any, _onProgress?: any) => {
     const { entries, count } = await listEntries(input);
     const lines: string[] = [];
     for (const entry of entries) {

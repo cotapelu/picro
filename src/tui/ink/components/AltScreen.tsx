@@ -2,11 +2,9 @@
 // Port of pi-mono packages/tui/src/tui-alt-screen.ts to Ink TSX
 // Không copy code trực tiếp.
 
-import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
-import { Box, Text, useInput } from "ink";
+import React, { useCallback, useRef, useState, useEffect } from "react";
+import { Box, useInput } from "ink";
 import { ScrollView } from "./ScrollView.js";
-import { theme, fg, bg } from "../theme/index.js";
-import { visibleWidth, sliceByColumn, truncateToWidth, wrapTextWithAnsi } from "../core/TerminalText.js";
 import { matchesKey } from "../core/Keys.js";
 
 const ENTER_ALT_SCREEN = "\x1b[?1049h";
@@ -17,28 +15,9 @@ const ENABLE_MOUSE = "\x1b[?1000h\x1b[?1002h\x1b[?1004h\x1b[?1006h";
 const DISABLE_MOUSE = "\x1b[?1006l\x1b[?1004l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
 const PAGE_SCROLL_OVERLAP = 4;
 
-type SelectionGranularity = "character" | "word" | "line";
-
-interface SelectionPoint {
-  row: number;
-  col: number;
-  scrollView?: typeof ScrollView;
-  boundary?: boolean;
-}
-
-interface SelectionRange {
-  start: SelectionPoint;
-  end: SelectionPoint;
-}
-
-interface ClickTarget {
-  timestamp: number;
-  count: number;
-  row: number;
-  scrollView?: typeof ScrollView;
-  wordStart: number;
-  wordEnd: number;
-}
+// Các kiểu selection (SelectionGranularity/SelectionPoint/ClickTarget) đã bị
+// xóa cùng với hook useState/scrollbar đã chết — nếu wire lại selection,
+// lấy lại định nghĩa từ git history (trước đợt dọn rác codemod).
 
 interface SearchHighlightRange {
   startCol: number;
@@ -77,29 +56,20 @@ export interface AltScreenProps {
 
 export const AltScreen: React.FC<AltScreenProps> = ({
   children,
-  options = {},
   width = 80,
   height = 24,
   onExit,
 }) => {
   const [altScreenActive, setAltScreenActive] = useState(false);
-  const [selectionGranularity, setSelectionGranularity] = useState<SelectionGranularity>("character");
-  const [selectionAnchor, setSelectionAnchor] = useState<SelectionPoint | undefined>(undefined);
-  const [selectionFocus, setSelectionFocus] = useState<SelectionPoint | undefined>(undefined);
-  const [lastClick, setLastClick] = useState<ClickTarget | undefined>(undefined);
-  const [pressedUrl, setPressedUrl] = useState<string | undefined>(undefined);
   const [activeSearch, setActiveSearch] = useState<ActiveSearch | undefined>(undefined);
   const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(height);
-  const [contentHeight, setContentHeight] = useState(0);
+  const [viewportHeight] = useState(height);
+  const [contentHeight] = useState(0);
 
   const selectionDragPointerRef = useRef<{ x: number; y: number } | undefined>(undefined);
   const selectionAutoScrollDirectionRef = useRef< -1 | 0 | 1>(0);
   const selectionAutoScrollTimerRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const selectionPressActiveRef = useRef(false);
-  const selectionDraggedRef = useRef(false);
-  const scrollbarDragRef = useRef<{ scrollView: typeof ScrollView; grabOffset: number } | undefined>(undefined);
-  const scrollbarHoverRef = useRef<typeof ScrollView | undefined>(undefined);
 
   const terminalWrite = useCallback((data: string) => process.stdout.write(data), []);
 
@@ -120,24 +90,11 @@ export const AltScreen: React.FC<AltScreenProps> = ({
     return () => exitAltScreen();
   }, [enterAltScreen, exitAltScreen]);
 
-  const decodeMouseButton = useCallback((button: number): "left" | "middle" | "right" | "none" => {
-    switch (button & 3) {
-      case 0: return "left";
-      case 1: return "middle";
-      case 2: return "right";
-      default: return "none";
-    }
-  }, []);
-
   const handleMouseEvent = useCallback((data: string): boolean => {
     const match = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
     if (!match) return false;
-    const button = parseInt(match[1], 10);
-    const x = parseInt(match[2], 10) - 1;
-    const y = parseInt(match[3], 10) - 1;
-    const release = match[4] === "m";
-
-    // Handle mouse events for selection, scrolling, scrollbar
+    // Xử lý chuột (selection/scroll/scrollbar) là stub từ bản port — giữ nguyên
+    // hành vi hiện tại (nhận diện escape sequence rồi return true).
     // This is a simplified implementation
     return true;
   }, []);
@@ -149,7 +106,6 @@ export const AltScreen: React.FC<AltScreenProps> = ({
     if ((button & 64) === 0) return false;
     const direction = button & 3;
     if (direction !== 0 && direction !== 1) return false;
-    const wheelDelta = direction === 0 ? -1 : 1;
     // Handle wheel scrolling
     return true;
   }, []);
@@ -263,7 +219,7 @@ export const AltScreen: React.FC<AltScreenProps> = ({
   }, []);
 
   const scrollToBottom = useCallback(() => {
-    setScrollTop(prev => Math.max(0, contentHeight - viewportHeight));
+    setScrollTop(_prev => Math.max(0, contentHeight - viewportHeight));
   }, [contentHeight, viewportHeight]);
 
   const stopSelectionAutoScroll = useCallback(() => {

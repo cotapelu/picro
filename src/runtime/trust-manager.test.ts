@@ -3,7 +3,7 @@
  * Unit tests for trust-manager.ts
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   normalizeCwd,
   findNearestTrustEntry,

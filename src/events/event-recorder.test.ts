@@ -20,7 +20,7 @@ describe('EventRecorder', () => {
 
   beforeEach(() => {
     writeSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {});
-    readSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((path, enc) => {
+    readSpy = vi.spyOn(fs, 'readFileSync').mockImplementation((path, _enc) => {
       if (path === '/tmp/in.json') {
         return JSON.stringify([{ type: 'a', timestamp: 1, round: 0 }, { type: 'b', timestamp: 2, round: 0 }]);
       }

@@ -1,11 +1,10 @@
 // Crash Log - ghi log crash để báo cáo lỗi
 // Bắt chước pi-mono core/crash-log.ts
 
-import { readFileSync, writeFileSync, existsSync, unlinkSync, appendFileSync, mkdirSync } from "fs";
-import { dirname, resolve } from "path";
+import { readFileSync, writeFileSync, existsSync, unlinkSync, mkdirSync } from "fs";
+import { resolve } from "path";
 import { homedir } from "os";
 
-const MAX_CRASHES = 10;
 
 function getCrashLogDir(): string {
   return process.env.PI_CRASH_LOG_DIR ?? resolve(homedir(), ".pi", "agent", "crashes");

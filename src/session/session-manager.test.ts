@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'fs';
+import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { SessionManager, type SessionHeader, type SessionEntry } from './session-manager.js';
@@ -101,12 +101,12 @@ describe('SessionManager - session lifecycle', () => {
     expect((manager.getEntry(id4) as any).summary).toBe('sum');
     const id5 = manager.appendCustomEntry('type', { key: 'val' });
     expect((manager.getEntry(id5) as any).customType).toBe('type');
-    const id6 = manager.appendSessionInfo('My Session');
+    manager.appendSessionInfo('My Session')
     expect(manager.getSessionName()).toBe('My Session');
     const id7 = manager.appendCustomMessageEntry('custom', [{ text: 'hi' }], true);
     expect((manager.getEntry(id7) as any).customType).toBe('custom');
     const msg = manager.appendMessage({ role: 'assistant', content: 'done' });
-    const labelId = manager.appendLabelChange(msg, 'note');
+    manager.appendLabelChange(msg, 'note')
     expect(manager.getLabel(msg)).toBe('note');
     manager.appendLabelChange(msg, undefined);
     expect(manager.getLabel(msg)).toBeUndefined();
@@ -516,7 +516,7 @@ describe('SessionManager - advanced scenarios', () => {
     it('returns null for corrupted file', async () => {
       const path = tempPath('corrupted.jsonl');
       writeFileSync(path, 'not json');
-      const info = await (window as any).buildSessionInfo?.(path) ?? null;
+      await (window as any).buildSessionInfo?.(path);
       // buildSessionInfo is internal; we can test indirectly that list() ignores it
       const dir = tempPath('dir');
       mkdirSync(dir, { recursive: true });

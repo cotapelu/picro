@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { AgentLoop } from "./agent-loop.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { EventEmitter } from "../events/event-emitter.js";
-import { LoopStrategy, ReActLoopStrategy } from "./loop-strategy.js";
+import { LoopStrategy } from "./loop-strategy.js";
 import { MessageQueue } from "./message-queue.js";
-import type { AgentConfig, LLMResponse } from "./types.js";
+import type { AgentConfig } from "./types.js";
 import type { Context } from "../llm/index.js";
 
 // Simple strategy that stops after first assistant turn
@@ -58,8 +58,8 @@ describe("AgentLoop Coverage", () => {
     it("handles full range of stream events", async () => {
       const finalContent = "All done";
       const streamProvider = async function* (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): AsyncGenerator<any> {
         // start
         yield {
@@ -147,7 +147,7 @@ describe("AgentLoop Coverage", () => {
 
   describe("streaming error path", () => {
     it("handles error event from stream and returns failure", async () => {
-      const streamProvider = async function* (context: Context, options?: any) {
+      const streamProvider = async function* (_context: Context, _options?: any) {
         yield {
           type: "start",
           partial: { content: [{ type: "text", text: "" }] },

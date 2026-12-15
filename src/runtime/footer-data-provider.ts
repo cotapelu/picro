@@ -9,9 +9,6 @@
  * - Other dynamic status info
  */
 
-import { spawnSync } from 'child_process';
-import { existsSync, mkdirSync, readdirSync, statSync } from 'fs';
-import { join } from 'path';
 
 /**
  * Git information for footer

@@ -253,7 +253,6 @@ describe('MemoryRetriever', () => {
       const query = 'read file';
       const project = 'proj1';
       const limit = 5;
-      const cacheKey = `${query}:${project}:${limit}`;
 
       const results1 = retriever.search(memories, query, project, limit);
       const metrics1 = retriever.getMetrics();

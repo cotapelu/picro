@@ -146,6 +146,6 @@ describe('WheelScrollAccelerator', () => {
     let t = 0;
     for (let i = 0; i < 4; i++) { t += 20; accel.next(-1, t); }
     accel.setLines(2);
-    expect(accel.next(-1, t += 20)).toBe(2);
+    expect(accel.next(-1, t + 20)).toBe(2);
   });
 });

@@ -11,7 +11,7 @@ import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
 
-export interface CustomMessageInput<T = unknown> {
+export interface CustomMessageInput<_T = unknown> {
   customType: string;
   content: string | Array<{ type: string; text?: string }>;
 }

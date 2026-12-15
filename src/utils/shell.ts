@@ -5,7 +5,6 @@
 
 import { spawn, spawnSync } from 'child_process';
 import { existsSync } from 'fs';
-import { delimiter } from 'path';
 
 /**
  * Shell configuration

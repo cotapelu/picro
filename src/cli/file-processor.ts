@@ -122,7 +122,7 @@ async function processFile(filePath: string, cwd: string, options: ProcessFileOp
         textPart: `<file name="${absolutePath}">\n${content}\n</file>\n`,
       };
     } catch (error: any) {
-      throw new Error(`Could not read file ${absolutePath}: ${error.message}`);
+      throw new Error(`Could not read file ${absolutePath}: ${error.message}`, { cause: error });
     }
   }
 }

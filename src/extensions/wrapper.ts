@@ -4,7 +4,6 @@
  */
 
 import type { ToolDefinition } from "../agent/types.js";
-import type { ExtensionRunner } from "./runner.js";
 import type { AgentTool } from "../session/agent-types.js";
 
 /**

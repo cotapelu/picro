@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { SettingsManager } from './settings-manager.js';
 
 function createManager(initial: Partial<any> = {}) {

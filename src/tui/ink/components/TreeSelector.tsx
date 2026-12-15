@@ -58,8 +58,6 @@ interface FlatNode {
 }
 
 const TREE_GUTTER_WIDTH = 2;
-const MIN_ANCHOR_CONTENT = 4;
-const MAX_ANCHOR_CONTENT = 20;
 
 type ToolCallInfo = { name: string; arguments: Record<string, unknown> };
 
@@ -310,7 +308,7 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
         const err = entry.message.stopReason && entry.message.stopReason !== "stop" && entry.message.stopReason !== "toolUse";
         if (!hasText && !err) return false;
       }
-      let passes = true;
+      let passes: boolean;
       const isSettings =
         entry.type === "label" || entry.type === "context_edit" || entry.type === "custom" ||
         entry.type === "model_change" || entry.type === "thinking_level_change" || entry.type === "session_info";
@@ -342,7 +340,7 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
     const skip = new Set<string>();
     for (const flat of allFlat) {
       const { id, parentId } = flat.node.entry;
-      if (parentId != null && (folded.has(parentId) || skip.has(parentId))) skip.add(id);
+      if (parentId !== null && parentId !== undefined && (folded.has(parentId) || skip.has(parentId))) skip.add(id);
     }
     return kept.filter((flat) => !skip.has(flat.node.entry.id));
   }, [allFlat, query, filterMode, folded, currentLeafId]);

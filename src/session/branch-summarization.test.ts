@@ -9,7 +9,7 @@ import {
   getMessageFromEntry,
   prepareBranchEntries,
 } from './branch-summarization.js';
-import type { AgentMessage, SessionEntry } from './agent-types.js';
+import type { SessionEntry } from './agent-types.js';
 
 describe('branch-summarization', () => {
   describe('createFileOps', () => {

@@ -14,7 +14,7 @@ import { ProcessTerminal } from './Terminal.js';
 let stdinOn: ReturnType<typeof vi.fn>;
 let stdinOff: ReturnType<typeof vi.fn>;
 let stdoutWrite: ReturnType<typeof vi.fn>;
-let originals: Array<() => void> = [];
+const originals: Array<() => void> = [];
 
 beforeEach(() => {
   stdinOn = vi.fn();

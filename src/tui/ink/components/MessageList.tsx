@@ -8,7 +8,7 @@
 import React from "react";
 import { Box, Text } from "ink";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 
 export interface ChatMessageLike {
   id: string;
@@ -45,7 +45,6 @@ const SystemMessageBlock: React.FC<{ text: string }> = ({ text }) => (
 
 export const MessageList: React.FC<MessageListProps> = ({
   messages,
-  viewportHeight,
   viewportWidth,
 }) => {
   if (messages.length === 0) {

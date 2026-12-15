@@ -5,9 +5,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AgentSession } from './agent-session.js';
-import { SettingsManager } from '../runtime/settings-manager.js';
 import { DefaultModelRegistry } from './model-registry.js';
-import type { Model } from '../llm/index.js';
 
 function createMockAgent() {
   return {
@@ -82,9 +80,6 @@ function createMockResourceLoader() {
   };
 }
 
-function createMockModelRegistry() {
-  return new DefaultModelRegistry();
-}
 
 const mockModel = {
   id: 'gpt-4',

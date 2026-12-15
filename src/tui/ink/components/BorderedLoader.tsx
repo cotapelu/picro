@@ -5,12 +5,11 @@
 //   - Không cancellable: vẫn giữ AbortController riêng cho tương thích API
 // Port sang Ink TSX, khon copy code truc iep.
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { CancellableLoader } from "./CancellableLoader.js";
-import { matchesKey } from "../core/Keys.js";
 
 export interface BorderedLoaderProps {
   message: string;
@@ -30,7 +29,7 @@ export const BorderedLoader: React.FC<BorderedLoaderProps> = ({
   width = 80,
 }) => {
   const t = getTheme();
-  const controllerRef = useRef(new AbortController());
+  useRef(new AbortController())
 
   return (
     <Box flexDirection="column" width={width}>

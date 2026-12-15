@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { AgentMemoryApp } from './agent-app.js';
 import { MemoryStore } from './storage.js';
 import { existsSync, mkdirSync, rmSync } from 'fs';

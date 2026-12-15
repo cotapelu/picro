@@ -54,7 +54,7 @@ function jpeg(w: number, h: number, marker = 0xc0): string {
   b.writeUInt16BE(17, o); o += 2;
   b[o++] = 8;
   b.writeUInt16BE(h, o); o += 2;
-  b.writeUInt16BE(w, o); o += 2;
+  b.writeUInt16BE(w, o);
   return b.toString('base64');
 }
 
@@ -71,7 +71,7 @@ function jpegWithSkip(w: number, h: number): string {
   b.writeUInt16BE(17, o); o += 2;
   b[o++] = 8;
   b.writeUInt16BE(h, o); o += 2;
-  b.writeUInt16BE(w, o); o += 2;
+  b.writeUInt16BE(w, o);
   return b.toString('base64');
 }
 

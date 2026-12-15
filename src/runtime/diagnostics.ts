@@ -9,7 +9,7 @@
  */
 
 import { cpus, freemem, totalmem, arch, platform, release, version, hostname, networkInterfaces } from 'os';
-import { existsSync, statSync, readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { stat } from 'fs/promises';
 import type { Stats } from 'fs';
 import { join } from 'path';
@@ -124,13 +124,11 @@ export function getNetworkInterfaces(): NetworkInterfaceInfo[] {
  */
 export function getPerformanceMetrics(): PerformanceMetrics {
   const start = process.cpuUsage();
-  const end = process.hrtime();
+  process.hrtime()
 
   // Approximate event loop delay (simple check)
-  const now = Date.now();
-  const scheduled = (global as any).__setImmediateCallback
-    ? (global as any).__setImmediateCallback()
-    : 0;
+  Date.now()
+  if ((global as any).__setImmediateCallback) (global as any).__setImmediateCallback();
 
   return {
     upTimeMS: process.uptime() * 1000,

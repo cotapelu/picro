@@ -53,8 +53,8 @@ export class Container implements Component {
   render(width: number): string[] {
     // Nếu width không đổi và không có child invalidate, trả về cached
     if (width === this.lastWidth && this.lastRenderedLines.length > 0) {
-      let allValid = true;
-      for (const { component } of this.children) {
+      const allValid = true;
+      for (const _unused of this.children) {
         // Simple check - in real impl, track dirty flags
       }
       if (allValid) return this.lastRenderedLines;
@@ -108,7 +108,6 @@ export class Container implements Component {
     for (const { component, props } of this.children) {
       const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
       const grow = props.grow ?? 0;
-      const shrink = props.shrink ?? 1;
       const minSize = props.minSize ?? 0;
       const maxSize = props.maxSize ?? Infinity;
 
@@ -262,13 +261,11 @@ export class HStack implements Component {
   private calculateWidths(totalWidth: number): number[] {
     let totalBasis = 0;
     let totalGrow = 0;
-    let fixedCount = 0;
 
     for (const { props } of this.children) {
       const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
       totalBasis += basis;
       totalGrow += props.grow ?? 0;
-      if ((props.grow ?? 0) === 0 && basis === 0) fixedCount++;
     }
 
     const remaining = Math.max(0, totalWidth - totalBasis);

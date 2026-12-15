@@ -1,7 +1,6 @@
 // The editor must offer slash-command suggestions as the user types.
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { EventEmitter } from 'node:events';
 import { render } from 'ink-testing-library';
 import { Editor } from './Editor.js';
 import { CombinedAutocompleteProvider } from '../core/Autocomplete.js';

@@ -6,15 +6,12 @@ import type { IndicatorState, OverlayRequest } from '../../tui/ink/controller-br
 import type { TranscriptItem } from '../../tui/ink/components/Transcript.js';
 import type { SettingRow } from '../../tui/ink/components/SettingsSelector.js';
 import type { MarkdownTransformer } from '../../tui/ink/components/markdown-transform.js';
-import { extractMessageText, extractThinkingText } from '../../tui/ink/components/Transcript.js';
 import { createMermaidMarkdownTransformer } from '../../tui/ink/components/mermaid.js';
 import { getTheme } from '../../tui/ink/theme/theme.js';
 import { ProgramStatusReporter, type BlockedStatus } from '../../tui/ink/core/ProgramStatusReporter.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
-import { readCrashLog, clearCrashLog } from '../../session/crash-log.js';
-import { serializeSessionBranch } from '../../session/session-export.js';
-import { createShareTrailingEntries } from '../../session/bug-report.js';
+import { clearCrashLog } from '../../session/crash-log.js';
 import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from '../../utils/context-usage.js';
 import { resolve } from 'path';
 
@@ -721,7 +718,7 @@ export class InteractiveController {
 
   /** Mở SessionSelector với danh sách phiên khả dụng. */
   private async openSessionSelector(): Promise<void> {
-    let sessions: Array<{ id: string; path: string; cwd: string }> = [];
+    let sessions: Array<{ id: string; path: string; cwd: string }>;
     try {
       sessions = typeof this.runtime.listSessions === 'function' ? await this.runtime.listSessions() : [];
     } catch (err: any) {
@@ -892,6 +889,10 @@ export class InteractiveController {
       }
       if (message.role === "assistant") {
         const thinking = message.thinking ?? this.thinkingById.get(message.id);
+        // Bỏ qua message rỗng (chưa có content và thinking): agent tạo assistant
+        // message rỗng lúc stream bắt đầu; render nó chỉ tạo khoảng trống thừa.
+        const hasContent = (message.content && message.content.trim()) || thinking;
+        if (!hasContent) return;
         items.push({ ...base, kind: "assistant", thinking, text: message.content });
         return;
       }
@@ -1588,11 +1589,6 @@ export class InteractiveController {
 
       case 'hotkeys': {
         this.showHotkeys();
-        return;
-      }
-
-      case 'changelog': {
-        this.addToast('Chưa có changelog trong bản build này.', 'info');
         return;
       }
 

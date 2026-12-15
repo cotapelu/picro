@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DefaultModelRegistry, createModelRegistry, PROVIDER_API_KEYS } from './model-registry.js';
+import { DefaultModelRegistry, createModelRegistry } from './model-registry.js';
 
 // Mock llm module functions
 vi.mock('../llm/index.js', async () => {

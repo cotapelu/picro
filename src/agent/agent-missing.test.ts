@@ -27,7 +27,6 @@ vi.mock('../llm/index.js', () => {
   return { complete: mockComplete, stream: mockStream };
 });
 
-import { complete as mockComplete, stream as mockStream } from '../llm/index.js';
 
 function createModel(overrides: Partial<Model> = {}): Model {
   return {

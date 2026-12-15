@@ -119,7 +119,8 @@ export class FileMutationQueue {
         // Rollback on failure
         await this.rollback();
         throw new Error(
-          `Failed to apply mutations, rolled back: ${error instanceof Error ? error.message : String(error)}`
+          `Failed to apply mutations, rolled back: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
         );
       }
     }

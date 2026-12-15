@@ -59,7 +59,7 @@ vi.mock('path', async () => {
     join: vi.fn((dir: string, ...parts: string[]) => `${dir}/${parts.join('/')}`),
   };
 });
-import { executeBash, executeBashLocal, BashResult, BashExecutorOptions } from './bash-executor.js';
+import { executeBash, executeBashLocal } from './bash-executor.js';
 
 
 describe('executeBash', () => {
@@ -242,7 +242,7 @@ describe('executeBash', () => {
       await new Promise(resolve => setTimeout(resolve, 10));
       if (onCloseCb) onCloseCb(undefined);
 
-      const result = await promise;
+      await promise
       expect(child.kill).toHaveBeenCalledWith('SIGTERM');
     });
   });

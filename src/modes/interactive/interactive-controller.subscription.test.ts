@@ -14,7 +14,6 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { InteractiveController } from './interactive-controller.js';
-import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 
 type Listener = (event: any) => void;
 

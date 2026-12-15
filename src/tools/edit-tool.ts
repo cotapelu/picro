@@ -48,7 +48,6 @@ export async function editTool(
 
   // Normalize newlines
   let normalizedContent = normalizeNewlines(content);
-  const originalContent = normalizedContent;
 
   // Apply edits
   for (const edit of edits) {

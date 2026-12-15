@@ -7,7 +7,7 @@
 
 import React, { useMemo } from "react";
 import { Box, Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { theme, fg } from "../theme/index.js";
 import { classifyMarkdownLine, clipMarkdownLine, padMarkdownLine } from "./markdown-layout.js";
 import { renderLatex } from "../core/Latex.js";
 import { wrapTextWithAnsi } from "../core/TerminalText.js";
@@ -316,44 +316,63 @@ function styleLine(line: string): string {
   }
 }
 
-export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, width = 80, transform, paddingX = 0, italic = false, color }) => {
-  const rendered = useMemo(() => {
-    const contentWidth = Math.max(20, width - paddingX * 2);
-    const blocks = parseBlocks(content);
-    const out: string[] = [];
+/**
+ * Render markdown thành MẢNG DÒNG (đã có màu ANSI) — dùng cho CẢ hai mục đích:
+ *   1. MarkdownRenderer render trực tiếp mảng này
+ *   2. transcriptLineCount đo chiều cao bằng CHÍNH XÁC pipeline này
+ *
+ * Đo và render phải dùng cùng một hàm. Nếu không, số dòng đo sẽ lệch với số
+ * dòng thực (ví dụ bảng markdown: 5 dòng render vs 3 dòng plain-wrap) →
+ * transcript slice giữ quá nhiều items → frame cao hơn terminal → Ink bị
+ * terminal scroll, fragment cũ kẹt trên màn hình (xem transcript-measure.test.tsx).
+ */
+export function markdownToLines(
+  content: string,
+  width = 80,
+  transform?: (markdown: string, availableWidth: number) => string,
+  paddingX = 0,
+  italic = false,
+): string[] {
+  const contentWidth = Math.max(20, width - paddingX * 2);
+  const blocks = parseBlocks(content);
+  const out: string[] = [];
 
-    blocks.forEach((block, blockIndex) => {
-      if (block.fenced) {
-        const language = block.language ?? "text";
-        // Tô sáng từng dòng bằng tokenizer; dòng không nhận diện ngôn ngữ thì
-        // giữ màu codeBlock như cũ.
-        const styledLines = block.lines.map((line) => highlightCodeLine(line, language));
-        out.push(fg("codeBlockBorder", "```"));
-        for (const line of styledLines) {
-          out.push(padMarkdownLine(`  ${clipMarkdownLine(line, contentWidth - 2)}`, contentWidth));
-        }
-        out.push(fg("codeBlockBorder", "```"));
-        return;
+  blocks.forEach((block) => {
+    if (block.fenced) {
+      const language = block.language ?? "text";
+      const styledLines = block.lines.map((line) => highlightCodeLine(line, language));
+      out.push(fg("codeBlockBorder", "```"));
+      for (const line of styledLines) {
+        out.push(padMarkdownLine(`  ${clipMarkdownLine(line, contentWidth - 2)}`, contentWidth));
       }
-      if (block.table) {
-        for (const line of block.lines) {
-          out.push(clipMarkdownLine(line, contentWidth));
-        }
-        return;
+      out.push(fg("codeBlockBorder", "```"));
+      return;
+    }
+    if (block.table) {
+      for (const line of block.lines) {
+        out.push(clipMarkdownLine(line, contentWidth));
       }
-      if (block.list) {
-        out.push(...renderListBlock(block.lines, contentWidth));
-        return;
-      }
-      const sourceLines = transform ? transform(block.lines.join("\n"), contentWidth).split("\n") : block.lines;
-      sourceLines.forEach((line, i) => {
-        const styled = styleLine(line);
-        out.push(clipMarkdownLine(italic ? italicize(styled) : styled, contentWidth));
-      });
+      return;
+    }
+    if (block.list) {
+      out.push(...renderListBlock(block.lines, contentWidth));
+      return;
+    }
+    const sourceLines = transform ? transform(block.lines.join("\n"), contentWidth).split("\n") : block.lines;
+    sourceLines.forEach((line) => {
+      const styled = styleLine(line);
+      out.push(clipMarkdownLine(italic ? italicize(styled) : styled, contentWidth));
     });
+  });
 
-    return out;
-  }, [content, width, transform, paddingX, italic]);
+  return out;
+}
+
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, width = 80, transform, paddingX = 0, italic = false, color }) => {
+  const rendered = useMemo(
+    () => markdownToLines(content, width, transform, paddingX, italic),
+    [content, width, transform, paddingX, italic],
+  );
 
   const left = " ".repeat(paddingX);
 

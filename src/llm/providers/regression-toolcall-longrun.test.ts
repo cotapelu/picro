@@ -11,7 +11,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { Agent } from "../../agent/agent.js";
-import type { Model } from "../../llm/index.js";
 import { createLsToolDefinition } from "../../tools/ls.js";
 
 const TOOL_ROUNDS = 3;

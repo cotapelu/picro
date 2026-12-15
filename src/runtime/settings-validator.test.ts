@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSettings, type SettingsValidationError } from './settings-validator.js';
+import { validateSettings } from './settings-validator.js';
 import type { Settings } from './settings-manager.js';
 
 function validate(settings: Settings): string[] {

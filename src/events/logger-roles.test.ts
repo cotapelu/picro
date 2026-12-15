@@ -1,6 +1,6 @@
 // The console logger must read the message payload on both paths.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { EventEmitter, createConsoleLogger } from './event-emitter.js';
+import { createConsoleLogger } from './event-emitter.js';
 import type { AgentEvent } from './events.js';
 
 afterEach(() => vi.restoreAllMocks());

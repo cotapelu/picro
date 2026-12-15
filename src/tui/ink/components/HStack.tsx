@@ -35,13 +35,13 @@ export interface HStackProps {
  * escape ảnh vẫn bị đo là "ký tự nhìn thấy", làm mọi phép tính bề rộng của
  * HStack lệch — đúng thứ mà visibleWidth() của tầng core loại bỏ.
  */
-import { visibleWidth, stripTerminalSequences } from "../core/index.js";
+import { visibleWidth } from "../core/index.js";
 
 /** Cắt một đoạn theo CỘT HIỂN THỊ, rồi đệm cho đủ bề rộng. */
 function sliceByColumns(line: string, startCol: number, length: number): string {
   if (length <= 0) return "";
   let out = "";
-  let used = 0;
+
   let col = 0;
   let i = 0;
   while (i < line.length) {
@@ -69,7 +69,6 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
     const w = visibleWidth(seg);
     if (col >= startCol && col < startCol + length) {
       out += seg;
-      used += w;
     }
     col += w;
     i += seg.length;

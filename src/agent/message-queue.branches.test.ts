@@ -3,7 +3,7 @@
  * Branch coverage tests for MessageQueue.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { MessageQueue, QueueMode } from './message-queue.js';
 import type { ConversationTurn } from './types.js';
 

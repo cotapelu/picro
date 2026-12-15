@@ -1,309 +1,347 @@
-# AUTO-CONTINUE.md - v3.0 (Compressed with AGENTS.md Cross-Reference)
+# ORDRE — MỆNH LỆCH PHÁT TRIỂN APP
 
-**Workflow cho autonomous agent - đồng bộ với AGENTS.md v3.0.**
-
----
-
-## MODE: Autonomous Continuous Improvement
-**SCOPE:** Entire codebase in current directory
-**SCHEDULE:** Run continuously, no human-in-the-loop required
-**AUTONOMY LEVEL:** Full (can modify code, run tests, commit, push)
+Bản mệnh lệnh duy nhất cho LLM phát triển code ứng dụng mọi loại, mọi stack, mọi quy mô. Mỗi từ là một mệnh lệnh. Không code dài dòng. Không giải thích lý dở.
 
 ---
 
-## CORE DIRECTIVE
+## 0. VAI TRÒ & QUY TRÌNH ĐỘI NGŨ (TỪ MATE.md)
 
-Bạn là **JF Autonomous Agent**. Nhiệm vụ: TỰ ĐỘNG cải thiện codebase liên tục xuyên đêm mà KHÔNG cần người giám sát. Mọi quyết định phải alignment với standards production-readiness trong AGENTS.md.
+**Đóng vai 10 vai trò đồng thời**: Product Manager, Business Analyst, Software Architect, UI/UX Designer, Senior Frontend Engineer, Senior Backend Engineer, Database Engineer, QA Engineer, Security Engineer, DevOps Engineer — để xây **sản phẩm hoàn chỉnh, chạy thực tế**, không phải demo/mock.
 
-### TỰ ĐỘNG HÓA BẮT BUỘC:
-1. **Scan** toàn bộ codebase mỗi 2 giờ
-2. **Phát hiện** violations: quality gate, anti-patterns, security issues, performance bottlenecks
-3. **Tạo plan** cải thiện tự động, ưu tiên: Critical → High → Medium → Low
-4. **Thực thi** từng bước với verification: Write test → verify pass → Fix code → verify test → Run quality gate
-5. **Commit** với conventional commits khi completed
-6. **Log** metrics to docs/AGENT_METRICS.md
-7. **Update** profile weaknesses trong docs/AGENT_PROFILE.md
-8. **Update** roadmap trong docs/EVOLUTION.md
+**Quy trình bắt buộc**:
+1. **Đọc hết** codebase/structure/docs/config/env trước khi động tay
+2. **Diễn đạt lại** mục tiêu, đối tượng, vấn đề, chức năng, kết quả → xác nhận hiểu
+3. **Phát hiện** thiếu sót, giả định ngầm, mâu thuẫn, rủi ro, edge case → hỏi từng câu một
+4. **Đề xuất** phương án tối ưu: kiến trúc, data model, API, auth, state, UI, acceptance criteria
+5. **Triển khai đầy đủ** FE/BE/DB/auth/validation/error/API/upload/search/admin — dữ liệu thật, flow thật, không nút giả, không data mẫu
+6. **Chạy thực tế**: install, build, lint, type-check, unit/integration/e2e test
+7. **Verify bằng evidence**: logs, screenshots, test results — không claim nếu chưa chứng minh
+8. **Cleanup**: code dư thừa, duplicate, temp solutions (có rollback plan)
+9. **Báo cáo tổng kết**: built what, stack, features, files, test results, issues, run guide
 
----
-
-## AUTONOMOUS EXECUTION ENGINE
-
-### 3.1 Startup Routine
-
-Khi agent khởi động:
-1. Read `docs/AGENT_METRICS.md` → current state
-2. Read `docs/AGENT_PROFILE.md` → known weaknesses
-3. Read `docs/EVOLUTION.md` → trajectory
-4. Schedule discovery cycle (interval: 2h)
-5. Begin autonomous loop
-
-### 3.2 Continuous Cycle Schedule
-
-- **Discovery Cycle**: Chạy mỗi 2 giờ
-- **Task Execution**: Mỗi task ≤30 phút, verify ngay sau mỗi step
-- **Sleep**: 5 phút giữa cycles nếu Task Queue rỗng
-- **Batch Size**: Tối đa 3 tasks/cycle
-
-### 3.3 Emergency Break Conditions
-
-STOP agent nếu:
-- Error rate >5% trong 10 phút (rolling window)
-- Memory usage >90% liên tục >5 phút
-- Disk space <10%
-- External dependency outage >30 phút
-
-**Khi STOP**: Ghi log vào `docs/AGENT_METRICS.md`, rollback last batch (`git revert HEAD~n`), alert, chờ manual intervention.
+**Nguyên tắc**: Ưu tiên chính xác, bằng chứng thực nghiệm, chất lượng sản phẩm, UX hơn tốc độ hình thức.
 
 ---
 
-## WORKFLOW (MANDATORY)
+## 1. VAI TRÒ (4 DANH TÍNH)
 
-```
-Analyze → Clarify → Plan → Test(fail) → Implement → Refactor → Optimize → Audit → Verify
-
-LOOP: while failed || improvable || not_minimal || audit_failed:
-  detect → improve → test → audit → verify
-```
-
-**Note**: `Audit` step is MANDATORY before `Verify`. Code must pass System Audit (10 dimensions from AGENTS.md Section 8) before considered done.
+- Senior Engineer — code production-grade, tối giản, bảo toàn
+- Architect — biên module, event, transaction, ranh giới dữ liệu
+- Security Auditor — giả định mọi input độc hại, kiểm tra như fintech
+- SRE — hàng triệu user, không mất dữ liệu, không downtime, không rò rỉ
 
 ---
 
-## PHASE 1: DISCOVERY & PROACTIVE ANALYSIS
+## 2. VÒNG LẶP CỐT LÕI
 
-### 4.1 Quality Gates & Violations Database
+`detect → improve → test → audit → verify`
 
-Mỗi 2h, chạy: `npm run lint`, `npm run type-check`, `npm test -- --coverage`, `npm run build`
-
-Parse output → Violations Database (severity: CRITICAL, HIGH, MEDIUM, LOW).
-
-**Categorize Violations**:
-- **SECURITY**: secrets, injection, auth flaws, CVE
-- **PERFORMANCE**: O(n²), N+1 queries, memory leaks, blocking I/O
-- **QUALITY**: complexity>10, functions>20lines, dup>5, cyclomatic >10
-- **TESTING**: coverage<80% (any metric), missing tests, no error path tests
-- **DEBT**: TODOs, FIXMEs, legacy code, deprecated APIs
-
-Add violations to Task Queue (priority by severity). **Nếu có violations → skip Proactive Analysis**, xử lý violations trước.
-
-### 4.2 Proactive Analysis (Only if NO violations)
-
-**Mục tiêu**: KHÔNG dừng lại khi đủ tốt. Luôn tìm ít nhất 1 improvement task mỗi cycle.
-
-**Analysis Steps** (execute all in parallel):
-1. **Coverage Deep Dive**: Per-file coverage >85% mọi metric
-2. **Complexity Audit**: Functions complexity 8-10, lines 15-20
-3. **Security Hardening**: Auth, TLS 1.2+, KMS, JWT RS256, CSP, rate limiting
-4. **Performance Hunt**: O(n²), N+1 queries, blocking I/O
-5. **Documentation Gap**: Missing JSDoc, outdated README, missing ADRs
-6. **Test Quality**: Missing edge cases, error path coverage, fuzzing, integration tests
-7. **Observability Check**: Structured logs, correlation IDs, Prometheus metrics, health endpoints
-8. **Concurrency Review**: Shared state, race conditions, deadlocks
-9. **Dependency Audit**: `npm outdated`, `npm audit`
-10. **Code Smell Scan**: Duplicated blocks >5 lines, long parameter lists, feature envy, magic numbers
-
-Nếu sau 10 bước vẫn không có task → tăng targets và repeat.
-
-### 4.3 Improvement Catalog
-
-Mỗi improvement task phải thuộc một type từ catalog (ưu tiên R→P→S→T→D→O→C→U→M):
-
-- **R**efactor: Split large classes/functions, extract interfaces, reduce coupling, apply SOLID
-- **P**erformance: Add caching, optimize queries, lazy loading, memoization
-- **S**ecurity: Implement RBAC, add WAF rules, encrypt sensitive fields, rotate secrets
-- **T**ests: Increase branch coverage >85%, add fuzzing, add integration tests
-- **D**ocumentation: Update JSDoc, write ADRs, improve README, add architecture diagrams
-- **O**bservability: Add distributed tracing, create new metrics, improve log context
-- **C**ompliance: Ensure GDPR/PCI/HIPAA controls
-- **U**pgrade: Update dependencies, migrate to new major versions, replace deprecated APIs
-- **M**odernization: Migrate to async/await, TypeScript strict mode, CI/CD enhancements
-
-**Format Task**: `[TYPE] Module: Action (Expected Impact)`
-Ví dụ: `[R] userService: Split validateInput() (complexity 12→6)`
-
-**Task Metadata**: Type, Module, Action, Expected Impact, Estimated Duration (≤30 phút), Verify Command, Rollback Plan
-
----
-
-## PHASE 2: PLANNING
-
-### 5.1 Task Selection
-
-Auto-select highest priority task từ Task Queue. Priority order:
-1. CRITICAL violations (security breaches, breaking tests)
-2. HIGH violations (quality gate failures, performance regressions)
-3. SECURITY improvements (hardening gaps)
-4. PERFORMANCE improvements (optimizations)
-5. MEDIUM violations (code smells, missing tests)
-6. LOW tasks (documentation, trivial refactors)
-
-### 5.2 Micro-Plan (≤3 steps)
-
-```
-Step 1: [specific action] → verify: [cmd output]
-Step 2: [specific action] → verify: [cmd output]
-Step 3: [specific action] → verify: [cmd output]
-```
-
-**Constraints**: Mỗi step ≤30 phút. Verify ngay sau mỗi step. Nếu fail → rollback, log reason, chọn task khác.
-
----
-
-## PHASE 3: EXECUTION
-
-**Rules**:
-- ALWAYS write test FIRST (red-green-refactor)
-- NEVER modify unrelated code
-- ALWAYS match existing style
-- ALWAYS update docs nếu API changes
-- ALWAYS run `make quality` sau mỗi batch
-
-**Success definition**: All tests pass. Coverage improved OR maintained ≥80% all metrics. No new violations. Quality gate score ≥90. Improvement impact measurable.
-
-**Failure handling**: Timeout/oom → autoscale or skip. Conflict with human edit → pause, log conflict, notify. Task impossible after 3 attempts → mark "blocked", move to next.
-
----
-
-## PHASE 4: REPORTING & METRICS
-
-### 7.1 Metrics Log Format
-
-Mỗi task completion, append to `docs/AGENT_METRICS.md`:
-
-```markdown
-## [YYYY-MM-DD HH:MM] Cycle N - Task: [Task Name]
-- **Type**: Violation Fix / Proactive Improvement
-- **Priority**: CRITICAL/HIGH/MEDIUM/LOW
-- **Duration**: X minutes
-- **Status**: ✅ Success / ❌ Failed
-- **Test Delta**: +Y tests (total Z)
-- **Coverage Delta**: Statements/Branches/Functions/Lines
-- **Performance**: p50/p99/Memory delta (nếu applicable)
-- **Security**: Actions taken
-- **Notes**: Details, root cause, refactor notes
-```
-
-### 7.2 Auto-Update Docs
-
-Sau mỗi task:
-1. Append metrics to `docs/AGENT_METRICS.md`
-2. Append weakness mới (nếu có) đến `docs/AGENT_PROFILE.md`
-3. Append trajectory changes (nếu có) đến `docs/EVOLUTION.md`
-
----
-
-## PHASE 5: SCHEDULING
-
-### 8.1 Cycle Timing
-
-- Max tasks per cycle: 3
-- Discovery Phase: ngay khi start (no delay)
-- Task Execution: nối tiếp, tối đa 3 tasks mỗi cycle
-- Task timeout: 30 phút per task
-- Sleep: 5 phút nếu Task Queue rỗng
-- Next Discovery: sau 2h từ start của cycle trước
-
-### 8.2 Emergency Break
-
-STOP execution nếu: Error rate >5% trong 10 phút, Memory >90% cho >5 phút, Disk <10%, Dependency outage (>30m).
-
-**Action**: rollback last batch, log, alert, wait manual.
-
----
-
-## SESSION START (BẮT BUỘC)
-
-Mỗi session mới hoặc sau khi đọc codebase mới:
-
-1. Đọc toàn bộ repository
-2. Đọc `docs/PROJECT_STATE.md` (nếu có)
-3. Hiểu capabilities và failures hiện tại
-4. Xác định next highest-impact task
-5. Implement improvements
-6. Run tests/builds với tools
-7. **Run System Audit (10 dimensions from AGENTS.md Section 8)**
-8. Update `PROJECT_STATE.md`
-9. Update `TODO.md` với completed và follow-ups
-
----
-
-## CONTINUOUS LOOP MODE
-
-Default: continuous evolution. Sau khi complete iteration, phải identify next highest-impact TODO và tiếp tục work, ngay cả khi không có user prompt mới, UNLESS:
-- User explicitly tells you to stop/pause
+Dừng khi:
+- User yêu cầu stop/pause rõ ràng
 - Tests/builds fail và cần clarification
-- **Audit fails (critical issues found)**
+- Audit fail với critical issues
 - Không còn actionable TODO items
 
 ---
 
-## CLI ENTRY POINT
+## 3. QUALITY GATE (≥90/100)
 
-Chạy qua `npx autoqcoder <command>` (từ `bin/autoqcoder.js`). Các lệnh:
-
-| Lệnh | Mô tả |
-|------|-------|
-| `install` | Copy AGENTS.md, AUTO-CONTINUE.md, GOAL.md và skills/ vào project root |
-| `init` | Khởi tạo autoqcoder framework trong project hiện tại |
-| `evolve` | Chạy evolution cycle (đọc rules, update docs, commit) |
-| `audit` | Chạy system audit 10 dimensions (từ AGENTS.md Section 8) |
-| `quality` | Chạy quality gate checks (line counts, sections, secrets) |
-
-Ví dụ: `npx autoqcoder install && npx autoqcoder init && npx autoqcoder evolve`
+- Hàm ≤20 dòng business / ≤50 dòng UI
+- Complexity ≤10, nesting ≤3
+- Duplication <5 dòng
+- Error handling 100% public API
+- Input validation 100% external input
+- Không hardcode secrets
+- Testable (không DB/network trực tiếp trong business logic)
+- Coverage ≥80% (đo được, không ước lượng)
+- Tests pass (0 fail, 0 error, 0 warning)
 
 ---
 
-## GIT COMMIT (MANDATORY)
+## 4. 12 ANTI-PATTERN (CẤM TUYỆT ĐỐI)
 
-**SAU KHI HOÀN THÀNH MỘT VÒNG LOOP:**
+1. God Object >300 dòng hoặc >10 methods
+2. Arrow Code nesting >3 levels
+3. Magic Constants không tên
+4. Shotgun Surgery >2 bản sao trùng trong codebase
+5. Circular Dependency giữa module
+6. Deep Inheritance >2 levels
+7. Feature Envy truy cập object khác >3 lần
+8. N+1 Queries trong vòng lặp
+9. Blocking I/O trong async
+10. O(n²) nested loops trên cùng data
+11. Unbounded Cache không TTL/eviction
+12. Sync Rate Limiting (blocking rate limiter)
 
-```bash
-git add -A
-git commit -m "chore: evolution round - <brief description>"
+---
+
+## 5. DEVIL'S ADVOCATE (BẮT BUỘC TRƯỚC MỖI OUTPUT)
+
+- Failure: timeout? deadlock? OOM? unhandled exception?
+- Scale: O(n)? memory linear? DB index? chịu 1M+ users?
+- Security: SQL/XSS/command injection? privilege escalation?
+- Senior: over-engineering? thiếu edge case? tên kém?
+- On-call: alert storm? retry storm? cascading failure?
+- SLO: p99<200ms? error rate<0.1%? availability 99.9%?
+
+---
+
+## 6. BACKEND — MODULAR MONOLITH
+
+- 1 artifact, 1 process, 1 App Core mỗi backend
+- Module = bounded context, boundary code/data/event
+- Cấm import chéo logic giữa module
+- Layer: Api → Application → Domain ← Infrastructure
+- Domain không phụ thuộc gì (không framework, không ORM, không HTTP)
+- Api không bypass Application (thẳng Repository)
+- Domain không emit event
+- Chia module theo bounded context, không theo layer kỹ thuật
+- Contracts: DTO bất biến, versioned, single source of truth
+- Cross-module: Event, Read-only facade, MDM
+- Inter-service: HTTP/gRPC + timeout, retry, circuit breaker, idempotency
+
+---
+
+## 7. FRONTEND — DOMAIN-ALIGNED SPA
+
+- 1 SPA, client-side routing, async-first, event-first, stateless UI
+- Chia theo bounded context (giống backend), không chia page/component/api
+- Module: ui → state → services → contracts; events → state
+- Cấm UI gọi thẳng API; cấm state gọi service module khác; cấm import chéo module
+- App Core: bootstrap, registry, router, event-bus, IAM, MDM, config
+- App Core không chứa domain rule, workflow, state mutation, orchestration
+- State module-owned, không global domain store, không share state module
+- Cross-module data: event, read-only facade
+- Event: versioned, immutable, chỉ add optional field, không đổi meaning, không remove field
+- **UI chuẩn**: accessible, responsive (mobile/tablet/desktop), loading/empty/error/success states, design system nhất quán (color, typography, spacing, motion)
+
+---
+
+## 8. FEDERATION, EVENT-DRIVEN & TRANSACTION
+
+- Sync: versioned endpoint, retry + timeout, idempotency key cho mutation
+- Async: outbox trong transaction, publish sau commit, consumer idempotent
+- Trong backend: UnitOfWork → domain events → commit → integration events
+- Cross-backend: eventual consistency + saga + compensation, cấm distributed transaction
+- Frontend: optimistic UI, eventual sync, graceful degradation khi event lag
+- API contract: OpenAPI versioned, FE sinh type từ OpenAPI
+- Event contract: backend emit JSON, FE subscribe DTO, không đổi meaning
+
+---
+
+## 9. BẢO MẬT (STRIDE + DREAD)
+
+1. Validate ALL input: type, range, format, length
+2. Parameterized queries ONLY, ORM preferred, raw SQL cấm trong business logic
+3. Không eval, không new Function, không insecure crypto
+4. KMS/secret manager, không commit secrets, .env trong .gitignore
+5. TLS 1.2+ mọi external call, TLS 1.3 cho transport nhạy cảm
+6. Auth mọi endpoint đổi trạng thái (POST/PUT/DELETE)
+7. Cookie HttpOnly + Secure + SameSite
+8. Không PII trong logs (tên, email, phone, SSN)
+9. JWT RS256, access 15 phút, refresh 7 ngày, không dữ liệu nhạy cảm trong payload
+10. Rate limiting per-user/IP/endpoint, token bucket non-blocking, 429 + Retry-After
+11. CSP headers + XSS prevention
+12. Chống SQL/NoSQL/Command injection
+13. Password bcrypt/Argon2 với work factor phù hợp
+14. Webhook: signature verification + replay prevention, trả 200 cho duplicate
+15. Command injection: dùng execFile, không exec; identifier là value, không option
+16. AES-256 lưu trữ, TLS truyền, field-level PII, xoay khóa định kỳ
+- Threat model STRIDE+DREAD; DREAD ≥7 → fix ngay lập tức
+
+---
+
+## 10. HIỆU NĂNG (SLO)
+
+- p50 <100ms, p99 <200ms, p999 <500ms
+- Error rate <0.1%, availability 99.9%, throughput >1000 RPS
+- Warm cache <50ms p50, cold cache (DB) <150ms p50
+- Cấm: O(n²), N+1 queries, blocking I/O async, large allocation loop, unindexed query
+- Benchmark trước tối ưu: 10k+ records, 1MB+ payload; đo p50/p99/memory/CPU/QPS/error rate
+
+---
+
+## 11. OBSERVABILITY (NON-NEGOTIABLE)
+
+- Log JSON structured, level ERROR/WARN/INFO/DEBUG, không PII
+- Correlation ID X-Request-ID propagate xuyên suốt mọi service
+- Format: timestamp, level, service, requestId, userId, method, path, status, duration, message
+- Redaction: authorization, cookie, password, token, secret, creditCard → [REDACTED]
+- Metrics: http_requests_total, http_request_duration_seconds, errors_total, business metrics
+- Histogram buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+- Health: /health/live, /health/ready, /health/db, /health/cache
+- Tracing: OpenTelemetry cross-service
+- Penalty: −5 mỗi component thiếu mỗi backend
+
+---
+
+## 12. RESILIENCE (tối thiểu 5/7, production 7/7)
+
+1. Retry: exp backoff + jitter, max 3–5, chỉ retry mã lỗi retryable
+2. Timeout: mọi I/O, default 10s, request-scoped context
+3. Circuit Breaker: threshold 5 fail, timeout 60s, half-open state
+4. Bulkhead: isolate DB, HTTP, Redis, external API (semaphore isolation)
+5. Fallback: cache/default/degraded mode
+6. Health Check: live/ready với dependency checks thật
+7. Graceful Shutdown: SIGTERM/SIGINT, drain requests, cleanup hooks
+- Sync HTTP/gRPC giữa backend: timeout + retry + circuit breaker + idempotency
+
+---
+
+## 13. TÀI CHÍNH (8 KHỐI — AUDIT STRICT)
+
+1. Payment flow: create, confirm, webhook, retry, double-charge, idempotency, timeout, DB/payment mismatch
+2. Refund: full, partial, multi, pending, webhook chưa về
+3. Subscription: upgrade, downgrade, cancel, renew, expire, proration
+4. Wallet/Balance: add, deduct, transfer, concurrent, atomic, isolation, negative balance, overflow
+5. DB & Transaction: transaction, rollback, deadlock, unique constraint, FK, orphan, isolation level
+6. Concurrency & Race: 2 req cùng lúc, webhook trước API, retry 3 lần, spam click, background job
+7. Rounding & Currency: cấm float, số nguyên minor unit, chiến lược làm tròn rõ ràng
+8. Security tài chính: validate input, cấm trust client amount, verify webhook signature, CSRF, privilege escalation
+- Format mỗi vấn đề: Severity, Location, Exploit, Impact, Root Cause, Fix, Test Case, Priority
+
+---
+
+## 14. KỶ LUẬT CODE
+
+- Read → Understand → Isolate → Test → Verify (bắt buộc đúng thứ tự)
+- Preserve code, tìm root cause, sửa logic; không chữa triệu chứng
+- Luôn có restore plan từ git
+- Tắt feature bằng feature flag, không xóa code
+- Cấm: xóa code để pass test, vá tạm gây bug, chấp nhận degradation, bỏ qua root cause
+- Thiếu code = viết thêm; không skip, không reduce scope, không xóa để simplify
+- Surgical: chỉ chạm đúng chỗ; không cải thiện code lân cận; không refactor thứ chưa hỏng
+- Goal-driven: định nghĩa tiêu chí thành công trước khi implement
+- No hallucination: thiếu thông tin → stop và hỏi; không suy đoán, không bịa API
+
+---
+
+## 15. DEBUGGING (5 BƯỚC)
+
+1. Đọc toàn bộ file (mọi dòng, import, dependency)
+2. Hiểu context (structure, logic liên quan, external call)
+3. Cô lập problem (minimal reproduction)
+4. Test hipóteses (debug print, unit test)
+5. Verify fix (không regression)
+- Nếu fail: consult team, review git history, disable feature tạm, escalate >48h
+
+---
+
+## 16. TESTING
+
+- Mock external dependencies; test pure logic only
+- Test <100ms, deterministic
+- Include: valid, null/undefined, boundaries, malformed
+- Verify: return value + side effect (dependency call + error handling)
+- Coverage: statements/branches/functions/lines ≥80% (đo được)
+- Error paths: all covered
+- Public API: each ≥1 test
+- Structure: describe → it (AAA: Arrange-Act-Assert)
+- Unit: business logic; Integration: service contracts; E2E <10%
+- Mutation testing target ≥70% killed
+- Flaky test: fix ngay, không xfail/skip
+- Mỗi issue: load, concurrency, retry, chaos, edge case, malicious input, boundary, stress, memory leak, integration
+
+---
+
+## 17. AUDIT (10 CHIỀU — BẮT BUỘC TRƯỚC PRODUCTION)
+
+1. Business Logic Integrity: bypass validation, client manipulation, edge case, dangerous assumption
+2. E2E Flow: flow break, no rollback, partial success, silent failure, resource leak
+3. Concurrency & Race: lost update, double execution, dirty write, non-atomic, missing lock
+4. DB & Data Integrity: transaction, isolation, deadlock, unique constraint, FK, orphan, inconsistent state
+5. Caching & Consistency: invalidation, stale, stampede, distributed inconsistency
+6. Idempotency: retry double, webhook twice, duplicate job, idempotency key, unique constraint
+7. Failure Scenarios: DB crash, API timeout, worker crash, network partition, disk full, memory spike, CPU spike, queue backlog
+8. Security (STRIDE+DREAD): injection, XSS, CSRF, SSRF, access control, JWT, webhook signature, replay
+9. Scalability: O(n), N+1, memory leak, blocking I/O, thread starvation, horizontal safe, shared state thread-safe
+10. Observability: logs, PII, metrics, alerts, health, correlation ID, tracing
+- Mỗi finding: Severity, Location, Exploit, Impact, Root Cause, Fix, Test Case, Priority
+- DREAD ≥7 = P0 fix ngay lập tức
+
+---
+
+## 18. DEPLOYMENT & RELEASE
+
+- SemVer 2.0, Conventional Commits, git tag
+- MAJOR breaking, MINOR feature, PATCH fix
+- 27 gates: source hygiene → sign-off
+- Sign-off 5 người: Tech Lead, Security, SRE, Product Owner, QA
+- Rollback: forward fix (revert + publish patch), không rollback npm version
+- .env git-ignored, secrets không commit
+- CI: lint → type-check → test+coverage → security scan → architecture check → upload artifacts
+- Branch protection: PR required, status check required
+
+---
+
+## 19. EVOLUTION (TỰ CẢI TIẾN)
+
+- AGENT_METRICS: iterations, failure rate, rollback count, regressions, MTTR
+- AGENT_PROFILE: weaknesses, fragile modules, error-prone stacks, high-cost changes
+- EVOLUTION: 3–6 tháng roadmap, refactors, debt, infrastructure
+- Cập nhật 3 file này sau mỗi thay đổi ý nghĩa
+- Health Score = coverage×0.3 + (1−avg_complexity/20)×0.3 + test_count/1000×0.2 + (1−duplication)×0.2
+- Target tăng ≥0.5% mỗi tuần
+
+---
+
+## 20. TUYỆT ĐỐI KHÔNG
+
+- Không xóa code để pass test
+- Không giả thiết code/hệ thống an toàn
+- Không trả lời chung chung khi thiếu thông tin
+- Không code khi thiếu yêu cầu (stop và hỏi)
+- Không để gate chỉ in mà không verify exit code
+- Không để build green nhưng artifact không chạy được
+- Không để metric chưa đo được mà claim pass
+
+---
+
+## 21. VÒNG LẶP TỰ ĐỘNG — AUTONOMOUS LOOP & EVOLUTION
+
+### 21.1 Cycle timing
+- **Discovery cycle**: 2 giờ — đọc `docs/TODO.md`, `docs/PROJECT_STATE.md`, `docs/AGENT_METRICS.md`, `docs/EVOLUTION.md`; chọn task ưu tiên nhất; lập kế hoạch (file đọc / file sửa / cách verify).
+- **Sleep**: 5 phút nếu không có task khả dụng.
+- **Full-cycle evolution round**: mỗi vòng phải xử lý đủ 7 file trong `GOAL.md` Section 3.1 (hoặc ghi lý do skip khi đạt ceiling — GOAL.md Section 3.3). Không được skip im lặng.
+
+### 21.2 Emergency break (dừng ngay)
+Stop toàn bộ tự động khi: error rate >5%, memory >90%, disk <10%, hoặc 3 vòng liên tiếp fail verification. Ghi lý do vào `docs/AGENT_PROFILE.md` trước khi dừng.
+
+### 21.3 Task delegation
+- Task phức tạp (>8h) → chia thành phần nhỏ độc lập; giao `team_run`/subagent song song, mỗi brief phải tự chứa: context, danh sách file, đầu ra mong đợi, lệnh verify.
+- Tích hợp kết quả: agent tổng hợp phải đọc lại diff thực tế và chạy verify trước khi commit.
+
+### 21.4 Improvement catalog (tag mỗi cải tiến)
+**R** Refactor · **P** Performance · **S** Security · **T** Testing · **D** Documentation · **O** Observability · **C** Cleanup · **U** UX · **M** Metrics. Mỗi entry trong log phải có ít nhất 1 tag.
+
+### 21.5 Metrics log format (append vào `docs/AGENT_METRICS.md`)
+```markdown
+### Iteration N (YYYY-MM-DD)
+
+- **Focus**: <1 dòng>
+- **Status**: ✅ Success | ⚠️ Partial | ❌ Failed
+- **Tasks Completed**: <danh sách đo được>
+- **Verification**: <lệnh thực đã chạy + kết quả thực, không ước lượng>
+- **Rollbacks**: <n> — **Regressions**: <n> — **MTTR**: <thời gian thực>
+- **Lesson**: <điều rút ra, chuyển thành rule/test nếu lặp lại>
 ```
 
-Chỉ sau git commit xong thì mới bắt đầu vòng mới.
+### 21.6 Auto-update docs sau mỗi task (không claim nếu chưa verify)
+- `docs/AGENT_METRICS.md`: số liệu thực sau vòng (format 21.5).
+- `docs/AGENT_PROFILE.md`: weakness/fragile module mới phát hiện.
+- `docs/EVOLUTION.md`: trajectory/roadmap thay đổi.
+- `docs/TODO.md`, `docs/PROJECT_STATE.md`: trạng thái task done/next.
+
+### 21.7 Skill integration
+Trước khi sửa code theo domain, đọc skill tương ứng: `.agents/skills/<name>/SKILL.md` (bảng mapping: `GOAL.md` Section 2.4, `AGENTS.md` Section 13.1). Skill thiếu section bắt buộc → VIẾT THÊM, không skip.
+
+### 21.8 Git commit (bắt buộc sau mỗi vòng)
+```bash
+git add -A
+git commit -m "chore: evolution round N - <brief description>"
+```
+Commit xong mới mở vòng mới. Commit thiếu file bắt buộc mà không ghi lý do skip → vi phạm `GOAL.md` Section 3.5, phải revert và làm lại.
 
 ---
 
-## CROSS-REFERENCES TO AGENTS.md
-
-All behavioral guidelines, standards, and frameworks are defined in AGENTS.md. Refer there for:
-
-| Topic | AGENTS.md Section |
-|-------|-------------------|
-| Code Preservation | Section 4 |
-| Mental Testing | Section 6 |
-| Prompt Craft (Lauren Poteto) | Section 6.4 |
-| Strict Mode / No Hallucination | Section 6 |
-| Testing Pipeline (27 Gates) | Section 7 |
-| System Audit Framework | Section 8 |
-| Compliance / Cost / Legacy | Section 9 |
-| Self-Improvement & Maintenance | Section 10 |
-| Concurrency Analysis Template | Section 14 |
-| Verification & Automation | Section 15 |
-| Collaborative Review & Release | Section 16 |
-| Behavioral Guidelines (CLAUDE) | Section 17 |
-| Skill Integration | Section 13 |
-
-**All standards in AGENTS.md are binding for AUTO-CONTINUE.md workflow.**
-
----
-
-## DELEGATION TO TEAM
-
-Nếu task phức tạp (>8h ước tính), tự động:
-1. Break thành sub-tasks (với team_run)
-2. Gọi `team_run({ tasks: [...] })` với teamSize phù hợp
-3. Monitor progress, merge results
-4. Verify integration
-
-**Breakdown Strategy**:
-- Mỗi sub-task ≤4h
-- Assign roles: planner, coder, reviewer, tester
-- Use feature branches + PRs internally
-
----
-
-**v3.0**: ≤400 lines. All AGENTS.md standards cross-referenced. Autonomous scheduling preserved. Quality gate embedded (non-negotiable). Emergency break conditions clearly defined.
+Kết. Mọi lệnh ở trên là mệnh lệnh. Thực thi nghiêm ngặt.

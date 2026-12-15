@@ -1,12 +1,10 @@
 // The editor must expose Alt+Enter as "queue this" instead of inserting a line.
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { EventEmitter } from 'node:events';
 import { render } from 'ink-testing-library';
 import { Editor } from './Editor.js';
 import { Key } from '../core/Keys.js';
 
-const ENTER = "\r";
 // Ink drops the ESC of "\x1b\r" and reports a plain return, so Alt+Enter cannot
 // be distinguished here; Shift+Enter/Ctrl+J arrives as its own byte.
 const SHIFT_ENTER = "\n";

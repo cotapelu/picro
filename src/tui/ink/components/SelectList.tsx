@@ -11,11 +11,11 @@
 
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState, forwardRef } from "react";
 import { Box, Text, useInput } from "ink";
-import { theme, fg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 import { truncateToWidth, visibleWidth } from "../core/TerminalText.js";
-import { matchesKey, decodePrintableKey } from "../core/Keys.js";
+import { matchesKey } from "../core/Keys.js";
 import { getKeybindings } from "../core/Keybindings.js";
-import { Focusable, Component, TuiMouseEvent, TuiMouseEventResult } from "../core/TuiTypes.js";
+import { Focusable } from "../core/TuiTypes.js";
 
 export interface SelectItem {
   value: string;
@@ -48,7 +48,7 @@ function clip(text: string, width: number): string {
 }
 
 /** Bề rộng cột nhãn: vừa với nhãn dài nhất, kẹp trong [min,max]. */
-function primaryColumnWidth(items: SelectItem[], totalWidth: number): number {
+function primaryColumnWidth(items: SelectItem[], _totalWidth: number): number {
   const widest = items.reduce((max, item) => Math.max(max, visibleWidth(item.label)), 0) + COLUMN_GAP;
   const min = PRIMARY_MIN;
   const max = PRIMARY_MAX;
@@ -85,7 +85,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
     }, [items, initialValue]);
 
     const [selected, setSelected] = useState(initialIndex);
-    const kb = getKeybindings();
+    getKeybindings()
     const focusedRef = useRef(false);
 
     useEffect(() => {

@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Agent } from './agent.js';
 import type { Model, AgentConfig, ToolDefinition } from './types.js';
-import { EventEmitter } from 'events';
 
 // Mock llm/index to control LLM responses
 vi.mock('../llm/index.js', () => {
@@ -23,7 +22,7 @@ vi.mock('../llm/index.js', () => {
   return { complete: mockComplete, stream: mockStream };
 });
 
-import { complete as mockComplete, stream as mockStream } from '../llm/index.js';
+import { complete as mockComplete } from '../llm/index.js';
 
 function createModel(overrides: Partial<Model> = {}): Model {
   return {
@@ -120,9 +119,9 @@ describe('Agent branches', () => {
         queueMode: 'one-at-a-time',
         followUpMode: 'one-at-a-time',
       });
-      // @ts-ignore
+      // @ts-expect-error
       const steering = agent.steeringQueue as any;
-      // @ts-ignore
+      // @ts-expect-error
       const followUp = agent.followUpQueue as any;
       // Default mapping: 'all' => 'drain-all', else 'dequeue-one'
       expect(steering.mode).toBe('dequeue-one');
@@ -272,7 +271,7 @@ describe('Agent branches', () => {
         contextWindow: 2000,
         maxTokens: 500,
       } as any;
-      // @ts-ignore
+      // @ts-expect-error
       const prepared = (agent as any)._prepareModel(partial);
       expect(prepared.input).toEqual(['text']);
       expect(prepared.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -294,7 +293,7 @@ describe('Agent branches', () => {
         { name: 't1', description: 'desc1', parameters: { type: 'object' } },
         { name: 't2', description: 'desc2', parameters: {} },
       ];
-      // @ts-ignore
+      // @ts-expect-error
       const llmTools = (agent as any)._convertToolsToLlm(tools as any);
       expect(llmTools).toEqual([
         { name: 't1', description: 'desc1', parameters: { type: 'object' } },
@@ -306,7 +305,7 @@ describe('Agent branches', () => {
   describe('createLogger', () => {
     it('attaches event listeners when verbose true', async () => {
       const agent = new Agent(undefined as any, [], defaultConfig());
-      // @ts-ignore
+      // @ts-expect-error
       const emitter = agent.createLogger(true);
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       await emitter.emit({ type: 'agent:start', timestamp: Date.now() } as any);
@@ -316,7 +315,7 @@ describe('Agent branches', () => {
 
     it('emitter has no listeners when verbose false', async () => {
       const agent = new Agent(undefined as any, [], defaultConfig());
-      // @ts-ignore
+      // @ts-expect-error
       const emitter = agent.createLogger(false);
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       await emitter.emit({ type: 'agent:start', timestamp: Date.now() } as any);

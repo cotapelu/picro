@@ -6,7 +6,6 @@
 
 import type {
   ToolDefinition,
-  ToolHandler,
   ToolContext,
   ToolResult,
   SuccessfulToolResult,
@@ -14,9 +13,6 @@ import type {
   ToolExecutionMetadata,
   ToolProgressUpdate,
   ToolExecutorConfig,
-  BeforeToolHook,
-  AfterToolHook,
-  HookResult,
   ToolCallData,
   TextBlock,
   ImageBlock,

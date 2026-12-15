@@ -12,7 +12,6 @@ import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { fuzzyFilter } from "../core/Fuzzy.js";
-import { getProviderBrandStyle } from "./provider-brand.js";
 
 export type AuthType = "oauth" | "api_key";
 

@@ -1,8 +1,8 @@
 // Image Convert - chuyển đổi ảnh sang PNG
 // Bắt chước pi-mono utils/image-convert.ts
 
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "fs";
-import { tmpdir, platform } from "os";
+import { readFileSync, rmSync } from "fs";
+import { platform } from "os";
 import { join } from "path";
 import { spawnSync } from "child_process";
 

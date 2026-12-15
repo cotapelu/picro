@@ -6,7 +6,6 @@
  * Uses @picro/llm functions
  */
 
-import { getModel, getModels, getProviders, type Model } from "../llm/index.js";
 
 import type { ModelEntry, ModelRegistry } from "./model-registry.js";
 
@@ -162,7 +161,7 @@ export function parseModelPattern(
 export function resolveModelScope(
   scope: string | undefined,
   model: ModelEntry,
-  registry: ModelRegistry
+  _registry: ModelRegistry
 ): ScopedModel | undefined {
   if (!scope) return undefined;
 
@@ -239,7 +238,7 @@ export function findInitialModel(
     initialModel?: string;
     registry: ModelRegistry;
   },
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): InitialModelResult {
   const { defaultModel, configModel, initialModel, registry } = options;
   const models = registry.getAll();
@@ -273,7 +272,7 @@ export function findInitialModel(
 export async function restoreModelFromSession(
   sessionModel: string | undefined,
   registry: ModelRegistry,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Promise<ModelEntry | undefined> {
   if (!sessionModel) return undefined;
 

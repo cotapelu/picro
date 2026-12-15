@@ -226,3 +226,42 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Coverage**: Statements 80.43%, Branches 71.36%, Functions 81.03%, Lines 81.44%. Branches below 80% threshold — pre-existing gap.
   - **Security**: npm audit shows 6 moderate/low vulnerabilities in transitive deps (glob/minimatch), require breaking changes — pre-existing.
   - **Next**: Target branch coverage improvement; continue with remaining coverage gaps (clipboard-image.ts, truncate.ts, clipboard.ts).
+
+## Completed (Iteration 31 - 2026-12-14)
+
+- **Evolution Round 31**: Lint debt elimination + quality gate infrastructure.
+  - **Problem**: 862 eslint errors (661 unused-vars, 69 no-control-regex, 22 ban-ts-comment, ...), codebase chưa từng có lint; `npm run check` không tồn tại.
+  - **Solution**: eslint 10 flat config + 2 codemod an toàn (unused-vars, mechanical fixes) + fix thủ công ~60 site semantic (preserve-caught-error `{cause}`, eqeqeq, case-declarations, unsafe Function type, require-in-tests, no-useless-assignment).
+  - **Build**: ✅ `npm run check` 0 errors; build pass; 3557/3557 tests pass.
+  - **Next**: Giảm warnings debt: 832 `no-explicit-any` (ưu tiên public API trong src/llm, src/tools), 220 complexity warnings (function >10 cyclomatic — extract helpers), 262 non-null assertions. Mục tiêu: `--max-warnings` gate ở mức hợp lý (ví dụ 500) trước khi siết về 0.
+
+## Completed (Iteration 32 - 2026-12-14)
+
+- **Evolution Round 32**: Sửa giãn cách + streaming biến mất (revert f806f49 đưa lại root cause).
+  - **Problem**: transcript render nhiều dòng vô hình hơn phép đo → frame cao hơn terminal → terminal scroll → fragment kẹt, stream mất hình. Editor nhiều dòng cũng làm tràn dock (CHROME_LINES cố định).
+  - **Solution**: bỏ mọi marker OSC133/spacer vô hình; `itemToLines` dùng CHÍNH `markdownToLines()` của renderer; Editor báo chiều cao thực lên App.
+  - **Build**: ✅ check 0 errors, 3566 tests pass, CLI OK. Chờ owner xác nhận trực quan TUI.
+  - **Next**: nếu còn giãn nhỏ, kiểm CHROME_LINES=10 so với dock thực (header/toast/footer) và thêm testApp-level frame-fit.
+
+## Completed (Iteration 33 - 2026-12-14)
+
+- **Evolution Round 33**: Dọn rác codemod lint + contract treo (residue của Round 31).
+  - **Problem**: codemod `lint-autofix-unused.mjs` neutralize binding bằng cách giữ expression: để lại 6 empty import, 14 bare hook, 5 bare useState/3 bare useRef, và hàng loạt prop "treo" (interface khai báo + parent truyền nhưng component đã bỏ destructure).
+  - **Analysis**: 213 khối net-deletion được đối chiếu từng cái — 100% dead-từ-HEAD hoặc đã có bản sao (deleteSessionFile là duy nhất không có bản sao; owner chọn dọn contract thay vì khôi phục).
+  - **Solution**: xóa toàn bộ residue + cascade unused vars; giữ đúng behavior (không có gì từng chạy).
+  - **Build**: ✅ lint 0 errors, tsc clean, 3566 tests pass, build pass.
+  - **Next**: nếu muốn bật lại: (a) xóa phiên trong SessionSelector → cần utility `deleteSessionFile` (lấy từ git history) + wire `onDelete` ở App/controller; (b) LoginDialog URL/mã xác thực → wire showAuth/showDeviceCode từ luồng OAuth (AuthUrl + copyAuthUrl vẫn còn); (c) scrollbar transient trong components/ScrollView → wire markScrollbarActivity vào state change.
+
+## Completed (Iteration 34 - 2026-12-15)
+
+- **Evolution Round 34**: Full-cycle evolution of the prompt-engine system + commit Iterations 31-33.
+  - **Problem**: (1) Framework docs (`GOAL.md`/`AGENTS.md`/`AUTO-CONTINUE.md`) stale từ Round 23 — các vòng code 24-33 không chạm framework files, LLM đọc GOAL.md hiểu sai trạng thái; (2) terminology drift: docs trỏ `skills/` nhưng vị trí thực là `.agents/skills/`; (3) GOAL.md tham chiếu `/SELF-AUDIT.md` không tồn tại; (4) 269 file staged + 14 unstaged của Iterations 31-33 chưa commit.
+  - **Solution**:
+    - `GOAL.md` v3.4: sync skills path → `.agents/skills/**/*.md`; thay `/SELF-AUDIT.md` → deep content validation theo `AGENTS.md` Section 8; success criteria cập nhật số liệu đo thực tế (round 34: 586→589 lines AGENTS.md, 3566/3566 tests, 11/11 skills).
+    - `AGENTS.md` v3.1: canonical skill location + loader dirs (`<agentDir>/skills`, `<cwd>/.pi/skills`); fix path Section 6.4; giữ 19 sections ≤ 20, 589 lines ≤ 700.
+    - `AUTO-CONTINUE.md`: thêm Section 21 Autonomous Loop (cycle timing 2h discovery/5min sleep, emergency break error>5% mem>90% disk<10%, delegation >8h, improvement catalog R/P/S/T/D/O/C/U/M, metrics log format, auto-update docs, skill integration, mandatory git commit).
+    - Skills: audit 11/11 đạt ceiling (5/5 frontmatter + Output Format + Khi nào dùng) → không thêm nội dung mới, lý do ghi trong báo cáo vòng (GOAL.md Section 3.3); sanitize 2 placeholder secret examples (rust-architect JWT_SECRET, python-architect POSTGRES_PASSWORD) sang env-interpolation theo secrets gate.
+    - Deep content validation (AGENTS.md Section 8, 10 dimensions) trên hệ thống evolution: 4 weakness → AGENT_PROFILE.md + fix trong vòng.
+    - Commit toàn bộ in-flight Iterations 31-33 sau khi verify.
+  - **Build**: ✅ `npm run check` 0 errors (1310 warnings); 3566/3566 tests (253 files); build pass; secrets scan 0.
+  - **Next (Round 35)**: (a) warning-debt plan — `--max-warnings` gate ở mức hợp lý (500) rồi siết dần, ưu tiên `any` ở public API `src/llm`, `src/tools`; (b) skills CI enforcement: check directory name == YAML name + 5 frontmatter keys + Output Format + Khi nào dùng; (c) branch coverage 71.36% → ≥80% (target file coverage thấp: clipboard-image.ts, truncate.ts, clipboard.ts); (d) guard chống framework-docs stale: mỗi evolution round phải chạm đủ 7 file hoặc ghi lý do skip.

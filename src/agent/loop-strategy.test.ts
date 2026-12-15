@@ -201,7 +201,6 @@ describe('ReflectionLoopStrategy', () => {
     it('stops without toolCalls or toolResults', () => {
       const strategy = new ReflectionLoopStrategy();
       const response = createResponse();
-      const state = createState(0, []).toolResults;
       expect(strategy.shouldContinue(response, createState(0, []))).toBe(false);
     });
   });

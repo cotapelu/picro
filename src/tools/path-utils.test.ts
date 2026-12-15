@@ -2,7 +2,6 @@
 import { describe, it, expect } from 'vitest';
 import { expandPath, resolveToCwd, validatePathWithinBase } from './path-utils.js';
 import * as os from 'node:os';
-import { resolve as resolvePath } from 'node:path';
 
 describe('expandPath', () => {
   it('expands ~ to home directory', () => {

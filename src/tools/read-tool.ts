@@ -10,7 +10,7 @@
  */
 
 import { constants, readFile as fsReadFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 
 // ============================================================================
 // Types
@@ -107,7 +107,7 @@ function resolvePath(path: string, cwd: string): string {
 export async function readFileTool(
   input: ReadToolInput,
   cwd: string,
-  options: { autoResizeImages?: boolean } = {}
+  _options: { autoResizeImages?: boolean } = {}
 ): Promise<{ content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>; details: ReadToolDetails | undefined }> {
   const { path, offset, limit } = input;
   const absolutePath = resolvePath(path, cwd);
@@ -116,7 +116,7 @@ export async function readFileTool(
     // Check if file is readable
     await fsReadFile(absolutePath, { flag: constants.O_RDONLY });
   } catch (error) {
-    throw new Error(`File not found: ${path}`);
+    throw new Error(`File not found: ${path}`, { cause: error });
   }
 
   // Read the file
@@ -155,7 +155,6 @@ export async function readFileTool(
     const endLineDisplay = startLineDisplay + truncation.outputLines - 1;
 
     if ((truncation as any).firstLineExceedsLimit) {
-      const firstLineSize = buffer.slice(0, DEFAULT_MAX_BYTES).toString("utf-8").split("\n")[0]?.length || 0;
       outputText = `[Line ${startLineDisplay} exceeds ${DEFAULT_MAX_BYTES} bytes limit. Use offset to read portion of file.]`;
       details = { truncation: { truncated: true, truncatedBy: "bytes", outputLines: 1, totalLines: truncation.totalLines, maxBytes: DEFAULT_MAX_BYTES } };
     } else if (truncation.truncatedBy === "lines") {

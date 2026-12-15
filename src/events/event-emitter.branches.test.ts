@@ -3,7 +3,7 @@
  * Branch coverage tests for src/events/event-emitter.ts
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EventEmitter, createConsoleLogger } from './event-emitter.js';
 import type { AgentEvent } from './events.js';
 

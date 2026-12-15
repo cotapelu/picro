@@ -1,14 +1,11 @@
 // Session Share - chia sẻ phiên qua Radius hoặc gist
 // Bắt chước pi-mono core/session-share.ts
 
-import { writeFileSync, mkdirSync, rmSync, mkdtempSync } from "fs";
+import { writeFileSync, rmSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
-import { join, resolve } from "path";
+import { join } from "path";
 import { spawn, spawnSync } from "child_process";
-import { randomUUID } from "crypto";
 import type { AgentSessionInterface } from "../runtime/agent-session-interfaces.js";
-import { serializeSessionBranch } from "./session-export.js";
-import { createShareTrailingEntries } from "./bug-report.js";
 
 const RADIUS_GATEWAY = "https://radius.earendil.net";
 
@@ -80,7 +77,7 @@ async function tryShareViaRadius(
   callbacks.showStatus("Uploading to Radius...");
 
   try {
-    const body = require("fs").readFileSync(jsonlFile);
+    const body = readFileSync(jsonlFile);
     const url = new URL("/v1/artifacts", RADIUS_GATEWAY);
     url.searchParams.set("visibility", "organization");
     url.searchParams.set("title", "Pi session");
@@ -136,7 +133,7 @@ async function shareViaGist(
   }
 
   // Export HTML (simplified - just use JSONL for now)
-  const htmlContent = `<!DOCTYPE html><html><body><pre>${require("fs").readFileSync(jsonlFile, "utf8")}</pre></body></html>`;
+  const htmlContent = `<!DOCTYPE html><html><body><pre>${readFileSync(jsonlFile, "utf8")}</pre></body></html>`;
   writeFileSync(htmlFile, htmlContent, "utf8");
 
   callbacks.showStatus("Creating gist...");

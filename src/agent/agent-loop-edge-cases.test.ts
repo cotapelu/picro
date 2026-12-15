@@ -15,7 +15,7 @@ import type { Context } from "../llm/index.js";
 
 // Helper to create mock LLM complete function
 const createMockLLMComplete = (response: LLMResponse) => {
-  return async (context: Context, options?: any): Promise<LLMResponse> => {
+  return async (_context: Context, _options?: any): Promise<LLMResponse> => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     return response;
   };
@@ -207,7 +207,7 @@ describe("AgentLoop - Edge Cases", () => {
       ];
 
       let callCount = 0;
-      mockLLMComplete = async (context: Context, options?: any): Promise<LLMResponse> => {
+      mockLLMComplete = async (_context: Context, _options?: any): Promise<LLMResponse> => {
         const response = responses[callCount % responses.length];
         callCount++;
         return response;

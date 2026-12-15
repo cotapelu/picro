@@ -1,12 +1,11 @@
 // Bug Report - tạo bundle báo cáo lỗi
 // Bắt chước pi-mono core/bug-report.ts
 
-import { collectBugReportMetadata, collectBugReportDiagnostics, type BugReportBundle, type BugReportMetadata, type BugReportDiagnostics, BUG_REPORT_CUSTOM_ENTRY_TYPE, bugReportArchiveFileName } from "./bug-report-utils.js";
+import { collectBugReportMetadata, collectBugReportDiagnostics, type BugReportBundle } from "./bug-report-utils.js";
 import type { AgentSessionInterface } from "../runtime/agent-session-interfaces.js";
-import { readCrashLog, clearCrashLog } from "./crash-log.js";
+import { readCrashLog } from "./crash-log.js";
 import { serializeSessionBranch } from "./session-export.js";
 import { writeFileSync } from "fs";
-import { resolve } from "path";
 import { randomUUID } from "crypto";
 
 export interface BugReportOptions {

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Agent } from "./agent.js";
 import type { AgentConfig, LLMResponse } from "./types.js";
 
 // Mock LLM provider
 const mockLLMProvider = async (
-  prompt: string,
-  tools: any[],
-  options?: any,
+  _prompt: string,
+  _tools: any[],
+  _options?: any,
 ): Promise<LLMResponse> => {
   return {
     content: "Mock response",

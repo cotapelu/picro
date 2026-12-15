@@ -3,7 +3,7 @@
 
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "fs";
 import { tmpdir, platform } from "os";
-import { join, extname } from "path";
+import { join } from "path";
 import { spawnSync } from "child_process";
 
 export interface ClipboardImageResult {

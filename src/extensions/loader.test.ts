@@ -2,35 +2,18 @@
 // @vitest-environment node
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { join, resolve } from 'path';
+import { join } from 'path';
 import { tmpdir } from 'os';
 import { existsSync, mkdirSync, rmdirSync, unlinkSync, readdirSync, writeFileSync } from 'node:fs';
 
 // Import functions to test
 import { loadExtensions, loadExtensionFromFactory, discoverAndLoadExtensions } from './loader.js';
-import type { Extension, ExtensionFactory, ExtensionContext, ExtensionRuntime } from './types.js';
+import type { ExtensionFactory } from './types.js';
 import { createExtensionRuntime } from './runner.js';
 
 // Helper to create a minimal extension object
-function createMockExtension(name: string, tools?: Map<string, any>, commands?: Map<string, any>): Extension {
-  return {
-    name,
-    path: '/mock/path',
-    tools: tools ?? new Map(),
-    commands: commands ?? new Map(),
-  };
-}
 
 // Helper to create a mock factory
-function createMockFactory(extension: Partial<Extension> = {}): ExtensionFactory {
-  return async (context: ExtensionContext) => ({
-    name: 'test-extension',
-    path: context.extensionDir,
-    tools: new Map(),
-    commands: new Map(),
-    ...extension,
-  });
-}
 
 // Temporary directory helpers
 function createTempDir(): string {

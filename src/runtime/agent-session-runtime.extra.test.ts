@@ -40,9 +40,7 @@ vi.mock('../session/agent-session-services.js', () => ({
   createAgentSessionFromServices: vi.fn(),
 }));
 
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import * as fs from 'node:fs';
-import { join } from 'node:path';
 import { SessionManager } from '../session/session-manager.js';
 import { createAgentSessionFromServices } from '../session/agent-session-services.js';
 import { AgentSessionRuntime } from './agent-session-runtime.js';

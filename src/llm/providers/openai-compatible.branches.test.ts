@@ -13,7 +13,7 @@ vi.mock('../overflow.js', () => ({
   truncateContext: vi.fn().mockImplementation(ctx => ctx),
 }));
 vi.mock('../transform-messages.js', () => ({
-  transformMessages: vi.fn().mockImplementation((msgs, model) => msgs),
+  transformMessages: vi.fn().mockImplementation((msgs, _model) => msgs),
 }));
 vi.mock('../utils/sanitize-unicode.js', () => ({
   sanitizeSurrogates: vi.fn().mockImplementation(s => s),

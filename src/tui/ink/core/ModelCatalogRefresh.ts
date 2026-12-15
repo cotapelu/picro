@@ -51,6 +51,9 @@ class ModelCatalogRefreshCoordinator {
     let active = this.activeByRuntime.get(runtime);
     if (!active) {
       const controller = new AbortController();
+      // let + definite assignment: callback .finally() bên dưới tham chiếu `created`
+      // trước khi nó được gán, nên không thể dùng const tại đây.
+      // eslint-disable-next-line prefer-const
       let created!: ActiveRefresh;
       const operation = runtime.refresh({ signal: controller.signal });
       const promise = raceWithAbortSignal(operation, controller.signal).finally(() => {

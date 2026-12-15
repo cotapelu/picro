@@ -16,7 +16,7 @@ const ART = ['┌──┐', '│AB│', '└──┘'];
 
 function renderer(overrides: Partial<MermaidRenderer['render'] extends never ? object : object> = {}): MermaidRenderer {
   return {
-    render: (source: string) => ({ plain: ART, width: 5, warnings: [] }),
+    render: (_source: string) => ({ plain: ART, width: 5, warnings: [] }),
     ...overrides,
   } as MermaidRenderer;
 }

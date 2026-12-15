@@ -3,7 +3,7 @@
  * Unit tests for clipboard-image.ts
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { detectImageMimeType, extensionForImageMimeType, hasClipboardImage } from './clipboard-image.js';
 
 describe('detectImageMimeType', () => {

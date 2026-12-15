@@ -256,7 +256,6 @@ export class ModelCatalog {
 
   private async runWithConcurrency<T>(items: T[], fn: (item: T) => Promise<void>, concurrency: number): Promise<void> {
     const queue = [...items];
-    let running = 0;
 
     const runNext = async (): Promise<void> => {
       if (queue.length === 0) return;

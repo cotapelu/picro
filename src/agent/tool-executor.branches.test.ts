@@ -3,7 +3,7 @@
  * Branch coverage tests for ToolExecutor.
  */
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ToolExecutor } from './tool-executor.js';
 import type { ToolDefinition, ToolContext } from './types.js';
 
@@ -199,11 +199,11 @@ describe('ToolExecutor branch coverage', () => {
       const tool = makeTool('cached', handler);
       executor.register(tool);
 
-      const call1 = await executor.execute(
+      await executor.execute(
         { id: '1', name: 'cached', arguments: { a: 1 } },
         { round: 1, runtimeState: {}, signal: undefined } as ToolContext,
         undefined
-      );
+      )
       const call2 = await executor.execute(
         { id: '2', name: 'cached', arguments: { a: 1 } },
         { round: 1, runtimeState: {}, signal: undefined } as ToolContext,
@@ -326,7 +326,7 @@ describe('ToolExecutor branch coverage', () => {
   describe('signal handling', () => {
     it('propagates abort to tool handler', async () => {
       const controller = new AbortController();
-      const tool = makeTool('sig', async (args: any, ctx: any, onProgress?: any) => {
+      const tool = makeTool('sig', async (args: any, ctx: any, _onProgress?: any) => {
         // Check signal from context
         expect(ctx.signal).toBe(controller.signal);
         await new Promise((resolve, reject) => {

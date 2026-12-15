@@ -40,7 +40,7 @@ export const SkillInvocation: React.FC<SkillInvocationProps> = ({
   width = 80,
 }) => {
   const t = getTheme();
-  const [open, setOpen] = useState(expanded);
+  const [open] = useState(expanded);
   const transform = useMemo(
     () => createMarkdownTransform("custom", () => false, markdownTransformers, messageId, timestamp),
     [markdownTransformers, messageId, timestamp],

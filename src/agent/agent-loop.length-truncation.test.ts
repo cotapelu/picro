@@ -26,23 +26,9 @@ import { AgentLoop } from './agent-loop.js';
 import { MessageQueue } from './message-queue.js';
 import { EventEmitter } from '../events/event-emitter.js';
 import { ToolExecutor } from './tool-executor.js';
-import type { Model } from '../llm/index.js';
+import type {  } from '../llm/index.js';
 import type { AssistantMessage } from '../llm/types.js';
 
-function model(): Model {
-  return {
-    id: 'm',
-    name: 'm',
-    api: 'openai-completions',
-    provider: 'openai',
-    baseUrl: 'http://x',
-    reasoning: true,
-    input: ['text'],
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 200_000,
-    maxTokens: 65_536,
-  };
-}
 
 function assistantMessage(content: any[], stopReason = 'stop'): AssistantMessage {
   return {

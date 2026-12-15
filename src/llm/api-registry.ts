@@ -11,11 +11,6 @@
 import OpenAI from 'openai';
 import type { Model } from './types.js';
 
-interface ClientKey {
-  modelId: string;
-  apiKey: string;
-  baseUrl: string;
-}
 
 /**
  * Global registry for OpenAI clients
@@ -65,7 +60,7 @@ class ApiRegistry {
    * Note: OpenAI client doesn't have explicit close, but we can clear references
    */
   async closeAll(): Promise<void> {
-    for (const [key, client] of this.clients) {
+    for (const [key] of this.clients) {
       try {
         // OpenAI client doesn't need explicit cleanup
         // Just delete reference

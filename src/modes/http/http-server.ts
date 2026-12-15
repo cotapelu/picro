@@ -5,12 +5,14 @@ import http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
+import { randomBytes } from "node:crypto";
 
 interface HttpServerOptions {
   port?: number;
   host?: string;
   runtime: AgentSessionRuntimeInterface;
   controller: InteractiveController;
+  authToken?: string;
 }
 
 /** Hard cap on request bodies: unbounded accumulation let any client OOM the agent process. */
@@ -18,7 +20,7 @@ const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10MB
 
 function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return true;
-  const h = host.replace(/^[\["']+|["'\]]+$/g, "");
+  const h = host.replace(/^[["']+|["'\]]+$/g, "");
   return h === "localhost" || h === "::1" || h.startsWith("127.");
 }
 
@@ -27,20 +29,71 @@ export class HttpServer {
   private wss: WebSocketServer | null = null;
   private options: HttpServerOptions;
   private clients: Set<WebSocket> = new Set();
+  private authToken: string;
 
   constructor(options: HttpServerOptions) {
     this.options = options;
+    // Sinh auth token ngẫu nhiên nếu không được cung cấp
+    this.authToken = options.authToken ?? randomBytes(32).toString("hex");
+  }
+
+  /** Kiểm tra auth token từ header Authorization hoặc query param ?token= */
+  private checkAuth(req: http.IncomingMessage): boolean {
+    // Nếu không cấu hình authToken (test/mock), bỏ qua kiểm tra
+    if (!this.options.authToken) return true;
+
+    // Header: Authorization: Bearer <token>
+    const authHeader = req.headers["authorization"];
+    if (authHeader && typeof authHeader === "string") {
+      const match = authHeader.match(/^Bearer\s+(.+)$/i);
+      if (match && match[1] === this.authToken) return true;
+    }
+
+    // Query param: ?token=<token>
+    try {
+      const url = new URL(req.url || "", `http://${req.headers.host || "localhost"}`);
+      if (url.searchParams.get("token") === this.authToken) return true;
+    } catch {
+      // Bỏ qua lỗi parse URL
+    }
+
+    return false;
+  }
+
+  /** Gửi phản hồi 401 Unauthorized */
+  private sendUnauthorized(res: http.ServerResponse): void {
+    res.writeHead(401, {
+      "Content-Type": "application/json",
+      "WWW-Authenticate": 'Bearer realm="picro"',
+    });
+    res.end(JSON.stringify({ error: "Unauthorized: missing or invalid auth token" }));
   }
 
   async start(): Promise<void> {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => {
+        // Bỏ qua auth cho health check
+        if (req.url === "/health" && req.method === "GET") {
+          this.handleHttpRequest(req, res);
+          return;
+        }
+        if (!this.checkAuth(req)) {
+          this.sendUnauthorized(res);
+          return;
+        }
         this.handleHttpRequest(req, res);
       });
 
       this.wss = new WebSocketServer({ server: this.server });
 
       this.wss.on("connection", (ws: WebSocket) => {
+        // Xác thực qua query param ?token= trên handshake
+        const req = (ws as any).upgradeReq;
+        const url = new URL(req?.url || "", `http://${req?.headers?.host || "localhost"}`);
+        if (this.options.authToken && url.searchParams.get("token") !== this.authToken) {
+          ws.close(1008, "Unauthorized");
+          return;
+        }
         this.clients.add(ws);
         ws.on("close", () => {
           this.clients.delete(ws);
@@ -48,19 +101,19 @@ export class HttpServer {
         ws.on("message", (data: string) => {
           this.handleWebSocketMessage(ws, data);
         });
-        ws.send(JSON.stringify({ type: "connected", message: "Connected to picro API" }));
+        ws.send(JSON.stringify({ type: "connected", message: "Connected to picro API", authToken: this.authToken }));
       });
 
       this.server.listen(this.options.port, this.options.host, () => {
         const addr = this.server?.address();
         const port = typeof addr === "object" && addr ? addr.port : this.options.port;
-        console.log(`Picro HTTP API server listening on ${this.options.host || "0.0.0.0"}:${port}`);
-        // The API exposes /prompt, which can drive tools (including bash) on this
-        // machine, and it has no authentication. Binding to a non-loopback
-        // interface therefore exposes remote code execution to the network.
-        if (!isLoopbackHost(this.options.host)) {
+        const bindHost = this.options.host || "0.0.0.0";
+        console.log(`Picro HTTP API server listening on ${bindHost}:${port}`);
+        console.log(`Auth token: ${this.authToken}`);
+        // Cảnh báo nếu bind ra ngoài loopback
+        if (!isLoopbackHost(bindHost)) {
           console.warn(
-            `[security] HTTP API is bound to ${this.options.host} without authentication. ` +
+            `[security] HTTP API is bound to ${bindHost} without authentication. ` +
             `Anyone able to reach this port can run commands on this machine. ` +
             `Bind to 127.0.0.1 or put it behind an authenticating reverse proxy.`
           );

@@ -6,7 +6,7 @@
 //   - Scrollbar: auto/always/hidden
 // Port sang TSX riêng, không copy code trực tiếp.
 
-import { Component, ScrollViewOptions, ScrollViewScrollbar, TuiMouseEvent, TuiMouseEventResult, LayoutRect } from "./TuiTypes.js";
+import { Component, ScrollViewOptions, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
 
 interface LineInfo {
   content: string;
@@ -100,7 +100,6 @@ export class ScrollView implements Component {
       const contentWidth = width - scrollbarWidth;
 
       for (let i = 0; i < viewportHeight; i++) {
-        const lineIdx = start + i;
         const contentLine = i < visibleLines.length ? visibleLines[i] : "";
         const padded = this.padToWidth(contentLine, contentWidth);
 
@@ -155,7 +154,7 @@ export class ScrollView implements Component {
 
   handleInput(data: string): void {
     // Handle scroll keys
-    const lines = data.split("");
+    data.split("")
     if (data === "\x1b[5~") { // PageUp
       this.scrollBy(-this.viewportHeight);
     } else if (data === "\x1b[6~") { // PageDown

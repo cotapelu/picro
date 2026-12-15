@@ -93,17 +93,8 @@ export interface ValidationResult {
   warnings: ValidationError[];
 }
 
-function isPositiveNumber(value: unknown): value is number {
-  return typeof value === "number" && value > 0 && Number.isFinite(value);
-}
 
-function isNonNegativeNumber(value: unknown): value is number {
-  return typeof value === "number" && value >= 0 && Number.isFinite(value);
-}
 
-function isString(value: unknown): value is string {
-  return typeof value === "string";
-}
 
 function isObject(obj: unknown): obj is Record<string, unknown> {
   return typeof obj === "object" && obj !== null && !Array.isArray(obj);
@@ -124,84 +115,10 @@ function validateCostRates(obj: unknown, prefix: string) {
   return errors;
 }
 
-function validatePromptCacheConfig(obj: unknown, prefix: string) {
-  const errors: { field: string; message: string; value?: unknown }[] = [];
-  if (!isObject(obj)) {
-    return [{ field: prefix, message: "must be an object", value: obj }];
-  }
-  const cache = obj as Record<string, unknown>;
-  for (const key of ["short", "long"]) {
-    const val = cache[key];
-    if (typeof val !== "number" || val <= 0 || !Number.isFinite(val)) {
-      errors.push({ field: `${prefix}.${key}`, message: "must be a positive number (seconds)", value: val });
-    }
-  }
-  return errors;
-}
 
-function validateImageResizeOptions(obj: unknown, prefix: string) {
-  const errors: { field: string; message: string; value?: unknown }[] = [];
-  if (!isObject(obj)) return errors;
-  const resize = obj as Record<string, unknown>;
-  for (const key of ["maxWidth", "maxHeight", "maxBytes"]) {
-    const val = resize[key];
-    if (val !== undefined && (typeof val !== "number" || val <= 0 || !Number.isFinite(val))) {
-      errors.push({ field: `${prefix}.${key}`, message: "must be a positive number", value: val });
-    }
-  }
-  const qVal = resize.jpegQuality;
-  if (qVal !== undefined && typeof qVal === "number" && (!Number.isInteger(qVal) || qVal < 1 || qVal > 100)) {
-    errors.push({ field: `${prefix}.jpegQuality`, message: "must be integer 1-100", value: qVal });
-  }
-  return errors;
-}
 
-function validateImageInputLimits(obj: unknown, prefix: string) {
-  const errors: { field: string; message: string; value?: unknown }[] = [];
-  if (!isObject(obj)) return [];
-  const limits = obj as Record<string, unknown>;
-  for (const key of ["maxPerMessage", "maxPerRequest"]) {
-    const val = limits[key];
-    if (val !== undefined && typeof val === "number" && (!Number.isInteger(val) || val < 1)) {
-      return [{ field: `${prefix}.${key}`, message: "must be a positive integer", value: val }];
-    }
-  }
-  if (limits.resize !== undefined) {
-    const resizeErrors = validateImageResizeOptions(limits.resize, `${prefix}.resize`);
-    return resizeErrors;
-  }
-  return [];
-}
 
-function validateInputLimits(obj: unknown, prefix: string) {
-  const errors: { field: string; message: string; value?: unknown }[] = [];
-  if (!isObject(obj)) return [];
-  const limits = obj as Record<string, unknown>;
-  const maxReqVal = limits.maxRequestBytes;
-  if (maxReqVal !== undefined && (typeof maxReqVal !== "number" || maxReqVal <= 0 || !Number.isFinite(maxReqVal))) {
-    errors.push({ field: `${prefix}.maxRequestBytes`, message: "must be a positive number", value: maxReqVal });
-  }
-  if (limits.images !== undefined) {
-    const imgErrors = validateImageInputLimits(limits.images, `${prefix}.images`);
-    if (imgErrors.length > 0) errors.push(...imgErrors);
-  }
-  return errors;
-}
 
-function validateCostTier(obj: unknown, prefix: string) {
-  const errors: { field: string; message: string; value?: unknown }[] = [];
-  if (!isObject(obj)) {
-    return [{ field: prefix, message: "must be an object", value: obj }];
-  }
-  const tier = obj as Record<string, unknown>;
-  const val = tier.inputTokensAbove;
-  if (typeof val !== "number" || val <= 0 || !Number.isFinite(val)) {
-    return [{ field: `${prefix}.inputTokensAbove`, message: "must be a positive number", value: val }];
-  }
-  const rateErrors = validateCostRates(tier, prefix);
-  if (rateErrors.length > 0) errors.push(...rateErrors);
-  return errors;
-}
 
 export function validateModel(model: Record<string, unknown>) {
   const errors: { field: string; message: string; value?: unknown }[] = [];
@@ -209,15 +126,6 @@ export function validateModel(model: Record<string, unknown>) {
 
   function isStringVal(val: unknown): val is string {
     return typeof val === "string";
-  }
-  function isPositiveNumberVal(val: unknown): val is number {
-    return typeof val === "number" && val > 0 && Number.isFinite(val);
-  }
-  function isNonNegativeNumberVal(val: unknown): val is number {
-    return typeof val === "number" && val >= 0 && Number.isFinite(val);
-  }
-  function isObjectVal(val: unknown): val is Record<string, unknown> {
-    return typeof val === "object" && val !== null && !Array.isArray(val);
   }
 
   // Required fields

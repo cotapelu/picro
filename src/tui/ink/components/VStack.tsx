@@ -64,7 +64,7 @@ function allocate(
 }
 
 export const VStack: React.FC<VStackProps> = ({ entries, height, gap = 0 }) => {
-  const intrinsic = entries.map((entry, i) =>
+  const intrinsic = entries.map((entry, _i) =>
     entry.basis === undefined || entry.basis === "auto" ? entry.lines.length : clamp(entry.basis, 0, Infinity),
   );
   const sizes = entries.map((entry, i) => clamp(intrinsic[i] ?? 0, entry.minSize ?? 0, Infinity));

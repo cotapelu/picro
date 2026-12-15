@@ -5,9 +5,9 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { recordCrash, readCrashLog, clearCrashLog, takeUnnotifiedCrash, findExtensionStackMatches } from './crash-log.js';
-import { unlinkSync, existsSync, mkdirSync } from 'fs';
+import { unlinkSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
-import { homedir, tmpdir } from 'os';
+import { tmpdir } from 'os';
 
 const CRASH_LOG_DIR = resolve(tmpdir(), '.picro-crash-test');
 const TEST_CRASH_LOG = resolve(CRASH_LOG_DIR, 'latest.json');

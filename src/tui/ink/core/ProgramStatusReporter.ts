@@ -8,7 +8,7 @@
 // Port sang TSX riêng, khon copy code truc iep.
 
 import type { Terminal } from "./Terminal.js";
-import { formatProgramStatus, type ProgramStatus } from "./ProgramStatus.js";
+import { type ProgramStatus } from "./ProgramStatus.js";
 
 export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };
 

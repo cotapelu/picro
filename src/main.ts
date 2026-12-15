@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { randomBytes } from "node:crypto";
 import * as readline from "node:readline";
 import { parseArgs } from "./runtime/cli-args.js";
 import { processFileArguments, type ProcessedFiles } from "./cli/file-processor.js";
@@ -27,7 +28,6 @@ import { runMigrations, showDeprecationWarnings } from "./migrations.js";
 import type { Model } from "./llm/index.js";
 import { startInteractiveApp } from "./tui/ink/interactive-app.js";
 import { InteractiveController } from "./modes/interactive/interactive-controller.js";
-import { createAgentSessionRuntime } from "./runtime/agent-session-runtime.js";
 import { startHttpServer } from "./modes/http/index.js";
 
 /**
@@ -41,7 +41,7 @@ function subscribeToSessionEvents(runtime: AgentSessionRuntime): void {
   if (!runtime || typeof runtime.subscribe !== 'function') return;
   runtime.subscribe((event: any) => {
     if (!process.env.VERBOSE) return;
-    // eslint-disable-next-line no-console
+     
     console.error(`[picro] ${event.type}`);
     if (event.type === 'message_end') {
       const msgs = (runtime.messages as any[]) || [];
@@ -65,6 +65,8 @@ function loadEnvFile(): void {
       if (trimmed && !trimmed.startsWith("#")) {
         const [key, ...valueParts] = trimmed.split("=");
         if (key && valueParts.length > 0) {
+          // Không ghi đè env var đã có sẵn từ bên ngoài (đối tượng ưu tiên cao hơn)
+          if (process.env[key] !== undefined) continue;
           const value = valueParts.join("=").trim();
           const cleaned = value.replace(/^["']|["']$/g, "");
           process.env[key] = cleaned;
@@ -324,8 +326,6 @@ async function main(): Promise<void> {
     sessionStartEvent,
     model: resolvedModel,
     thinkingLevel: resolvedThinkingLevel,
-    // --no-tools / --no-builtin-tools were parsed but never forwarded, so both
-    // flags silently did nothing.
     noTools: parsed.noTools ? "all" : undefined,
     noBuiltinTools: parsed.noBuiltinTools,
   });
@@ -362,6 +362,7 @@ async function main(): Promise<void> {
     const ok = await promptConfirm(`Session cwd "${missingCwdIssue.sessionCwd}" not found. Use current cwd "${cwd}"? (y/N): `);
     const selectedCwd = ok ? cwd : undefined;
     if (!selectedCwd) {
+      await disposeRuntime();
       process.exit(0);
     }
     await runtime.switchSession(missingCwdIssue.sessionFile!, { cwdOverride: selectedCwd });
@@ -393,15 +394,21 @@ async function main(): Promise<void> {
   // Chọn mode: TTY (Ink) hoặc HTTP API
   if (parsed.mode === "http" || parsed.mode === "rpc") {
     const port = parsed.port || 3000;
-    const host = parsed.host || "0.0.0.0";
+    // Mặc định bind chỉ loopback để tránh RCE qua mạng
+    const host = parsed.host || "127.0.0.1";
+    // Sinh auth token ngẫu nhiên cho mỗi lần khởi động HTTP server
+    const authToken = randomBytes(32).toString("hex");
+    (globalThis as any).__PICRO_HTTP_AUTH_TOKEN__ = authToken;
 
     startHttpServer({
       port,
       host,
       runtime,
       controller,
+      authToken,
     }).then(() => {
       console.log(`HTTP API server running on ${host}:${port}`);
+      console.log(`HTTP API auth token: ${authToken}`);
     }).catch((err) => {
       console.error("Failed to start HTTP server:", err);
       process.exit(1);

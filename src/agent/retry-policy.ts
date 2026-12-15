@@ -55,7 +55,7 @@ const circuitBreakers = new Map<string, CircuitBreakerState>();
  * Get or create circuit breaker for a key (e.g., provider+model).
  * Thread-safe for single-threaded JS event loop.
  */
-export function getCircuitBreaker(key: string, options?: CircuitBreakerOptions): CircuitBreakerState {
+export function getCircuitBreaker(key: string, _options?: CircuitBreakerOptions): CircuitBreakerState {
   let cb = circuitBreakers.get(key);
   if (!cb) {
     cb = {
@@ -80,8 +80,6 @@ export function checkCircuitBreaker(
 ): { allowed: boolean; reason?: string; retryAfterMs?: number } {
   const cb = getCircuitBreaker(key, options);
   const now = Date.now();
-  const threshold = options?.threshold ?? DEFAULT_CIRCUIT_BREAKER_THRESHOLD;
-  const timeoutMs = options?.timeoutMs ?? DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS;
   const halfOpenMax = options?.halfOpenMax ?? DEFAULT_CIRCUIT_BREAKER_HALF_OPEN_MAX;
 
   switch (cb.state) {
@@ -469,14 +467,14 @@ export class PrometheusMetrics {
     return lines.join('\n') + '\n';
   }
 
-  private metricKey(name: string, labels: Record<string, string>): string {
+  private metricKey(name: string, _labels: Record<string, string>): string {
     // Sanitize name for Prometheus
     return name.replace(/[^a-zA-Z0-9_:]/g, '_');
   }
 
   private formatMetricLine(name: string, labels: Record<string, string>): string {
     const labelStr = Object.entries(labels)
-      .map(([k, v]) => `${k}="${v.replace(/"/g, '\"')}"`)
+      .map(([k, v]) => `${k}="${v.replace(/"/g, '"')}"`)
       .join(',');
     return labelStr ? `${name}{${labelStr}}` : name;
   }

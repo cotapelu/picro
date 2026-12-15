@@ -10,6 +10,7 @@ export interface HttpServerOptions {
   host?: string;
   runtime: AgentSessionRuntimeInterface;
   controller: InteractiveController;
+  authToken?: string;
 }
 
 export class HttpServerMode {

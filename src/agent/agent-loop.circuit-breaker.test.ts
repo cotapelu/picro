@@ -13,7 +13,6 @@ import { MessageQueue } from './message-queue.js';
 import { EventEmitter } from '../events/event-emitter.js';
 import { ToolExecutor } from './tool-executor.js';
 import { resetCircuitBreaker, checkCircuitBreaker } from './retry-policy.js';
-import type { Model } from '../llm/index.js';
 
 const CB_KEY = `test-cb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 

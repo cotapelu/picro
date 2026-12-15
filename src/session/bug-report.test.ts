@@ -5,7 +5,6 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { buildBugReportBundle, writeBugReportArchive } from './bug-report.js';
-import { randomUUID } from 'crypto';
 import { readFileSync, unlinkSync, existsSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';

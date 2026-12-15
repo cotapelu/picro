@@ -3,7 +3,6 @@
 // Viết lại bằng Ink TSX, không copy code
 import React, { useState, useEffect } from "react";
 import { Box, Text } from "ink";
-import { formatTokens } from "./FormatTokens.js";
 import { formatContextPercent, formatTokensUsage } from "../../../utils/context-usage.js";
 import type { AgentSessionRuntimeInterface } from "../../../runtime/index.js";
 

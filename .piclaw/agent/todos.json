@@ -3,48 +3,47 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Scan toàn bộ code tìm nguyên nhân giãn cách lớn giữa các dòng tin nhắn",
+      "name": "Lint & Verify",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Tìm mọi file render tin nhắn (MessageList, Transcript, UserMessage, AssistantMessage, ToolExecution, BashExecution, CustomMessage, SummaryMessages, MarkdownRenderer)",
-          "status": "in_progress",
-          "notes": "Dùng find + grep"
+          "content": "Thêm eslint/prettier + scripts check/lint/typecheck/link",
+          "status": "completed"
         },
         {
           "id": "task-2",
-          "content": "Tìm mọi dòng chèn spacer/dòng trống: <Text>{' '}</Text>, <Text> </Text>, out.push(\"\"), marginTop, paddingY, gap, flexDirection column giữa các block",
-          "status": "pending",
-          "notes": "Grep cho patterns: marginTop, paddingY, out.push, sp-\", \" \", blank line"
+          "content": "Fix 862 lint errors -> 0 (codemods + manual)",
+          "status": "completed"
         },
         {
           "id": "task-3",
-          "content": "Tìm mọi file trong src/tui/ink/components và src/tui/ink/core có thể tạo khoảng cách",
-          "status": "pending",
-          "notes": "List tất cả file component"
+          "content": "npm run check PASS (0 errors)",
+          "status": "completed"
         },
         {
           "id": "task-4",
-          "content": "Tìm mọi việc liên quan đến Transcript/itemToLines, scrollView, virtual message list",
-          "status": "pending",
-          "notes": "Transcript render từng item cách nhau bao nhiêu dòng"
+          "content": "npm run build PASS",
+          "status": "completed"
         },
         {
           "id": "task-5",
-          "content": "Đánh giá và sửa các chỗ gây giãn cách lớn",
-          "status": "pending",
-          "notes": "Sửa theo nguyên tắc pi-mono, gọn gàng như footer"
+          "content": "npm test full suite pass",
+          "status": "in_progress"
         },
         {
           "id": "task-6",
-          "content": "Chạy test, build, commit",
-          "status": "pending",
-          "notes": "Verify không regression"
+          "content": "Smoke test npm link + CLI",
+          "status": "pending"
+        },
+        {
+          "id": "task-7",
+          "content": "Update docs (metrics/profile/evolution) + VERIFICATION",
+          "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 7,
+  "nextTaskId": 8,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-14T01:39:17.512Z"
+  "updatedAt": "2026-12-14T04:37:02.280Z"
 }

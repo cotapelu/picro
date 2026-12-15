@@ -30,7 +30,7 @@ export class ReActLoopStrategy implements LoopStrategy {
 
   formatResults(results: ToolResult[]): string {
     const parts = results.map((r) => {
-      const status = r.hasOwnProperty('error') ? '❌ ERROR' : '✅ SUCCESS';
+      const status = Object.hasOwn(r, 'error') ? '❌ ERROR' : '✅ SUCCESS';
       return `[${status}] ${(r as any).toolName || 'Unknown'}:\n${this.getResultText(r)}`;
     });
     return parts.join('\n\n');
@@ -57,8 +57,8 @@ export class PlanSolveLoopStrategy implements LoopStrategy {
   }
 
   formatResults(results: ToolResult[]): string {
-    const success = results.filter((r) => !r.hasOwnProperty('error'));
-    const errors = results.filter((r) => r.hasOwnProperty('error'));
+    const success = results.filter((r) => !Object.hasOwn(r, 'error'));
+    const errors = results.filter((r) => Object.hasOwn(r, 'error'));
 
     let text = `Plan progress (${success.length} done, ${errors.length} errors):\n`;
     success.forEach((r) => {
@@ -100,8 +100,8 @@ export class ReflectionLoopStrategy implements LoopStrategy {
   }
 
   formatResults(results: ToolResult[]): string {
-    const success = results.filter((r) => !r.hasOwnProperty('error'));
-    const errors = results.filter((r) => r.hasOwnProperty('error'));
+    const success = results.filter((r) => !Object.hasOwn(r, 'error'));
+    const errors = results.filter((r) => Object.hasOwn(r, 'error'));
     return `Tools executed: ${success.length} succeeded, ${errors.length} failed.\n\n${results.map((r) => `[${(r as any).toolName}]: ${this.getResultText(r)}`).join('\n')}`;
   }
 
@@ -189,8 +189,8 @@ export class SelfRefineLoopStrategy implements LoopStrategy {
   }
 
   formatResults(results: ToolResult[]): string {
-    const successes = results.filter((r) => !r.hasOwnProperty('error'));
-    const errors = results.filter((r) => r.hasOwnProperty('error'));
+    const successes = results.filter((r) => !Object.hasOwn(r, 'error'));
+    const errors = results.filter((r) => Object.hasOwn(r, 'error'));
 
     let output = `[${this.phase.toUpperCase()} Phase - ${successes.length} ok, ${errors.length} errors]\n`;
     successes.forEach((r) => {

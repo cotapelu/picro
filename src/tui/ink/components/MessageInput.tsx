@@ -7,8 +7,8 @@
 //   - Đây là component DUY NHẤT nhận useInput (Ink chỉ cho một component nhận phím)
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Text } from "ink";
+import React, { useCallback, useRef, useState } from "react";
+import { Box } from "ink";
 import { Editor, type EditorHandle, type AppAction as EditorAppAction } from "./Editor.js";
 import { CombinedAutocompleteProvider, type SlashCommand } from "../core/Autocomplete.js";
 
@@ -41,6 +41,8 @@ export interface MessageInputProps {
   searchActive?: boolean;
   /** Gõ/kéo truy vấn tìm kiếm. */
   onSearchChange?: (query: string) => void;
+  /** Báo chiều cao thực tế của ô nhập lên App (App trừ vào khung nhìn transcript). */
+  onHeightChange?: (lines: number) => void;
   /** Enter: tới kết quả tiếp theo. */
   onSearchSubmit?: () => void;
   /** Esc: đóng hộp tìm kiếm. */
@@ -67,6 +69,7 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
       skillCommands = [],
       searchActive = false,
       onSearchChange,
+      onHeightChange,
       onSearchSubmit,
       onSearchCancel,
       enablePathCompletion = true,
@@ -131,6 +134,7 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
         skillCommands={skillCommands}
         searchActive={searchActive}
         onSearchChange={onSearchChange}
+        onHeightChange={onHeightChange}
         onSearchSubmit={onSearchSubmit}
         onSearchCancel={onSearchCancel}
         enablePathCompletion={enablePathCompletion}
@@ -168,9 +172,10 @@ const MessageEditor = React.forwardRef<
     onSearchChange?: (query: string) => void;
     onSearchSubmit?: () => void;
     onSearchCancel?: () => void;
+    onHeightChange?: (lines: number) => void;
     enablePathCompletion: boolean;
   }
->(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, bashMode = false, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, enablePathCompletion }, ref) => {
+>(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion }, ref) => {
   // Shift+Enter (byte \n) xếp hàng thay vì xuống dòng: giống pi-mono
   // app.message.followUp (Ink không phân biệt được Alt+Enter).
   const handleQueue = React.useCallback(
@@ -209,6 +214,7 @@ const MessageEditor = React.forwardRef<
       onSearchChange={onSearchChange}
       onSearchSubmit={onSearchSubmit}
       onSearchCancel={onSearchCancel}
+      onHeightChange={onHeightChange}
       data-testid="message-input-searchActive"
     />
   );

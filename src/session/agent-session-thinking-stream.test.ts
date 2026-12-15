@@ -21,26 +21,12 @@ import { AgentLoop } from '../agent/agent-loop.js';
 import { MessageQueue } from '../agent/message-queue.js';
 import { EventEmitter } from '../events/event-emitter.js';
 import { ToolExecutor } from '../agent/tool-executor.js';
-import type { Model } from '../llm/index.js';
+import type {  } from '../llm/index.js';
 import type { AssistantMessage } from '../llm/types.js';
 import { AgentSession } from './agent-session.js';
 import { DefaultModelRegistry } from './model-registry.js';
 import { SettingsManager } from '../runtime/settings-manager.js';
 
-function model(): Model {
-  return {
-    id: 'm',
-    name: 'm',
-    api: 'openai-completions',
-    provider: 'openai',
-    baseUrl: 'http://x',
-    reasoning: true,
-    input: ['text'],
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: 1000,
-    maxTokens: 100,
-  };
-}
 
 function assistantMessage(content: any[], stopReason = 'stop'): AssistantMessage {
   return {

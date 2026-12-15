@@ -73,7 +73,7 @@ export class InteractiveMode {
     const agentDir = this.options.agentDir || getAgentDir();
     const factory =
       this.options.createRuntime ||
-      (async (opts: any) => ({
+      (async (_opts: any) => ({
         diagnostics: [],
         session: null as any,
         services: null as any,

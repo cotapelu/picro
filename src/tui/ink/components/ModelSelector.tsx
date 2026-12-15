@@ -10,7 +10,7 @@
 
 import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Box, Text, useInput } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { selectWindow } from "../core/select-window.js";
@@ -72,9 +72,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const [scope, setScope] = useState<ModelScope>(scopedModels.length > 0 ? "scoped" : "all");
-  const [refreshAbortController] = useState(() => new AbortController());
+  useState(() => new AbortController())
 
-  const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  useRef<NodeJS.Timeout | null>(null)
 
   const allModels = models;
   const scopedModelItems = scopedModels.map((s) => ({

@@ -5,7 +5,7 @@
 
 import React from "react";
 import { Box, Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 
 interface ModalProps {

@@ -179,7 +179,7 @@ export function processProxyEvent(
         partial: { ...partial },
       };
 
-    case 'toolcall_delta':
+    case 'toolcall_delta': {
       const existingIdx = partial.content.findIndex(
         (c: any) => c.type === 'toolCall' && c.id === event.id
       );
@@ -206,6 +206,7 @@ export function processProxyEvent(
         delta: event.delta,
         partial: { ...partial },
       };
+    }
 
     case 'done':
       partial.stopReason = 'stop';

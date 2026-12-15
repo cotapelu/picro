@@ -38,8 +38,8 @@ function createConfig(overrides: Partial<any> = {}): any {
 
 function mockLLM(response: string, toolCalls: any[] = []) {
   return async (
-    context: Context = {},
-    options?: any,
+    _context: Context = {},
+    _options?: any,
   ): Promise<LLMResponse> => ({
     content: response,
     stopReason: "stop",
@@ -55,8 +55,8 @@ function mockLLM(response: string, toolCalls: any[] = []) {
 
 // Dummy stream provider for tests (non-streaming)
 const dummyStream = async (
-  context: Context = {},
-  options?: any,
+  _context: Context = {},
+  _options?: any,
 ): Promise<AsyncIterable<any>> => ({
   [Symbol.asyncIterator]: async function* () {},
 });
@@ -128,7 +128,7 @@ describe("AgentLoop (extra)", () => {
     });
 
     it("handles LLM throw", async () => {
-      const llm = async (context: Context, options?: any) => {
+      const llm = async (_context: Context, _options?: any) => {
         throw new Error("llm error");
       };
       loop = new AgentLoop(
@@ -196,7 +196,7 @@ describe("AgentLoop (extra)", () => {
     });
 
     it("emits error event on LLM failure", async () => {
-      const llm = async (context: Context, options?: any) => {
+      const llm = async (_context: Context, _options?: any) => {
         throw new Error("boom");
       };
       loop = new AgentLoop(

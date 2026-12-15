@@ -23,7 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { getAgentDir } from "../config.js";
 
 // ============================================================================
@@ -310,14 +310,6 @@ export function getDefaultSessionDir(cwd: string, agentDir: string): string {
   return sessionDir;
 }
 
-function getLatestCompactionEntry(entries: SessionEntry[]): CompactionEntry | null {
-  for (let i = entries.length - 1; i >= 0; i--) {
-    if (entries[i].type === "compaction") {
-      return entries[i] as CompactionEntry;
-    }
-  }
-  return null;
-}
 
 /**
  * Build SessionInfo from a session file.
@@ -957,7 +949,7 @@ export class SessionManager {
       try {
         sessionData = JSON.parse(decrypted);
       } catch (e) {
-        throw new Error('Failed to decrypt session: invalid password or corrupted data');
+        throw new Error('Failed to decrypt session: invalid password or corrupted data', { cause: e });
       }
     } else {
       sessionData = wrapper;

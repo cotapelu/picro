@@ -12,7 +12,6 @@ const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme
 const ZERO_WIDTH_REGEX = /^(?:\p{Default_Ignorable_Code_Point}|\p{Control}|\p{Mark}|\p{Surrogate})+$/u;
 const LEADING_NON_PRINTING = /^(?:\p{Default_Ignorable_Code_Point}|\p{Control}|\p{Format}|\p{Mark}|\p{Surrogate})+$/u;
 const TAB_WIDTH = 3;
-const EAST_ASIAN_WIDE_START = 0x1100;
 
 const widthCache = new Map<string, number>();
 const WIDTH_CACHE_SIZE = 512;
@@ -25,7 +24,6 @@ const WIDTH_CACHE_SIZE = 512;
  * này, nên sau khi đổi chủ đề không phải segment lại từng dòng (vấn đề hiệu năng
  * thật khi footer/markdown render 30 fps).
  */
-const ZWJ = "\u200d";
 
 function asciiVisibleWidth(str: string): number {
   let width = 0;
@@ -87,6 +85,8 @@ function isWideEastAsian(cp: number): boolean {
  * Không tính các mark này là width 0 sẽ làm layout lệch cột với văn bản không dùng
  * ký hiệu Latin.
  */
+// Regex Unicode spacing-mark có chủ đích (xử lý terminal text):
+// eslint-disable-next-line no-misleading-character-class
 const TERMINAL_SPACING_MARK = /^[\u0900-\u0903\u093a-\u093b\u0941-\u0948\u094d\u0951-\u0957\u0962-\u0963\u0981\u09bc\u09c1-\u09c4\u09cd\u09e2-\u09e3\u0a01-\u0a02\u0a3c\u0a41-\u0a42\u0a47-\u0a48\u0a4b-\u0a4d\u0a51\u0a70-\u0a71\u0a75\u0a81-\u0a82\u0abc\u0ac1-\u0ac5\u0ac7-\u0ac8\u0acd\u0ae2-\u0ae3\u0b01\u0b3c\u0b3f\u0b41-\u0b44\u0b4d\u0b56\u0b62-\u0b63\u0b82\u0bc0\u0bcd\u0c00\u0c3e-\u0c40\u0c46-\u0c48\u0c4a-\u0c4d\u0c55-\u0c56\u0c62-\u0c63\u0c81\u0cbc\u0cbf\u0cc6\u0ccc-\u0ccd\u0ce2-\u0ce3\u0d01\u0d41-\u0d44\u0d4d\u0d62-\u0d63\u0d82\u0dca\u0dd2-\u0dd4\u0dd6\u0e31\u0e34-\u0e3a\u0e47-\u0e4e\u0eb1\u0eb4-\u0eb9\u0ebb-\u0ebc\u0ec8-\u0ecd\u0f18-\u0f19\u0f35\u0f37\u0f39\u0f71-\u0f7e\u0f80-\u0f84\u0f86-\u0f87\u0f8d-\u0f97\u0f99-\u0fbc\u0fc6\u102d-\u1030\u1032-\u1037\u1039-\u103a\u103d-\u103e\u1058-\u1059\u105e-\u1060\u1071-\u1074\u1082\u1085-\u1086\u108d\u109d\u135d-\u135f\u1712-\u1714\u1732-\u1734\u1752-\u1753\u1772-\u1773\u17b4-\u17b5\u17b7-\u17bd\u17c6\u17c9-\u17d3\u17dd\u180b-\u180d\u18a9\u1920-\u1922\u1927-\u1928\u1932\u1939-\u193b\u1a17-\u1a18\u1a1b\u1a56\u1a58-\u1a5e\u1a60\u1a62\u1a65-\u1a6c\u1a73-\u1a74\u1a79-\u1a7b\u1a7d\u1ab0-\u1abd\u1abe\u1b34\u1b6b-\u1b73\u1b80-\u1b82\u1ba1-\u1ba9\u1bab-\u1bad\u1be6\u1be8-\u1be9\u1bed\u1bef-\u1bf1\u1c2c-\u1c33\u1c36-\u1c37\u1cd0-\u1cd2\u1cd4-\u1ce6\u1cec-\u1ced\u1cf4\u1cf7-\u1cf8\u1cf9\u1d33-\u1d3a\u1d3c-\u1d3d\u1d3f-\u1d40\u1d49-\u1d4a\u1d50-\u1d50\u1da0-\u1da6\u1da8-\u1db5\u1db7-\u1db8\u1dba-\u1dbb\u1dc0-\u1dc9\u1df5\u1dfc-\u1dfd\u1dfe\u1e00-\u1e01\u1e08-\u1e0f\u1e14-\u1e1a\u1e2c-\u1e2f\u1e31\u1e4e-\u1e4f\u1e5a-\u1e5b\u1e6c-\u1e6f\u1e80-\u1e85\u1e8e\u1e94\u1e97-\u1e9a\u1ea3\u1eab-\u1eac\u1ebd-\u1ebe\u1ec4\u1ed0\u1ed9-\u1eda\u1ee4\u1eeb\u1ef4-\u1ef5\u1f00-\u1f07\u1f10-\u1f12\u1f20-\u1f25\u1f30-\u1f33\u1f3e-\u1f3f\u1f40-\u1f44\u1f50-\u1f57\u1f5e\u1f60\u1f70-\u1f71\u1f80-\u1f82\u1f90-\u1f91\u1fa0-\u1fa1\u1fb0-\u1fb1\u1fb8-\u1fb9\u1fc0-\u1fc1\u1fd0-\u1fd1\u1fe0-\u1fe1\u2000-\u200a\u2065\u2071\u207f\u2090-\u209c\u20d0-\u20dc\u20e1\u20e5-\u20f0\u2102\u2107\u210a-\u2113\u2115\u2119-\u211d\u2124\u2126\u2128\u212a-\u212d\u212f-\u2134\u2135-\u2138\u2139\u213c-\u213f\u2145-\u2149\u214e\u214f\u2183-\u2184\u2c00-\u2c2e\u2c30-\u2c5e\u2c60-\u2ce4\u2ceb-\u2cee\u2cf2-\u2cf3\u2d00-\u2d25\u2d27\u2d2d\u2d30-\u2d67\u2d6f\u2d70\u2d80-\u2d96\u2da0-\u2da6\u2da8-\u2dae\u2db0-\u2db6\u2db8-\u2dbe\u2dc0-\u2dc6\u2dc8-\u2dce\u2dd0-\u2dd6\u2dd8-\u2dde\u2e2f\u3005\u3006\u3031-\u3035\u303b-\u303c\u3040-\u3040\u3097\u3099-\u309d\u30a0\u30a1-\u30a2\u30fb-\u30fc\u3190-\u3191\u3196-\u319f\u31c0-\u31e3\u3200-\u321e\u322a-\u3247\u3250-\u3250\u3260-\u327e\u3280-\u32fe\u3300-\u33ff\u4dc0-\u4dff\ua490-\ua4c6\ua828-\ua82b\uaa43-\uaa6a\uaab0-\uaaed\ufb1e\ufe00-\ufe0f\ufe20-\ufe2f\ufe33-\ufe34\ufe4d-\ufe4f\uff10-\uff19\uff3f\u0001-\u0008\u000b\u000e-\u001f\u007f\u0080-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]$/;
 
 /** Kiểm tra nhanh một đoạn có thể là emoji RGI. */
@@ -601,8 +601,8 @@ export function truncateToWidth(text: string, maxWidth: number, ellipsis = "..."
     const code = text.charCodeAt(k);
     if (code < 0x20 || code > 0x7e) { asciiOnly = false; break; }
   }
-  const hasAnsi = text.includes("\x1b");
-  const hasTabs = text.includes("\t");
+  text.includes("\x1b")
+  text.includes("\t")
 
   if (asciiOnly) {
     if (text.length <= maxWidth) return pad ? text + " ".repeat(maxWidth - text.length) : text;
@@ -680,7 +680,7 @@ export function sliceByColumn(line: string, startCol: number, length: number, st
   if (length <= 0) return "";
   const endCol = startCol + length;
   let result = "";
-  let resultWidth = 0;
+
   let currentCol = 0;
   let pendingAnsi = "";
   let i = 0;
@@ -712,7 +712,6 @@ export function sliceByColumn(line: string, startCol: number, length: number, st
           pendingAnsi = "";
         }
         result += segment;
-        resultWidth += w;
       }
       currentCol += w;
       if (currentCol >= endCol) break;

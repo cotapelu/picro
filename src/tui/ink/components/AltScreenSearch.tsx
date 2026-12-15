@@ -5,9 +5,9 @@
 //   - Trả về danh sách kết quả kèm vùng cột khớp
 // Port sang Ink TSX, khon copy code truc iep.
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Box, Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 import { stripTerminalSequences, visibleWidth } from "../core/TerminalText.js";
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -166,8 +166,6 @@ export interface AltScreenSearchProps {
   query: string;
   /** Chỉ báo kết quả: "i/n". */
   resultLabel?: string;
-  /** Chiều rộng khung nhìn. */
-  width?: number;
 }
 
 /** Hộp nhập truy vấn + tóm tắt số kết quả. */
@@ -175,7 +173,6 @@ export const AltScreenSearch: React.FC<AltScreenSearchProps> = ({
   lines,
   query,
   resultLabel,
-  width = 80,
 }) => {
   const matches = useMemo(() => searchCorpus(buildCorpus(lines), query), [lines, query]);
 

@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createProxyStream } from './proxy-stream.js';
-import type { AssistantTurn, LLMStreamEvent } from './types.js';
 
 async function collectAsync<T>(iterable: AsyncIterable<T>): Promise<T[]> {
   const items: T[] = [];

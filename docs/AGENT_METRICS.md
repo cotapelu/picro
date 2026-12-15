@@ -579,3 +579,76 @@ management, and OOM safeguards all ported and working.
 - **Verification**: Full suite 3557 tests pass (0 failures), tsc clean, build pass
 - **Rollbacks**: 0
 - **Regressions**: None
+
+### Iteration 31 (2026-12-14)
+
+- **Focus**: Thêm lint/check infrastructure và fix toàn bộ lint debt
+- **Status**: ✅ Success
+- **Tasks Completed**:
+  - Cài devDeps: eslint@10, @eslint/js, typescript-eslint, globals, prettier; viết `eslint.config.mjs` (flat config) + `.prettierrc.json` + `.prettierignore`.
+  - Thêm npm scripts: `check` (lint + typecheck + audit:jsx), `lint`, `lint:fix`, `format`, `format:check`, `typecheck`, `link` (idempotent: unlink+link).
+  - Viết codemod scripts (giữ lại trong repo để tái sử dụng):
+    - `scripts/lint-autofix-unused.mjs`: xóa/rename unused vars an toàn (guard: tên identifier phải khớp offset eslint; import rỗng → xóa cả statement; param → `_name`; initializer impure → giữ expression).
+    - `scripts/lint-fix-mechanical.mjs`: no-useless-escape, ban-ts-comment (@ts-ignore → @ts-expect-error), no-prototype-builtins (Object.hasOwn), no-empty, prefer-const, no-misleading-character-class.
+    - `scripts/restore-from-report.mjs`: rollback file từ eslint JSON report (dùng khi codemod làm hỏng).
+  - Fix 862 lint errors → 0 errors (1310 warnings còn lại: 832 `any`, 262 non-null assertion, 220 complexity — debt cần plan riêng).
+  - Config có chủ đích: `no-control-regex` off (TUI xử lý ANSI escape), `ban-ts-comment`/`require-imports` off cho scripts .cjs và test files, complexity warn@10.
+- **Verification**: `npm run check` PASS (0 errors), tsc --noEmit clean, `npm run build` PASS, full test suite 3557/3557 pass, `npm run link` OK (picro --version → 0.0.1).
+- **Rollbacks**: 1 (codemod chạy 2 lần do crash giữa chừng làm lệch offset → xóa nhầm imports; khôi phục từ eslint report `source` field, chạy lại với guard tên identifier)
+- **Regressions**: None (tsc + 3557 tests xác nhận)
+- **MTTR**: ~2 giờ (phần lớn là thiết kế codemod an toàn + khôi phục)
+- **Lesson learned**:
+  1. tsconfig exclude `**/*.test.ts` → test files KHÔNG được type-check; codemod xóa declaration của biến write-only (`x++`) tạo ReferenceError chỉ phát hiện khi chạy vitest. Cần verify test files bằng tsconfig tạm include tests, lọc TS2304.
+  2. eslint v10 `--fix` xóa default-import binding tạo ra `import  from 'x'` (syntax error) — codemod phải xóa cả statement khi import rỗng.
+  3. Codemod mutation phải IDEMPOTENT + guard theo tên identifier tại offset, không chỉ theo offset.
+
+### Iteration 32 (2026-12-14)
+
+- **Focus**: Fix 2 bug UI do revert commit f806f49 gây ra: (1) giãn cách lớn giữa các hàng, (2) stream chạy vài nhịp rồi mất hình, về Ready không thấy câu trả lời
+- **Status**: ✅ Success (đang chờ owner xác nhận trực quan)
+- **Root cause (dùng repro empirical, không đoán)**:
+  1. `itemToLines()` (phép đo dòng cho viewport slice) không đếm các dòng vô hình mà renderer thêm: OSC133 `<Text>` ở UserMessage/AssistantMessage (+2 dòng/message), `<Text>{" "}</Text>` ở ToolExecution/BashExecution (+1), `<Text> </Text>` trước stop-note (+1), message assistant rỗng lúc stream bắt đầu.
+  2. Hệ quả chuỗi: đo < thực → `sliceTranscript` giữ quá nhiều items → frame Ink cao hơn terminal → **terminal scroll** → Ink không xóa được dòng đã scroll → fragment 'T' kẹt, khoảng trống giãn cách, stream "biến mất". Đúng triệu chứng user báo.
+  3. Repro đo: 5 items → drift 6 dòng; markdown table drift 2 (5 dòng render vs 3 plain-wrap).
+  4. Ngộ nhận cũ: commit f806f49 đổ lỗi cho việc bỏ OSC133/skip-message; thực tế fragment kẹt là do frame overflow, revert đã ĐƯA LẠI root cause.
+- **Fix**:
+  - Xóa toàn bộ marker/spacer vô hình (AssistantMessage, UserMessage, ToolExecution, BashExecution); skip assistant message rỗng trong `getTranscript()`.
+  - `MarkdownRenderer` xuất `markdownToLines()`; `itemToLines` đo BẰNG CHÍNH pipeline render (user/assistant/thinking), cộng dòng stop-note khớp `AssistantMessage.stopNote()`, +1 dòng trạng thái bash, +spinner/error/images cho tool.
+  - Editor báo chiều cao thực (`onHeightChange`: text + hint + popup autocomplete) → App trừ phần vượt 1 dòng khỏi viewportHeight (sửa overflow thứ cấp khi gõ nhiều dòng).
+  - Test hồi quy mới: `src/tui/ink/components/transcript-measure.test.tsx` — 9 test, PHẢI có `measured >= actual` cho mọi loại item/markdown/stream step/stopReason + slice guard + editor height.
+- **Verification**: drift = 0 toàn bộ case (repro); `npm run check` 0 errors; build pass; **3566/3566 tests pass** (253 files); CLI OK.
+- **Rollbacks**: 0. **Regressions**: None.
+- **MTTR**: ~1.5 giờ (phần lớn đọc code + repro đo)
+- **Lesson**: (1) UI scroll-terminal bug phải đo empirically (render thật vs phép đo), không suy từ triệu chứng; (2) revert là giải pháp tạm — phải tìm root cause ở tầng đo/rendering; (3) invariant "đo == render" nên được test giữ, không chỉ comment.
+
+### Iteration 33 (2026-12-14)
+
+- **Focus**: Dọn rác codemod lint ( Iteration 31 ) + contract treo ngắn mà owner xác nhận "dọn sạch"
+- **Status**: ✅ Success
+- **Tasks Completed**:
+  - Phân tích 213 khối net-deletion: đối chiếu từng identifier với codebase (có bản sao ở đâu / dead từ HEAD / duy nhất) — kết luận: mọi xóa đều dead-từ-HEAD hoặc đã có bản sao; không mất capability.
+  - Xóa 6 empty import (`import {  } from`) ở bash-tool.ts, SessionSelector.tsx.
+  - Xóa 14 bare `useCallback/useMemo` (LoginDialog ×4, ScrollView ×6, ExtensionEditor, AltScreen, CustomEntry, SessionSelector) + cascade tường minh: markScrollbarActivity/requestRenderCallback/command/setStatus/addLine/setLines/setAuthUrl (chỉ phục vụ hook chết).
+  - Xóa 5 bare `useState` + 3 bare `useRef` + 3 type selection chết trong AltScreen.
+  - Dọn contract treo: AuthUrl (`onCopy`,`width` + state `hint` chỉ-đọc), SessionSelector (`onDelete` + toàn bộ delete-affordance: confirm state, Ctrl+D, Ctrl+Backspace-alias, hint "Ctrl+D xóa"), AltScreenSearch (`width`), ChatViewport (`onScrollChange`), ExtensionEditor (`externalEditorCommand`/`onCancel`), LoginDialog (authUrl flow chết từ HEAD).
+  - Giữ nguyên hành vi: mọi thứ bị xóa đều không bao giờ chạy ở HEAD (bằng chứng: 0 call site + tsc + 3566 tests). transientScrollbarVisibleRef giữ lại VÌ bị đọc (scrollbar "auto" vẫn không hiện — đúng behavior cũ).
+- **Verification**: `npm run lint` 0 errors (1309 warnings, -1 so với trước); `tsc --noEmit` clean; **3566/3566 tests pass** (253 files); `npm run build` pass.
+- **Rollbacks**: 0. **Regressions**: None.
+- **MTTR**: ~45 phút.
+- **Lesson**: (1) bare `useCallback(...)` nguy hiểm hơn vẻ ngoài — nó tạo hook nhưng KHÔNG bao giờ chạy body, nên các ref không bao giờ được set → phải grep caller của TỪNG ref trước khi xóa; (2) cascase unused-var sau khi xóa dead code phải chạy lint ngỏ trên từng file, không đoán; (3) prop "treo" (interface có, parent truyền, component bỏ) là dạng residue thứ 3 sau empty-import và bare-hook — cần script đối chiếu interface vs destructure vs caller.
+
+### Iteration 34 (2026-12-15)
+
+- **Focus**: Full-cycle evolution of the prompt-engine system (Round 34) — sync GOAL.md/AGENTS.md/AUTO-CONTINUE.md/docs, commit in-flight Iterations 31-33
+- **Status**: ✅ Success
+- **Tags**: D, S, T, M
+- **Tasks Completed**:
+  - Commit toàn bộ công việc in-flight của Iterations 31-33 (lint infrastructure, TUI transcript-measure fix, codemod residue cleanup) — 269 file staged + 14 file unstaged đã được verify trước khi đưa vào commit.
+  - `GOAL.md` → v3.4: sửa lệch terminology đường dẫn skill (`skills/` → `.agents/skills/**/*.md` khớp loader `src/runtime/skills.ts`); thay tham chiếu `/SELF-AUDIT.md` (không tồn tại) bằng `AGENTS.md` Section 8; cập nhật success criteria với số liệu đo thực tế; ghi nhận rounds 24-33 chạy mà framework docs bị stale.
+  - `AGENTS.md` → v3.1: thêm **Skill location (canonical)** (`.agents/skills/<name>/SKILL.md`, loader dirs `<agentDir>/skills` + `<cwd>/.pi/skills`); sửa path section 6.4 (`skills/prompt-craft` → `.agents/skills/prompt-craft`); footer changelog. Giữ 19 sections (≤20 ✓), 589 lines (≤700 ✓).
+  - `AUTO-CONTINUE.md`: thêm Section 21 Autonomous Loop (cycle timing 2h/5min, emergency break, delegation >8h, improvement catalog R/P/S/T/D/O/C/U/M, metrics log format, auto-update docs, skill integration, git commit rule). 359 lines (≤400 ✓).
+  - Skills audit: 11/11 SKILL.md tại `.agents/skills/` — 5/5 frontmatter keys (name, description, license, compatibility, metadata), Output Format, Khi nào dùng. **Không thêm section/nội dung mới** (ceiling, GOAL.md Section 3.3) — lý do ghi ở đây và trong docs/EVOLUTION.md. Đồng thời sanitize 2 placeholder secret examples theo secrets gate: `.agents/skills/rust-architect/SKILL.md` (biến môi trường `JWT_SECRET` trong block `.env` giữ literal → chuyển sang env-interpolation fail-if-unset), `.agents/skills/python-architect/SKILL.md` (`POSTGRES_PASSWORD` trong docker-compose giữ literal → chuyển sang env-interpolation fail-if-unset).
+  - Deep content validation theo `AGENTS.md` Section 8 (10 dimensions) trên chính hệ thống evolution: phát hiện 4 weakness (framework docs stale, skills path drift, SELF-AUDIT.md missing, commit discipline) → đã ghi docs/AGENT_PROFILE.md + fix trong vòng.
+- **Verification**: `npm run check` PASS (0 errors, 1310 warnings); `npm test` PASS 3566/3566 (253 files); `npm run build` PASS; secrets scan toàn bộ `.md`: 0; skills metadata consistency 11/11 = 100%; AGENTS.md 589 lines/19 sections; AUTO-CONTINUE.md 359 lines.
+- **Rollbacks**: 0 — **Regressions**: None (3566 tests + tsc clean xác nhận) — **MTTR**: ~1 giờ
+- **Lesson**: (1) Framework docs (GOAL/AGENTS/AUTO-CONTINUE) drift khi các vòng code chạy nhanh mà không chạm đủ 7 file — checklist Section 3.2 phải là gate, không phải gợi ý; (2) tham chiếu path sai trong docs (`skills/` vs `.agents/skills/`) chỉ lộ ra khi đối chiếu với loader thực tế — terminology sync phải verify từ code, không từ trí nhớ; (3) deep content validation cần một target rõ (AGENTS.md Section 8) — tham chiếu file không tồn tại (`/SELF-AUDIT.md`) là lỗi tài liệu nguy hiểm.

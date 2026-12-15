@@ -6,9 +6,6 @@ function createUserMessage(text: string): Message {
   return { role: 'user', content: text, timestamp: Date.now() };
 }
 
-function createAssistantMessageWithBlocks(blocks: any[]): Message {
-  return { role: 'assistant', content: blocks, timestamp: Date.now() };
-}
 
 describe('overflow edge cases', () => {
   it('handles message with both image and text blocks', () => {

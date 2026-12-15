@@ -4,7 +4,7 @@
  * Focuses on createBashHandler, createBashToolDefinition, createBashTool, and isBashToolResult.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock child_process with a namespace that has a default self-reference
 vi.mock('child_process', () => {

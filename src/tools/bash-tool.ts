@@ -6,11 +6,8 @@
  */
 
 import { spawn } from "child_process";
-import { randomBytes } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { constants as osConstants } from "node:os";
-import { join } from "node:path";
 import { truncateHead } from '../utils/truncate.js';
 import type { ToolDefinition, ToolHandler, ToolContext } from '../agent/index.js';
 
@@ -20,10 +17,6 @@ const OUTPUT_SLACK_BYTES = 4096;
 /**
  * Generate a unique temp file path for bash output.
  */
-function getTempFilePath(): string {
-  const id = randomBytes(8).toString("hex");
-  return join(tmpdir(), `pi-bash-${id}.log`);
-}
 
 /**
  * Default timeout in seconds
@@ -109,14 +102,6 @@ function formatSize(bytes: number): string {
 /**
  * Truncate output to max size
  */
-function truncateOutput(output: string, maxBytes: number): { text: string; truncated: boolean } {
-  if (output.length <= maxBytes) {
-    return { text: output, truncated: false };
-  }
-  
-  const truncated = output.slice(-maxBytes);
-  return { text: truncated, truncated: true };
-}
 
 /**
  * Bash tool options

@@ -7,7 +7,7 @@
 
 import { readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fuzzyFilter } from "./Fuzzy.js";
 import { autocompleteSeparatorRegex } from "./TextPredicates.js";
 import type { AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions, SlashCommand } from "./EditorComponent.js";
@@ -37,7 +37,7 @@ function fileSuggestions(baseDir: string, prefix: string): AutocompleteItem[] {
   try {
     let searchDir: string;
     let searchPrefix: string;
-    let displayPrefix = prefix;
+    const displayPrefix = prefix;
 
     if (prefix === "" || prefix === "./" || prefix === "../" || prefix === "~" || prefix === "~/" || prefix === "/") {
       searchDir = prefix.startsWith("~") || prefix === "/" ? expandHome(prefix) : join(baseDir, prefix);

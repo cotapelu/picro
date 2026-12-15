@@ -34,7 +34,7 @@ export const CompactionSummary: React.FC<CompactionSummaryProps> = ({
   width = 80,
 }) => {
   const t = getTheme();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded] = useState(false);
   const transform = useMemo(
     () => createMarkdownTransform("summary", () => false, markdownTransformers, messageId, timestamp),
     [markdownTransformers, messageId, timestamp],
@@ -81,7 +81,7 @@ export const BranchSummary: React.FC<BranchSummaryProps> = ({
   width = 80,
 }) => {
   const t = getTheme();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded] = useState(false);
   const transform = useMemo(
     () => createMarkdownTransform("summary", () => false, markdownTransformers, messageId, timestamp),
     [markdownTransformers, messageId, timestamp],

@@ -4,7 +4,7 @@
  * Uses typed event handlers with async emission.
  */
 
-import type { AgentEvent, AgentEventSink } from './events.js';
+import type { AgentEvent } from './events.js';
 
 type EventHandler = (event: AgentEvent, signal: AbortSignal) => Promise<void> | void;
 
@@ -202,10 +202,11 @@ export function createConsoleLogger(verbose: boolean = true): EventEmitter {
         case 'turn:start':
           console.log(`${time} ${roundPrefix} 🔄 New turn (prompt: ${(event as any).promptLength} chars)`);
           break;
-        case 'turn:end':
+        case 'turn:end': {
           const toolCount = (event as any).toolCallsExecuted;
           console.log(`${time} ${roundPrefix} ⏹️ Turn finished (${toolCount} tools)`);
           break;
+        }
         case 'message:start':
           console.log(
             `${time} ${roundPrefix} 📝 Message start: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
@@ -219,11 +220,12 @@ export function createConsoleLogger(verbose: boolean = true): EventEmitter {
         case 'tool:call:start':
           console.log(`${time} ${roundPrefix} 🔧 Tool call: ${(event as any).toolName}`);
           break;
-        case 'tool:call:end':
+        case 'tool:call:end': {
           const result = (event as any).result as any;
           const status = result.isError ? '❌' : '✅';
           console.log(`${time} ${roundPrefix} ${status} Tool result: ${(event as any).toolName}`);
           break;
+        }
         case 'tool:error':
           console.error(`${time} ${roundPrefix} 💥 Tool error: ${(event as any).toolName} - ${(event as any).errorMessage}`);
           break;

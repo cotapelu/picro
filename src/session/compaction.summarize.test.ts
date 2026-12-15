@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { compact, prepareCompaction, CompactionPreparation } from './compaction.js';
 import type { SessionEntry, AgentMessage } from './agent-types.js';
 import type { Model } from '../llm/index.js';

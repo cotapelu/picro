@@ -122,7 +122,7 @@ export function migrateSessionsFromAgentRoot(): number {
 /**
  * Migrate commands/ to prompts/ if needed.
  */
-export function migrateCommandsToPrompts(baseDir: string, label: string): boolean {
+export function migrateCommandsToPrompts(baseDir: string, _label: string): boolean {
   const commandsDir = join(baseDir, "commands");
   const promptsDir = join(baseDir, "prompts");
 

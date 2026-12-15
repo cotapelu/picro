@@ -640,7 +640,7 @@ services:
     image: postgres:15
     environment:
       POSTGRES_USER: user
-      POSTGRES_PASSWORD: pass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set via secret manager / .env}
       POSTGRES_DB: mydb
     volumes:
       - postgres_data:/var/lib/postgresql/data

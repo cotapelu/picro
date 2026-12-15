@@ -132,7 +132,7 @@ describe('killProcessTree', () => {
   it('Unix: tries process.kill(-pid, SIGKILL) first', () => {
     // Default platform is linux
     killSpy.mockClear();
-    killSpy.mockImplementation((pid: number | string, signal: string) => {
+    killSpy.mockImplementation((pid: number | string, _signal: string) => {
       if (pid === -12345) return undefined; // success
       throw new Error('not found');
     });
@@ -145,7 +145,7 @@ describe('killProcessTree', () => {
 
   it('Unix: falls back to process.kill(pid, SIGKILL) if negative kill throws', () => {
     killSpy.mockClear();
-    killSpy.mockImplementation((pid: any, signal: string) => {
+    killSpy.mockImplementation((pid: any, _signal: string) => {
       if (pid === -12345) throw new Error('no such process');
       if (pid === 12345) return undefined;
       throw new Error('unexpected');

@@ -53,7 +53,7 @@ describe('processProxyEvent', () => {
     it('appends to existing thinking block', () => {
       const partial = createEmptyPartial();
       partial.content.push({ type: 'thinking', thinking: 'First' });
-      const result = processProxyEvent({ type: 'thinking_delta', delta: ' Second' }, partial);
+      processProxyEvent({ type: 'thinking_delta', delta: ' Second' }, partial)
       expect(partial.content[0]).toEqual({ type: 'thinking', thinking: 'First Second' });
     });
   });
@@ -127,7 +127,7 @@ describe('processProxyEvent', () => {
   describe('unknown event type', () => {
     it('returns null for unknown', () => {
       const partial = createEmptyPartial();
-      // @ts-ignore
+      // @ts-expect-error
       const result = processProxyEvent({ type: 'unknown' }, partial);
       expect(result).toBeNull();
     });

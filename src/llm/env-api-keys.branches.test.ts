@@ -12,7 +12,6 @@ vi.mock('fs', () => {
 });
 
 import * as fs from 'fs';
-import * as os from 'os';
 import * as envApiKeys from './env-api-keys.js';
 
 function resetCaches() {

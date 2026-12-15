@@ -10,8 +10,8 @@
 import type { RgbColor, TerminalColors } from "../core/index.js";
 import { Theme, setThemeInstance, setTheme, loadBuiltinTheme } from "./theme.js";
 import { SYSTEM_THEME_NAME, generateSystemThemeColors, terminalAppearance } from "./system-theme.js";
-import { resolveColorValue, setThemeJsonValidator, validateThemeJson, type ThemeJsonInput } from "./theme-schema.js";
-import { THEME_TOKENS, withThemeTokenFallbacks } from "./theme-tokens.js";
+import { resolveColorValue, validateThemeJson, type ThemeJsonInput } from "./theme-schema.js";
+import { THEME_TOKENS } from "./theme-tokens.js";
 import type { ThemeColorValue } from "./theme-tokens.js";
 
 export type ThemeResult = { success: boolean; error?: string };

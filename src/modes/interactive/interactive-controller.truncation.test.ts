@@ -11,9 +11,8 @@
 //   2. `truncated_continue` surfaces an info toast instead of going silent.
 //   3. 'error' events read the real `message` field (not just `error`).
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { InteractiveController } from './interactive-controller.js';
-import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 
 type Listener = (event: unknown) => void;
 

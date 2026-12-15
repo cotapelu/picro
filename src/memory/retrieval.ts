@@ -48,7 +48,7 @@ export class MemoryScorer {
 
   // Compile regexes for all query words and their synonyms once per distinct query
   private compileQuery(query: string): void {
-    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./\-]/g, '');
+    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./-]/g, '');
     const queryWords = normalizedQuery.split(/\s+/).filter(w => w.length > 1);
     // _compiledQuery is compared against a LOWERCASED content below (exact
     // phrase bonus, action match), so it must store the normalized form; the raw
@@ -338,7 +338,7 @@ export class MemoryRetriever {
     const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     // Normalize query
-    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./\-]/g, '');
+    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./-]/g, '');
     const queryWords = normalizedQuery.split(/\s+/).filter(w => w.length > 1);
 
     // If no valid query words, return empty

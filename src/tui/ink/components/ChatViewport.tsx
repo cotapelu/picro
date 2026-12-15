@@ -28,8 +28,6 @@ export interface ChatViewportProps {
   width?: number;
   /** ScrollView options for transcript area */
   scrollViewOptions?: ScrollViewOptions;
-  /** Callback when transcript scroll position changes */
-  onScrollChange?: (scrollTop: number, followingEnd: boolean) => void;
 }
 
 /**
@@ -48,7 +46,6 @@ export const ChatViewport: React.FC<ChatViewportProps> = ({
   footer,
   width = 80,
   scrollViewOptions = {},
-  onScrollChange,
 }) => {
   const handleRender = useCallback(() => {
     // This would be called when ScrollView needs a re-render

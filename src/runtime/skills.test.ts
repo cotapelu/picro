@@ -3,11 +3,10 @@
  * Unit tests for skills.ts using actual temporary filesystem
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
-import { join, basename, dirname } from 'node:path';
+import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import * as os from 'node:os';
 import * as SkillsModule from './skills.js';
 const { loadSkillFromFile, loadSkillsFromDir, formatSkillsForPrompt, loadSkills } = SkillsModule;
 type Skill = SkillsModule.Skill;

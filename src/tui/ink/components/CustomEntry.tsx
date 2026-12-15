@@ -5,13 +5,13 @@
 //   - Màu nền customMessageBg cho đồng nhất với CustomMessage/SkillInvocation
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useMemo } from "react";
+import React from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "./markdown-transform.js";
 
-export interface CustomEntryInput<T = unknown> {
+export interface CustomEntryInput<_T = unknown> {
   customType: string;
   content: string | Array<{ type: string; text?: string }>;
 }
@@ -48,10 +48,6 @@ export const CustomEntry: React.FC<CustomEntryProps> = ({
   width = 80,
 }) => {
   const t = getTheme();
-  const transform = useMemo(
-    () => createMarkdownTransform("custom", () => false, markdownTransformers, messageId, timestamp),
-    [markdownTransformers, messageId, timestamp],
-  );
   const pad = " ".repeat(outputPad);
 
   // Thử renderer riêng; lỗi thì rơi về mặc định.

@@ -7,10 +7,9 @@
 
 import React, { useMemo, useState } from "react";
 import { Box, Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 import { SelectList, type SelectItem } from "./SelectList.js";
 import { DynamicBorder } from "./DynamicBorder.js";
-import { KeyHintText } from "./KeyHintText.jsx";
 import { TextInput } from "./TextInput.jsx";
 
 export interface SelectSubmenuProps {

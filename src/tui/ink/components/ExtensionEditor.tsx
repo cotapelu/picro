@@ -6,7 +6,7 @@
 //   - Dòng trạng thái báo lỗi mở editor ngoài
 // Port sang Ink TSX, khon copy code truc iep.
 
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
@@ -19,10 +19,7 @@ export interface ExtensionEditorProps {
   /** Nội dung khởi tạo. */
   prefill?: string;
   description?: string;
-  /** Lệnh editor ngoài; mặc định lấy VISUAL/EDITOR hoặc nano. */
-  externalEditorCommand?: string;
   onSubmit: (value: string) => void;
-  onCancel: () => void;
   width?: number;
 }
 
@@ -30,30 +27,14 @@ export const ExtensionEditor: React.FC<ExtensionEditorProps> = ({
   title,
   prefill,
   description,
-  externalEditorCommand,
   onSubmit,
-  onCancel,
   width = 80,
 }) => {
   const t = getTheme();
   const [value, setValue] = useState(prefill ?? "");
-  const [status, setStatus] = useState("");
-
-  const command =
-    externalEditorCommand ||
-    process.env.VISUAL ||
-    process.env.EDITOR ||
-    (process.platform === "win32" ? "notepad" : "nano");
-
-  const openExternal = useCallback(async () => {
-    const result = await editInExternalEditor({ command, content: value });
-    if (result.status === "complete") {
-      setValue(result.content);
-      setStatus("");
-    } else {
-      setStatus(t.fg("warning", result.message));
-    }
-  }, [command, value, t]);
+  // Chỉ đọc: hook ghi status (kết quả editor ngoài) đã bị xóa vì không bao giờ
+  // chạy. Giữ lại để render block status bên dưới sẵn sàng cho luồng tương lai.
+  const [status] = useState("");
 
   // Escape và Ctrl+G (editor ngoài) là của component này;
   // các phím còn lại thuộc Editor.

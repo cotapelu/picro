@@ -4,7 +4,6 @@ import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { EventEmitter } from "../events/event-emitter.js";
 import { LoopStrategy, simpleStrategy } from "./loop-strategy.js";
-import { MessageQueue } from "./message-queue.js";
 
 function createConfig(overrides: Partial<any> = {}): any {
   return {
@@ -34,7 +33,7 @@ function createConfig(overrides: Partial<any> = {}): any {
 }
 
 function mockLLMComplete(response: any) {
-  return async (context: any, options?: any): Promise<any> => response;
+  return async (_context: any, _options?: any): Promise<any> => response;
 }
 
 describe('AgentLoop Memory Safeguards', () => {

@@ -118,9 +118,9 @@ describe('AgentSession Resume', () => {
     console.log('ctx1.model:', ctx1.model);
 
     // === Phase 2: Create fresh runtime to resume ===
-    const dummyFactory = async (opts: any) => ({ diagnostics: [] });
+    const dummyFactory = async (_opts: any) => ({ diagnostics: [] });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const runtime = await createAgentSessionRuntime(dummyFactory as any, {
       cwd: testDir,
       agentDir,

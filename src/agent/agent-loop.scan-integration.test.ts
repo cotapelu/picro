@@ -20,7 +20,7 @@ function createScanningLLM(
   outputSizeKB: number
 ) {
   let round = 0;
-  return async (context: any, options?: any): Promise<LLMResponse> => {
+  return async (_context: any, _options?: any): Promise<LLMResponse> => {
     round++;
     const hasTools = round < totalRounds;
     const toolCalls: ToolCallData[] = [];

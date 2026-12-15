@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, openSync, closeSync
 import { validateOrThrow } from "../runtime/settings-validator.js";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
-import { ProjectTrustStore, hasProjectTrustInputs } from "./trust-manager.js";
+import { ProjectTrustStore } from "./trust-manager.js";
 
 // ============================================================================
 // Types
@@ -222,7 +222,7 @@ class FileSettingsStorage implements SettingsStorage {
       // Retry after delay
       const delay = 50 * (i + 1);
       const start = Date.now();
-      while (Date.now() - start < delay) {}
+      while (Date.now() - start < delay) { /* chủ đích trống: busy-wait */ }
     }
     if (lockFd === undefined) {
       throw new Error(`Failed to acquire lock for settings: ${path}`);

@@ -309,7 +309,7 @@ DATABASE_URL=postgres://user:pass@localhost:5432/mydb
 REDIS_ADDR=redis://localhost:6379
 SERVER_ADDRESS=0.0.0.0:8080
 LOG_LEVEL=debug
-JWT_SECRET=supersecretkey
+JWT_SECRET=${JWT_SECRET:?set via secret manager / .env}
 ```
 
 ---

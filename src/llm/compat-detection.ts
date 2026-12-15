@@ -1,4 +1,3 @@
-import type { Model } from './types.js';
 
 /**
  * Cấu hình tương thích cho OpenAI-compatible providers.

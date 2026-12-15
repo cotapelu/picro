@@ -134,7 +134,7 @@ describe('buildSystemPrompt', () => {
   });
 
   it('formats date correctly', () => {
-    const now = new Date('2025-05-28T12:00:00Z');
+    new Date('2025-05-28T12:00:00Z')
     const prompt = buildSystemPrompt({ cwd: '/', toolSnippets: {}, selectedTools: [] });
     // Since it uses current date, we cannot assert exact value but can check format YYYY-MM-DD
     const dateMatch = prompt.match(/Current date: (\d{4}-\d{2}-\d{2})/);

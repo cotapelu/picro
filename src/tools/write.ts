@@ -4,7 +4,7 @@
  */
 
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
-import { dirname, resolve } from 'path';
+import { dirname } from 'path';
 import { resolveToCwd, validatePathWithinBase } from './path-utils.js';
 
 /**

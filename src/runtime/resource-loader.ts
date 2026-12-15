@@ -5,7 +5,6 @@
  * Loads external resources at runtime startup.
  */
 
-import type { AgentMessage } from "../session/agent-types.js";
 import type { Skill } from "./skills.js";
 import { loadSkills } from "./skills.js";
 import { loadPromptTemplates } from "./prompt-templates.js";
@@ -416,7 +415,7 @@ export function loadProjectContextFiles(options: {
 /**
  * Load themes from paths
  */
-function loadThemes(options: {
+function loadThemes(_options_: {
   cwd: string;
   agentDir: string;
   themePaths?: string[];

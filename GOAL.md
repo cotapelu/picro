@@ -1,4 +1,4 @@
-# GOAL.md - Mục tiêu Tự Tiến Hóa (v3.3)
+# GOAL.md - Mục tiêu Tự Tiến Hóa (v3.4)
 
 ## 1. MỤC TIÊU TỔ QUAN
 
@@ -10,14 +10,14 @@
 - `AGENTS.md` - Self-Optimizing Prompt Engine (văn bản luật chính)
 - `AUTO-CONTINUE.md` - Autonomous Continuous Improvement Workflow
 - `GOAL.md` - File này (mục tiêu và kế hoạch tiến hóa)
-- `skills/**/*.md` - Tất cả skill definitions
+- `.agents/skills/**/*.md` - Tất cả skill definitions (11 skills; loader: `<agentDir>/skills` mặc định `~/.pi/agent/skills`, project: `<cwd>/.pi/skills`; repo này dùng `.agents/skills/`)
 - `docs/AGENT_METRICS.md` - Cập nhật số liệu, health score, evolution rate
 - `docs/AGENT_PROFILE.md` - Cập nhật weaknesses, fragile modules, risk register
 - `docs/EVOLUTION.md` - Cập nhật roadmap, trajectory, phase status
 
 **Không tiến hóa cấu trúc**: `docs/AGENT_METRICS.md`, `docs/AGENT_PROFILE.md`, `docs/EVOLUTION.md` (chỉ cập nhật số liệu sau mỗi vòng, không đổi cấu trúc file)
 
-**Tất cả 7 file trên phải được xử lý trong mỗi vòng. Không được skip bất kỳ file nào trừ khi đã đạt ceiling (xem Section 3.4).**
+**Tất cả 7 file trên phải được xử lý trong mỗi vòng. Không được skip bất kỳ file nào trừ khi đã đạt ceiling (xem Section 3.3).**
 
 ---
 
@@ -25,25 +25,25 @@
 
 ### 2.1 AGENTS.md (Prompt Engine - Văn bản luật chính)
 
-**Mục tiêu phiên bản v3.0**:
+**Mục tiêu phiên bản v3.1** (hiện hành: v3.1, 586 lines, 19 sections):
 - Tối đa 20 sections, ~600 lines (giảm cognitive load)
 - Tất cả 16 core sections phải được bảo toàn
-- Thêm integration với skills/ (mapping 1-1)
-- Thêm concurrency analysis template chi tiết (Section 14)
-- Thêm SYSTEM AUDIT FRAMEWORK (10 dimensions, Section 8)
-- Thêm API Compatibility section (Section 10.4)
-- Thêm Verification & Automation steps (Section 15)
+- Tích hợp với `.agents/skills/` (mapping 1-1, cross-reference table Section 13.1)
+- Concurrency analysis template chi tiết (Section 14)
+- SYSTEM AUDIT FRAMEWORK (10 dimensions, Section 8)
+- API Compatibility section (Section 10.4)
+- Verification & Automation steps (Section 15)
 - Self-score ≥90/100 trên mọi quality gate
 - Không có hardcoded secrets, không có assumptions
 
 **Điểm cần cải tiến**:
-- Đồng bộ terminology với skills/ files
-- Thêm cross-references giữa AGENTS.md và skills/
-- Cập nhật version tham chiếu (hiện tại: v3.0.0)
+- Đồng bộ terminology với `.agents/skills/` files (v3.4: đường dẫn skill đã thống nhất về `.agents/skills/<name>/SKILL.md`)
+- Cross-references giữa AGENTS.md và `.agents/skills/` (Section 13.1 đã có bảng mapping)
+- Cập nhật version tham chiếu (hiện tại: v3.1)
 
 ### 2.2 AUTO-CONTINUE.md (Autonomous Workflow)
 
-**Mục tiêu phiên bản v3.0**:
+**Mục tiêu phiên bản v3.0** (hiện hành: 300+ lines, đã bổ sung Section 21):
 - Tự động chạy liên tục (continuous loop)
 - Emergency break conditions rõ ràng
 - Task delegation với team_run cho task phức tạp (>8h)
@@ -51,10 +51,10 @@
 - Git commit mandatory sau mỗi vòng
 
 **Điểm cần cải tiến**:
-- Thêm cycle timing chi tiết (2h discovery, 5 phút sleep)
-- Thêm improvement catalog (R→P→S→T→D→O→C→U→M)
-- Thêm metrics log format
-- Thêm auto-update docs sau mỗi task
+- Cycle timing chi tiết (2h discovery, 5 phút sleep) — đã thêm Section 21 (v3.4)
+- Improvement catalog (R→P→S→T→D→O→C→U→M) — đã thêm Section 21 (v3.4)
+- Metrics log format — đã thêm Section 21 (v3.4)
+- Auto-update docs sau mỗi task — đã thêm Section 21 (v3.4)
 
 ### 2.3 GOAL.md (File này)
 
@@ -69,25 +69,26 @@
 ### 2.4 SKILLS/ REQUIREMENT (Bắt buộc đọc và tiến hóa)
 
 **Mọi vòng tiến hóa phải:**
-1. Đọc FULL tất cả file skill trong thư mục con `skills/*/` trước khi bắt đầu bất kỳ vòng nào.
+1. Đọc FULL tất cả file skill trong thư mục `.agents/skills/*/` trước khi bắt đầu bất kỳ vòng nào.
 2. Mỗi skill SKILL.md phải có đầy đủ YAML frontmatter: name, description, license, compatibility, metadata (audience, scope).
 3. Mỗi skill phải có section Output Format và Khi nào dùng.
 4. Nếu skill thiếu bất kỳ section bắt buộc nào → VIẾT THÊM (không skip).
-5. Đồng sync terminology giữa AGENTS.md và skills/ files.
-6. Thêm cross-reference table từ AGENTS.md Section 13.1 → skills/.
+5. Đồng bộ terminology giữa AGENTS.md và `.agents/skills/` files.
+6. Cross-reference table từ AGENTS.md Section 13.1 → `.agents/skills/`.
 7. Tiến hóa bản thân skill files: Nếu phát hiện skill cũ, thiếu thông tin, hoặc không khớp với AGENTS.md/AUTO-CONTINUE.md → cập nhật skill đó trong cùng vòng.
 
 **Skill Integration Rule**: Khi modify code trong domain nào, phải đọc skill file tương ứng trước.
-- Backend Go → đọc skills/go-architect/SKILL.md
-- Backend Python → đọc skills/python-architect/SKILL.md
-- Backend Rust → đọc skills/rust-architect/SKILL.md
-- Backend .NET → đọc skills/dotnet-modular-architect/SKILL.md
-- Frontend Angular → đọc skills/angular-modular-architect/SKILL.md
-- Frontend React → đọc skills/react-architect/SKILL.md
-- Fullstack ERP → đọc skills/erp-architect/SKILL.md
-- Database pattern → đọc skills/backend-db-pattern/SKILL.md
-- IAM Platform → đọc skills/iam-platform-layer/SKILL.md
-- Code Review → đọc skills/vibe-cleaner/SKILL.md
+- Backend Go → `.agents/skills/go-architect/SKILL.md`
+- Backend Python → `.agents/skills/python-architect/SKILL.md`
+- Backend Rust → `.agents/skills/rust-architect/SKILL.md`
+- Backend .NET → `.agents/skills/dotnet-modular-architect/SKILL.md`
+- Frontend Angular → `.agents/skills/angular-modular-architect/SKILL.md`
+- Frontend React → `.agents/skills/react-architect/SKILL.md`
+- Fullstack ERP → `.agents/skills/erp-architect/SKILL.md`
+- Database pattern → `.agents/skills/backend-db-pattern/SKILL.md`
+- IAM Platform → `.agents/skills/iam-platform-layer/SKILL.md`
+- Code Review → `.agents/skills/vibe-cleaner/SKILL.md`
+- Prompt engineering → `.agents/skills/prompt-craft/SKILL.md`
 
 **Missing Code = Write More**: Nếu skill thiếu section bắt buộc → VIẾT THÊM, không skip.
 
@@ -104,7 +105,7 @@ Mỗi vòng phải **tiến hóa toàn bộ** 7 file sau, không chia tách theo
 | 1 | `GOAL.md` | Định nghĩa mục tiêu, success criteria, timeline |
 | 2 | `AGENTS.md` | Prompt engine chính, skill integration, concurrency template, audit framework |
 | 3 | `AUTO-CONTINUE.md` | Autonomous workflow, improvement catalog, emergency break, quality gate |
-| 4 | `skills/**/*.md` | Tất cả SKILL.md: YAML frontmatter, Output Format, Khi nào dùng, cross-reference |
+| 4 | `.agents/skills/**/*.md` | Tất cả SKILL.md: YAML frontmatter, Output Format, Khi nào dùng, cross-reference |
 | 5 | `docs/AGENT_METRICS.md` | Cập nhật số liệu, health score, evolution rate |
 | 6 | `docs/AGENT_PROFILE.md` | Cập nhật weaknesses, fragile modules, risk register |
 | 7 | `docs/EVOLUTION.md` | Cập nhật roadmap, trajectory, phase status |
@@ -113,13 +114,13 @@ Mỗi vòng phải **tiến hóa toàn bộ** 7 file sau, không chia tách theo
 
 Trước khi commit, LLM phải check toàn bộ:
 
-- [ ] Đã đọc FULL tất cả file skill trong `skills/*/`
-- [ ] Đã đồng sync terminology giữa AGENTS.md và skills/
+- [ ] Đã đọc FULL tất cả file skill trong `.agents/skills/*/`
+- [ ] Đã đồng bộ terminology giữa AGENTS.md và `.agents/skills/`
 - [ ] Đã cập nhật nội dung `AGENTS.md` (refine terminology, sync skills, version, cross-reference)
 - [ ] Đã cập nhật nội dung `AUTO-CONTINUE.md` (refine, sync với AGENTS.md, cycle timing, improvement catalog)
 - [ ] Đã cập nhật YAML metadata frontmatter cho mọi SKILL.md còn thiếu
 - [ ] Đã đảm bảo mọi SKILL.md có section Output Format và Khi nào dùng
-- [ ] Đã thêm cross-reference table AGENTS.md Section 13.1 → skills/
+- [ ] Đã thêm cross-reference table AGENTS.md Section 13.1 → `.agents/skills/`
 - [ ] Đã tiến hóa skill files cũ/thiếu/không khớp với AGENTS.md/AUTO-CONTINUE.md
 - [ ] Đã cập nhật docs/AGENT_METRICS.md với số liệu thực sau vòng
 - [ ] Đã cập nhật docs/AGENT_PROFILE.md với weaknesses mới (nếu có)
@@ -146,10 +147,10 @@ Trước khi chạy `git add -A && git commit`, LLM phải tự verify:
 2. `AGENTS.md` ≤700 lines, ≤20 sections
 3. `AUTO-CONTINUE.md` ≤400 lines
 4. Không có hardcoded secrets trong bất kỳ file `.md` nào (password, secret, api_key, token, private_key)
-5. Terminology đồng bộ giữa `AGENTS.md` và `skills/` files
+5. Terminology đồng bộ giữa `AGENTS.md` và `.agents/skills/` files
 6. Mọi `SKILL.md` có đầy đủ YAML frontmatter (name, description, license, compatibility, metadata)
 7. Mọi `SKILL.md` có section Output Format và Khi nào dùng
-8. Đã chạy deep content validation theo file `/SELF-AUDIT.md` (Section 4 deep content check)
+8. Đã chạy deep content validation theo `AGENTS.md` Section 8 (SYSTEM AUDIT FRAMEWORK) — 10 dimensions
 
 Nếu bất kỳ mục nào fail → KHÔNG được commit, phải sửa trước.
 
@@ -170,19 +171,19 @@ Nếu commit thiếu file bắt buộc mà không ghi lý do skip → vi phạm 
 
 ## 4. SUCCESS CRITERIA (Có thể đo lường)
 
-| Tiêu chí | Ngưỡng | Cách đo |
-|----------|--------|---------|
-| AGENTS.md sections | ≤20 | Count `^## ` lines |
-| AGENTS.md lines | ≤700 | `wc -l AGENTS.md` |
-| AUTO-CONTINUE.md lines | ≤400 | `wc -l AUTO-CONTINUE.md` |
-| Self-score AGENTS.md | ≥90/100 | Internal checklist (Section 3.4) |
-| Self-score AUTO-CONTINUE.md | ≥90/100 | Internal checklist (Section 3.4) |
-| Skills metadata consistency | 100% | All SKILL.md have name, description, license, compatibility, metadata |
-| Skills Output Format | 100% | All SKILL.md have Output Format section |
-| Skills Khi nào dùng | 100% | All SKILL.md have Khi nào dùng section |
-| No hardcoded secrets | 0 | `security.scan` hoặc grep manual |
-| All tests pass | 100% | `npm test` (nếu có) |
-| Audit dimensions covered | 10/10 | Section 8 of AGENTS.md |
+| Tiêu chí | Ngưỡng | Cách đo | Round 34 (đo thực tế) |
+|----------|--------|---------|------------------------|
+| AGENTS.md sections | ≤20 | Count `^## ` lines | 19 ✓ |
+| AGENTS.md lines | ≤700 | `wc -l AGENTS.md` | 586 ✓ |
+| AUTO-CONTINUE.md lines | ≤400 | `wc -l AUTO-CONTINUE.md` | ~360 ✓ |
+| Self-score AGENTS.md | ≥90/100 | Internal checklist (Section 3.4) | pass ✓ |
+| Self-score AUTO-CONTINUE.md | ≥90/100 | Internal checklist (Section 3.4) | pass ✓ |
+| Skills metadata consistency | 100% | All SKILL.md have name, description, license, compatibility, metadata | 11/11 = 100% ✓ |
+| Skills Output Format | 100% | All SKILL.md have Output Format section | 11/11 = 100% ✓ |
+| Skills Khi nào dùng | 100% | All SKILL.md have Khi nào dùng section | 11/11 = 100% ✓ |
+| No hardcoded secrets | 0 | grep manual toàn bộ file .md | 0 ✓ |
+| All tests pass | 100% | `npm test` | 3566/3566 (253 files) ✓ |
+| Audit dimensions covered | 10/10 | Section 8 of AGENTS.md | 10/10 ✓ |
 
 ---
 
@@ -202,23 +203,23 @@ Trước khi commit bất kỳ code file nào, phải pass:
 - [ ] Coverage ≥80% (nếu có tests)
 - [ ] Tất cả tests pass
 
-### 5.2 Quality Gate cho file .md (AGENTS.md, AUTO-CONTINUE.md, GOAL.md, skills/*.md)
+### 5.2 Quality Gate cho file .md (AGENTS.md, AUTO-CONTINUE.md, GOAL.md, .agents/skills/*.md)
 
 Trước khi commit bất kỳ file .md nào, phải pass:
 
 - [ ] AGENTS.md ≤700 lines, ≤20 sections
 - [ ] AUTO-CONTINUE.md ≤400 lines
 - [ ] Không có hardcoded secrets trong bất kỳ file .md nào
-- [ ] Terminology đồng bộ giữa AGENTS.md và skills/ files
+- [ ] Terminology đồng bộ giữa AGENTS.md và .agents/skills/ files
 - [ ] Mọi SKILL.md phải có đầy đủ YAML frontmatter (name, description, license, compatibility, metadata)
 - [ ] Mọi SKILL.md phải có section Output Format và Khi nào dùng
-- [ ] Đã chạy deep content validation theo `/SELF-AUDIT.md` (Section 4 deep content check)
+- [ ] Đã chạy deep content validation theo AGENTS.md Section 8 (SYSTEM AUDIT FRAMEWORK)
 
 ---
 
 ## 6. GIT COMMIT RULE
 
-Tham khảo Section 3.2 (Checklist mỗi vòng) và Section 3.4 (Pre-commit self-check).
+Tham chiếu Section 3.2 (Checklist mỗi vòng) và Section 3.4 (Pre-commit self-check).
 
 Sau khi verify đầy đủ:
 
@@ -233,12 +234,11 @@ Chỉ sau commit xong thì mới bắt đầu vòng mới. Nếu commit thiếu 
 
 ## 7. KHUYẾN NGHỊ TIẾP THEO
 
-Sau khi hoàn thành các vòng tiến hóa:
-
-1. **Cập nhật full mọi file .md**: Đảm bảo mọi file markdown đều tự chứa đủ thông tin, LLM đọc xong tự chạy vòng tiến hóa mà không cần code JS kiểm tra bổ sung.
-2. **Real deployment**: Áp dụng full evolution loop vào một project thực tế (khác todos-api)
-3. **npm package**: Publish `autoqcoder@3.0.0`
-4. **Metrics automation**: Cập nhật docs/AGENT_METRICS.md thủ công sau mỗi vòng (không cần script tự động)
+1. **Giữ framework docs không stale**: Sau Round 34, các vòng code (Rounds 24–33) đã chạy mà không cập nhật AGENTS.md/AUTO-CONTINUE.md/GOAL.md — cấm tái diễn: mỗi round phải chạm đủ 7 file Section 3.1 HOẶC ghi lý do skip.
+2. **Skills CI enforcement**: script check mỗi `.agents/skills/<name>/SKILL.md` có YAML `name == <name>` + đủ 5 frontmatter keys + Output Format + Khi nào dùng (hiện chỉ verify thủ công).
+3. **Warning debt plan**: 1310 eslint warnings (832 `any`, 262 non-null, 220 complexity) — đặt `--max-warnings` gate hợp lý rồi siết dần.
+4. **Real deployment**: Áp dụng full evolution loop vào project thực tế khác.
+5. **Metrics automation**: Cập nhật docs/AGENT_METRICS.md thủ công sau mỗi vòng (không cần script tự động).
 
 **Lý do**: Hệ thống tiến hóa chạy hoàn toàn trên các file `.md`. LLM đọc các file này làm nguồn sự thật duy nhất. Không cần file test JS hay script kiểm tra bổ sung.
 
@@ -250,9 +250,10 @@ Mục tiêu của GOAL.md là định nghĩa bản thiết kế cho việc tự 
 
 **Lịch sử sửa đổi**:
 - v3.1: Round 19 đã commit nhưng KHÔNG cập nhật nội dung `AGENTS.md` và `AUTO-CONTINUE.md` — vi phạm Section 3 quy tắc "tiến hóa toàn bộ các file".
-- v3.2: Viết lại toàn bộ GOAL.md để ràng buộc chặt chẽ hơn: bắt buộc cập nhật AGENTS.md và AUTO-CONTINUE.md mỗi vòng, thêm pre-commit self-check, thêm quy tắc ceiling, tách Quality Gate theo loại file.
+- v3.2: Viết lại toàn bộ GOAL.md để ràng buộc chặt chẽ hơn: bắt buộc cập nhật AGENTS.md và AUTO-CONTINUDE.md mỗi vòng, thêm pre-commit self-check, thêm quy tắc ceiling, tách Quality Gate theo loại file.
 - v3.3: Bổ sung skill `prompt-craft` (triết lý Lauren Poteto - 8 nguyên tắc + 12 prompt thực tế), thêm Section 6.4 vào AGENTS.md, cập nhật bảng cross-reference Section 13.1, đồng bộ README.md skills table.
+- v3.4 (Round 34): Sửa lệch terminology đường dẫn skill (`skills/` → `.agents/skills/` khớp loader `src/runtime/skills.ts`); thay tham chiếu `/SELF-AUDIT.md` (không tồn tại) bằng `AGENTS.md` Section 8; bổ sung Section 21 Autonomous Loop cho AUTO-CONTINUE.md; cập nhật success criteria với số liệu đo thực tế; ghi nhận rounds 24–33 đã chạy mà framework docs bị stale → ràng buộc lại trong Section 7.
 
-**Trạng thái**: Vòng 21 đã hoàn thành (2026-06-23). Vòng 22 đã hoàn thành. Tất cả 7 file đã được xử lý: AGENTS.md (586 lines, 20 sections), AUTO-CONTINUE.md (308 lines), GOAL.md (v3.3), skills/ (14 files, 100% metadata consistency), docs/AGENT_METRICS.md, docs/AGENT_PROFILE.md, docs/EVOLUTION.md. Sẵn sàng cho Vòng 23: real deployment test with audit.
+**Trạng thái**: Round 34 đã hoàn thành (2026-12-15). Tất cả 7 file đã được xử lý: GOAL.md (v3.4), AGENTS.md (v3.1, 586 lines, 19 sections), AUTO-CONTINUE.md (Section 21 added), `.agents/skills/` (11 files — không thêm nội dung mới theo Section 3.3: đã đạt ceiling, lý do ghi trong docs/EVOLUTION.md; 2 placeholder secret examples được sanitize theo secrets gate), docs/AGENT_METRICS.md, docs/AGENT_PROFILE.md, docs/EVOLUTION.md. Verification: `npm run check` 0 errors (1310 warnings), 3566/3566 tests pass (253 files), build pass.
 
-**Vòng 23 (Đang thực hiện)**: Bổ sung skill `prompt-craft` (triết lý Lauren Poteto), tích hợp Section 6.4 vào AGENTS.md, cập nhật cross-reference, docs/ và README.md. Chuẩn bị Round 24: real deployment test with audit, cập nhật metrics sau mỗi vòng.
+**Round 35 (Tiếp theo)**: giảm warning debt (any → unknown có chủ đích ở public API), bật skills CI enforcement, cải thiện branch coverage (71.36% → ≥80%).

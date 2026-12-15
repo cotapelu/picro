@@ -71,7 +71,7 @@ describe('SessionManager branch tests', () => {
       expect(labelId).toBeDefined();
       const entry = manager.getEntry(labelId);
       expect(entry?.type).toBe('label');
-      // @ts-ignore
+      // @ts-expect-error
       expect(entry.targetId).toBe(leafId);
     });
   });
@@ -98,7 +98,7 @@ describe('SessionManager branch tests', () => {
       const summaryId = manager.branchWithSummary(null, 'First summary');
       const entry = manager.getEntry(summaryId);
       expect(entry?.type).toBe('branch_summary');
-      // @ts-ignore
+      // @ts-expect-error
       expect(entry.summary).toBe('First summary');
       expect(entry?.parentId).toBeNull();
       expect(manager.getLeafId()).toBe(summaryId);
@@ -116,7 +116,7 @@ describe('SessionManager branch tests', () => {
       const summaryId = manager.branchWithSummary(parentId, 'Child summary');
       const entry = manager.getEntry(summaryId);
       expect(entry?.type).toBe('branch_summary');
-      // @ts-ignore
+      // @ts-expect-error
       expect(entry.summary).toBe('Child summary');
       expect(entry?.parentId).toBe(parentId);
       expect(manager.getLeafId()).toBe(summaryId);

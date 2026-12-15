@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect } from 'vitest';
-import { truncateContext, estimateContextTokens, estimateMessageTokens } from './overflow.js';
+import { truncateContext } from './overflow.js';
 import type { Message } from './types.js';
 
 function textMessage(content: string): Message {

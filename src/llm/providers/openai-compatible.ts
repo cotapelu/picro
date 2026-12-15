@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import type { Model, Context, StreamOptions, Message, Tool, Usage, TextContent, ThinkingContent, ToolCall } from '../types.js';
+import type { Model, Context, StreamOptions, Message, Usage } from '../types.js';
 import { parseStreamingJson } from '../utils/json-parse.js';
 import { sanitizeSurrogates } from '../utils/sanitize-unicode.js';
 import { AssistantMessageEventStream } from '../event-stream.js';

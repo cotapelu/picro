@@ -8,7 +8,7 @@
  * regression is caught.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { getDistinctModelName, getModelSearchText, getModelSelectorSearchText } from './ModelSearch.js';
 import { refreshModelCatalogs, type ModelCatalogRuntime, type ModelsRefreshResult } from './ModelCatalogRefresh.js';
 import { isNativeModifierPressed } from './NativeModifiers.js';

@@ -10,13 +10,13 @@
 
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Box, Text, useInput } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../core/KillRing.js";
 import { UndoStack } from "../core/UndoStack.js";
 import { findWordBackward, findWordForward } from "../core/WordNavigation.js";
 import { visibleWidth, wrapTextWithAnsi } from "../core/TerminalText.js";
 import { isWhitespaceChar } from "../core/TextPredicates.js";
-import { matchesKey, decodePrintableKey, matchesKeyId } from "../core/Keys.js";
+import { decodePrintableKey } from "../core/Keys.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { fuzzyFilter } from "../core/Fuzzy.js";
 import type {
@@ -29,6 +29,8 @@ import { editInExternalEditor } from "../core/ExternalEditor.js";
 import { readClipboardText, readClipboardImage } from "../../../utils/clipboard.js";
 
 export interface EditorProps {
+  /** Báo chiều cao THỰC TẾ của editor lên cha để cha trừ vào khung nhìn transcript. */
+  onHeightChange?: (lines: number) => void;
   value?: string;
   /** Nhà cung cấp gợi ý (lệnh slash + đường dẫn). Không truyền = tắt autocomplete. */
   autocompleteProvider?: AutocompleteProvider;
@@ -296,6 +298,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       autocompleteProvider,
       autocompleteMaxVisible = 5,
       searchActive = false,
+      onHeightChange,
       onSearchChange,
       onSearchSubmit,
       onSearchCancel,
@@ -1072,8 +1075,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         return;
       }
       // Đường dẫn: token trước con trỏ trông như đường dẫn.
-      if (force || /(^|[\s@])[.~\w][\w./\-]*$/.test(before)) {
-        const token = before.split(/[\s(){}<>`"']/).at(-1) ?? "";
+      if (force || /(^|[\s@])[.~\w][\w./-]*$/.test(before)) {
         void provider
           .getSuggestions(current.lines, current.cursorLine, current.cursorCol, {
             signal: new AbortController().signal,
@@ -1546,6 +1548,18 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
   const visibleLines = layout.slice(effectiveOffset, effectiveOffset + MAX_VISIBLE);
   const hiddenAbove = effectiveOffset;
   const hiddenBelow = layout.length - (effectiveOffset + visibleLines.length);
+
+  // Chiều cao THỰC TẾ editor (dòng text + hint ẩn trên/dưới + popup autocomplete).
+  // App trừ phần vượt khỏi 1 dòng cơ bản vào khung nhìn transcript, nếu không
+  // frame cao hơn terminal -> Ink bị terminal scroll (fragment kẹt, giãn cách).
+  const selfHeight =
+    (hiddenAbove > 0 ? 1 : 0) +
+    (autocomplete?.items.length ?? 0) +
+    visibleLines.length +
+    (hiddenBelow > 0 ? 1 : 0);
+  React.useEffect(() => {
+    onHeightChange?.(selfHeight);
+  }, [selfHeight, onHeightChange]);
 
   return (
     <Box flexDirection="column">

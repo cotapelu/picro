@@ -5,21 +5,17 @@
 //   - Lọc theo tên: tất cả / chỉ có tên
 //   - Cây phiên (parentSessionPath) cho threaded
 //   - Tìm kiếm mờ, hiển thị thư mục, tên, số tin nhắn, độ tuổi
-//   - Xóa phiên (trash CLI fallback unlink)
 //   - Đổi tên phiên
 //   - Toggle hiển thị đường dẫn
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { theme, fg, bg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { selectWindow } from "../core/select-window.js";
 import { fuzzyFilter } from "../core/Fuzzy.js";
-import { spawnSync } from "child_process";
-import { existsSync } from "fs";
-import { unlink } from "fs/promises";
 import { canonicalizePath, getPathComparisonKey, shortenHomePath } from "../../../utils/paths.js";
 
 export interface SessionInfo {
@@ -47,8 +43,6 @@ export interface SessionSelectorProps {
   scopeAll?: boolean;
   /** Callback khi đổi tên phiên. */
   onRename?: (sessionId: string, newName: string) => void;
-  /** Callback khi xóa phiên. */
-  onDelete?: (sessionId: string) => void;
   width?: number;
 }
 
@@ -207,42 +201,6 @@ function filterAndSortSessions(
 }
 
 /** Xóa file phiên, thử `trash` CLI trước, sau đó fallback unlink. */
-async function deleteSessionFile(
-  sessionPath: string,
-): Promise<{ ok: boolean; method: "trash" | "unlink"; error?: string }> {
-  // Thử `trash` trước (nếu cài đặt)
-  const trashArgs = sessionPath.startsWith("-") ? ["--", sessionPath] : [sessionPath];
-  const trashResult = spawnSync("trash", trashArgs, { encoding: "utf-8" });
-
-  const getTrashErrorHint = (): string | null => {
-    const parts: string[] = [];
-    if (trashResult.error) {
-      parts.push(trashResult.error.message);
-    }
-    const stderr = trashResult.stderr?.trim();
-    if (stderr) {
-      parts.push(stderr.split("\n")[0] ?? stderr);
-    }
-    if (parts.length === 0) return null;
-    return `trash: ${parts.join(" · ").slice(0, 200)}`;
-  };
-
-  // Nếu trash báo thành công, hoặc file biến mất sau đó, coi như thành công
-  if (trashResult.status === 0 || !existsSync(sessionPath)) {
-    return { ok: true, method: "trash" };
-  }
-
-  // Fallback xóa vĩnh viễn
-  try {
-    await unlink(sessionPath);
-    return { ok: true, method: "unlink" };
-  } catch (err) {
-    const unlinkError = err instanceof Error ? err.message : String(err);
-    const trashErrorHint = getTrashErrorHint();
-    const error = trashErrorHint ? `${unlinkError} (${trashErrorHint})` : unlinkError;
-    return { ok: false, method: "unlink", error };
-  }
-}
 
 export const SessionSelector: React.FC<SessionSelectorProps> = ({
   sessions,
@@ -251,7 +209,6 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   onScopeToggle,
   scopeAll = false,
   onRename,
-  onDelete,
   width = 80,
 }) => {
   const [query, setQuery] = useState("");
@@ -260,9 +217,6 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   const [sortMode, setSortMode] = useState<SortMode>("threaded");
   const [nameFilter, setNameFilter] = useState<NameFilter>("all");
   const [showPath, setShowPath] = useState(false);
-  const [confirmingDeletePath, setConfirmingDeletePath] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<{ type: "info" | "error"; message: string } | null>(null);
-  const [showRenameHint, setShowRenameHint] = useState(false);
   const [renameMode, setRenameMode] = useState<{ sessionId: string; currentName: string } | null>(null);
   const [renameInput, setRenameInput] = useState("");
 
@@ -304,39 +258,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
     if (clamped >= 0 && clamped !== selected) setSelected(clamped);
   }, [clamped, selected]);
 
-  const clearStatusTimeout = useRef<NodeJS.Timeout | null>(null);
-  const setStatusMessageCb = useCallback((msg: { type: "info" | "error"; message: string } | null, autoHideMs?: number) => {
-    if (clearStatusTimeout.current) {
-      clearTimeout(clearStatusTimeout.current);
-      clearStatusTimeout.current = null;
-    }
-    setStatusMessage(msg);
-    if (!msg || !autoHideMs) return;
-    clearStatusTimeout.current = setTimeout(() => {
-      setStatusMessage(null);
-      clearStatusTimeout.current = null;
-    }, autoHideMs);
-  }, []);
-
   useInput((input, key) => {
-    // Xử lý trạng thái xác nhận xóa trước - chặn mọi phím
-    if (confirmingDeletePath !== null) {
-      if (key.return) {
-        const pathToDelete = confirmingDeletePath;
-        setConfirmingDeletePath(null);
-        // Tìm session ID từ path
-        const session = allSessions.find(s => getSessionPathKey(s.path ?? s.id) === pathToDelete);
-        if (session && onDelete) onDelete(session.id);
-        return;
-      }
-      if (key.escape) {
-        setConfirmingDeletePath(null);
-        return;
-      }
-      // Bỏ qua các phím khác khi đang xác nhận
-      return;
-    }
-
     // Xử lý chế độ đổi tên
     if (renameMode) {
       if (key.escape) {
@@ -391,27 +313,16 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
       setQuery(prev => prev.slice(0, -1));
       return;
     }
-    // Ctrl+D: khởi tạo xác nhận xóa
-    if (key.ctrl && input === "d") {
-      const node = displayNodes[clamped];
-      if (node && !getSessionPathKey(node.session.path ?? node.session.id).startsWith(getSessionPathKey(process.cwd()))) {
-        setConfirmingDeletePath(node.session.path ?? node.session.id);
-      }
-      return;
-    }
     // Ctrl+P: toggle hiển thị đường dẫn
     if (key.ctrl && input === "p") {
       setShowPath((prev: boolean) => !prev);
       return;
     }
-    // Ctrl+Backspace: alias không xâm lấn cho xóa
+    // Ctrl+Backspace: xóa ký tự trong query (không còn ràng buộc với luồng xóa phiên)
     if (key.ctrl && input === "\x7f") {
       if (query.length > 0) {
         setQuery(prev => prev.slice(0, -1));
-        return;
       }
-      const node = displayNodes[clamped];
-      if (node) setConfirmingDeletePath(node.session.path ?? node.session.id);
       return;
     }
     // Rename: Ctrl+R
@@ -440,7 +351,6 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
 
   const { start, end } = window;
   const visible = displayNodes.slice(start, end);
-  const scopeLabel = scope === "all" ? "mọi phiên" : "thư mục này";
   const sortLabel = sortMode === "threaded" ? "Threaded" : sortMode === "recent" ? "Recent" : "Relevance";
   const nameLabel = nameFilter === "all" ? "Tất cả" : "Có tên";
 
@@ -459,15 +369,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   // Dòng hint - thay đổi dựa trên trạng thái
   let hintLine1: string;
   let hintLine2: string;
-  if (confirmingDeletePath !== null) {
-    const confirmHint = `Xóa phiên? Enter xác nhận · Esc hủy`;
-    hintLine1 = fg("error", confirmHint);
-    hintLine2 = "";
-  } else if (statusMessage) {
-    const color = statusMessage.type === "error" ? "error" : "accent";
-    hintLine1 = fg(color, statusMessage.message);
-    hintLine2 = "";
-  } else if (renameMode) {
+  if (renameMode) {
     hintLine1 = fg("dim", `Nhập tên mới: ${renameInput}_ · Enter lưu · Esc hủy`);
     hintLine2 = "";
   } else {
@@ -476,11 +378,9 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
     const hint2Parts = [
       fg("muted", "Ctrl+S sắp xếp"),
       fg("muted", "Ctrl+N lọc tên"),
-      fg("muted", "Ctrl+D xóa"),
       fg("muted", "Ctrl+R đổi tên"),
       fg("muted", "Ctrl+P đường dẫn"),
     ];
-    if (showRenameHint) hint2Parts.push(fg("muted", "Ctrl+R đổi tên"));
     hintLine1 = hint1;
     hintLine2 = hint2Parts.join(sep);
   }
@@ -507,7 +407,6 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
       {visible.map((node, offset) => {
         const index = start + offset;
         const isSelected = index === clamped;
-        const isConfirmingDelete = node.session.path === confirmingDeletePath;
         const session = node.session;
 
         const cursor = isSelected ? fg("accent", "› ") : "  ";
@@ -532,15 +431,14 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
         const truncatedMsg = truncateToWidth(normalizedMessage, Math.max(10, availableForMsg), "…");
 
         let messageColor: "error" | "warning" | "accent" | null = null;
-        if (isConfirmingDelete) messageColor = "error";
-        else if (hasName) messageColor = "warning";
+        if (hasName) messageColor = "warning";
         let styledMsg = messageColor ? fg(messageColor, truncatedMsg) : truncatedMsg;
         if (isSelected) styledMsg = theme.bold(styledMsg);
 
         const leftPart = cursor + prefixStyled + styledMsg;
         const leftWidth = visibleWidth(leftPart);
         const spacing = Math.max(1, width - leftWidth - visibleWidth(rightPart));
-        const styledRight = fg(isConfirmingDelete ? "error" : "dim", rightPart);
+        const styledRight = fg("dim", rightPart);
 
         let line = leftPart + " ".repeat(spacing) + styledRight;
         if (isSelected) line = bg("selectedBg", line);

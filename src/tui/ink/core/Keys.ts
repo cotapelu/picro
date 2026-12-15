@@ -725,7 +725,6 @@ export function decodeKittyPrintable(data: string): string | undefined {
   if (!m) return undefined;
   const codepoint = Number.parseInt(m[1] ?? "", 10);
   if (!Number.isFinite(codepoint)) return undefined;
-  const shifted = m[2] && m[2].length > 0 ? Number.parseInt(m[2], 10) : undefined;
   const mod = m[4] ? Number.parseInt(m[4], 10) : 1;
   const modifier = Number.isFinite(mod) ? mod - 1 : 0;
   const allowed = MODIFIERS.shift | LOCK_MASK;
@@ -734,7 +733,7 @@ export function decodeKittyPrintable(data: string): string | undefined {
   // For printable decoding, use the primary codepoint (the character produced).
   // The shifted keycode (m[2]) is the physical key, not the character produced.
   // Do NOT normalize letter case - the primary codepoint IS the character produced.
-  let effective = normalizeKittyCodepoint(codepoint);
+  const effective = normalizeKittyCodepoint(codepoint);
   if (!Number.isFinite(effective) || effective < 32) return undefined;
   if (effective >= KITTY_FUNCTIONAL_PUA_START && effective <= KITTY_FUNCTIONAL_PUA_END) return undefined;
   try {

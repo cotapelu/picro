@@ -10,7 +10,6 @@ vi.mock('openai', () => {
   return { default: MockOpenAI };
 });
 
-import OpenAI from 'openai';
 
 describe('ApiRegistry', () => {
   let registry: ApiRegistry;

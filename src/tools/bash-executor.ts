@@ -15,7 +15,6 @@ import * as fs from 'fs';
 import { constants as osConstants } from 'node:os';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import type { EventEmitter } from '../events/event-emitter.js';
 
 const DEFAULT_MAX_BYTES = 1024 * 1024; // 1MB
 const DEFAULT_MAX_LINES = 10000;
@@ -194,7 +193,7 @@ export async function executeBash(
     return child;
   };
 
-  let child = spawnChild();
+  const child = spawnChild();
   let timeoutId: any;
   let exited = false;
   let exitCode: number | undefined;

@@ -155,7 +155,7 @@ export class MemoryEngine {
 
     // Prefilter: try to reduce the number of memories to score based on metadata matches
     let candidateMemories = allMemories;
-    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./\-]/g, '');
+    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./-]/g, '');
     const queryWords = normalizedQuery.split(/\s+/).filter(w => w.length > 1);
     if (queryWords.length > 0) {
       const prefiltered = this.prefilterMemories(allMemories, queryWords);

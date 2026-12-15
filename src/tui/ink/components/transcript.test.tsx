@@ -1,7 +1,6 @@
 // Transcript: per-kind rendering, line counting and window slicing.
 import { describe, it, expect } from 'vitest';
 import {
-  Transcript,
   transcriptLineCount,
   sliceTranscript,
   type TranscriptItem,

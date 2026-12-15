@@ -33,8 +33,8 @@ export class FileMutationQueue {
   private queue: FileMutation[] = [];
   private processing = false;
   private options: FileMutationQueueOptions;
-  private listeners: Map<string, Set<Function>> = new Map();
-  private errorListeners: Map<string, Set<Function>> = new Map();
+  private listeners: Map<string, Set<MutationListener>> = new Map();
+  private errorListeners: Map<string, Set<MutationErrorListener>> = new Map();
 
   constructor(options: FileMutationQueueOptions = {}) {
     this.options = {
@@ -104,7 +104,7 @@ export class FileMutationQueue {
     }
 
     // Wait for completion
-    await new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve, _reject) => {
       const checkDone = () => {
         const index = this.queue.findIndex(m => m.id === id);
         if (index === -1) {

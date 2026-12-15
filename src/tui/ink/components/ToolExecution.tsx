@@ -179,7 +179,6 @@ export const ToolExecution: React.FC<ToolExecutionProps> = ({
 
   return (
     <Box flexDirection="column">
-      <Text>{" "}</Text>
       {/* Header: trạng thái + tool name + args */}
       <Text>{`${t.fg("dim", " ".repeat(outputPad))}${icon} ${headerLine}${durationText}`}</Text>
       {/* Spinner + thời gian khi tool đang chạy */}

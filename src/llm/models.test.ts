@@ -3,7 +3,7 @@
  * Unit tests for models.ts
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   getModel,
   getModels,
@@ -14,7 +14,6 @@ import {
   getModelPromptCacheRetention,
   MODELS,
 } from './models.js';
-import type { Model, Usage } from './types.js';
 
 describe('Model Lookup Functions', () => {
   describe('getProviders', () => {

@@ -4,7 +4,6 @@
 //   - Focusable interface: focused, capturesViewportInput
 // Port sang TSX riêng, không copy code trực tiếp.
 
-import { ProgramStatus } from "./ProgramStatus.js";
 import { Terminal } from "./Terminal.js";
 
 /** Sự kiện chuột SGR (1006/1015). */

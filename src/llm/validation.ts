@@ -96,5 +96,5 @@ export function matchesType(value: any, expectedType: string): boolean {
  * Deep check: ensure all required properties exist
  */
 export function hasRequiredProperties(obj: any, required: string[]): boolean {
-  return required.every(prop => obj.hasOwnProperty(prop));
+  return required.every(prop => Object.hasOwn(obj, prop));
 }

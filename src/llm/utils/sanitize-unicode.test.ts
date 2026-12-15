@@ -4,11 +4,11 @@ import { sanitizeSurrogates } from './sanitize-unicode.js';
 
 describe('sanitizeSurrogates', () => {
   it('should return empty string for non-string', () => {
-    // @ts-ignore – testing edge case
+    // @ts-expect-error – testing edge case
     expect(sanitizeSurrogates(null)).toBe('');
-    // @ts-ignore
+    // @ts-expect-error
     expect(sanitizeSurrogates(undefined)).toBe('');
-    // @ts-ignore
+    // @ts-expect-error
     expect(sanitizeSurrogates(123)).toBe('');
   });
 

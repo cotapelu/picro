@@ -24,7 +24,6 @@ export const ThemedText: React.FC<ThemedTextProps> = ({ build, paddingX = 1, pad
 
   useEffect(() => {
     setContent(build());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   const padX = " ".repeat(Math.max(0, paddingX));

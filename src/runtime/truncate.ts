@@ -35,7 +35,7 @@ export function truncateBytes(
   // Reduce length to fit ellipsis
   const targetBytes = maxBytes - Buffer.byteLength(ellipsis, "utf8");
   let len = 0;
-  let i = 0;
+  let i: number;
   for (i = 0; i < input.length; i++) {
     const charLen = Buffer.byteLength(input[i], "utf8");
     if (len + charLen > targetBytes) break;
@@ -116,7 +116,7 @@ export function truncateMiddle(
   input: string,
   maxLength: number,
   headLen: number = 30,
-  tailLen: number = 30,
+  _tailLen: number = 30,
   ellipsis: string = "..."
 ): TruncationResult {
   if (input.length <= maxLength) {

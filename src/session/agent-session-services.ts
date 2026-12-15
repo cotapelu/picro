@@ -17,7 +17,6 @@ import { SessionManager } from "../session/session-manager.js";
 import { Agent } from "../agent/agent.js";
 import { AgentSession } from "../session/agent-session.js";
 import { DEFAULT_TOOL_TIMEOUT } from "./defaults.js";
-import { discoverAndLoadExtensions } from "../extensions/loader.js";
 import { ExtensionRunner, createExtensionRuntime } from "../extensions/runner.js";
 import type { ToolDefinition, ToolContext } from "../agent/types.js";
 
@@ -131,7 +130,7 @@ export async function createAgentSessionServices(
   // Patch missing methods for pi-coding-agent compatibility
   const smAny = settingsManager as any;
   smAny.getShowHardwareCursor = smAny.getShowHardwareCursor ?? (() => false);
-  smAny.setShowHardwareCursor = smAny.setShowHardwareCursor ?? ((show: boolean) => {});
+  smAny.setShowHardwareCursor = smAny.setShowHardwareCursor ?? ((_show: boolean) => {});
   smAny.getClearOnShrink = smAny.getClearOnShrink ?? (() => false);
   smAny.setClearOnShrink = smAny.setClearOnShrink ?? (() => {});
   // Ensure pi-coding-agent settings methods exist (backwards compat)
@@ -269,7 +268,7 @@ function wrapBuiltinTool(tool: any): ToolDefinition {
 export async function createAgentSessionFromServices(
   options: CreateAgentSessionFromServicesOptions
 ): Promise<AgentSession> {
-  const { services, sessionManager, sessionStartEvent, model, thinkingLevel, scopedModels, tools, noTools, noBuiltinTools, customTools } = options;
+  const { services, sessionManager, model, scopedModels, noTools, noBuiltinTools, customTools } = options;
   const cwd = sessionManager.getCwd();
 
   // Determine model to use (can be undefined for interactive mode)

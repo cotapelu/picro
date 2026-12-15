@@ -4,7 +4,7 @@
  * Covers aborted signal, custom instructions, file ops merging, and result structure.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { generateBranchSummary, SessionEntry } from './branch-summarization.js';
 
 function makeMessageEntry(

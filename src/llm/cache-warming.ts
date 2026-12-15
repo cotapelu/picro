@@ -25,11 +25,6 @@ export interface CacheWarmingOptions {
   onError?: (error: Error, modelId: string) => void;
 }
 
-interface WarmRequest {
-  model: Model;
-  systemPrompt: string;
-  signal?: AbortSignal;
-}
 
 export class CacheWarmer {
   private statuses = new Map<string, CacheWarmingStatus>();
@@ -227,7 +222,7 @@ export class CacheWarmer {
   /**
    * Warm on idle - call this when the agent becomes idle
    */
-  async warmOnIdle(models: Model[], systemPrompt: string, idleTimeoutMs: number = 30000): Promise<void> {
+  async warmOnIdle(models: Model[], systemPrompt: string, _idleTimeoutMs: number = 30000): Promise<void> {
     // This would be called from the agent loop when idle
     // For now, we just warm all models
     await this.warmAll(models, systemPrompt, { concurrency: this.concurrency });

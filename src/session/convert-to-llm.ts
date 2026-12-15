@@ -48,7 +48,6 @@ export interface CustomMessage {
   timestamp: number;
 }
 
-type SessionMessage = BashExecutionMessage | BranchSummaryMessage | CompactionSummaryMessage | CustomMessage;
 
 const COMPACTION_SUMMARY_PREFIX = `The conversation history before this point was compacted into the following summary:
 
@@ -156,7 +155,7 @@ export function convertSessionMessagesToLlm(messages: any[]): Message[] {
             timestamp: m.timestamp,
           };
 
-        case 'custom':
+        case 'custom': {
           const content: TextContent[] = typeof m.content === 'string'
             ? [{ type: 'text', text: m.content }]
             : m.content;
@@ -165,6 +164,7 @@ export function convertSessionMessagesToLlm(messages: any[]): Message[] {
             content,
             timestamp: m.timestamp,
           };
+        }
 
         default:
           // Unknown type - skip

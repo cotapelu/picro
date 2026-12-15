@@ -6,9 +6,8 @@
 //   - Mouse handling
 // Port sang TSX riêng, không copy code trực tiếp.
 
-import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
+import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent } from "./TuiTypes.js";
 import { Terminal } from "./Terminal.js";
-import { ProgramStatus } from "./ProgramStatus.js";
 import { ProcessTerminal } from "./Terminal.js";
 
 interface RenderState {

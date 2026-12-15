@@ -32,14 +32,11 @@ export interface ToolRenderers {
 /** Lấy chuỗi an toàn từ args (null nếu không phải string). */
 function str(value: unknown): string | null {
   if (typeof value === "string") return value;
-  if (value == null) return "";
+  if (value === null || value === undefined) return "";
   return null;
 }
 
 /** Thay tab bằng 3 space để khỏi phá bố cục cột. */
-function replaceTabs(text: string): string {
-  return text.replace(/\t/g, "   ");
-}
 
 /** Khoảng dòng `:start-end` cho read/read_file. */
 function lineRange(offset: unknown, limit: unknown): string {
@@ -50,10 +47,10 @@ function lineRange(offset: unknown, limit: unknown): string {
     }
     return typeof v === "number" && Number.isFinite(v) ? v : undefined;
   };
-  if (offset == null && limit == null) return "";
-  const start = offset == null ? 1 : toNumber(offset);
+  if ((offset === null || offset === undefined) && (limit === null || limit === undefined)) return "";
+  const start = offset === null || offset === undefined ? 1 : toNumber(offset);
   if (start === undefined) return "";
-  if (limit == null) return `:${start}`;
+  if (limit === null || limit === undefined) return `:${start}`;
   const count = toNumber(limit);
   if (count === undefined) return `:${start}`;
   return `:${start}-${start + count - 1}`;
@@ -95,7 +92,7 @@ const edit: ToolRenderers = {
     const newText = str(record.new_text) ?? str(record.newText) ?? str(record.new_string) ?? "";
     return formatToolCallWithArgs(`edit ${filePath || ""}`, { old_text: oldText, new_text: newText }, undefined, false);
   },
-  renderResult: (result, options) => {
+  renderResult: (result, _options) => {
     const diff = (result as { details?: { diff?: string } })?.details?.diff;
     if (typeof diff === "string" && diff.trim()) return diff;
     return textOf(result as never);

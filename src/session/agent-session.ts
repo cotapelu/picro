@@ -25,27 +25,22 @@ import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../run
 import type { AgentTool } from "./agent-types.js";
 import { PerformanceTracker } from "../runtime/performance-tracker.js";
 import type { Model } from "../llm/index.js";
-import type { ModelEntry } from "./model-registry.js";
 import type { ModelRegistry } from "./model-registry.js";
 
 // Backward compatible alias
-type ModelAny = ModelEntry;
-import type { SessionManager, CompactionEntry, BranchSummaryEntry, SessionTreeNode } from "../session/session-manager.js";
+import type { SessionManager, BranchSummaryEntry, SessionTreeNode } from "../session/session-manager.js";
 import type { SettingsManager } from "../runtime/settings-manager.js";
 import type { ResourceLoader } from "../runtime/resource-loader.js";
 import {
-  estimateContextTokens,
   estimateContextUsage,
   shouldCompact,
   prepareCompaction,
   compact as performCompaction,
   calculateContextTokens,
-  type CompactionPreparation,
-  type FileOperations,
 } from "../session/compaction.js";
 import { isContextOverflow } from "../agent/pi-ai-shim.js";
 import { buildSystemPrompt } from "../runtime/system-prompt.js";
-import { collectEntriesForBranchSummary, generateBranchSummary, type BranchSummaryDetails } from "../session/branch-summarization.js";
+import { collectEntriesForBranchSummary, generateBranchSummary } from "../session/branch-summarization.js";
 
 // Re-export types
 export type { AgentSessionEventListener, AgentSessionConfig } from "./agent-session-types.js";
@@ -64,7 +59,6 @@ export type {
 } from "./agent-session-types.js";
 
 import { EventEmitter } from "../events/event-emitter.js";
-import type { AgentEvent } from "../agent/types.js";
 import type { SessionStats } from "./agent-session-types.js";
 import {
   isRetryableLLMError,
@@ -1480,7 +1474,9 @@ export class AgentSession {
   private async _cycleAvailableModel(
     direction: "forward" | "backward"
   ): Promise<{ model: Model; thinkingLevel: ThinkingLevel; isScoped: boolean } | undefined> {
-    const availableModels = await this.modelRegistry.getAvailable();
+    const availableModels = (await this.modelRegistry.getAvailable()).filter((m) =>
+      this.modelRegistry.hasConfiguredAuth(m)
+    );
     if (availableModels.length <= 1) return undefined;
 
     const currentModel = this._model;
@@ -1669,7 +1665,7 @@ export class AgentSession {
           converted.result = event.errorMessage;
           converted.isError = true;
           break;
-        case 'error':
+        case 'error': {
           type = 'error';
           const rawErr = event.message || event.errorMessage || event.error;
           // Sanitize generic 'error' messages to provide more context
@@ -1681,6 +1677,7 @@ export class AgentSession {
           // message unreachable, and the UI fell back to a generic 'Lỗi'.
           converted.message = converted.error;
           break;
+        }
         case 'memory:retrieve':
           type = 'memory_retrieve';
           converted.query = event.query;

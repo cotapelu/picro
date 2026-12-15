@@ -12,7 +12,6 @@ import type { AgentSession } from '../session/agent-session.js';
  * the provider reports nothing, rather than collapsing to 0%.
  */
 describe('AgentSessionRuntime.getActualContextUsage', () => {
-  let runtime: AgentSessionRuntime;
 
   const buildRuntime = (state: any, contextWindow: number) => {
     const agent = {

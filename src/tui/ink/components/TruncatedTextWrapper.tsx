@@ -7,7 +7,7 @@
 
 import React, { useMemo } from "react";
 import { Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 
 export interface TruncatedTextWrapperProps {
   text: string;

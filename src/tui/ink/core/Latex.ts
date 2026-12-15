@@ -417,7 +417,7 @@ class LatexParser {
       this.supported = false;
       return "";
     }
-    let command = "";
+    let command: string;
     const first = this.source[this.position]!;
     if (first === "\n" || first === "\r") {
       this.position++;

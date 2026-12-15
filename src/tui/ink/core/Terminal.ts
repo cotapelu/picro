@@ -9,8 +9,8 @@
 
 import * as fs from "node:fs";
 import { StdinBuffer } from "./StdinBuffer.js";
-import { setKittyProtocolActive, isKittyProtocolActive } from "./Keys.js";
-import { isNativeModifierPressed, ModifierKey } from "./NativeModifiers.js";
+import { setKittyProtocolActive } from "./Keys.js";
+import { isNativeModifierPressed } from "./NativeModifiers.js";
 import { getNativePlatformHelper } from "./NativePlatform.js";
 import {
   formatProgramStatus,
@@ -18,7 +18,7 @@ import {
   PROGRAM_STATUS_QUERY,
   type ProgramStatus,
 } from "./ProgramStatus.js";
-import { parseOscColorResponse, parseTerminalColorSchemeReport, type TerminalColors, type RgbColor } from "./TerminalColors.js";
+import { type TerminalColors } from "./TerminalColors.js";
 
 const TERMINAL_PROGRESS_KEEPALIVE_MS = 1000;
 const TERMINAL_PROGRESS_ACTIVE_SEQUENCE = "\x1b]9;4;3\x07";

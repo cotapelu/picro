@@ -3,7 +3,6 @@ import { AgentSession } from './agent-session.js';
 import type { Model } from '../llm/index.js';
 import { SettingsManager } from '../runtime/settings-manager.js';
 import { DefaultModelRegistry } from './model-registry.js';
-import { SessionManager } from './session-manager.js';
 import * as compaction from './compaction.js';
 
 describe('AgentSession unit', () => {

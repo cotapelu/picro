@@ -11,6 +11,7 @@ import {
   parseCommandArgs,
   substituteArgs,
 } from './prompt-templates.js';
+import type { PromptTemplate } from './prompt-templates.js';
 import { existsSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';

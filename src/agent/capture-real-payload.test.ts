@@ -12,7 +12,7 @@ import { Agent } from "../agent/agent.js";
 import { createLsToolDefinition } from "../tools/ls.js";
 
 const AGENT_DIR = join(homedir(), ".pi", "agent");
-const PROXY_PORT = Number(process.env.PROXY_PORT || 8788);
+Number(process.env.PROXY_PORT || 8788)
 
 function loadRealModel() {
   const modelsPath = join(AGENT_DIR, "models.json");

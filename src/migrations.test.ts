@@ -5,7 +5,6 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import * as fs from "node:fs/promises";
-import * as path from "node:path";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -111,7 +110,7 @@ describe("migrations", () => {
       const sessionFile = join(testAgentDir, "abc123.jsonl");
       const cwd = "/home/user/project";
       const header = { type: "session", version: 3, id: "abc123", timestamp: new Date().toISOString(), cwd };
-      const content = `${JSON.stringify(header)}\n{\"type\":\"message\",\"id\":\"m1\",\"parentId\":null,\"timestamp\":\"...\",\"message\":{\"role\":\"user\",\"content\":\"hi\"}}\n`;
+      const content = `${JSON.stringify(header)}\n{"type":"message","id":"m1","parentId":null,"timestamp":"...","message":{"role":"user","content":"hi"}}\n`;
       await fs.writeFile(sessionFile, content);
 
       const moved = migrateSessionsFromAgentRoot();

@@ -88,3 +88,19 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Why fragile**: Directive ghi đè trực tiếp lên file điều hành mà không backup; các thực thể liên quan (GOAL1.md, PROMPT.md) là bản sao directive, không phải nội dung evolution gốc.
 - **Mitigation applied**: `git restore GOAL.md` khôi phục 258 dòng evolution v3.3. Nội dung directive được bảo toàn trong GOAL1.md/PROMPT.md. Skill `code-review` renamed → `vibe-cleaner` để khớp convention AGENTS.md Section 13.1 (tên thư mục == YAML skill name).
 - **Residual**: Skill directory/name mapping nên được enforce qua CI (mỗi thư mục skills/<name> phải có YAML name == <name>). Không có enforcement tự động hiện tại.
+
+## Weaknesses / Fragile Areas (updated 2026-12-14, Iteration 31)
+
+- **Test files không được type-check**: tsconfig exclude `**/*.test.ts` nên lỗi type trong test chỉ lộ ra khi vitest chạy. Codemod refactor phải verify test files bằng tsconfig tạm (include tests, lọc TS2304) — 3 runtime breakage đã phát hiện và fix theo cách này.
+- **Warning debt**: 1310 eslint warnings (832 `any`, 262 non-null `!`, 220 complexity>10). Không block `check` nhưng cần plan giảm dần.
+- **Pre-existing npm audit**: 6 moderate/low (vitest/@vitest/mocker, glob/minimatch) — fix cần breaking changes, chờ bump major có kiểm soát.
+- **Codemod residue classes (3 dạng)**: (1) empty import `import {} from`; (2) bare hook `useCallback(...)`/`useState(...)` không gán — body không bao giờ chạy; (3) prop treo: interface có + parent truyền + component bỏ destructure. Script phát hiện: đối chiếu `export interface Props` vs destructure vs grep caller. Đã dọn sạch cả 3 dạng trong Iteration 33.
+- **Component shell chết (pre-existing, không phải regression)**: `LoginDialog` (không ai render; lines/inputMode/authUrl không bao giờ đổi), `AltScreen` (không ai import; mouse/selection là stub), `components/ScrollView` (pass-through; scroll machinery chết). Nếu cần tính năng thật, wire lại có chủ đích + test — đừng revert codemod.
+
+## Weaknesses / Fragile Areas (updated 2026-12-15, Iteration 34)
+
+- **Framework docs stale (process gap)**: Rounds 24-33 chạy liên tục trên code/tests nhưng `GOAL.md`, `AGENTS.md`, `AUTO-CONTINUE.md` không được cập nhật (lần cuối: Round 23) — LLM đọc GOAL.md sẽ hiểu sai trạng thái (tin "Round 23 đang thực hiện" trong khi thực tế đã ở Round 33). GOAL.md Section 3.2 đã có checklist nhưng thiếu enforcement.
+- **Skills path drift**: `GOAL.md`/`AGENTS.md` tham chiếu `skills/**/*.md` trong khi vị trí thực tế là `.agents/skills/**/*.md` (loader: `src/runtime/skills.ts` — `<agentDir>/skills` + `<cwd>/.pi/skills`). Đã thống nhất về `.agents/skills/<name>/SKILL.md` trong Round 34. Residual: chưa có CI enforce directory name == YAML `name` và đủ 5 frontmatter keys (mới verify thủ công).
+- **Dangling reference**: GOAL.md Section 3.4/5.2 trỏ đến `/SELF-AUDIT.md` — file không tồn tại trong repo. Đã thay bằng deep content validation theo `AGENTS.md` Section 8 (10 dimensions) trong Round 34.
+- **Commit discipline**: 269 file staged + 14 file unstaged tồn tại xuyên suốt Iterations 31-33 (các vòng trước bị ngắt trước bước commit). Rủi ro: mất công việc nếu working tree bị xóa; khó review. Mitigation: Round 34 verify đầy đủ (check + 3566 tests + build) rồi commit toàn bộ; từ nay mỗi vòng kết thúc bằng commit (GOAL.md Section 3.5).
+- **Warning debt chưa có gate**: 1310 eslint warnings (832 `no-explicit-any`, 262 non-null `!`, 220 complexity) — `npm run check` pass vì warnings không block. Cần `--max-warnings` gate hợp lệ rồi siết dần (xem EVOLUTION.md Round 35).

@@ -6,7 +6,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Text } from "ink";
-import { theme, fg, bg } from "../theme/index.js";
+import { fg } from "../theme/index.js";
 
 export interface CountdownTimerProps {
   /** Thời lượng đếm ngược (ms). */
@@ -42,7 +42,6 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
       }
     }, 1000);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [durationMs]);
 
   if (secondsLeft <= 0) return null;

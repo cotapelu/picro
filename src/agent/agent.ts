@@ -37,9 +37,7 @@ import { complete, stream } from "../llm/index.js";
 import type {
   Model,
   Context,
-  Message,
   Tool,
-  StreamOptions,
 } from "../llm/index.js";
 
 /**
@@ -228,10 +226,10 @@ export class Agent {
       } catch (err: any) {
         lastError = err;
         // Convert AbortError to a standard abort signal
-        if (err?.name === 'AbortError') throw new Error('Aborted');
+        if (err?.name === 'AbortError') throw new Error('Aborted', { cause: err });
         if (attempt === maxRetries) break;
         if (!this._isRetryableError(err)) break;
-        if (signal?.aborted) throw new Error('Aborted');
+        if (signal?.aborted) throw new Error('Aborted', { cause: err });
         // attempt is 0-based for the retry that just failed; attempt+1 is the retry number (1-based).
         const delay = retryDelayFor(attempt + 1, err, { baseDelayMs, maxDelayMs });
         await abortableSleep(delay, signal);

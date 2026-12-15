@@ -6,9 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { 
   validateModel, 
-  validateAllModels, 
-  ValidationError, 
-  ValidationResult 
+  validateAllModels 
 } from './model-schema.js';
 
 describe('validateModel', () => {

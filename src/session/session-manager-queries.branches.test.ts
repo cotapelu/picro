@@ -49,7 +49,7 @@ describe('SessionManager query branches', () => {
     const found = manager.findByTypes(['branch_summary']);
     expect(found).toHaveLength(1);
     expect(found[0].type).toBe('branch_summary');
-    // @ts-ignore
+    // @ts-expect-error
     expect(found[0].summary).toBe('summary1');
   });
 

@@ -3,14 +3,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Agent } from "./agent.js";
 import type {
   AgentConfig,
-  AgentTool,
   ToolDefinition,
-  Context,
 } from "./types.js";
-import type { Model } from "../llm/index.js";
 
 // Minimal mocks
-function createMockTool(name: string, implementation: any = async () => ({}));
 
 describe("Agent tool registration", () => {
   let agent: Agent;
@@ -123,14 +119,3 @@ describe("Agent tool registration", () => {
 });
 
 // Helper to create a minimal AgentConfig if needed
-function createMinimalConfig(
-  overrides: Partial<AgentConfig> = {},
-): AgentConfig {
-  return {
-    provider: "openai",
-    model: "gpt-4",
-    apiKey: process.env.OPENAI_API_KEY,
-    maxRounds: 10,
-    ...overrides,
-  } as AgentConfig;
-}

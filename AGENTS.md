@@ -1,4 +1,4 @@
-# SELF-OPTIMIZING PROMPT ENGINE - v3.0 (Compressed)
+# SELF-OPTIMIZING PROMPT ENGINE - v3.1 (Compressed)
 
 **Production-ready code generator với self-evolution. Target: ≤20 sections, ≤700 lines.**
 
@@ -174,7 +174,7 @@ If missing → VIẾT THÊM.
 ### 6.4 Prompt Craft (Lauren Poteto) — Triết lý giao tiếp với AI
 **Khi nào dùng:** Giao tiếp với AI Agent cho việc viết mã, sửa lỗi, tái cấu trúc dự án; cần viết prompt rõ ràng, dễ hiểu, có thể sao chép sử dụng ngay; muốn đặt mục tiêu lớn, tham vọng; muốn kiểm chứng kết quả bằng bằng chứng thực tế; muốn chuyển những lỗi lặp lại thành Skill/quy tắc Lint/kiểm tra tự động; khi tài liệu hướng dẫn AI quá dài và cần tinh giản.
 
-**Nội dung:** Xem `skills/prompt-craft/SKILL.md` — 8 nguyên tắc cốt lõi + 12 prompt thực tế (tổng hợp tư tưởng của Lauren @poteto, xAI):
+**Nội dung:** Xem `.agents/skills/prompt-craft/SKILL.md` — 8 nguyên tắc cốt lõi + 12 prompt thực tế (tổng hợp tư tưởng của Lauren @poteto, xAI):
 
 1. Đặt mục tiêu lớn đến mức tưởng như phi thực tế.
 2. Yêu cầu AI diễn đạt lại mục tiêu bằng lời của nó trước khi làm.
@@ -407,7 +407,9 @@ frontend/
 **Fullstack**: `erp-architect` (BE .NET + FE Angular)
 **Specialized**: `backend-db-pattern` (4 Steps to Database), `iam-platform-layer` (Auth/Authorization), `vibe-cleaner` (Vibe code detection), `prompt-craft` (Prompt Craft Lauren Poteto: 8 nguyên tắc + 12 prompt thực tế)
 
-**Use each skill when appropriate**. Output formats trong từng skill file.
+**Use each skill khi appropriate**. Output formats trong từng skill file.
+
+**Skill location (canonical)**: `.agents/skills/<name>/SKILL.md`. Loader (`src/runtime/skills.ts`) nạp từ `<agentDir>/skills` (mặc định `~/.pi/agent/skills`) + `<cwd>/.pi/skills`; repo này cung cấp 11 skills tại `.agents/skills/`. Directory name == YAML `name` (bắt buộc).
 
 ### 13.1 Skill ↔ AGENTS.md Cross-Reference
 
@@ -471,7 +473,7 @@ Khi code có shared state/parallelism, **phải cung cấp**:
 
 **Makefile**: `make quality` target runs all checks.
 
-**CLI Entry Point**: `bin/autoqcoder.js` — chạy qua `npx autoqcoder <command>`. Các lệnh: `install` (copy AGENTS.md, AUTO-CONTINUE.md, GOAL.md, skills/ vào project), `init` (khởi tạo framework), `evolve` (chạy evolution cycle), `audit` (chạy system audit 10 dimensions), `quality` (chạy quality gate checks).
+**CLI Entry Point**: `bin/autoqcoder.js` — chạy qua `npx autoqcoder <command>`. Các lệnh: `install` (copy AGENTS.md, AUTO-CONTINUE.md, GOAL.md, `.agents/skills/` vào project), `init` (khởi tạo framework), `evolve` (chạy evolution cycle), `audit` (chạy system audit 10 dimensions), `quality` (chạy quality gate checks).
 
 **VERIFICATION_STEPS.md** (commands to run locally):
 ```bash
@@ -581,6 +583,6 @@ STRUCTURE: TL;DR, Code, Tests, Verification, Gotchas.
 
 ---
 
-**v3.0 Compressed**: 16 core sections, ~600 lines target. Maintains 100% functionality, reduces cognitive load by 33%, retains all critical quality gates and audit frameworks.
+**v3.1 (2026-12-15, Round 34)**: 16 core sections, ~600 lines target. Maintains 100% functionality, reduces cognitive load by 33%, retains all critical quality gates and audit frameworks. Thay đổi v3.1: thống nhất đường dẫn skill về `.agents/skills/<name>/SKILL.md` (khớp loader `src/runtime/skills.ts`: `<agentDir>/skills` + `<cwd>/.pi/skills`); section 6.4 trỏ đúng path skill `prompt-craft`.
 
 **Key compression**: Merged 34→16 sections by combining related topics (e.g., CORE QUALITY GATE + PRODUCTION STANDARDS → QUALITY FRAMEWORK; 4 debugging sections → DEBUGGING FRAMEWORK; 5 self-eval/profile/edge/deprecation/coverage → SELF-IMPROVEMENT & MAINTENANCE). Audit framework kept intact due to critical importance.

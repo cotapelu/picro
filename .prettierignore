@@ -1,0 +1,7 @@
+dist/
+coverage/
+node_modules/
+pi-mono/
+llm-context/
+package-lock.json
+src/llm/scripts/

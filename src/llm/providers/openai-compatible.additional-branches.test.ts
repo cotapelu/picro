@@ -1,11 +1,11 @@
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect } from 'vitest';
 
 // Mock dependencies before importing buildParams
 vi.mock('../overflow.js', () => ({
   truncateContext: vi.fn().mockImplementation(ctx => ctx),
 }));
 vi.mock('../transform-messages.js', () => ({
-  transformMessages: vi.fn().mockImplementation((msgs, model) => msgs),
+  transformMessages: vi.fn().mockImplementation((msgs, _model) => msgs),
 }));
 vi.mock('../utils/sanitize-unicode.js', () => ({
   sanitizeSurrogates: vi.fn().mockImplementation(s => s),

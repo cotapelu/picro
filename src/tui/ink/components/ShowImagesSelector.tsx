@@ -5,8 +5,7 @@
 // Port sang Ink TSX, khong copy code truc tiep.
 
 import React from "react";
-import { Box, Text } from "ink";
-import { theme } from "../theme/index.js";
+import { Box } from "ink";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { SelectList } from "./SelectList.js";
 

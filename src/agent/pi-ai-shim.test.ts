@@ -26,12 +26,12 @@ describe('isContextOverflow', () => {
   });
 
   it('handles undefined message gracefully', () => {
-    // @ts-ignore intentional test
+    // @ts-expect-error intentional test
     expect(isContextOverflow(undefined, 100000)).toBe(false);
   });
 
   it('handles null message', () => {
-    // @ts-ignore
+    // @ts-expect-error
     expect(isContextOverflow(null, 100000)).toBe(false);
   });
 

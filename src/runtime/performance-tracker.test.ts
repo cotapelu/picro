@@ -3,7 +3,6 @@ import { PerformanceTracker } from './performance-tracker';
 
 describe('PerformanceTracker', () => {
   let tracker: PerformanceTracker;
-  let cpuUsageSpy: any;
   let memoryUsageSpy: any;
 
   // Each cpuUsage() call advances a cumulative counter; when a previous reading
@@ -16,7 +15,7 @@ describe('PerformanceTracker', () => {
     vi.useFakeTimers();
     cumulativeUser = 0;
     cumulativeSystem = 0;
-    cpuUsageSpy = vi.spyOn(process, 'cpuUsage').mockImplementation((previous?: any) => {
+    vi.spyOn(process, 'cpuUsage').mockImplementation((previous?: any) => {
       cumulativeUser += 1000;
       cumulativeSystem += 500;
       const current = { user: cumulativeUser, system: cumulativeSystem };

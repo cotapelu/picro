@@ -105,7 +105,7 @@ export function truncateContext(
 
   // Calculate system prompt tokens
   const systemPromptTokens = context.systemPrompt ? estimateTokens(context.systemPrompt) : 0;
-  let availableForMessages = availableTokens - systemPromptTokens;
+  const availableForMessages = availableTokens - systemPromptTokens;
 
   if (availableForMessages <= 0) {
     // System prompt alone exceeds context - must truncate it to a snippet

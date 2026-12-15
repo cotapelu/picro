@@ -112,7 +112,10 @@ export async function loadExtension(
     // Try dynamic import
     module = await import(extensionPath);
   } catch (error) {
-    throw new Error(`Failed to load extension: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Failed to load extension: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   }
   
   // Get extension factory or handler
@@ -172,7 +175,7 @@ export async function loadExtensionFromFactory(
 /**
  * Create extension API
  */
-function createExtensionAPI(runtime: ExtensionRuntime): any {
+function createExtensionAPI(_runtime: ExtensionRuntime): any {
   return {
     // Will be populated at runtime
   };

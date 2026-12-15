@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parseArgs, isValidThinkingLevel, type Args } from './cli-args.js';
+import { parseArgs, isValidThinkingLevel } from './cli-args.js';
 
 describe('isValidThinkingLevel', () => {
   it('returns true for valid levels', () => {

@@ -14,28 +14,9 @@ import type { AgentConfig, LLMResponse } from "./types.js";
 import type { Context } from "../llm/index.js";
 
 // Mock LLM provider
-const mockLLMProvider = async (
-  prompt: string,
-  tools: any[],
-  options?: any,
-): Promise<LLMResponse> => {
-  // Simulate some work
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  return {
-    content: "Mock response",
-    stopReason: "stop",
-    usage: {
-      input: 10,
-      output: 20,
-      totalTokens: 30,
-      cost: { input: 0, output: 0, total: 0 },
-    },
-    toolCalls: [],
-  };
-};
 // Helper to create mock LLM complete function (new signature)
 const createMockLLMComplete = (response: LLMResponse) => {
-  return async (context: Context, options?: any): Promise<LLMResponse> => {
+  return async (_context: Context, _options?: any): Promise<LLMResponse> => {
     // Simulate some work
     await new Promise((resolve) => setTimeout(resolve, 50));
     return response;
@@ -56,8 +37,8 @@ const defaultLLMComplete = createMockLLMComplete({
 
 const createMockLLMStream = (chunks: string[]) => {
   return async function* (
-    context: Context,
-    options?: any,
+    _context: Context,
+    _options?: any,
   ): AsyncGenerator<any> {
     for (const chunk of chunks) {
       yield { type: "text_delta", delta: chunk };
@@ -70,13 +51,13 @@ const defaultLLMStream = createMockLLMStream(["Hello", " World"]);
 
 // Simple loop strategy that does nothing special
 class SimpleStrategy implements LoopStrategy {
-  shouldContinue(response: any, state: any): boolean {
+  shouldContinue(_response: any, _state: any): boolean {
     return false;
   }
-  formatResults(results: any[]): string {
+  formatResults(_results: any[]): string {
     return "";
   }
-  transformPrompt?(prompt: string, state: any): string {
+  transformPrompt?(prompt: string, _state: any): string {
     return prompt;
   }
 }
@@ -292,17 +273,7 @@ describe("AgentLoop", () => {
         [],
       );
 
-      const mockStreamProvider = async function* (
-        prompt: string,
-        tools: any[],
-        options?: any,
-      ) {
-        yield { type: "text_delta", delta: "Hello" };
-        yield { type: "text_delta", delta: " World" };
-        yield { type: "done" };
-      };
 
-      const events: any[] = [];
       const result = await loop.stream(
         "test",
         new MessageQueue(),
@@ -380,8 +351,8 @@ describe("AgentLoop", () => {
       // Mock LLM: first call returns toolCall, second returns final answer
       let callCount = 0;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {
@@ -465,8 +436,8 @@ describe("AgentLoop", () => {
 
       // Custom LLM that triggers tool error
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "",
         stopReason: "toolUse",
@@ -518,8 +489,8 @@ describe("AgentLoop", () => {
   describe("run with LLM error", () => {
     it("records error and returns failure", async () => {
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         throw new Error("Network failure");
       };
@@ -947,8 +918,8 @@ describe("AgentLoop", () => {
         handler: async () => "done",
       } as any);
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "",
         stopReason: "toolUse",
@@ -989,8 +960,8 @@ describe("AgentLoop", () => {
   describe("debug emissions", () => {
     it("emits debug:run:timing on error", async () => {
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         throw new Error("fail");
       };
@@ -1024,8 +995,8 @@ describe("AgentLoop", () => {
       const reactStrategy = new ReActLoopStrategy();
       let count = 0;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         count++;
         if (count === 1) {
@@ -1086,8 +1057,8 @@ describe("AgentLoop", () => {
         formatResults: () => "",
       } as any;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "Call",
         stopReason: "toolUse",
@@ -1136,8 +1107,8 @@ describe("AgentLoop", () => {
         formatResults: () => "",
       } as any;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "Call",
         stopReason: "toolUse",
@@ -1226,8 +1197,8 @@ describe("AgentLoop", () => {
         handler: async () => "val",
       } as any);
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "Call",
         stopReason: "toolUse",
@@ -1305,8 +1276,8 @@ describe("AgentLoop", () => {
       const followUpQueue = new MessageQueue();
       let callCount = 0;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {
@@ -1374,8 +1345,8 @@ describe("AgentLoop", () => {
       } as any);
       let callCount = 0;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {
@@ -1443,8 +1414,8 @@ describe("AgentLoop", () => {
       let callCount = 0;
       let hookCallCount = 0;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         return {
@@ -1511,8 +1482,8 @@ describe("AgentLoop", () => {
         handler: async () => "done",
       } as any);
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "use tool",
         stopReason: "toolUse",
@@ -1570,8 +1541,8 @@ describe("AgentLoop", () => {
       } as any);
       let callCount = 0;
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {
@@ -1657,8 +1628,8 @@ describe("AgentLoop", () => {
 
       let callCount = 0;
       const customLLMComplete = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {
@@ -1788,12 +1759,10 @@ describe("AgentLoop", () => {
     });
 
     it("does nothing when hook returns undefined", async () => {
-      let llmCallCount = 0;
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
-        llmCallCount++;
         return {
           content: "response",
           stopReason: "stop",
@@ -1850,8 +1819,8 @@ describe("AgentLoop", () => {
 
       let callCount = 0;
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount <= 2) {
@@ -1916,8 +1885,8 @@ describe("AgentLoop", () => {
       const hook = vi.fn();
       const config = createTestConfig({ prepareNextTurn: hook });
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "hi",
         stopReason: "stop",
@@ -1966,8 +1935,8 @@ describe("AgentLoop", () => {
 
       let callCount = 0;
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {
@@ -2029,7 +1998,7 @@ describe("AgentLoop", () => {
       expect(call.toolResults.length).toBeGreaterThanOrEqual(1);
       expect(call.toolResults[0].toolName).toBe("echo");
       expect(call.toolResults[0].content[0].text).toContain(
-        'echo: {\"msg\":\"hello\"}',
+        'echo: {"msg":"hello"}',
       );
       expect(call.newMessages.length).toBeGreaterThanOrEqual(2);
       const roles = call.newMessages.map((m: any) => m.role);
@@ -2137,8 +2106,8 @@ describe("AgentLoop", () => {
 
       let callCount = 0;
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         return {
@@ -2202,8 +2171,8 @@ describe("AgentLoop", () => {
       const steeringQueue = new MessageQueue(); // empty
       const followUpQueue = new MessageQueue();
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "final answer",
         stopReason: "stop",
@@ -2250,8 +2219,8 @@ describe("AgentLoop", () => {
       } as any);
       const followUpQueue = new MessageQueue();
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "ok",
         stopReason: "stop",
@@ -2306,8 +2275,8 @@ describe("AgentLoop", () => {
       } as any);
       const followUpQueue = new MessageQueue();
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "final",
         stopReason: "stop",
@@ -2357,8 +2326,8 @@ describe("AgentLoop", () => {
       const steeringQueue = new MessageQueue();
       const followUpQueue = new MessageQueue();
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => ({
         content: "final",
         stopReason: "stop",
@@ -2400,7 +2369,6 @@ describe("AgentLoop", () => {
 
   describe("multi-modal tool results", () => {
     it("handles tool returning TextBlock[] and ImageBlock[]", async () => {
-      const toolCalls: any[] = [];
       const toolExecutor = new ToolExecutor({});
       toolExecutor.register({
         name: "image_tool",
@@ -2417,8 +2385,8 @@ describe("AgentLoop", () => {
       const followUpQueue = new MessageQueue();
       let callCount = 0;
       const customLLM = async (
-        context: Context,
-        options?: any,
+        _context: Context,
+        _options?: any,
       ): Promise<LLMResponse> => {
         callCount++;
         if (callCount === 1) {

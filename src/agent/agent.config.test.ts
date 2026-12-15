@@ -234,7 +234,7 @@ describe("Agent config and internal methods", () => {
       (agent as any).model = model;
 
       // Mock complete from llm module
-      const { complete } = await import("../llm/index.js");
+      await import("../llm/index.js")
       const mockComplete = vi
         .spyOn(await import("../llm/index.js"), "complete")
         .mockResolvedValue({
@@ -266,7 +266,7 @@ describe("Agent config and internal methods", () => {
       const model = mockModel({ provider: "openai" });
       (agent as any).model = model;
 
-      const { complete } = await import("../llm/index.js");
+      await import("../llm/index.js")
       const mockComplete = vi
         .spyOn(await import("../llm/index.js"), "complete")
         .mockResolvedValue({
@@ -300,7 +300,7 @@ describe("Agent config and internal methods", () => {
       const model = mockModel({ provider: "anthropic" });
       (agent as any).model = model;
 
-      const { stream } = await import("../llm/index.js");
+      await import("../llm/index.js")
       const mockStream = vi
         .spyOn(await import("../llm/index.js"), "stream")
         .mockResolvedValue({});

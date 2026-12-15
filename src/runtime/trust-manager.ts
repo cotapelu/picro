@@ -6,7 +6,6 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { homedir } from "node:os";
 import lockfile from "proper-lockfile";
 
 const CONFIG_DIR_NAME = ".pi";
@@ -39,7 +38,7 @@ export function readTrustFile(path: string): Record<string, boolean | null> {
     parsed = JSON.parse(readFileSync(path, "utf-8"));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to read trust store ${path}: ${message}`);
+    throw new Error(`Failed to read trust store ${path}: ${message}`, { cause: error });
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new Error(`Invalid trust store ${path}: expected an object`);

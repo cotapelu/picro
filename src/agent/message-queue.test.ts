@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MessageQueue, QueueMode } from './message-queue.js';
+import { MessageQueue } from './message-queue.js';
 import type { ConversationTurn } from './types.js';
 
 // Helper to create a ConversationTurn with unique reference

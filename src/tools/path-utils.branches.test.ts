@@ -58,7 +58,7 @@ describe('resolveReadPath branch coverage', () => {
   describe('macOS AM/PM variant', () => {
     it('returns amPmVariant when original does not exist but variant does', () => {
       const filePath = 'file AM.txt';
-      const resolved = join(baseDir, filePath);
+      join(baseDir, filePath)
       const amPmVariant = join(baseDir, 'file\u202FAM.txt'); // narrow no-break space
       // Create only the variant file
       createFile(amPmVariant);

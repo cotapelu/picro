@@ -102,7 +102,6 @@ describe('truncateOutput', () => {
     expect(result.truncated).toBe(true);
     expect(result.type).toBe('lines');
     // Verify result content is truncated to 5 lines plus ellipsis
-    const resultLines = (result as any).preview?.length || result.truncatedSize; // Not straightforward
     // Instead we can check that the truncated string has ellipsis and fewer lines
     // We'll deduce type from result.type.
     expect(['lines', 'both']).toContain(result.type);

@@ -2,10 +2,9 @@
 // agent_start -> working; message_update with a leading thinking block ->
 // reasoning; message_update with text/toolCall afterwards -> back to working;
 // agent_end -> none. Compaction and retry keep their own kinds.
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { InteractiveController } from './interactive-controller.js';
 import type { IndicatorState } from '../../tui/ink/controller-bridge.js';
-import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 
 type Listener = (event: unknown) => void;
 

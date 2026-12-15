@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { SettingsManager, type SettingsStorage } from './settings-manager.js';
 
 // In-memory storage for testing

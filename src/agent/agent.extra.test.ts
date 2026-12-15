@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Agent } from "./agent.js";
 import type { LLMResponse, ToolDefinition } from "./types.js";
 
@@ -72,7 +72,7 @@ describe("Agent (extra)", () => {
         createTestConfig(),
       );
       let callNum = 0;
-      agent.setLLMProvider(async (prompt, tools) => {
+      agent.setLLMProvider(async (_prompt, _tools) => {
         if (callNum === 0) {
           callNum++;
           return {
@@ -183,7 +183,7 @@ describe("Agent (extra)", () => {
       await new Promise((r) => setTimeout(r, 20));
       agent.abort();
       agent.abort();
-      const result = await runPromise;
+      await runPromise
       expect(agent.getState().isRunning).toBe(false);
     });
   });
@@ -197,7 +197,7 @@ describe("Agent (extra)", () => {
     it("getState returns history after run", async () => {
       const agent = new Agent(undefined as any, [], createTestConfig());
       agent.setLLMProvider(mockLLM("final"));
-      const result = await agent.run("prompt");
+      await agent.run("prompt")
       const state = agent.getState();
       expect(state.history.length).toBeGreaterThan(0);
       expect(state.isRunning).toBe(false);

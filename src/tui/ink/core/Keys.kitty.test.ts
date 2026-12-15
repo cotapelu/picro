@@ -12,13 +12,10 @@ import {
   isKeyRelease,
   isKeyRepeat,
   decodePrintableKey,
-  decodeKittyPrintable,
-  decodeModifyOtherKeysPrintable,
   setKittyProtocolActive,
   isKittyProtocolActive,
   Key,
   matchesKeyId,
-  parseKeyId,
 } from './Keys.js';
 
 describe('Kitty CSI-u protocol (flag 1: disambiguate)', () => {

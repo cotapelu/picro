@@ -1,6 +1,6 @@
 // Transcript - renderer hội thoại đầy đủ (tầng view)
 // Bắt chước nguyên tắc pi-mono ChatViewport + renderSessionEntries:
-//   - user message: khối nền userMessageBg + OSC133 zone
+//   - user message: markdown chữ userMessageText (không có dòng marker vô hình)
 //   - assistant message: khối thinking (nghiêng/mờ) rồi khối text (markdown)
 //   - tool execution: hộp nền theo trạng thái + preview thu gọn
 //   - bash execution: viền động + lệnh in đậm + đầu ra muted
@@ -9,17 +9,17 @@
 // khung nhìn, đúng như ScrollView của pi-mono (không cuộn theo số tin nhắn).
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useMemo } from "react";
+import React, {  } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { UserMessage } from "./UserMessage.js";
+import { markdownToLines } from "./MarkdownRenderer.js";
 import { AssistantMessage } from "./AssistantMessage.js";
 import { ToolExecution } from "./ToolExecution.js";
 import { BashExecution } from "./BashExecution.js";
 import { CustomMessage } from "./CustomMessage.js";
 import { SkillInvocation } from "./SkillInvocation.js";
 import { SummaryMessages } from "./SummaryMessages.js";
-import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { wrapTextWithAnsi } from "../core/TerminalText.js";
 import type { MarkdownTransformer } from "./markdown-transform.js";
 
@@ -89,20 +89,53 @@ export interface TranscriptProps {
 }
 
 /** Một tin nhắn thành mảng dòng (ước lượng cho việc cuộn theo dòng). */
+/**
+ * Đệm ngang mà TranscriptRow áp cho message markdown (pad = 1).
+ * PHẢI khớp với giá trị pad trong TranscriptRow, nếu không phép đo lệch render.
+ */
+const MARKDOWN_PAD = 1;
+
+/**
+ * Chiều rộng nội dung mà MarkdownRenderer thực sự nhận:
+ * TranscriptRow truyền width = max(20, width - pad*2), MarkdownRenderer lại
+ * trừ thêm paddingX*2 → hai bước max/trừ phải lặp lại y hệt ở đây.
+ */
+function markdownContentWidth(width: number): number {
+  return Math.max(20, Math.max(20, width - MARKDOWN_PAD * 2) - MARKDOWN_PAD * 2);
+}
+
+/** Ghi chú kết thúc bất thường — PHẢI khớp AssistantMessage.stopNote(). */
+function assistantStopNoteLines(item: TranscriptItem, width: number): string[] {
+  if (item.stopReason === "length") {
+    return wrapTextWithAnsi("Phản hồi bị cắt trước khi hoàn thành.", width);
+  }
+  if (item.stopReason === "aborted") {
+    const msg = item.errorMessage && item.errorMessage !== "Request was aborted"
+      ? item.errorMessage
+      : "Thao tác đã bị hủy";
+    return wrapTextWithAnsi(msg, width);
+  }
+  if (item.stopReason === "error") {
+    return wrapTextWithAnsi(`Lỗi: ${item.errorMessage || "Không rõ"}`, width);
+  }
+  return [];
+}
+
 function itemToLines(item: TranscriptItem, width: number): string[] {
   const w = Math.max(20, width);
   switch (item.kind) {
     case "user":
-      return wrapTextWithAnsi(item.text ?? "", w);
+      return markdownToLines(item.text ?? "", markdownContentWidth(w));
     case "assistant": {
+      const mw = markdownContentWidth(w);
       const lines: string[] = [];
-      if (item.thinking) lines.push(...wrapTextWithAnsi(item.thinking, w));
-      if (item.text) lines.push(...wrapTextWithAnsi(item.text, w));
-      if (item.stopReason === "length") lines.push("Response was truncated before completion.");
+      if (item.thinking) lines.push(...markdownToLines(item.thinking, mw));
+      if (item.text) lines.push(...markdownToLines(item.text.trim(), mw));
+      lines.push(...assistantStopNoteLines(item, w));
       return lines.length > 0 ? lines : [""];
     }
-    case "tool":
-      return wrapTextWithAnsi(
+    case "tool": {
+      const lines = wrapTextWithAnsi(
         [
           `${item.toolName ?? "tool"}`,
           item.toolResult
@@ -116,11 +149,22 @@ function itemToLines(item: TranscriptItem, width: number): string[] {
           .join("\n"),
         w,
       );
-    case "bash":
-      return wrapTextWithAnsi(
+      // ToolExecution render thêm các dòng KHÔNG nằm trong output text:
+      if (item.toolPartial) lines.push("Đang chạy…"); // spinner row khi tool đang chạy
+      if (item.toolResult?.isError) lines.push("✗ Thất bại — xem output phía trên.");
+      const imageCount = item.toolResult?.content?.filter((c) => c.type === "image").length ?? 0;
+      for (let i = 0; i < imageCount; i++) lines.push(...Array.from({ length: 16 }, () => ""));
+      return lines;
+    }
+    case "bash": {
+      const lines = wrapTextWithAnsi(
         [`$ ${item.command ?? ""}`, item.output ?? ""].filter(Boolean).join("\n"),
         w,
       );
+      // BashExecution luôn render 1 dòng trạng thái ("✓ xong"/"○ Đã hủy"/"✗ …").
+      lines.push("✓ xong");
+      return lines;
+    }
     case "system":
       return wrapTextWithAnsi(item.text ?? "", w);
     default:

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { MemoryStore, MemoryStorage, memoryHash, generateId } from './storage.js';
-import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 
@@ -124,7 +124,7 @@ describe('MemoryStore', () => {
       const data = [{ id: 'mem1', content: 'test', metadata: {}, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), access_count: 0 }];
       const json = JSON.stringify(data);
       const compressed = gzipSync(json);
-      await require('fs/promises').writeFile(dbPath, compressed);
+      await (await import('fs/promises')).writeFile(dbPath, compressed);
 
       const store = new MemoryStore(dbPath);
       await store.init();
@@ -138,13 +138,13 @@ describe('MemoryStore', () => {
       await store.addMemory('mem1', 'content', undefined, {});
 
       // Check file exists and is gzipped
-      const buf = await require('fs/promises').readFile(dbPath);
+      const buf = await (await import('fs/promises')).readFile(dbPath);
       expect(buf[0]).toBe(0x1f); // gzip magic bytes
       expect(buf[1]).toBe(0x8b);
     });
 
     it('should handle corrupted file gracefully', async () => {
-      await require('fs/promises').writeFile(dbPath, 'corrupted data');
+      await (await import('fs/promises')).writeFile(dbPath, 'corrupted data');
       const store = new MemoryStore(dbPath);
       // init should not throw, just log warning
       await store.init();

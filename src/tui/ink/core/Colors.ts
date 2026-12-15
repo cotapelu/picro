@@ -520,10 +520,6 @@ export function oklabToOkhslLightness(x: number): number {
 }
 
 /** OKHSL L sang Oklab L. */
-function okhslToOklabLightnessFromOkhsl(x: number): number {
-  // Kept as the named reference for the mapping above (same formula).
-  return okhslToOklabLightness(x);
-}
 
 function okhslLightnessFromL(L: number): number {
   return oklabToOkhslLightness(L);

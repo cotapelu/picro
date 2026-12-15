@@ -26,20 +26,6 @@ function assistant(text: string): ConversationTurn {
 }
 
 // Helper to create a tool turn
-function tool(
-  toolName: string,
-  result: string,
-  isError = false,
-): ConversationTurn {
-  return {
-    role: "tool",
-    toolCallId: "call-" + Math.random().toString(36).slice(2),
-    toolName,
-    content: [{ type: "text", text: result }],
-    isError,
-    timestamp: Date.now(),
-  };
-}
 
 describe("ContextBuilder", () => {
   let builder: ContextBuilder;

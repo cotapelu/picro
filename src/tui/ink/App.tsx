@@ -74,6 +74,8 @@ export type OverlayKind =
 
 /** Số dòng chrome ước tính (header + dock nhập + status + footer + keybindings). */
 const CHROME_LINES = 10;
+/** Số dòng cơ bản của ô nhập khi rỗng (dock trừ đi phần vượt mức này). */
+const EDITOR_BASE_LINES = 1;
 /** Chiều cao tối thiểu của vùng transcript. */
 const MIN_TRANSCRIPT_LINES = 5;
 /** Bước cuộn khi nhấn PageUp/PageDown. */
@@ -180,9 +182,20 @@ export const App: React.FC<AppProps> = ({
 
   const [transcript, setTranscript] = useState<TranscriptItem[]>(() => controller.getTranscript());
   const [status, setStatus] = useState(() => controller.getStatus());
+  /**
+   * Chiều cao thực tế của ô nhập (Editor báo lên). CHROME_LINES chỉ tính editor
+   * 1 dòng; khi người dùng gõ nhiều dòng hoặc popup autocomplete mở ra, dock
+   * cao hơn → nếu không trừ đi, transcript slice giữ quá nhiều dòng → frame
+   * cao hơn terminal → Ink bị terminal scroll (fragment kẹt, giãn cách).
+   */
+  const [editorLines, setEditorLines] = useState(1);
   const viewportHeight = useMemo(
-    () => Math.max(MIN_TRANSCRIPT_LINES, (rows || 24) - CHROME_LINES),
-    [rows],
+    () =>
+      Math.max(
+        MIN_TRANSCRIPT_LINES,
+        (rows || 24) - CHROME_LINES - Math.max(0, editorLines - EDITOR_BASE_LINES),
+      ),
+    [rows, editorLines],
   );
 
   /** Đọc lại transcript + status từ controller. */
@@ -261,7 +274,7 @@ export const App: React.FC<AppProps> = ({
 
   // Đăng ký callback của controller (một lần).
   useEffect(() => {
-    controller.onMessage((messages) => {
+    controller.onMessage((_messages) => {
       refresh();
       // Tin nhắn mới: giữ ở đáy nếu đang theo dõi.
       setScrollLines(0);
@@ -311,10 +324,10 @@ export const App: React.FC<AppProps> = ({
     }
 
     const footerProvider = createFooterDataProvider();
-    const stopListening = footerProvider.onChange((data) => {
+    footerProvider.onChange((data) => {
       setGitBranch(data.git?.branch);
       setFooterData(data);
-    });
+    })
     void (async () => {
       try {
         const info = await import("../../runtime/footer-data-provider.js").then((m) =>
@@ -325,7 +338,6 @@ export const App: React.FC<AppProps> = ({
         // Không có git hoặc git lỗi: bỏ qua, footer không hiện nhánh.
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleScroll = useCallback(
@@ -449,7 +461,6 @@ export const App: React.FC<AppProps> = ({
         width,
         onClose: closeOverlay,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [overlay, overlayProps, width, closeOverlay, refresh],
   );
 
@@ -473,7 +484,6 @@ export const App: React.FC<AppProps> = ({
                 ? `${Math.min(searchIndex + 1, searchCount)}/${searchCount}`
                 : "gõ để tìm"
             }
-            width={width}
           />
           <SearchBox
             query={search.query}
@@ -509,6 +519,7 @@ export const App: React.FC<AppProps> = ({
               onAppAction={handleAppAction}
               onToggleExpand={() => controller.toggleToolExpansion?.()}
               disabled={status.isProcessing}
+              onHeightChange={setEditorLines}
               onScroll={handleScroll}
               width={width}
               bashMode={bashMode}
@@ -586,7 +597,7 @@ const SearchBox: React.FC<{
   onSubmit: () => void;
   onCancel: () => void;
   width: number;
-}> = ({ query, onChange, onSubmit, onCancel, width }) => {
+}> = ({ query }) => {
   // Lưu ý: component này KHÔNG gọi useInput vì Ink chỉ cho một component nhận
   // phím. Phím được route từ MessageInput -> onAppAction -> controller -> App.
   const t = getTheme();
@@ -634,7 +645,7 @@ function truncateLine(text: string, width: number): string {
  * máy không có clipboard helper không làm hỏng luồng gõ phím.
  */
 async function readClipboardForPaste(controller: InteractiveControllerLike): Promise<void> {
-  let text = "";
+  let text: string;
   try {
     const { readClipboardText } = await import("../../utils/clipboard.js");
     text = (await readClipboardText()) ?? "";

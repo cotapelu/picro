@@ -528,7 +528,7 @@ export async function compact(
   tokensAfter: number;
   details?: { readFiles: string[]; modifiedFiles: string[] };
 }> {
-  const { messagesToSummarize, turnPrefixMessages, isSplitTurn, previousSummary, fileOps, firstKeptEntryId, tokensBefore } = preparation;
+  const { messagesToSummarize, previousSummary, fileOps, firstKeptEntryId, tokensBefore } = preparation;
 
   // Compute file lists for details and prompt
   const { readFiles, modifiedFiles } = computeFileLists(fileOps);
