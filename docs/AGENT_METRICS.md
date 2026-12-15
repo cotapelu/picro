@@ -715,3 +715,18 @@ management, and OOM safeguards all ported and working.
 - **Verification**: tsc 0 errors; **npm test 3572/3572 (255 files)**; lint 0 errors (1328 warnings); build + build:web pass; golden rules: web→tui/ink 0 import, ui-shared→tui/ink 0 import, ui-shared→node 0.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
 - **Lesson**: (1) Relocate file thuẫn phải relocate CẢ test cùng thư mục — 3 file test củ bị bỏ lại làm mất 51 test khỏi suite (task: thêm bước "grep test cùng tên module" vào quy trình move); (2) việc "inject theme" cho ui-shared phải dựa trên API thực (t.style ngoài t.fg) — đọc call-site trước khi thiết kế interface.
+
+### Iteration 39 (2026-12-15)
+
+- **Focus**: Round 39 — Web UI completions: markdown HTML renderer (an toàn XSS) + 4 overlay còn lại (tree/fork/help/trust) qua contract mới
+- **Status**: ✅ Success
+- **Tags**: U, T, R
+- **Tasks Completed**:
+  - `ui-shared/markdown/markdown-html.tsx`: markdown → React nodes (heading/code/bold/italic/link/list/quote/hr); KHÔNG dùng innerHTML; URL chỉ http/https/mailto/relative — chặn `javascript:`; 4/4 test.
+  - Contract mới: `navigateTree(entryId)` + `fork(entryId)` (controller route runtime; Ink gọi runtime trực tiếp, Web qua contract — một backend, hai cửa).
+  - Web components: TreeSelector (props.tree), ForkSelector (props.messages → bridge.fork), HelpOverlay (dùng chung HELP_COMMANDS/HELP_KEYS từ `ui-shared/help/help-content.ts` — Ink HelpBody cũng import cùng nguồn, hết nhân bản nội dung), TrustOverlay (info panel).
+  - Web Transcript render markdown qua markdown-html (user/assistant) — hết text thuần.
+  - OverlayHost route 9 kind; login giữ JSON fallback (Ink cũng chưa có UI login thật — dead shell, đã ghi PROFILE từ trước).
+- **Verification**: tsc 0 errors; **npm test 3576/3576 (256 files)**; lint 0 errors (1344 warnings); build + build:web pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
+- **Lesson**: (1) 1 lần npm test báo 734/3572 — lại là flake báo cáo của môi trường (re-run sạch = 3576/3576): LUÔN re-run trước khi kết luận fail; (2) test markdown phải assert dạng ESCAPED (`<script>`) chứ không phải raw — viết test sai 2 lần cho một assertion.

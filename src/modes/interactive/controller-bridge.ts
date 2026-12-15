@@ -134,6 +134,10 @@ export interface InteractiveControllerLike {
   getSkillCommands?(): Array<{ name: string; description?: string }>;
   /** Gắn terminal thật để báo cáo trạng thái OSC 7501. */
   setTerminal?(terminal: unknown): void;
+  /** Điều hướng tới một nhánh trong cây phiên (overlay tree). */
+  navigateTree?(entryId: string): Promise<void>;
+  /** Fork phiên tại một tin nhắn (overlay fork). */
+  fork?(entryId: string): Promise<void>;
   /** Snapshot dữ liệu footer (git/extension/session) — backend sinh, UI chỉ render. */
   getFooterData?(): FooterData;
   /** Đăng ký nghe footer thay đổi; trả về hàm hủy đăng ký. */

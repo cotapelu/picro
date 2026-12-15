@@ -9,6 +9,10 @@ import { SessionSelector } from "./selectors/SessionSelector.js";
 import { SettingsSelector } from "./selectors/SettingsSelector.js";
 import { ThemeSelector } from "./selectors/ThemeSelector.js";
 import { ThinkingSelector } from "./selectors/ThinkingSelector.js";
+import { TreeSelector } from "./selectors/TreeSelector.js";
+import { ForkSelector } from "./selectors/ForkSelector.js";
+import { HelpOverlay } from "./selectors/HelpOverlay.js";
+import { TrustOverlay } from "./selectors/TrustOverlay.js";
 
 const overlayBox: React.CSSProperties = {
   position: "fixed",
@@ -88,6 +92,32 @@ export const OverlayHost: React.FC<{
             bridge={bridge}
             levels={(props.levels as string[]) ?? []}
             current={props.current as string | undefined}
+          />
+        );
+      case "tree":
+        return (
+          <TreeSelector
+            bridge={bridge}
+            tree={(props.tree as unknown[]) ?? []}
+            currentLeafId={(props.currentLeafId as string | null) ?? null}
+          />
+        );
+      case "fork":
+        return (
+          <ForkSelector
+            bridge={bridge}
+            messages={(props.messages as Array<{ entryId: string; text: string }>) ?? []}
+            initialSelectedId={props.initialSelectedId as string | undefined}
+          />
+        );
+      case "help":
+        return <HelpOverlay />;
+      case "trust":
+        return (
+          <TrustOverlay
+            bridge={bridge}
+            cwd={props.cwd as string | undefined}
+            projectTrusted={props.projectTrusted === true}
           />
         );
       default:

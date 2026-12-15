@@ -8,35 +8,7 @@
 import React from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
-
-interface HelpEntry {
-  command: string;
-  description: string;
-}
-
-const COMMANDS: HelpEntry[] = [
-  { command: "/help", description: "hiện trợ giúp này" },
-  { command: "/model [provider/id]", description: "đổi mô hình" },
-  { command: "/thinking [mức]", description: "đổi cấp độ suy nghĩ" },
-  { command: "/compact [ngữ cảnh]", description: "nén ngữ cảnh ngay" },
-  { command: "/sessions [id]", description: "liệt kê / chuyển phiên" },
-  { command: "/new", description: "tạo phiên mới" },
-  { command: "/resume", description: "mở lại phiên cũ" },
-  { command: "/copy [all]", description: "chép hội thoại" },
-  { command: "/theme [tên]", description: "đổi chủ đề" },
-  { command: "/settings", description: "bảng cài đặt" },
-  { command: "/quit", description: "thoát" },
-];
-
-const KEYS: HelpEntry[] = [
-  { command: "Enter", description: "gửi tin nhắn" },
-  { command: "Shift+Enter", description: "xuống dòng" },
-  { command: "Ctrl+C", description: "xóa ô nhập (2 lần: thoát)" },
-  { command: "Ctrl+D", description: "thoát khi ô nhập rỗng" },
-  { command: "!", description: "chạy lệnh bash (!! loại khỏi ngữ cảnh)" },
-  { command: "/", description: "lệnh slash" },
-  { command: "@", description: "đính kèm file" },
-];
+import { HELP_COMMANDS, HELP_KEYS } from "../../../ui-shared/help/help-content.js";
 
 export const HelpBody: React.FC<{ width?: number }> = ({ width = 80 }) => {
   void width;
@@ -44,7 +16,7 @@ export const HelpBody: React.FC<{ width?: number }> = ({ width = 80 }) => {
     <Box flexDirection="column">
       <Text bold>{fg("accent", "Trợ giúp")}</Text>
       <Text> </Text>
-      {COMMANDS.map((entry) => (
+      {HELP_COMMANDS.map((entry) => (
         <Text key={entry.command}>
           {fg("dim", entry.command.padEnd(24, " "))}
           {fg("muted", entry.description)}
@@ -52,7 +24,7 @@ export const HelpBody: React.FC<{ width?: number }> = ({ width = 80 }) => {
       ))}
       <Text> </Text>
       <Text bold>{fg("accent", "Phím tắt")}</Text>
-      {KEYS.map((entry) => (
+      {HELP_KEYS.map((entry) => (
         <Text key={entry.command}>
           {fg("dim", entry.command.padEnd(24, " "))}
           {fg("muted", entry.description)}

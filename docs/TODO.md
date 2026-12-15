@@ -425,7 +425,8 @@ src/
 ### Bước 5 — Viết Web UI — ✅ ĐÃ XONG (Round 5, phiên bản đầu)
 - [x] Bundler: `scripts/build-web.mjs` (esbuild pin qua overrides) → `dist/web/{app.js,index.html}` (632KB)
 - [x] `web/main.tsx` + `web/WebApp.tsx` (song song Ink App)
-- [x] Components: Transcript, MessageInput, Toasts, OverlayHost + 5 selector (model/session/settings/theme/thinking) + JSON fallback cho kind còn lại (help/login/tree/fork/trust)
+- [x] Components: Transcript, MessageInput, Toasts, OverlayHost + 9 selector (model/session/settings/theme/thinking/tree/fork/help/trust) + JSON fallback (login)
+- [x] Markdown render an toàn XSS cho Web (`ui-shared/markdown/markdown-html.tsx` → React nodes, chặn `javascript:` URL, 4/4 test)
 - [x] Tái dùng `ui-shared/` (tool-renderers, diff, flattenTree…)
 - [x] Thực thi WS command: `editor.clear/setText/insert` (Rào cản 3) + `pushEditorState` đồng bộ lên backend
 - [~] Thay thế tương đương Ink-only: `useWindowSize`→CSS ✓, cuộn dòng→CSS ✓; ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search — CHƯA (deferred)

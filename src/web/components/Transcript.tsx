@@ -1,7 +1,10 @@
 // Transcript (Web) — render DOM từ bridge.getTranscript(). Chỉ vẽ.
+// Markdown (user/assistant) render qua ui-shared/markdown/markdown-html (React
+// nodes, escape text — không dùng innerHTML).
 import React from "react";
 import type { HttpControllerBridge } from "../http-controller-bridge.js";
 import type { TranscriptItem } from "../../modes/interactive/controller-bridge.js";
+import { markdownToReact } from "../../ui-shared/markdown/markdown-html.js";
 
 const box: React.CSSProperties = {
   border: "1px solid #30363d",
@@ -29,14 +32,14 @@ function renderItem(item: TranscriptItem): React.ReactNode {
     case "user":
       return (
         <div key={item.id} style={{ ...box, background: "#161b22" }}>
-          {item.text}
+          {item.text ? markdownToReact(item.text) : null}
         </div>
       );
     case "assistant":
       return (
         <div key={item.id} style={box}>
           {item.thinking ? <div style={{ color: "#8b949e", fontStyle: "italic" }}>{item.thinking}</div> : null}
-          <div>{item.text}</div>
+          <div>{item.text ? markdownToReact(item.text) : null}</div>
           {item.errorMessage ? <div style={{ color: "#f85149" }}>{item.errorMessage}</div> : null}
         </div>
       );

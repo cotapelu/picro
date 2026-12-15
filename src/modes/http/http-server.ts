@@ -497,6 +497,12 @@ export class HttpServer {
       case "setSessionScope":
         await c.setSessionScope?.(body.scope === "all" ? "all" : "current");
         return null;
+      case "navigateTree":
+        await c.navigateTree?.(String(body.entryId ?? ""));
+        return null;
+      case "fork":
+        await c.fork?.(String(body.entryId ?? ""));
+        return null;
       case "shutdown":
         await c.shutdownViaHook?.();
         return null;

@@ -299,3 +299,12 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Quick wins**: `ws` vào dependencies (+lockfile); web mode `quiet` không log token; PROJECT_STATE sync.
   - **Verify**: tsc 0 errors; 3572/3572 tests (255 files); lint 0 errors; build + build:web pass; golden rules đạt (web→tui 0, ui-shared→tui 0, ui-shared→node 0); backend logic 60% dòng.
   - **Next**: bổ sung 8 selector còn lại cho Web (login/tree/fork/trust/help), markdown HTML renderer, ảnh/OSC52/alt-screen; controller 2 import tui/ink còn lại (getTheme, ProgramStatusReporter).
+
+## Completed (Iteration 39 - 2026-12-15)
+
+- **Evolution Round 39**: Web UI completions — markdown renderer + 4 overlay.
+  - **markdown-html** (`ui-shared/markdown/`): React nodes, an toàn XSS (không innerHTML, chặn javascript: URL), dùng chung mọi consumer.
+  - **Contract**: +`navigateTree?()`/`fork?()` — Ink đã gọi runtime trực tiếp, giờ Web có cùng năng lực qua bridge.
+  - **Overlays**: tree/fork/help/ trust thật; help-content dùng chung Ink+Web (hết duplicate).
+  - **Verify**: tsc 0 errors; 3576/3576 tests (256 files); lint 0 errors; build + build:web pass.
+  - **Còn lại**: login overlay (cả 2 UI đều chưa có UI thật), ảnh/OSC52/alt-screen, controller 2 import tui/ink (getTheme, ProgramStatusReporter), markdown renderer nâng cấp (table, task list, syntax highlight).

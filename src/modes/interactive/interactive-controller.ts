@@ -817,6 +817,26 @@ export class InteractiveController {
     await this.openSessionSelector();
   }
 
+  /** Điều hướng cây phiên (contract `navigateTree`) — Ink gọi runtime trực tiếp, Web qua contract. */
+  async navigateTree(entryId: string): Promise<void> {
+    const rt = this.runtime as unknown as { navigateTree?(id: string): Promise<{ cancelled: boolean }> };
+    if (typeof rt.navigateTree !== "function") return;
+    const result = await rt.navigateTree(entryId);
+    if (!result.cancelled) {
+      this.loadTranscript();
+    }
+  }
+
+  /** Fork phiên tại tin nhắn (contract `fork`). */
+  async fork(entryId: string): Promise<void> {
+    const rt = this.runtime as unknown as { fork?(id: string): Promise<{ cancelled: boolean }> };
+    if (typeof rt.fork !== "function") return;
+    const result = await rt.fork(entryId);
+    if (!result.cancelled) {
+      this.loadTranscript();
+    }
+  }
+
   /** Gợi ý đường dẫn (contract `getPathSuggestions`) — backend quét fs. */
   async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
     return nodePathSuggestions(this.runtime.cwd || this.env.cwd(), prefix);

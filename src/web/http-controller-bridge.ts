@@ -255,6 +255,14 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     await this.action("setSessionScope", { scope });
   }
 
+  async navigateTree(entryId: string): Promise<void> {
+    await this.action("navigateTree", { entryId });
+  }
+
+  async fork(entryId: string): Promise<void> {
+    await this.action("fork", { entryId });
+  }
+
   // ---------------------------------------------------------------------------
   // Editor hooks (Rào cản 3)
   // ---------------------------------------------------------------------------
