@@ -12,7 +12,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text, useWindowSize } from "ink";
-import { createFooterDataProvider, type FooterData } from "../../runtime/footer-data-provider.js";
+import type { FooterData } from "../../modes/interactive/types.js";
 import { getTheme, fg } from "./theme/index.js";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveControllerLike, IndicatorState } from "./controller-bridge.js";
@@ -160,8 +160,10 @@ export const App: React.FC<AppProps> = ({
   const [followingEnd, setFollowingEnd] = useState(true);
   /** Nhánh git của thư mục làm việc (dòng 1 của footer). */
   const [gitBranch, setGitBranch] = useState<string | undefined>(undefined);
-  /** Dữ liệu footer từ FooterDataProvider (git, extension, session, custom). */
-  const [footerData, setFooterData] = useState<FooterData>({ extensions: [], custom: {} });
+  /** Dữ liệu footer từ backend qua contract (git, extension, session, custom). */
+  const [footerData, setFooterData] = useState<FooterData>(
+    () => controller.getFooterData?.() ?? { extensions: [], custom: {} },
+  );
   const [cwd, setCwd] = useState<string>(runtime.cwd || ".");
   /**
    * Ctrl+V: đọc clipboard rồi giao cho controller quyết định chèn gì.
@@ -323,22 +325,13 @@ export const App: React.FC<AppProps> = ({
       }
     }
 
-    const footerProvider = createFooterDataProvider();
-    footerProvider.onChange((data) => {
+    // Footer data do BACKEND sinh (contract) — UI chỉ subscribe, không đọc git.
+    const unsubscribeFooter = controller.onFooterDataChange?.((data) => {
       setGitBranch(data.git?.branch);
       setFooterData(data);
-    })
-    void (async () => {
-      try {
-        const info = await import("../../runtime/footer-data-provider.js").then((m) =>
-          m.getGitInfo(runtime.cwd || process.cwd()),
-        );
-        footerProvider.setGitInfo(info ?? undefined);
-      } catch {
-        // Không có git hoặc git lỗi: bỏ qua, footer không hiện nhánh.
-      }
-    })();
-  }, []);
+    });
+    return unsubscribeFooter;
+  }, [controller]);
 
   const handleScroll = useCallback(
     (direction: "up" | "down", page: boolean) => {

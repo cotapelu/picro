@@ -10,49 +10,11 @@
  */
 
 
-/**
- * Git information for footer
- */
-export interface GitInfo {
-  /** Current branch name */
-  branch: string;
-  /** Whether there are uncommitted changes */
-  dirty: boolean;
-  /** Number of commits ahead of remote */
-  ahead?: number;
-  /** Number of commits behind remote */
-  behind?: number;
-}
+import type { ExtensionStatus, FooterData, GitInfo } from "../modes/interactive/types.js";
 
-/**
- * Extension status in footer
- */
-export interface ExtensionStatus {
-  /** Extension name */
-  name: string;
-  /** Whether extension is active */
-  active: boolean;
-  /** Optional status message */
-  status?: string;
-}
-
-/**
- * Footer data snapshot
- */
-export interface FooterData {
-  /** Current git info (if in git repo) */
-  git?: GitInfo;
-  /** Active extensions */
-  extensions: ExtensionStatus[];
-  /** Session info */
-  session?: {
-    id: string;
-    model: string;
-    turns: number;
-  };
-  /** Custom key-value pairs */
-  custom: Record<string, string>;
-}
+// Type dùng chung nayờ ở chỗ trung tính (modes/interactive/types.ts) để cả 2 UI
+// (Ink + Web) và backend dùng chung. Re-export để tương thích ngược.
+export type { ExtensionStatus, FooterData, GitInfo };
 
 /**
  * Footer data provider interface

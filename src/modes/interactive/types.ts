@@ -135,3 +135,40 @@ export interface SettingRow {
 export interface ControllerTerminal {
   setProgramStatus(status: unknown): void;
 }
+/** Thông tin git cho footer. */
+export interface GitInfo {
+  /** Current branch name */
+  branch: string;
+  /** Whether there are uncommitted changes */
+  dirty: boolean;
+  /** Number of commits ahead of remote */
+  ahead?: number;
+  /** Number of commits behind remote */
+  behind?: number;
+}
+
+/** Trạng thái extension hiện ở footer. */
+export interface ExtensionStatus {
+  /** Extension name */
+  name: string;
+  /** Whether extension is active */
+  active: boolean;
+  /** Optional status message */
+  status?: string;
+}
+
+/** Snapshot dữ liệu footer — backend sinh, cả 2 UI chỉ render. */
+export interface FooterData {
+  /** Current git info (if in git repo) */
+  git?: GitInfo;
+  /** Active extensions */
+  extensions: ExtensionStatus[];
+  /** Session info */
+  session?: {
+    id: string;
+    model: string;
+    turns: number;
+  };
+  /** Custom key-value pairs */
+  custom: Record<string, string>;
+}

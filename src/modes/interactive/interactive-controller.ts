@@ -2,7 +2,8 @@
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { ControllerTerminal, IndicatorState, OverlayRequest, TranscriptItem, SettingRow } from './types.js';
+import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, TranscriptItem, SettingRow } from './types.js';
+import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { createMermaidMarkdownTransformer } from './renderers/mermaid.js';
 import { getTheme } from '../../tui/ink/theme/theme.js';
@@ -220,6 +221,33 @@ export class InteractiveController {
     // Nạp lại hội thoại của phiên hiện tại: nếu không, phiên được resume sẽ hiện
     // transcript RỖNG dù session đã có message (pi-mono: renderInitialMessages).
     this.loadTranscriptFromSession();
+    // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
+    this.initFooterData();
+  }
+
+  /** Provider dữ liệu footer (git/extension/session) — backend-only. */
+  private readonly footerProvider = new DefaultFooterDataProvider();
+
+  /**
+   * Nạp thông tin git cho footer. Backend đọc git (spawnSync) — Web UI không
+   * cần và không được đụng Node trực tiếp.
+   */
+  private initFooterData(): void {
+    void getGitInfo(this.runtime.cwd || process.cwd())
+      .then((info) => this.footerProvider.setGitInfo(info ?? undefined))
+      .catch(() => {
+        // Không có git hoặc git lỗi: bỏ qua, footer không hiện nhánh.
+      });
+  }
+
+  /** Snapshot footer cho view (contract `getFooterData`). */
+  getFooterData(): FooterData {
+    return this.footerProvider.getData();
+  }
+
+  /** Đăng ký nghe footer thay đổi; trả về hàm hủy (contract `onFooterDataChange`). */
+  onFooterDataChange(callback: (data: FooterData) => void): () => void {
+    return this.footerProvider.onChange(callback);
   }
 
   /**

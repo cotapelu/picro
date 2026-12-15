@@ -6,11 +6,11 @@
 // src/tui/ink/controller-bridge.ts chỉ còn re-export từ đây (tương thích ngược).
 // Bắt chước vai trò của AgentSession/InteractiveMode bridge trong pi-mono.
 
-import type { ChatMessageLike, ControllerStatus, IndicatorState, OverlayRequest, ToastLike } from "./types.js";
+import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, ToastLike } from "./types.js";
 import type { TranscriptItem } from "./types.js";
 import type { MarkdownTransformer } from "./renderers/markdown-transform.js";
 
-export type { ChatMessageLike, ControllerStatus, IndicatorState, OverlayRequest, ToastLike, TranscriptItem };
+export type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, ToastLike, TranscriptItem };
 
 /** Giao diện view cần từ controller — không phụ thuộc lớp cụ thể bên app. */
 export interface InteractiveControllerLike {
@@ -129,6 +129,10 @@ export interface InteractiveControllerLike {
   getSkillCommands?(): Array<{ name: string; description?: string }>;
   /** Gắn terminal thật để báo cáo trạng thái OSC 7501. */
   setTerminal?(terminal: unknown): void;
+  /** Snapshot dữ liệu footer (git/extension/session) — backend sinh, UI chỉ render. */
+  getFooterData?(): FooterData;
+  /** Đăng ký nghe footer thay đổi; trả về hàm hủy đăng ký. */
+  onFooterDataChange?(callback: (data: FooterData) => void): () => void;
   /**
    * View chạy một lần trước khi mount lần đầu — chờ dữ liệu sẵn sàng.
    * Ink (cùng tiến trình): Promise.resolve(). Web (HTTP bridge): pre-fetch
