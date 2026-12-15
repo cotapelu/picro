@@ -2273,6 +2273,12 @@ export class InteractiveController {
     return [this.mermaidMarkdownTransformer, ...extensionTransformers];
   }
 
+  /** Metadata transformer (Rào cản 2 — function không qua HTTP được). */
+  getMarkdownTransformerMetadata(): Array<{ type: string }> {
+    const extensionCount = (this.runtime.session?.extensionRunner?.getMarkdownTransformers?.() ?? []).length;
+    return [{ type: 'mermaid' }, ...Array.from({ length: extensionCount }, () => ({ type: 'extension' }))];
+  }
+
   /**
    * Lấy prompt templates cho autocomplete.
    * Đọc từ resource loader của session (templates người dùng định nghĩa).

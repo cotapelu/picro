@@ -121,6 +121,11 @@ export interface InteractiveControllerLike {
   shutdownViaHook?(): Promise<void>;
   /** Lấy danh sách markdown transformers (mermaid + extensions). */
   getMarkdownTransformers?(): readonly MarkdownTransformer[];
+  /**
+   * Metadata transformer cho transport (function không serialize qua HTTP):
+   * Web tự dựng transformer tương đương từ metadata này (Rào cản 2).
+   */
+  getMarkdownTransformerMetadata?(): Array<{ type: string }>;
   /** Lấy prompt templates cho autocomplete. */
   getPromptTemplates?(): Array<{ name: string; description?: string; argumentHint?: string }>;
   /** Lấy extension commands cho autocomplete. */

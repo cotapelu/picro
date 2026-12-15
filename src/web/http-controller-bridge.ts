@@ -1,0 +1,475 @@
+// HttpControllerBridge — impl `InteractiveControllerLike` cho Web UI.
+//
+// Cùng hành vi với Ink (cùng contract), nhưng mỗi lần gọi là một request
+// HTTP/WS tới tiến trình Node đang chạy backend:
+//   - Đọc (getX): trả từ CACHE — nạp một lần qua `ready()` (GET /api/state),
+//     cập nhật realtime qua WS events (Rào cản 1: contract đồng bộ).
+//   - Ghi: POST /api/action (hoặc WS action).
+//   - Backend "gọi ngược" view (editor.clear/setText/insert): WS cmd từ server,
+//     bridge thực thi hook mà Web UI đăng ký (Rào cản 3).
+//   - function không serialize (transformer): metadata → bridge dựng transformer
+//     dùng chung từ `modes/interactive/renderers/mermaid.js` (Rào cản 2).
+//
+// File này thuần TS (chạy được trong browser): không import node:*.
+
+import type {
+  ChatMessageLike,
+  ControllerStatus,
+  FooterData,
+  IndicatorState,
+  InteractiveControllerLike,
+  OverlayRequest,
+  SessionInfo,
+  SessionScope,
+  ToastLike,
+  TranscriptItem,
+} from "../modes/interactive/controller-bridge.js";
+import { createMermaidMarkdownTransformer } from "../modes/interactive/renderers/mermaid.js";
+
+export interface HttpBridgeOptions {
+  /** Ví dụ: http://127.0.0.1:3717 */
+  baseUrl: string;
+  /** Token auth sinh mỗi lần khởi động (nhúng trong URL khi mở Chrome --app). */
+  token: string;
+  /** Fetch implementation (browser: global; test: inject). */
+  fetchFn?: typeof fetch;
+  /** WebSocket factory (browser: global WebSocket; test: inject). */
+  wsFactory?: (url: string) => WebSocket;
+}
+
+type Listener = (...args: any[]) => void;
+
+const EMPTY_FOOTER: FooterData = { extensions: [], custom: {} };
+
+export class HttpControllerBridge implements InteractiveControllerLike {
+  private readonly baseUrl: string;
+  private readonly token: string;
+  private readonly fetchFn: typeof fetch;
+  private readonly wsFactory: (url: string) => WebSocket;
+  private ws: WebSocket | null = null;
+
+  // ---- Cache (Rào cản 1) ----------------------------------------------------
+  private messages: ChatMessageLike[] = [];
+  private status: ControllerStatus = { model: "unknown", tokens: "0/0", cwd: ".", isProcessing: false };
+  private toasts: ToastLike[] = [];
+  private transcript: TranscriptItem[] = [];
+  private queue: { steering: string[]; followUp: string[] } = { steering: [], followUp: [] };
+  private history: readonly string[] = [];
+  private footer: FooterData = EMPTY_FOOTER;
+  private toolsExpanded = false;
+  private thinkingHidden = false;
+  private promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }> = [];
+  private extensionCommands: Array<{ name: string; description?: string; argumentHint?: string }> = [];
+  private skillCommands: Array<{ name: string; description?: string }> = [];
+  private transformerMetadata: Array<{ type: string }> = [];
+
+  // ---- Listeners ------------------------------------------------------------
+  private eventListeners = new Set<Listener>();
+  private messageListeners = new Set<Listener>();
+  private statusListeners = new Set<Listener>();
+  private toastListeners = new Set<Listener>();
+  private indicatorListeners = new Set<Listener>();
+  private overlayRequestListeners = new Set<Listener>();
+  private overlayCloseListeners = new Set<Listener>();
+  private footerListeners = new Set<Listener>();
+  private shutdownHooks = new Set<Listener>();
+  private editorHooks: {
+    clear: () => void;
+    read: () => string;
+    setText?: (text: string) => void;
+    insert?: (text: string) => void;
+    cursor?: () => number;
+  } | null = null;
+  /** Trạng thái ô nhập local (Web DOM) — đồng bộ lên backend khi cần. */
+  private localEditor: { text: string; cursor: number } = { text: "", cursor: 0 };
+
+  constructor(options: HttpBridgeOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/$/, "");
+    this.token = options.token;
+    this.fetchFn = options.fetchFn ?? ((...args: any[]) => (globalThis as any).fetch(...args));
+    this.wsFactory = options.wsFactory ?? ((url: string) => new WebSocket(url));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Lifecycle
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Nạp snapshot (GET /api/state) + mở WS realtime. Web gọi MỘT LẦN trước khi
+   * mount; sau đó mọi getX() đồng bộ đọc cache.
+   */
+  async ready(): Promise<void> {
+    const res = await this.fetchFn(`${this.baseUrl}/api/state?token=${encodeURIComponent(this.token)}`);
+    if (!res.ok) throw new Error(`bridge ready failed: HTTP ${res.status}`);
+    const data = await res.json();
+    this.applySnapshot(data.state ?? {});
+
+    const wsUrl = `${this.baseUrl.replace(/^http/, "ws")}/?token=${encodeURIComponent(this.token)}`;
+    await new Promise<void>((resolve, reject) => {
+      const ws = this.wsFactory(wsUrl);
+      this.ws = ws;
+      ws.onopen = () => resolve();
+      ws.onerror = () => reject(new Error("bridge websocket failed"));
+      ws.onmessage = (ev: MessageEvent) => this.handleServerMessage(String(ev.data));
+      ws.onclose = () => {
+        this.ws = null;
+      };
+    });
+  }
+
+  dispose(): void {
+    this.ws?.close();
+    this.ws = null;
+    this.eventListeners.clear();
+    this.messageListeners.clear();
+    this.statusListeners.clear();
+    this.toastListeners.clear();
+    this.indicatorListeners.clear();
+    this.overlayRequestListeners.clear();
+    this.overlayCloseListeners.clear();
+    this.footerListeners.clear();
+    this.shutdownHooks.clear();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reads (cache — Rào cản 1)
+  // ---------------------------------------------------------------------------
+
+  getMessages(): ChatMessageLike[] {
+    return this.messages;
+  }
+
+  getStatus(): ControllerStatus {
+    return this.status;
+  }
+
+  getToasts(): ToastLike[] {
+    return this.toasts;
+  }
+
+  getTranscript(): TranscriptItem[] {
+    return this.transcript;
+  }
+
+  loadTranscript(): void {
+    // Backend tự phát transcript qua WS khi đổi — bridge không cần làm gì.
+  }
+
+  getQueue(): { steering: string[]; followUp: string[] } {
+    return this.queue;
+  }
+
+  getHistory(): readonly string[] {
+    return this.history;
+  }
+
+  getToolsExpanded(): boolean {
+    return this.toolsExpanded;
+  }
+
+  getThinkingBlockHidden(): boolean {
+    return this.thinkingHidden;
+  }
+
+  getFooterData(): FooterData {
+    return this.footer;
+  }
+
+  getPromptTemplates(): Array<{ name: string; description?: string; argumentHint?: string }> {
+    return this.promptTemplates;
+  }
+
+  getExtensionCommands(): Array<{ name: string; description?: string; argumentHint?: string }> {
+    return this.extensionCommands;
+  }
+
+  getSkillCommands(): Array<{ name: string; description?: string }> {
+    return this.skillCommands;
+  }
+
+  async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
+    const res = await this.fetchFn(
+      `${this.baseUrl}/api/sessions?scope=${scope}&token=${encodeURIComponent(this.token)}`,
+    );
+    if (!res.ok) throw new Error(`getSessions failed: HTTP ${res.status}`);
+    const data = await res.json();
+    return (data.sessions ?? []) as SessionInfo[];
+  }
+
+  /**
+   * Rào cản 2: backend trả metadata; bridge dựng transformer dùng chung.
+   * Transformer extension: không khả dụng trên Web (báo qua metadata type).
+   */
+  getMarkdownTransformers(): readonly ReturnType<typeof createMermaidMarkdownTransformer>[] {
+    if (!this.transformerMetadata.some((t) => t.type === "mermaid")) return [];
+    return [
+      createMermaidMarkdownTransformer({
+        getMode: () => "off", // Web tự bật/tắt theo setting riêng nếu cần
+      }),
+    ];
+  }
+
+  getMarkdownTransformerMetadata(): Array<{ type: string }> {
+    return this.transformerMetadata;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Writes (HTTP action)
+  // ---------------------------------------------------------------------------
+
+  private async action(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    const res = await this.fetchFn(`${this.baseUrl}/api/action?token=${encodeURIComponent(this.token)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: name, ...args }),
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || `action ${name} failed: HTTP ${res.status}`);
+    }
+    return data.result;
+  }
+
+  async sendMessage(text: string): Promise<void> {
+    await this.action("sendMessage", { text });
+  }
+
+  async runCommand(commandId: string, args?: string): Promise<void> {
+    await this.action("runCommand", { commandId, args });
+  }
+
+  async queueFollowUp(text: string): Promise<void> {
+    await this.action("queueFollowUp", { text });
+  }
+
+  restoreQueue(): number {
+    void this.action("restoreQueue");
+    return 0;
+  }
+
+  updateSetting(id: string, value: string): void {
+    void this.action("updateSetting", { id, value });
+  }
+
+  async setSessionScope(scope: SessionScope): Promise<void> {
+    await this.action("setSessionScope", { scope });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Editor hooks (Rào cản 3)
+  // ---------------------------------------------------------------------------
+
+  onEditorCallbacks(hooks: {
+    clear: () => void;
+    read: () => string;
+    setText?: (text: string) => void;
+    insert?: (text: string) => void;
+    cursor?: () => number;
+  }): void {
+    this.editorHooks = hooks;
+  }
+
+  clearEditor(): void {
+    this.editorHooks?.clear();
+    this.pushEditorState("", 0);
+  }
+
+  getEditorText(): string {
+    return this.editorHooks?.read?.() ?? this.localEditor.text;
+  }
+
+  /** Web UI gọi mỗi khi ô nhập đổi — backend đọc đúng state khi cần. */
+  pushEditorState(text: string, cursor: number): void {
+    this.localEditor = { text, cursor };
+    if (this.ws && this.ws.readyState === 1) {
+      this.ws.send(JSON.stringify({ type: "editorState", text, cursor }));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Subscriptions
+  // ---------------------------------------------------------------------------
+
+  onMessage(cb: (messages: ChatMessageLike[]) => void): void {
+    this.messageListeners.add(cb);
+  }
+
+  subscribeEvents(listener: (event: unknown) => void): () => void {
+    this.eventListeners.add(listener);
+    return () => {
+      this.eventListeners.delete(listener);
+    };
+  }
+
+  onStatusChange(cb: (status: ControllerStatus) => void): void {
+    this.statusListeners.add(cb);
+  }
+
+  onToast(cb: (toast: ToastLike, removed?: boolean) => void): void {
+    this.toastListeners.add(cb);
+  }
+
+  onOverlayRequest(cb: (request: OverlayRequest) => void): void {
+    this.overlayRequestListeners.add(cb);
+  }
+
+  onOverlayClose(cb: () => void): void {
+    this.overlayCloseListeners.add(cb);
+  }
+
+  onIndicator(cb: (state: IndicatorState) => void): void {
+    this.indicatorListeners.add(cb);
+  }
+
+  onQueueChange?: (queue: { steering: string[]; followUp: string[] }) => void;
+  onToolsExpandedChange?: (expanded: boolean) => void;
+  onThinkingBlockChange?: (hidden: boolean) => void;
+
+  onFooterDataChange(cb: (data: FooterData) => void): () => void {
+    this.footerListeners.add(cb);
+    return () => {
+      this.footerListeners.delete(cb);
+    };
+  }
+
+  onShutdown(cb: () => void): void {
+    this.shutdownHooks.add(cb);
+  }
+
+  // Không tồn tại trên Web — no-op có chủ đích.
+  setTerminal(): void {}
+  onSuspend(): void {}
+  onResume(): void {}
+
+  handleCtrlC(): void {
+    void this.action("handleCtrlC");
+  }
+
+  handleCtrlD(): void {
+    void this.action("handleCtrlD");
+  }
+
+  handleCtrlZ(): void {
+    void this.action("handleCtrlZ");
+  }
+
+  handleEscape(): void {
+    void this.action("handleEscape");
+  }
+
+  async cycleModel(direction: "forward" | "backward"): Promise<void> {
+    await this.action("cycleModel", { direction });
+  }
+
+  cycleThinkingLevel(): void {
+    void this.action("cycleThinkingLevel");
+  }
+
+  toggleToolExpansion(): void {
+    void this.action("toggleToolExpansion");
+  }
+
+  toggleThinkingBlock(): void {
+    void this.action("toggleThinkingBlock");
+  }
+
+  async openExternalEditor(): Promise<void> {
+    await this.action("openExternalEditor");
+  }
+
+  pasteFromClipboard(files: string[], text: string): void {
+    void this.action("pasteFromClipboard", { files, text });
+  }
+
+  hasQueuedMessages(): boolean {
+    return this.queue.steering.length + this.queue.followUp.length > 0;
+  }
+
+  async shutdownViaHook(): Promise<void> {
+    this.shutdownHooks.forEach((fn) => fn());
+    await this.action("shutdown");
+  }
+
+  // ---------------------------------------------------------------------------
+  // WS message handling
+  // ---------------------------------------------------------------------------
+
+  private applySnapshot(state: Record<string, any>): void {
+    this.messages = state.messages ?? [];
+    this.status = state.status ?? this.status;
+    this.toasts = state.toasts ?? [];
+    this.transcript = state.transcript ?? [];
+    this.queue = state.queue ?? this.queue;
+    this.history = state.history ?? [];
+    this.footer = state.footer ?? EMPTY_FOOTER;
+    this.toolsExpanded = state.toolsExpanded ?? false;
+    this.thinkingHidden = state.thinkingHidden ?? false;
+    this.promptTemplates = state.promptTemplates ?? [];
+    this.extensionCommands = state.extensionCommands ?? [];
+    this.skillCommands = state.skillCommands ?? [];
+    this.transformerMetadata = state.transformers ?? [];
+    if (state.editorState) this.localEditor = state.editorState;
+  }
+
+  private handleServerMessage(raw: string): void {
+    let msg: any;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    switch (msg.type) {
+      case "state":
+        this.applySnapshot(msg.state ?? {});
+        break;
+      case "messages":
+        this.messages = msg.messages ?? [];
+        this.messageListeners.forEach((fn) => fn(this.messages));
+        break;
+      case "status":
+        this.status = msg.status ?? this.status;
+        this.statusListeners.forEach((fn) => fn(this.status));
+        break;
+      case "toast":
+        this.toastListeners.forEach((fn) => fn(msg.toast, msg.removed));
+        break;
+      case "indicator":
+        this.indicatorListeners.forEach((fn) => fn(msg.indicator));
+        break;
+      case "overlay":
+        if (msg.overlay?.kind === "none") {
+          this.overlayCloseListeners.forEach((fn) => fn());
+        } else {
+          this.overlayRequestListeners.forEach((fn) => fn(msg.overlay));
+        }
+        break;
+      case "queue":
+        this.queue = msg.queue ?? this.queue;
+        this.onQueueChange?.(this.queue);
+        break;
+      case "toolsExpanded":
+        this.toolsExpanded = !!msg.expanded;
+        this.onToolsExpandedChange?.(this.toolsExpanded);
+        break;
+      case "thinkingHidden":
+        this.thinkingHidden = !!msg.hidden;
+        this.onThinkingBlockChange?.(this.thinkingHidden);
+        break;
+      case "footer":
+        this.footer = msg.footer ?? EMPTY_FOOTER;
+        this.footerListeners.forEach((fn) => fn(this.footer));
+        break;
+      case "cmd":
+        // Backend gọi ngược view (Rào cản 3): thực thi hook local.
+        if (msg.cmd === "editor.clear") this.editorHooks?.clear();
+        if (msg.cmd === "editor.setText") this.editorHooks?.setText?.(msg.text ?? "");
+        if (msg.cmd === "editor.insert") this.editorHooks?.insert?.(msg.text ?? "");
+        break;
+      case "event":
+        this.eventListeners.forEach((fn) => fn(msg.event));
+        break;
+      default:
+        break;
+    }
+  }
+}

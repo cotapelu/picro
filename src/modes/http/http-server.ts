@@ -1,10 +1,13 @@
 // HTTP API Mode - port ý tưởng từ pi-mono
-// Chạy như server REST/WebSocket, cho phép gọi agent từ bên ngoài
-// Viết lại bằng TypeScript, không copy code
+// Chạy như server REST/WebSocket, cho phép gọi agent từ bên ngoài.
+// Đây là KÊNH VẬN CHUYỂN chính thức cho Web UI (picro --web): Web gọi contract
+// `InteractiveControllerLike` qua HTTP/WS; controller (backend) không biết UI là ai.
+// Viết lại bằng TypeScript, không copy code.
 import http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
+import type { InteractiveControllerLike, SessionScope } from "../interactive/controller-bridge.js";
 import { randomBytes } from "node:crypto";
 
 interface HttpServerOptions {
@@ -30,18 +33,20 @@ export class HttpServer {
   private options: HttpServerOptions;
   private clients: Set<WebSocket> = new Set();
   private authToken: string;
+  /**
+   * Trạng thái ô nhập Web UI gửi lên (Rào cản 3): backend hooks
+   * (getEditorText/getEditorCursor) đọc từ cache này vì không đọc được DOM.
+   */
+  private editorState: { text: string; cursor: number } = { text: "", cursor: 0 };
 
   constructor(options: HttpServerOptions) {
     this.options = options;
-    // Sinh auth token ngẫu nhiên nếu không được cung cấp
+    // Sinh auth token ngẫu nhiên nếu không được cung cấp — LUÔN sinh và LUÔN enforce.
     this.authToken = options.authToken ?? randomBytes(32).toString("hex");
   }
 
   /** Kiểm tra auth token từ header Authorization hoặc query param ?token= */
   private checkAuth(req: http.IncomingMessage): boolean {
-    // Nếu không cấu hình authToken (test/mock), bỏ qua kiểm tra
-    if (!this.options.authToken) return true;
-
     // Header: Authorization: Bearer <token>
     const authHeader = req.headers["authorization"];
     if (authHeader && typeof authHeader === "string") {
@@ -69,6 +74,11 @@ export class HttpServer {
     res.end(JSON.stringify({ error: "Unauthorized: missing or invalid auth token" }));
   }
 
+  /** Token để nhúng vào URL khi mở Chrome --app (không log). */
+  getAuthToken(): string {
+    return this.authToken;
+  }
+
   async start(): Promise<void> {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => {
@@ -86,23 +96,24 @@ export class HttpServer {
 
       this.wss = new WebSocketServer({ server: this.server });
 
-      this.wss.on("connection", (ws: WebSocket) => {
+      this.wss.on("connection", (ws: WebSocket, req: http.IncomingMessage) => {
         // Xác thực qua query param ?token= trên handshake
-        const req = (ws as any).upgradeReq;
-        const url = new URL(req?.url || "", `http://${req?.headers?.host || "localhost"}`);
-        if (this.options.authToken && url.searchParams.get("token") !== this.authToken) {
+        try {
+          const url = new URL(req.url || "", `http://${req.headers?.host || "localhost"}`);
+          if (url.searchParams.get("token") !== this.authToken) {
+            ws.close(1008, "Unauthorized");
+            return;
+          }
+        } catch {
           ws.close(1008, "Unauthorized");
           return;
         }
-        this.clients.add(ws);
-        ws.on("close", () => {
-          this.clients.delete(ws);
-        });
-        ws.on("message", (data: string) => {
-          this.handleWebSocketMessage(ws, data);
-        });
-        ws.send(JSON.stringify({ type: "connected", message: "Connected to picro API", authToken: this.authToken }));
+        this.registerWebClient(ws);
       });
+
+      // Ba trạng thái này là CALLBACK SLOT (view gán controller.onX = cb):
+      // server gán broadcaster cho mọi WS client, chain với callback cũ.
+      this.attachStateBroadcasters();
 
       this.server.listen(this.options.port, this.options.host, () => {
         const addr = this.server?.address();
@@ -127,6 +138,35 @@ export class HttpServer {
     });
   }
 
+  /**
+   * Chain broadcaster vào callback slot của controller (không ghi đè — Ink
+   * hoặc test có thể đã gán): mỗi lần backend đổi queue/toolsExpanded/thinking
+   * thì broadcast cho mọi Web client.
+   */
+  private attachStateBroadcasters(): void {
+    const c = this.options.controller;
+    const chain = <T>(slot: keyof InteractiveController, next: (v: T) => void) => {
+      const prev = (c as any)[slot] as ((v: T) => void) | undefined;
+      (c as any)[slot] = (v: T) => {
+        try {
+          prev?.(v);
+        } catch {
+          // best-effort
+        }
+        next(v);
+      };
+    };
+    chain<{ steering: string[]; followUp: string[] }>("onQueueChange", (queue) =>
+      this.broadcast({ type: "queue", queue }),
+    );
+    chain<boolean>("onToolsExpandedChange", (expanded) =>
+      this.broadcast({ type: "toolsExpanded", expanded }),
+    );
+    chain<boolean>("onThinkingBlockChange", (hidden) =>
+      this.broadcast({ type: "thinkingHidden", hidden }),
+    );
+  }
+
   stop(): void {
     if (this.server) {
       this.server.close();
@@ -138,19 +178,160 @@ export class HttpServer {
     this.clients.clear();
   }
 
+  // ---------------------------------------------------------------------------
+  // WebSocket: forward sự kiện contract + nhận lệnh UI
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Đăng ký một client Web: subscribe MỌI sự kiện contract của controller và
+   * forward xuống client; đồng thời cài hooks editor để backend "gọi ngược"
+   * view qua WS command (Rào cản 3). Ngắt toàn bộ khi client đóng.
+   */
+  private registerWebClient(ws: WebSocket): void {
+    this.clients.add(ws);
+    const c = this.options.controller as InteractiveControllerLike;
+    const send = (obj: unknown): void => {
+      if (ws.readyState === 1) ws.send(JSON.stringify(obj));
+    };
+    const unsubs: Array<() => void> = [];
+    const on = (fn: (() => (() => void) | void) | undefined): void => {
+      const unsub = typeof fn === "function" ? fn() : undefined;
+      if (typeof unsub === "function") unsubs.push(unsub);
+    };
+
+    // Snapshot ban đầu (Rào cản 1: Web pre-fetch rồi getX() đọc cache).
+    send({ type: "state", state: this.buildSnapshot() });
+
+    on(() => c.onMessage((messages) => send({ type: "messages", messages })));
+    on(() => c.subscribeEvents((event) => send({ type: "event", event })));
+    on(() => c.onStatusChange((status) => send({ type: "status", status })));
+    on(() => c.onToast((toast, removed) => send({ type: "toast", toast, removed: !!removed })));
+    on(() => c.onIndicator((indicator) => send({ type: "indicator", indicator })));
+    on(() => c.onOverlayRequest((overlay) => send({ type: "overlay", overlay })));
+    on(() => c.onOverlayClose(() => send({ type: "overlay", overlay: { kind: "none" } })));
+    on(() => c.onFooterDataChange?.((footer) => send({ type: "footer", footer })));
+
+    // Hooks editor: backend đọc state Web gửi lên; lệnh ghi/clear/xóa đi xuống client.
+    c.onEditorCallbacks?.({
+      clear: () => send({ type: "cmd", cmd: "editor.clear" }),
+      read: () => this.editorState.text,
+      setText: (text: string) => {
+        this.editorState.text = text;
+        send({ type: "cmd", cmd: "editor.setText", text });
+      },
+      insert: (text: string) => send({ type: "cmd", cmd: "editor.insert", text }),
+      cursor: () => this.editorState.cursor,
+    });
+
+    ws.on("close", () => {
+      unsubs.forEach((fn) => {
+        try {
+          fn();
+        } catch {
+          // best-effort unsubscribe
+        }
+      });
+      this.clients.delete(ws);
+    });
+    ws.on("message", (data: string) => {
+      this.handleWebSocketMessage(ws, data);
+    });
+  }
+
+  /** Snapshot đồng bộ toàn bộ state contract cho Web pre-fetch (Rào cản 1). */
+  buildSnapshot(): Record<string, unknown> {
+    const c = this.options.controller as InteractiveControllerLike;
+    return {
+      messages: c.getMessages(),
+      status: c.getStatus(),
+      toasts: c.getToasts(),
+      transcript: c.getTranscript(),
+      queue: c.getQueue?.() ?? { steering: [], followUp: [] },
+      history: c.getHistory(),
+      footer: c.getFooterData?.() ?? { extensions: [], custom: {} },
+      toolsExpanded: c.getToolsExpanded?.() ?? false,
+      thinkingHidden: c.getThinkingBlockHidden?.() ?? false,
+      promptTemplates: c.getPromptTemplates?.() ?? [],
+      extensionCommands: c.getExtensionCommands?.() ?? [],
+      skillCommands: c.getSkillCommands?.() ?? [],
+      // Rào cản 2: transformer là function — chỉ gửi metadata.
+      transformers: c.getMarkdownTransformerMetadata?.() ?? [{ type: "mermaid" }],
+      editorState: this.editorState,
+    };
+  }
+
   private async handleHttpRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = req.url || "/";
     const method = req.method || "GET";
+    const path = url.split("?")[0];
 
     // Health check
-    if (url === "/health" && method === "GET") {
+    if (path === "/health" && method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: "ok", timestamp: Date.now() }));
       return;
     }
 
-    // List sessions
-    if (url === "/sessions" && method === "GET") {
+    // ---- Kênh Web UI (contract surface) --------------------------------------
+
+    // Snapshot toàn bộ state (Web pre-fetch).
+    if (path === "/api/state" && method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ state: this.buildSnapshot() }));
+      return;
+    }
+
+    // Danh sách phiên theo phạm vi (backend lọc cwd).
+    if (path === "/api/sessions" && method === "GET") {
+      try {
+        const scopeParam = new URL(url, "http://localhost").searchParams.get("scope");
+        const scope: SessionScope = scopeParam === "all" ? "all" : "current";
+        const c = this.options.controller as InteractiveControllerLike;
+        const sessions = c.getSessions ? await c.getSessions(scope) : [];
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ sessions }));
+      } catch (err: any) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message || "Failed to list sessions" }));
+      }
+      return;
+    }
+
+    // Điều khiển: một endpoint cho mọi hành động ghi của contract.
+    if (path === "/api/action" && method === "POST") {
+      try {
+        const body = JSON.parse(await this.readBody(req));
+        const result = await this.dispatchAction(body);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, result: result ?? null }));
+      } catch (err: any) {
+        res.writeHead(err?.statusCode === 400 ? 400 : 500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: err.message || "Action failed" }));
+      }
+      return;
+    }
+
+    // Web UI đẩy trạng thái ô nhập lên backend (Rào cản 3).
+    if (path === "/api/editor-state" && method === "POST") {
+      try {
+        const body = JSON.parse(await this.readBody(req));
+        this.editorState = {
+          text: typeof body.text === "string" ? body.text : "",
+          cursor: typeof body.cursor === "number" ? body.cursor : 0,
+        };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (err: any) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message || "Invalid editor state" }));
+      }
+      return;
+    }
+
+    // ---- Endpoint cũ (tương thích ngược) ------------------------------------
+
+    // List sessions (entries của session manager)
+    if (path === "/sessions" && method === "GET") {
       try {
         const sessionMgr = this.options.runtime.sessionManager as any;
         const entries = sessionMgr.getEntries?.() || [];
@@ -164,7 +345,7 @@ export class HttpServer {
     }
 
     // Send message
-    if (url === "/prompt" && method === "POST") {
+    if (path === "/prompt" && method === "POST") {
       try {
         const body = await this.readBody(req);
         const data = JSON.parse(body);
@@ -188,7 +369,7 @@ export class HttpServer {
     }
 
     // Get messages
-    if (url === "/messages" && method === "GET") {
+    if (path === "/messages" && method === "GET") {
       try {
         const messages = this.options.controller.getMessages();
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -201,7 +382,7 @@ export class HttpServer {
     }
 
     // Get status
-    if (url === "/status" && method === "GET") {
+    if (path === "/status" && method === "GET") {
       try {
         const status = this.options.controller.getStatus();
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -218,42 +399,130 @@ export class HttpServer {
     res.end(JSON.stringify({ error: "Not found" }));
   }
 
+  /** Dispatch một hành động contract từ body {action, ...args}. */
+  private async dispatchAction(body: any): Promise<unknown> {
+    const c = this.options.controller as InteractiveControllerLike;
+    const action = String(body?.action || "");
+    switch (action) {
+      case "sendMessage":
+        await c.sendMessage(String(body.text ?? ""));
+        return null;
+      case "runCommand":
+        await c.runCommand(String(body.commandId ?? ""), body.args);
+        return null;
+      case "queueFollowUp":
+        await c.queueFollowUp?.(String(body.text ?? ""));
+        return null;
+      case "restoreQueue":
+        return c.restoreQueue?.() ?? 0;
+      case "updateSetting":
+        c.updateSetting?.(String(body.id ?? ""), String(body.value ?? ""));
+        return null;
+      case "handleCtrlC":
+        c.handleCtrlC?.();
+        return null;
+      case "handleCtrlD":
+        c.handleCtrlD?.();
+        return null;
+      case "handleCtrlZ":
+        c.handleCtrlZ?.();
+        return null;
+      case "handleEscape":
+        c.handleEscape?.();
+        return null;
+      case "cycleModel":
+        await c.cycleModel?.(body.direction === "backward" ? "backward" : "forward");
+        return null;
+      case "cycleThinkingLevel":
+        c.cycleThinkingLevel?.();
+        return null;
+      case "toggleToolExpansion":
+        c.toggleToolExpansion?.();
+        return null;
+      case "toggleThinkingBlock":
+        c.toggleThinkingBlock?.();
+        return null;
+      case "openExternalEditor":
+        await c.openExternalEditor?.();
+        return null;
+      case "pasteFromClipboard":
+        c.pasteFromClipboard?.(Array.isArray(body.files) ? body.files : [], String(body.text ?? ""));
+        return null;
+      case "setSessionScope":
+        await c.setSessionScope?.(body.scope === "all" ? "all" : "current");
+        return null;
+      case "shutdown":
+        await c.shutdownViaHook?.();
+        return null;
+      default: {
+        const err = new Error(`Unknown action: ${action}`);
+        (err as any).statusCode = 400;
+        throw err;
+      }
+    }
+  }
+
   private async handleWebSocketMessage(ws: WebSocket, data: string): Promise<void> {
+    const send = (obj: unknown): void => {
+      if (ws.readyState === 1) ws.send(JSON.stringify(obj));
+    };
     try {
       const msg = JSON.parse(data);
+
+      // Web UI đẩy editor state (thay cho POST /api/editor-state khi dùng WS).
+      if (msg.type === "editorState") {
+        this.editorState = {
+          text: typeof msg.text === "string" ? msg.text : "",
+          cursor: typeof msg.cursor === "number" ? msg.cursor : 0,
+        };
+        send({ type: "ack", ok: true });
+        return;
+      }
+
+      // Hành động contract qua WS (song song POST /api/action).
+      if (msg.type === "action") {
+        const result = await this.dispatchAction(msg);
+        send({ type: "ack", action: msg.action, ok: true, result: result ?? null });
+        return;
+      }
 
       switch (msg.type) {
         case "prompt": {
           await this.options.controller.sendMessage(msg.text || msg.message || "");
           const messages = this.options.controller.getMessages();
-          ws.send(JSON.stringify({ type: "messages", messages }));
+          send({ type: "messages", messages });
           break;
         }
 
         case "get_messages": {
           const messages = this.options.controller.getMessages();
-          ws.send(JSON.stringify({ type: "messages", messages }));
+          send({ type: "messages", messages });
           break;
         }
 
         case "get_status": {
           const status = this.options.controller.getStatus();
-          ws.send(JSON.stringify({ type: "status", status }));
+          send({ type: "status", status });
+          break;
+        }
+
+        case "get_state": {
+          send({ type: "state", state: this.buildSnapshot() });
           break;
         }
 
         case "command": {
           await this.options.controller.runCommand(msg.command, msg.args);
           const messages = this.options.controller.getMessages();
-          ws.send(JSON.stringify({ type: "messages", messages }));
+          send({ type: "messages", messages });
           break;
         }
 
         default:
-          ws.send(JSON.stringify({ type: "error", message: "Unknown message type" }));
+          send({ type: "error", message: "Unknown message type" });
       }
     } catch (err: any) {
-      ws.send(JSON.stringify({ type: "error", message: err.message || "Unknown error" }));
+      send({ type: "error", message: err.message || "Unknown error" });
     }
   }
 
