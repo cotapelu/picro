@@ -104,3 +104,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Dangling reference**: GOAL.md Section 3.4/5.2 trỏ đến `/SELF-AUDIT.md` — file không tồn tại trong repo. Đã thay bằng deep content validation theo `AGENTS.md` Section 8 (10 dimensions) trong Round 34.
 - **Commit discipline**: 269 file staged + 14 file unstaged tồn tại xuyên suốt Iterations 31-33 (các vòng trước bị ngắt trước bước commit). Rủi ro: mất công việc nếu working tree bị xóa; khó review. Mitigation: Round 34 verify đầy đủ (check + 3566 tests + build) rồi commit toàn bộ; từ nay mỗi vòng kết thúc bằng commit (GOAL.md Section 3.5).
 - **Warning debt chưa có gate**: 1310 eslint warnings (832 `no-explicit-any`, 262 non-null `!`, 220 complexity) — `npm run check` pass vì warnings không block. Cần `--max-warnings` gate hợp lệ rồi siết dần (xem EVOLUTION.md Round 35).
+
+## Weaknesses / Fragile Areas (updated 2026-12-15, Iteration 37)
+
+- **Static assets sau auth** (đã fix): server mới chỉ test bằng HTTP API — curl trang chủ + curl bundle mới lộ ra browser không tải được `/app.js` khi asset nằm sau auth. Bài học: verify transport = mô phỏng CHÍNH trình duyệt (tải HTML rồi tải asset không token).
+- **Song song subagent trong 1 working tree**: commit của subagent từng quét rename của subagent khác (fix = reset --soft + commit pathspec). Cần quy tắc: subagent KHÔNG bao giờ `git add -A`.
+- **ui-shared chưa độc lập hoàn toàn**: 10 file ui-shared import `tui/ink/core/{TerminalText,Colors}` hoặc `theme` — Web bundle chạy được (module thuần) nhưng vi phạm tinh thần "2 UI không biết nhau". Cần relocate 3 module sang ui-shared hoặc modes/interactive.
+- **Web UI phiên bản đầu**: markdown render bằng text thuần (chưa HTML renderer), thiếu ảnh/OSC52/alt-screen; overlay kind login/tree/fork/trust chỉ có JSON fallback.
+- **`ws` chưa khai báo dependency**: http-server (runtime) import `ws` nhưng package.json chỉ có nó dạng transitive qua tsup/esbuild — nên thêm vào dependencies khi ổn định.

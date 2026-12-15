@@ -92,6 +92,14 @@ export class HttpServer {
           this.handleHttpRequest(req, res);
           return;
         }
+        // Bỏ qua auth cho bundle tĩnh (/, /app.js): browser tải /app.js không
+        // kèm query token. Ranh giới bảo mật là API (token), không phải file
+        // tĩnh trên server loopback.
+        const staticPath = (req.url || "/").split("?")[0];
+        if (req.method === "GET" && (staticPath === "/" || staticPath === "/index.html" || staticPath === "/app.js")) {
+          this.handleHttpRequest(req, res);
+          return;
+        }
         if (!this.checkAuth(req)) {
           this.sendUnauthorized(res);
           return;

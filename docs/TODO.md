@@ -381,13 +381,13 @@ src/
 - [x] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract (`getFooterData()`/`onFooterDataChange`) — Round 2a (2026-12-15)
 - [x] `SessionSelector.tsx`: bỏ `spawnSync("trash")` — delete flow ĐÃ bị gỡ từ Iteration 33 (owner chọn dọn contract); chỗ trống chỉ còn dead comment → đã xóa comment (Round 2b)
 - [x] `SessionSelector.tsx`: bỏ lọc `process.cwd()` → backend trả danh sách đã lọc qua contract `getSessions(scope)`/`setSessionScope` (Round 2b); `modified` Date→ms chuẩn hóa sẵn
-- [~] `SessionSelector.tsx`: `buildSessionTree`/`flattenSessionTree`/`filterAndSortSessions` — CHUYỂN SANG ui-shared/select + gộp flatten tree (Round 2e, đang chạy)
+- [x] `SessionSelector.tsx`: `buildSessionTree`/`flattenSessionTree`/`filterAndSortSessions` — CHUYỂN SANG ui-shared/select (flattenTree/isMultiRoot/clipToWidth) (Round 2e)
 - [x] **XÓA** `SettingsSelector.tsx` `buildFullSettingsList()` — trùng y hệt `controller.buildSettingRows()`, 0 caller (+ xóa duplicate `SettingsSelectorProps` residue) (Round 2a)
 - [x] `core/Autocomplete.ts`: gợi ý đường dẫn do backend trả qua contract `getPathSuggestions` — UI hết đọc fs (Round 2c)
-- [~] Controller: nhận `env`, `fs`, `platform` qua options (mặc định = impl Node, tương thích ngược) — Round 2d (đang chạy)
-- [~] `theme.ts`: tách resolve màu (`colorToHex`) khỏi sinh ANSI — làm sau khi 2d xong
-- [~] Đưa 15 file pure + hàm rời (mục 3.2b/3.3) vào `ui-shared/` — Round 2e (đang chạy)
-- [ ] `npm test` pass; `picro` chạy y như cũ
+- [x] Controller: nhận `env`, `fs`, `platform` qua options (mặc định = impl Node, tương thích ngược) — Round 2d; Ink wiring giữ 100% hành vi cũ (themeApplier + openExternalEditor); controller còn 2 import tui/ink (getTheme, ProgramStatusReporter) — nợ đã biết
+- [x] `theme.ts`: tách resolve màu khỏi sinh ANSI — `colorToHex(token)` + `tokenColors()` (token→hex cho Web CSS) (Round 5)
+- [x] Đưa 14 file pure + 8 hàm rời vào `ui-shared/` (11 nhóm) — Round 2e
+- [x] `npm test` pass: **3572/3572 (255 files)**; `picro` (Ink) chạy y như cũ (0 regression)
 
 ### Bước 3 — Hoàn thiện kênh vận chuyển + **giải quyết 3 rào cản** (4-5 giờ)
 
@@ -417,24 +417,25 @@ src/
 
 **3f. Rào cản phụ:** `sessions[].modified` (`Date`) → ms number trong mọi payload (Round 2b) — test chứng minh `typeof modified === 'number'` qua bridge.
 
-### Bước 4 — Nhánh `--web` trong `main.ts` (1-2 giờ)
-- [ ] Quyết định: cờ `--web` riêng hay `--mode web` (`--mode` hiện nhận `tty|http|rpc`)
-- [ ] `startWebMode()`: tạo backend → mở kênh → serve bundle → mở Chrome `--app`
-- [ ] Không cờ → Ink TUI như hiện tại
+### Bước 4 — Nhánh `--web` trong `main.ts` — ✅ ĐÃ XONG (Round 4)
+- [x] Quyết định: `--mode web` (khớp style `--mode`) + alias `--web`
+- [x] `startWebMode()`: backend → HttpServer loopback + token → serve dist/web → spawn `google-chrome --app=<url?token=…>` (detached); không mở được Chrome → in URL
+- [x] Không cờ → Ink TUI như hiện tại
 
-### Bước 5 — Viết Web UI (6-10 giờ)
-- [ ] Bundler: thêm `vite` hoặc dùng `tsup` đã có
-- [ ] `web/main.tsx` + `web/App.tsx` (song song Ink App)
-- [ ] Components: Transcript, MessageInput, Header, StatusBar, LoginForm, ModelSelector, SessionSelector, SettingsSelector, ThemeSelector, ThinkingSelector, TrustSelector, Modal, Toast
-- [ ] Tái dùng `ui-shared/` (tool-renderers, diff, markdown, Latex, flattenTree, Stack…)
-- [ ] Thực thi WS command: `editor.clear/setText/insert` (Rào cản 3)
-- [ ] Thay thế tương đương Ink-only: `useWindowSize` → CSS; `wrapTextWithAnsi` + cuộn theo dòng → CSS overflow; ảnh Kitty/iTerm2 → `<img>`; OSC52 clipboard → Clipboard API; alt-screen search → overlay DOM
-- [ ] Tách `src/tui/ink/test-setup.ts` nếu Web test dùng chung
-- [ ] Quyết định coverage cho `src/web/**` trong `vitest.config.ts`
+### Bước 5 — Viết Web UI — ✅ ĐÃ XONG (Round 5, phiên bản đầu)
+- [x] Bundler: `scripts/build-web.mjs` (esbuild pin qua overrides) → `dist/web/{app.js,index.html}` (632KB)
+- [x] `web/main.tsx` + `web/WebApp.tsx` (song song Ink App)
+- [x] Components: Transcript, MessageInput, Toasts, OverlayHost + 5 selector (model/session/settings/theme/thinking) + JSON fallback cho kind còn lại (help/login/tree/fork/trust)
+- [x] Tái dùng `ui-shared/` (tool-renderers, diff, flattenTree…)
+- [x] Thực thi WS command: `editor.clear/setText/insert` (Rào cản 3) + `pushEditorState` đồng bộ lên backend
+- [~] Thay thế tương đương Ink-only: `useWindowSize`→CSS ✓, cuộn dòng→CSS ✓; ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search — CHƯA (deferred)
+- [~] `test-setup.ts`: web test không cần (dùng @testing-library trực tiếp)
+- [x] Coverage: `src/web/**` exclude khỏi coverage gate (tests vẫn chạy)
 
-### Bước 6 — Build & Chrome `--app` (1 giờ)
-- [ ] Script build/run web trong `package.json`
-- [ ] `google-chrome --app=http://127.0.0.1:<port>` (hoặc `file://` nếu bundle tĩnh)
+### Bước 6 — Build & Chrome `--app` — ✅ ĐÃ XONG + VERIFY THỰC TẾ (Round 6)
+- [x] Script: `npm run build:web`, `npm run web`
+- [x] Chạy thật `node dist/cli.js --mode web --port 3778`: `/` → index.html, `/app.js` → 200 (647KB), `/api/state` 401 không token / 200 có token, POST `/api/action sendMessage` → ok, `/messages` thấy tin nhắn đã vào controller
+- [x] Fix phát hiện khi chạy thật: file tĩnh (/, /app.js) bị chặn auth → browser không tải được app.js → miễn auth cho 3 path tĩnh (ranh giới bảo mật là API, không phải bundle trên loopback)
 
 ---
 

@@ -1,6 +1,6 @@
 // WebApp — shell của Web UI. Song song với tui/ink/App.tsx: đọc contract
 // (bridge), render DOM. KHÔNG chứa logic backend; mọi thao tác đi qua bridge.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { HttpControllerBridge } from "./http-controller-bridge.js";
 import type { IndicatorState, OverlayRequest, ToastLike } from "../modes/interactive/controller-bridge.js";
 import { Transcript } from "./components/Transcript.js";

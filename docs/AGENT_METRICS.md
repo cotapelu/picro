@@ -684,3 +684,18 @@ management, and OOM safeguards all ported and working.
 - **Verification**: tsc clean; full suite 3566/3566 + bridge tests 3/3; lint 0 errors (1309 warnings).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~4 giờ (2 người/máy song song 2d+2e)
 - **Lesson**: (1) Chia sắt working tree cho 2 subagent song song phải có ranh giới file TUYỆT ĐỐI + commit bằng path cụ thể — 1 lần chạy `npm test` trùng lặp do quên kill job cũ làm 216 file fail giả (thấy 0 test fail, chỉ import lỗi) → phủ bằng chạy lại sạch mới tin; (2) Node global WebSocket (undici) xung đột Event với vitest — inject `ws` package qua `wsFactory` là cách đúng (bridge vốn đã injectable); (3) kiểm thử transport phải là server THẬT ↔ bridge THẬT, không mock HTTP.
+
+### Iteration 37 (2026-12-15)
+
+- **Focus**: Web UI unification hoàn tất — Bước 2d (adapters), 2e (ui-shared), 4 (--web), 5 (Web UI), 6 (build + verify thực tế)
+- **Status**: ✅ Success
+- **Tags**: R, D, T, S
+- **Tasks Completed**:
+  - 2d: controller nhận `env`/`fs`/`platform`/`themeApplier` qua options (default node, TC ngược); call-site route qua adapter; Ink wiring giữ 100% hành vi; controller còn 2 import tui/ink (getTheme, ProgramStatusReporter) — nợ đã biết.
+  - 2e: 14 file pure + 8 hàm rời → `ui-shared/` 11 nhóm; importers + tests cập nhật; `use-elapsed-ms.ts` giữ (React hook).
+  - 4: `--mode web`/`--web`: HttpServer loopback + token → Chrome `--app` URL có token; fallback in URL.
+  - 5: Web UI: WebApp + Transcript/MessageInput/Toasts/OverlayHost + 5 selector + JSON fallback; `pushEditorState` (Rào cản 3); 3/3 selector tests.
+  - 6: esbuild bundle 632KB; chạy THẬT: `/`+`/app.js` static 200, `/api/state` 401/200, sendMessage qua HTTP vào controller — evidence đầy đủ.
+- **Verification**: tsc 0 errors; full suite **3572/3572 (255 files)**; lint 0 errors (1328 warnings); build pass; build:web pass; golden rules: web→tui/ink = 0 import, web→node = 0, ui-shared→node/process = 0.
+- **Rollbacks**: 0 — **Regressions**: None (Ink behavior không đổi — 0 test fail) — **MTTR**: ~3 giờ (song song 2 subagent + lead)
+- **Lesson**: (1) Chạy THẬT bắt được bug mà test không bắt: file tĩnh bị chặn auth → browser không tải được bundle (curl trang chủ + curl /app.js là gate bắt buộc); (2) Song song 2 subagent trong 1 working tree cần ranh giới file tuyệt đối + commit bằng pathspec — 1 lần commit của subagent quét rename của subagent kia (đã strip sạch bằng reset --soft); (3) Node global WebSocket (undici) xung đột Event với vitest — inject `ws` qua wsFactory; (4) "Fail không liên quan" phải được phân biệt bằng re-run sạch (2 lần 216-file-fail giả do chạy test trùng lặp).

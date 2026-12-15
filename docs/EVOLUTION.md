@@ -281,3 +281,12 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Solution**: types/controller-bridge/renderers trung tính; footer/sessions/autocomplete/path-suggestions qua contract; http-server phủ toàn bộ action + event qua HTTP/WS với auth bắt buộc; `HttpControllerBridge` (src/web/) + test end-to-end; bundler esbuild cho dist/web.
   - **Build**: ✅ tsc clean, 3566/3566 + 3/3 bridge tests, lint 0 errors.
   - **Next (Bước 2d/2e/3b→6)**: adapter env/fs/platform (đang chạy); ui-shared extraction (đang chạy); `--web` branch trong main.ts; Web UI components; build + Chrome --app; verify grep kiến trúc (web không import tui/ink).
+
+## Completed (Iteration 37 - 2026-12-15)
+
+- **Evolution Round 37 (Web UI unification, Bước 2d→6 HOÀN TẤT)**: `picro --web` chạy được thật.
+  - **Kết quả**: contract trung tính + backend nhận adapter + ui-shared (11 nhóm) + `--mode web` (loopback+token, Chrome --app) + Web UI (Transcript/MessageInput/Toasts/5 selector) + bundle esbuild 632KB.
+  - **Verify thực tế**: `node dist/cli.js --mode web --port 3778` → `/` 200 (index.html), `/app.js` 200 (647KB), `/api/state` 401/200, sendMessage qua HTTP vào controller; full suite 3572/3572; lint 0 errors; tsc 0 errors.
+  - **Bug chạy mới thấy**: static assets bị auth chặn → browser không tải app.js → miễn auth cho `/`, `/index.html`, `/app.js`.
+  - **Nợ còn lại (đã ghi)**: (a) controller còn 2 import tui/ink (getTheme, ProgramStatusReporter); (b) ui-shared → tui/ink/core (TerminalText, Colors) + theme — cần relocate 3 module đó để ui-shared độc lập; (c) Web UI phiên bản đầu: chưa có ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search, markdown HTML renderer (render text thuần); (d) `ws` là transitive dep chưa khai báo trong package.json.
+  - **Next**: bổ sung 8 selector còn lại cho Web (login/tree/fork/trust/help), markdown HTML renderer, relocate TerminalText/Colors/theme ra khỏi tui/ink.
