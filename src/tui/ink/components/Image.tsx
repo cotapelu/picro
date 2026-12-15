@@ -22,7 +22,7 @@ import {
   type ImageDimensions,
   truncateToWidthCompat,
 } from "../core/TerminalImage.js";
-import { layoutImageBlock } from "./image-layout.js";
+import { layoutImageBlock } from "../../../ui-shared/layout/image-layout.js";
 
 export interface ImageProps {
   /** Dữ liệu ảnh đã base64. */

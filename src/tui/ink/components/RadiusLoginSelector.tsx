@@ -9,7 +9,7 @@ import React, { useMemo, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
-import { radiusShimmer, startBrandAnimation } from "./provider-brand.js";
+import { radiusShimmer, startBrandAnimation } from "../../../ui-shared/tool-render/provider-brand.js";
 import { CountdownTimer } from "./CountdownTimer.js";
 
 export interface RadiusOption {

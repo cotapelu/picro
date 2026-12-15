@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { removeGrapheme } from './TextInput.js';
+import { removeGrapheme } from './removeGrapheme.js';
 
 describe('removeGrapheme', () => {
   describe('backward (Backspace)', () => {

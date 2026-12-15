@@ -5,10 +5,11 @@
 
 import React from "react";
 import { Box, Text, useWindowSize } from "ink";
-import { formatTokens } from "./FormatTokens.js";
+import * as nodePath from "node:path";
+import { formatTokens } from "../../../ui-shared/text/FormatTokens.js";
 import { fg } from "../theme/index.js";
-import { formatCwdForFooter } from "./FormatCwd.js";
-import { composeStatusBarLine, truncateVisual } from "./status-bar-layout.js";
+import { formatCwdForFooter } from "../../../ui-shared/text/FormatCwd.js";
+import { composeStatusBarLine, truncateVisual } from "../../../ui-shared/layout/status-bar-layout.js";
 import type { FooterData } from "../../../runtime/footer-data-provider.js";
 
 /**
@@ -65,7 +66,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
   // --- Dòng trên: pwd (~) + nhánh git -------------------------------------
   const home = process.env.HOME || process.env.USERPROFILE;
-  let pwd = cwd ? formatCwdForFooter(cwd, home) : ".";
+  let pwd = cwd ? formatCwdForFooter(cwd, home, nodePath) : ".";
   const footerGitBranch = footer?.git?.branch ?? gitBranch;
   if (footerGitBranch) pwd = `${pwd} (${footerGitBranch})`;
   const line1 = fg("dim", truncateVisual(pwd, width));

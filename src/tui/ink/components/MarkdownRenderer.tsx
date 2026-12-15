@@ -8,8 +8,8 @@
 import React, { useMemo } from "react";
 import { Box, Text } from "ink";
 import { theme, fg } from "../theme/index.js";
-import { classifyMarkdownLine, clipMarkdownLine, padMarkdownLine } from "./markdown-layout.js";
-import { renderLatex } from "../core/Latex.js";
+import { classifyMarkdownLine, clipMarkdownLine, padMarkdownLine } from "../../../ui-shared/markdown/markdown-layout.js";
+import { renderLatex } from "../../../ui-shared/latex/Latex.js";
 import { wrapTextWithAnsi } from "../core/TerminalText.js";
 import { highlightSyntax, normalizeLanguage, themeTokenFor, type SyntaxTokenType } from "../core/syntax-highlight.js";
 

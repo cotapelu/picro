@@ -11,7 +11,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { clipToWidth, flattenTree, isMultiRoot, type SessionTreeNode } from './TreeSelector.js';
+import { clipToWidth } from './clipToWidth.js';
+import { flattenTree, type SessionTreeNode } from './flattenTree.js';
+import { isMultiRoot } from './isMultiRoot.js';
 
 function node(id: string, children: SessionTreeNode[] = [], extra: Partial<SessionTreeNode['entry']> = {}): SessionTreeNode {
   return { entry: { id, type: 'message', parentId: null, ...extra }, children };

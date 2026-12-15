@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { nextCycleValue } from './settings-cycle.js';
+import { nextCycleValue } from '../../../ui-shared/settings/settings-cycle.js';
 import { truncateToWidth } from '../core/TerminalText.js';
 
 describe('nextCycleValue', () => {

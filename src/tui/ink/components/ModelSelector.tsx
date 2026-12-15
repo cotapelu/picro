@@ -13,8 +13,8 @@ import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
-import { selectWindow } from "../core/select-window.js";
-import { fuzzyFilter } from "../core/Fuzzy.js";
+import { selectWindow } from "../../../ui-shared/window/select-window.js";
+import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 // // import { getModelSearchText } from "../../../modes/interactive/model-search.js";
 const getModelSearchText = (item: { id: string; provider: string; name?: string }) => `${item.id} ${item.provider} ${item.name ?? ""}`;
 

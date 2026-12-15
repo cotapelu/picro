@@ -16,144 +16,22 @@ import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../core/index.js";
 import { matchesKey } from "../core/Keys.js";
+import {
+  flattenTree,
+  findVisibleParent,
+  extractText,
+  type SessionEntry,
+  type SessionTreeNode,
+  type FlatNode,
+  type ToolCallInfo,
+} from "../../../ui-shared/select/flattenTree.js";
+import { isMultiRoot } from "../../../ui-shared/select/isMultiRoot.js";
+import { clipToWidth } from "../../../ui-shared/select/clipToWidth.js";
 
 export type FilterMode = "default" | "no-tools" | "user-only" | "labeled-only" | "all";
 
-/** Nút trong cây phiên (bề mặt tối thiểu mà picro cần). */
-export interface SessionEntry {
-  id: string;
-  type: string;
-  parentId?: string | null;
-  timestamp?: string;
-  message?: { role?: string; content?: unknown; stopReason?: string; errorMessage?: string };
-  command?: string;
-  toolCallId?: string;
-  toolName?: string;
-  customType?: string;
-  content?: unknown;
-  summary?: string;
-  modelId?: string;
-  thinkingLevel?: string;
-  tokensBefore?: number;
-  label?: string;
-  path?: string;
-  replacement?: string | null;
-  targetId?: string;
-}
-
-export interface SessionTreeNode {
-  entry: SessionEntry;
-  children: SessionTreeNode[];
-  label?: string;
-  labelTimestamp?: string;
-}
-
-interface FlatNode {
-  node: SessionTreeNode;
-  indent: number;
-  showConnector: boolean;
-  isLast: boolean;
-  gutters: Array<{ position: number; show: boolean }>;
-  isVirtualRootChild: boolean;
-}
 
 const TREE_GUTTER_WIDTH = 2;
-
-type ToolCallInfo = { name: string; arguments: Record<string, unknown> };
-
-/** Trích text thuần từ nội dung một entry. */
-function extractText(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  let out = "";
-  for (const block of content) {
-    if (block && typeof block === "object" && "type" in block && (block as { type: string }).type === "text") {
-      out += (block as { text?: string }).text ?? "";
-    }
-  }
-  return out;
-}
-
-/** Gộp cây thành danh sách phẳng, ưu tiên nhánh chứa lá hoạt động lên trước. */
-export function flattenTree(roots: SessionTreeNode[], leafId: string | null): FlatNode[] {
-  const result: FlatNode[] = [];
-  const toolCalls = new Map<string, ToolCallInfo>();
-  const multipleRoots = roots.length > 1;
-
-  type StackItem = [SessionTreeNode, number, boolean, boolean, boolean, Array<{ position: number; show: boolean }>, boolean];
-  const stack: StackItem[] = [];
-
-  // Root chứa lá hoạt động lên trước.
-  const containsActive = new Map<SessionTreeNode, boolean>();
-  {
-    const all: SessionTreeNode[] = [];
-    const pre = [...roots];
-    while (pre.length > 0) {
-      const node = pre.pop()!;
-      all.push(node);
-      for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]!);
-    }
-    for (let i = all.length - 1; i >= 0; i--) {
-      const node = all[i]!;
-      let has = leafId !== null && node.entry.id === leafId;
-      for (const child of node.children) if (containsActive.get(child)) has = true;
-      containsActive.set(node, has);
-    }
-  }
-  const orderedRoots = [...roots].sort((a, b) => Number(containsActive.get(b)) - Number(containsActive.get(a)));
-  for (let i = orderedRoots.length - 1; i >= 0; i--) {
-    const isLast = i === orderedRoots.length - 1;
-    stack.push([orderedRoots[i]!, multipleRoots ? 1 : 0, multipleRoots, multipleRoots, isLast, [], multipleRoots]);
-  }
-
-  while (stack.length > 0) {
-    const [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild] = stack.pop()!;
-    const entry = node.entry;
-
-    if (entry.type === "message" && entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
-      for (const block of entry.message.content as unknown[]) {
-        if (block && typeof block === "object" && (block as { type?: string }).type === "toolCall") {
-          const tc = block as { id?: string; name?: string; arguments?: Record<string, unknown> };
-          if (tc.id) toolCalls.set(tc.id, { name: tc.name ?? "tool", arguments: tc.arguments ?? {} });
-        }
-      }
-    }
-
-    result.push({ node, indent, showConnector, isLast, gutters, isVirtualRootChild });
-
-    const children = node.children;
-    const multipleChildren = children.length > 1;
-    const orderedChildren = [...children].sort(
-      (a, b) => Number(containsActive.get(b)) - Number(containsActive.get(a)),
-    );
-
-    let childIndent: number;
-    if (multipleChildren) childIndent = indent + 1;
-    else if (justBranched && indent > 0) childIndent = indent + 1;
-    else childIndent = indent;
-
-    const connectorDisplayed = showConnector && !isVirtualRootChild;
-    const displayIndent = multipleRoots ? Math.max(0, indent - 1) : indent;
-    const connectorPosition = Math.max(0, displayIndent - 1);
-    const childGutters = connectorDisplayed
-      ? [...gutters, { position: connectorPosition, show: !isLast }]
-      : gutters;
-
-    for (let i = orderedChildren.length - 1; i >= 0; i--) {
-      const childIsLast = i === orderedChildren.length - 1;
-      stack.push([
-        orderedChildren[i]!,
-        childIndent,
-        multipleChildren,
-        multipleChildren,
-        childIsLast,
-        childGutters,
-        false,
-      ]);
-    }
-  }
-  return result;
-}
 
 /** Văn bản tìm kiếm được của một nút. */
 function searchableText(node: SessionTreeNode): string {
@@ -533,42 +411,7 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
   );
 };
 
-/** Cha hiển thị gần nhất của một nút. */
-function findVisibleParent(
-  allFlat: FlatNode[],
-  visible: FlatNode[],
-  id: string,
-): string | null {
-  const visibleIds = new Set(visible.map((f) => f.node.entry.id));
-  const byId = new Map(allFlat.map((f) => [f.node.entry.id, f]));
-  let current = byId.get(id)?.node.entry.parentId ?? null;
-  while (current !== null) {
-    if (visibleIds.has(current)) return current;
-    current = byId.get(current)?.node.entry.parentId ?? null;
-  }
-  return null;
-}
 
-/**
- * Cây hiển thị có nhiều gốc không.
- *
- * A root is a node whose parent is not in the visible list, NOT a node at
- * indent 0: any first-level child of a branching tree also has indent 0, so the
- * old indent-based check reported "multi-root" for an ordinary session tree,
- * which shifted every row one column left and misplaced the connectors.
- */
-export function isMultiRoot(visible: FlatNode[], allFlat: FlatNode[] = visible): boolean {
-  let roots = 0;
-  for (const flat of visible) {
-    if (flat.isVirtualRootChild) {
-      roots++;
-    } else if (findVisibleParent(allFlat, visible, flat.node.entry.id) === null) {
-      roots++;
-    }
-    if (roots > 1) return true;
-  }
-  return false;
-}
 
 /** Nút có nằm trên đường từ gốc tới lá không. */
 function isActivePath(allFlat: FlatNode[], id: string, leafId: string | null): boolean {
@@ -606,17 +449,5 @@ function formatLabelTime(timestamp: string): string {
   return `${date.getFullYear().toString().slice(-2)}/${date.getMonth() + 1}/${date.getDate()} ${hh}:${mm}`;
 }
 
-/**
- * Cắt dòng theo chiều rộng hiển thị, không tính ANSI.
- *
- * Delegates to the core ANSI-aware truncation: the local implementation this
- * replaces measured the plain text but sliced the RAW string, so a coloured line
- * was cut far too early (escape bytes consumed the slice budget) and the slice
- * could land inside an escape sequence, emitting a broken "\x1b[3" that
- * corrupted the terminal output.
- */
-export function clipToWidth(text: string, width: number): string {
-  return truncateToWidth(text, Math.max(0, width), "", false);
-}
-
-export { truncateToWidth, visibleWidth, wrapTextWithAnsi, extractText };
+export { flattenTree, isMultiRoot, clipToWidth, extractText, truncateToWidth, visibleWidth, wrapTextWithAnsi };
+export type { SessionEntry, SessionTreeNode, FlatNode };

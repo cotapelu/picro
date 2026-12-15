@@ -14,8 +14,8 @@ import { Box, Text, useInput } from "ink";
 import { theme, fg, bg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
-import { selectWindow } from "../core/select-window.js";
-import { fuzzyFilter } from "../core/Fuzzy.js";
+import { selectWindow } from "../../../ui-shared/window/select-window.js";
+import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { canonicalizePath, getPathComparisonKey, shortenHomePath } from "../../../utils/paths.js";
 import type { SessionInfo, SessionScope } from "../../../modes/interactive/types.js";
 

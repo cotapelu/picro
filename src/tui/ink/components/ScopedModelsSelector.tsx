@@ -11,10 +11,10 @@ import { Box, Text, useInput } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
-import { fuzzyFilter } from "../core/Fuzzy.js";
+import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { matchesKey } from "../core/Keys.js";
 import { getDistinctModelName } from "../core/ModelSearch.js";
-import { selectWindow } from "../core/select-window.js";
+import { selectWindow } from "../../../ui-shared/window/select-window.js";
 
 export interface ModelItemInput {
   id: string;

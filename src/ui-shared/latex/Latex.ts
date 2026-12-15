@@ -6,7 +6,7 @@
 //   - Lệnh không hỗ trợ -> trả về undefined để hiển thị markdown gốc
 // Port sang TSX riêng, khong copy code truc iep.
 
-import { visibleWidth } from "./TerminalText.js";
+import { visibleWidth } from "../../tui/ink/core/TerminalText.js";
 
 const SYMBOLS: Record<string, string> = {
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ϵ", varepsilon: "ε",

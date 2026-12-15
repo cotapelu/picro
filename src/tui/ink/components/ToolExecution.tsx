@@ -8,10 +8,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
-import { VisualLinePreview } from "./visual-truncate.js";
+import { VisualLinePreview } from "../../../ui-shared/text/visual-truncate.js";
 import { truncateToWidth } from "../core/index.js";
-import { getToolRenderers } from "./tool-renderers.js";
-import { formatToolCallWithArgs, type ToolCallFormatTheme } from "./tool-call-format.js";
+import { getToolRenderers } from "../../../ui-shared/tool-render/tool-renderers.js";
+import { formatToolCallWithArgs, type ToolCallFormatTheme } from "../../../ui-shared/tool-render/tool-call-format.js";
 import { Image } from "./Image.js";
 import { StatusIndicator } from "./StatusIndicator.js";
 import { useElapsedMs } from "./use-elapsed-ms.js";

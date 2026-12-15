@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { parsePastePayload } from './Editor.js';
+import { parsePastePayload } from './parsePastePayload.js';
 
 const START = '\x1b[200~';
 const END = '\x1b[201~';

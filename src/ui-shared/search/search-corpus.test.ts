@@ -12,7 +12,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildCorpus, searchCorpus, type Corpus } from './AltScreenSearch.js';
+import { buildCorpus, type Corpus } from './buildCorpus.js';
+import { searchCorpus } from './searchCorpus.js';
 
 const corpusOf = (lines: readonly string[]): Corpus => buildCorpus(lines);
 

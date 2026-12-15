@@ -10,13 +10,15 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { theme, fg } from "../theme/index.js";
-import { KillRing } from "../core/KillRing.js";
-import { UndoStack } from "../core/UndoStack.js";
-import { findWordBackward, findWordForward } from "../core/WordNavigation.js";
+import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
+import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
+import { findWordBackward, findWordForward } from "../../../ui-shared/fuzzy/WordNavigation.js";
 import { decodePrintableKey } from "../core/Keys.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
-import { parsePastePayload } from "./Editor.js";
+import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
+import { removeGrapheme, toGraphemes } from "../../../ui-shared/editor/removeGrapheme.js";
+export { removeGrapheme } from "../../../ui-shared/editor/removeGrapheme.js";
 
 export interface TextInputProps {
   value?: string;
@@ -30,39 +32,6 @@ export interface TextInputProps {
   onKey?: (data: string, isUp: boolean, isDown: boolean) => void;
   /** Chiều rộng khung nhìn (chỉ để tương thích API). */
   width?: number;
-}
-
-/** Tách chuỗi theo grapheme để con trỏ không cắt giữa ký tự. */
-function toGraphemes(text: string): string[] {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    return [...seg.segment(text)].map((s) => s.segment);
-  }
-  return [...text];
-}
-
-/**
- * Remove one grapheme from `text`, either side of `cursor`.
- *
- * Backward removal (Backspace) deletes the grapheme ending at the cursor;
- * forward removal (Delete) deletes the grapheme starting at the cursor. Ink
- * reports both keys, and treating `key.delete` as a second Backspace made the
- * Delete key erase the character before the cursor instead of after it.
- */
-export function removeGrapheme(
-  text: string,
-  cursor: number,
-  direction: "backward" | "forward",
-): { text: string; cursor: number } {
-  if (direction === "backward") {
-    if (cursor <= 0) return { text, cursor };
-    const remove = toGraphemes(text.slice(0, cursor)).at(-1)?.length ?? 1;
-    const start = Math.max(0, cursor - remove);
-    return { text: text.slice(0, start) + text.slice(cursor), cursor: start };
-  }
-  if (cursor >= text.length) return { text, cursor };
-  const remove = toGraphemes(text.slice(cursor))[0]?.length ?? 1;
-  return { text: text.slice(0, cursor) + text.slice(cursor + remove), cursor };
 }
 
 export const TextInput: React.FC<TextInputProps> = ({

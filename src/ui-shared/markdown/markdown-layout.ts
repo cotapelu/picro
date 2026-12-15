@@ -13,7 +13,7 @@
  *    StatusBar) and the cut could land inside an escape sequence.
  */
 
-import { visibleWidth } from "../core/index.js";
+import { visibleWidth } from "../../tui/ink/core/TerminalText.js";
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 

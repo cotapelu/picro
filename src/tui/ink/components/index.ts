@@ -13,7 +13,7 @@
 export * from "./Box.js";
 export * from "./HStack.js";
 export * from "./VStack.js";
-export * from "./Stack.js";
+export * from "../../../ui-shared/layout/Stack.js";
 export * from "./Spacer.js";
 export * from "./TextWrapper.js";
 export * from "./TruncatedTextWrapper.js";
@@ -31,8 +31,8 @@ export * from "./AltScreenSearch.js";
 export * from "./AltScreenFlash.js";
 
 // --- Tiện ích định dạng dùng chung ---
-export * from "./FormatTokens.js";
-export * from "./FormatCwd.js";
+export * from "../../../ui-shared/text/FormatTokens.js";
+export * from "../../../ui-shared/text/FormatCwd.js";
 
 // --- Thành phần ứng dụng ---
 export * from "./DynamicBorder.js";
@@ -49,9 +49,9 @@ export * from "./ChatViewport.js";
 export * from "./Modal.js";
 export * from "./Toast.js";
 export * from "./Keybindings.js";
-export * from "./visual-truncate.js";
-export * from "./diff.js";
-export * from "./provider-brand.js";
+export * from "../../../ui-shared/text/visual-truncate.js";
+export * from "../../../ui-shared/tool-render/diff.js";
+export * from "../../../ui-shared/tool-render/provider-brand.js";
 export * from "./AssistantMessage.js";
 export * from "./UserMessage.js";
 export * from "./CustomMessage.js";

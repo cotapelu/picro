@@ -11,7 +11,7 @@ import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { SelectList } from "./SelectList.js";
 import { TextInput } from "./TextInput.js";
-import { fuzzyFilter } from "../core/Fuzzy.js";
+import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { matchesKey } from "../core/Keys.js";
 
 const LEVEL_DESCRIPTIONS: Record<string, string> = {

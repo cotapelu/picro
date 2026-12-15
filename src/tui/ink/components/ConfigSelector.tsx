@@ -14,8 +14,8 @@ import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { truncateToWidth } from "../core/index.js";
-import { filterConfigEntries } from "./config-filter.js";
-import { selectWindow } from "../core/select-window.js";
+import { filterConfigEntries } from "../../../ui-shared/select/config-filter.js";
+import { selectWindow } from "../../../ui-shared/window/select-window.js";
 import { matchesKey } from "../core/Keys.js";
 
 export type ResourceType = "extensions" | "skills" | "prompts" | "themes";

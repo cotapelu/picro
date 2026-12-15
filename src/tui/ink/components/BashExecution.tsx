@@ -9,7 +9,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { StatusIndicator } from "./StatusIndicator.js";
-import { VisualLinePreview } from "./visual-truncate.js";
+import { VisualLinePreview } from "../../../ui-shared/text/visual-truncate.js";
 import { useElapsedMs } from "./use-elapsed-ms.js";
 
 const PREVIEW_LINES = 20;

@@ -9,14 +9,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
-import { fuzzyFilter } from "../core/Fuzzy.js";
+import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { matchesKey } from "../core/Keys.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import type { SelectItem } from "./SelectList.js";
 import { SelectList } from "./SelectList.js";
 import { TextInput } from "./TextInput.js";
-import { nextCycleValue } from "./settings-cycle.js";
-import { selectWindow } from "../core/select-window.js";
+import { nextCycleValue } from "../../../ui-shared/settings/settings-cycle.js";
+import { selectWindow } from "../../../ui-shared/window/select-window.js";
 
 export interface SettingItem {
   /** Định danh cài đặt. */
