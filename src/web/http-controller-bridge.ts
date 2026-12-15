@@ -62,6 +62,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   private extensionCommands: Array<{ name: string; description?: string; argumentHint?: string }> = [];
   private skillCommands: Array<{ name: string; description?: string }> = [];
   private transformerMetadata: Array<{ type: string }> = [];
+  private authProviders: Array<{ id: string; name: string; hasKey: boolean }> = [];
 
   // ---- Listeners ------------------------------------------------------------
   private eventListeners = new Set<Listener>();
@@ -263,6 +264,29 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     await this.action("fork", { entryId });
   }
 
+  getAuthProviders(): Array<{ id: string; name: string; hasKey: boolean }> {
+    return this.authProviders;
+  }
+
+  async setApiKey(provider: string, apiKey: string): Promise<void> {
+    await this.action("setApiKey", { provider, apiKey });
+    // Làm mới trạng thái key ngay (không chờ event).
+    const res = await this.fetchFn(`${this.baseUrl}/api/state?token=${encodeURIComponent(this.token)}`);
+    if (res.ok) {
+      const data = await res.json();
+      this.applySnapshot(data.state ?? {});
+    }
+  }
+
+  async removeApiKey(provider: string): Promise<void> {
+    await this.action("removeApiKey", { provider });
+    const res = await this.fetchFn(`${this.baseUrl}/api/state?token=${encodeURIComponent(this.token)}`);
+    if (res.ok) {
+      const data = await res.json();
+      this.applySnapshot(data.state ?? {});
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Editor hooks (Rào cản 3)
   // ---------------------------------------------------------------------------
@@ -416,6 +440,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     this.extensionCommands = state.extensionCommands ?? [];
     this.skillCommands = state.skillCommands ?? [];
     this.transformerMetadata = state.transformers ?? [];
+    this.authProviders = state.authProviders ?? [];
     if (state.editorState) this.localEditor = state.editorState;
   }
 

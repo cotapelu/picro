@@ -274,6 +274,7 @@ export class HttpServer {
       // Rào cản 2: transformer là function — chỉ gửi metadata.
       transformers: c.getMarkdownTransformerMetadata?.() ?? [{ type: "mermaid" }],
       editorState: this.editorState,
+      authProviders: c.getAuthProviders?.() ?? [],
     };
   }
 
@@ -496,6 +497,12 @@ export class HttpServer {
         return null;
       case "setSessionScope":
         await c.setSessionScope?.(body.scope === "all" ? "all" : "current");
+        return null;
+      case "setApiKey":
+        await c.setApiKey?.(String(body.provider ?? ""), String(body.apiKey ?? ""));
+        return null;
+      case "removeApiKey":
+        await c.removeApiKey?.(String(body.provider ?? ""));
         return null;
       case "navigateTree":
         await c.navigateTree?.(String(body.entryId ?? ""));

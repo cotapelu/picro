@@ -1,0 +1,88 @@
+// LoginOverlay (Web) — quản lý API key theo provider. Dùng CHUNG nguồn dữ
+// liệu với Ink (contract getAuthProviders). Không nút giả: mỗi hành động gọi
+// backend thật (setApiKey/removeApiKey).
+import React, { useState } from "react";
+import type { HttpControllerBridge } from "../../http-controller-bridge.js";
+
+export const LoginOverlay: React.FC<{
+  bridge: HttpControllerBridge;
+  mode?: string;
+}> = ({ bridge, mode }) => {
+  const providers = bridge.getAuthProviders();
+  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const save = async (provider: string): Promise<void> => {
+    setBusy(true);
+    try {
+      await bridge.setApiKey(provider, key);
+      setKey("");
+      setSelected(undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div data-testid="web-overlay-login">
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+        <b>{mode === "logout" ? "Đăng xuất (xoá API key)" : "Đăng nhập (API key)"}</b>
+        <button onClick={() => bridge.handleEscape()} style={{ background: "transparent", color: "#8b949e", border: 0, cursor: "pointer" }}>
+          ✕
+        </button>
+      </div>
+
+      {providers.map((p) => (
+        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}>
+          <span
+            role="button"
+            tabIndex={0}
+            data-testid="web-login-provider"
+            onClick={() => setSelected(p.id)}
+            style={{ flex: 1, cursor: "pointer", color: selected === p.id ? "#58a6ff" : "#c9d1d9" }}
+          >
+            {p.name} <span style={{ color: p.hasKey ? "#3fb950" : "#8b949e" }}>({p.id})</span>
+            {p.hasKey ? " ✓ đã có key" : ""}
+          </span>
+          {p.hasKey ? (
+            <button
+              data-testid="web-login-remove"
+              onClick={() => void bridge.removeApiKey(p.id)}
+              style={{ background: "transparent", color: "#f85149", border: "1px solid #f85149", borderRadius: 4, padding: "1px 8px", cursor: "pointer" }}
+            >
+              Xoá
+            </button>
+          ) : null}
+        </div>
+      ))}
+
+      {selected ? (
+        <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+          <input
+            autoFocus
+            type="password"
+            value={key}
+            placeholder={`API key cho ${selected}…`}
+            onChange={(e) => setKey(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void save(selected);
+              if (e.key === "Escape") setSelected(undefined);
+            }}
+            style={{ flex: 1, background: "#0d1117", color: "#c9d1d9", border: "1px solid #30363d", borderRadius: 6, padding: 6 }}
+          />
+          <button
+            data-testid="web-login-save"
+            disabled={busy || key.trim().length === 0}
+            onClick={() => void save(selected)}
+            style={{ background: "#238636", color: "#fff", border: 0, borderRadius: 6, padding: "0 14px", cursor: "pointer" }}
+          >
+            Lưu
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+export default LoginOverlay;

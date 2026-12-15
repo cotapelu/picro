@@ -837,6 +837,49 @@ export class InteractiveController {
     }
   }
 
+  /** Registry mô hình (qua services hoặc runtime — tương thích cả 2 shape). */
+  private authRegistry(): any {
+    return (this.runtime.services?.modelRegistry as any) ?? (this.runtime as any).modelRegistry;
+  }
+
+  /** Danh sách provider + đã có key chưa (contract `getAuthProviders`). */
+  getAuthProviders(): Array<{ id: string; name: string; hasKey: boolean }> {
+    const registry = this.authRegistry();
+    const ids: string[] = typeof registry?.getProviders === "function" ? registry.getProviders() : [];
+    const storage = (this.runtime as any).authStorage;
+    return ids.map((id) => ({
+      id,
+      name: typeof registry.getProviderDisplayName === "function" ? registry.getProviderDisplayName(id) : id,
+      hasKey: typeof storage?.getApiKey === "function" ? Boolean(storage.getApiKey(id)) : false,
+    }));
+  }
+
+  /** Lưu API key (contract `setApiKey`) — ghi auth storage + registry runtime. */
+  async setApiKey(provider: string, apiKey: string): Promise<void> {
+    const key = (apiKey ?? "").trim();
+    if (!key) {
+      this.addToast("API key rỗng — chưa lưu.", "error");
+      return;
+    }
+    try {
+      await this.runtime.authStorage.setApiKey(provider, key);
+      this.authRegistry()?.setApiKey?.(provider, key);
+      this.addToast(`Đã lưu API key: ${provider}`, "success");
+    } catch (err: any) {
+      this.addToast(`Không lưu được API key: ${err?.message || "lỗi"}`, "error");
+    }
+  }
+
+  /** Xoá API key (contract `removeApiKey`). */
+  async removeApiKey(provider: string): Promise<void> {
+    try {
+      await this.runtime.authStorage.removeApiKey(provider);
+      this.addToast(`Đã xoá API key: ${provider}`, "info");
+    } catch (err: any) {
+      this.addToast(`Không xoá được API key: ${err?.message || "lỗi"}`, "error");
+    }
+  }
+
   /** Gợi ý đường dẫn (contract `getPathSuggestions`) — backend quét fs. */
   async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
     return nodePathSuggestions(this.runtime.cwd || this.env.cwd(), prefix);
@@ -1699,7 +1742,12 @@ export class InteractiveController {
 
       case 'login':
       case 'logout': {
-        this.requestOverlay({ kind: 'login', props: { mode: commandId } });
+        // Props mang DANH SÁCH PROVIDER THẬT (JSON-serializable) — cả 2 UI
+        // render cùng một dữ liệu; không còn overlay rỗng "chưa khả dụng".
+        this.requestOverlay({
+          kind: 'login',
+          props: { mode: commandId, providers: this.getAuthProviders() },
+        });
         return;
       }
 

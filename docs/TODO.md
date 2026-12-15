@@ -425,8 +425,9 @@ src/
 ### Bước 5 — Viết Web UI — ✅ ĐÃ XONG (Round 5, phiên bản đầu)
 - [x] Bundler: `scripts/build-web.mjs` (esbuild pin qua overrides) → `dist/web/{app.js,index.html}` (632KB)
 - [x] `web/main.tsx` + `web/WebApp.tsx` (song song Ink App)
-- [x] Components: Transcript, MessageInput, Toasts, OverlayHost + 9 selector (model/session/settings/theme/thinking/tree/fork/help/trust) + JSON fallback (login)
+- [x] Components: Transcript, MessageInput, Toasts, OverlayHost + 10 selector/model (model/session/settings/theme/thinking/tree/fork/help/trust/**login**) — OverlayHost route 10 kind; JSON fallback không còn
 - [x] Markdown render an toàn XSS cho Web (`ui-shared/markdown/markdown-html.tsx` → React nodes, chặn `javascript:` URL, 4/4 test)
+- [x] **Login thật (cả 2 UI)**: contract `getAuthProviders/setApiKey/removeApiKey`; overlay props mang providers thật; Ink `LoginPanel` + Web `LoginOverlay`; 5/5 test controller auth — hết overlay "chưa khả dụng" (trước đây CẢ HAI UI đều rỗng)
 - [x] Tái dùng `ui-shared/` (tool-renderers, diff, flattenTree…)
 - [x] Thực thi WS command: `editor.clear/setText/insert` (Rào cản 3) + `pushEditorState` đồng bộ lên backend
 - [~] Thay thế tương đương Ink-only: `useWindowSize`→CSS ✓, cuộn dòng→CSS ✓; ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search — CHƯA (deferred)

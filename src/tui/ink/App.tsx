@@ -38,6 +38,7 @@ import {
   type TranscriptItem,
 } from "./components/Transcript.js";
 import { HelpBody } from "./components/HelpBody.js";
+import { LoginPanel } from "./components/LoginPanel.js";
 import { AltScreenSearch } from "./components/AltScreenSearch.js";
 import { searchCorpus, buildCorpus } from "./components/AltScreenSearch.js";
 
@@ -68,6 +69,7 @@ export type OverlayKind =
   | "theme"
   | "thinking"
   | "help"
+  | "login"
   | "tree"
   | "fork"
   | "trust";
@@ -752,6 +754,19 @@ function renderOverlay(options: {
           <HelpBody />
         </Box>
       );
+    case "login": {
+      const providers = (props.providers as Array<{ id: string; name: string; hasKey: boolean }>) ?? [];
+      return (
+        <LoginPanel
+          providers={providers}
+          mode={props.mode as string | undefined}
+          onSetKey={(provider, apiKey) => void controller.setApiKey?.(provider, apiKey)}
+          onRemoveKey={(provider) => void controller.removeApiKey?.(provider)}
+          onCancel={onClose}
+          width={width}
+        />
+      );
+    }
     case "tree": {
       const tree = (props.tree as never[]) ?? [];
       return (

@@ -13,6 +13,7 @@ import { TreeSelector } from "./selectors/TreeSelector.js";
 import { ForkSelector } from "./selectors/ForkSelector.js";
 import { HelpOverlay } from "./selectors/HelpOverlay.js";
 import { TrustOverlay } from "./selectors/TrustOverlay.js";
+import { LoginOverlay } from "./selectors/LoginOverlay.js";
 
 const overlayBox: React.CSSProperties = {
   position: "fixed",
@@ -112,6 +113,8 @@ export const OverlayHost: React.FC<{
         );
       case "help":
         return <HelpOverlay />;
+      case "login":
+        return <LoginOverlay bridge={bridge} mode={props.mode as string | undefined} />;
       case "trust":
         return (
           <TrustOverlay

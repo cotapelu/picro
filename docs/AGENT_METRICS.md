@@ -730,3 +730,19 @@ management, and OOM safeguards all ported and working.
 - **Verification**: tsc 0 errors; **npm test 3576/3576 (256 files)**; lint 0 errors (1344 warnings); build + build:web pass.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
 - **Lesson**: (1) 1 lần npm test báo 734/3572 — lại là flake báo cáo của môi trường (re-run sạch = 3576/3576): LUÔN re-run trước khi kết luận fail; (2) test markdown phải assert dạng ESCAPED (`<script>`) chứ không phải raw — viết test sai 2 lần cho một assertion.
+
+### Iteration 40 (2026-12-15)
+
+- **Focus**: Round 40 — login THẬT cho cả 2 UI (API key management) qua contract
+- **Status**: ✅ Success
+- **Tags**: U, S, T
+- **Tasks Completed**:
+  - Contract mới: `getAuthProviders()` / `setApiKey(provider, key)` / `removeApiKey(provider)` — controller đọc provider thật từ `modelRegistry.getProviders()` + `authStorage.getApiKey()`; ghi key vào auth storage + registry runtime override.
+  - Overlay login không còn rỗng: props `{ mode, providers }` (danh sách provider THẬT, JSON-serializable).
+  - Ink: `LoginPanel` (provider list + key input qua TextInput; Enter lưu, Ctrl+D xoá) + `case "login"` trong App.tsx (trước đó rơi vào default → null → "chưa khả dụng").
+  - Web: `LoginOverlay` (provider list, input type=password, lưu/xoá) + route trong OverlayHost + `authProviders` trong snapshot (bridge cache + refresh sau lưu).
+  - http-server: dispatch setApiKey/removeApiKey + snapshot.authProviders.
+  - Test: 5/5 controller auth (providers thật, setApiKey→hasKey, rỗng→toast lỗi không lưu, removeApiKey, overlay props).
+- **Verification**: tsc 0 errors; **npm test 3581/3581 (257 files)**; lint 0 errors (1351 warnings); build + build:web pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
+- **Lesson**: (1) "Nút giả" kiểu cũ (overlay rỗng) sống lâu vì không ai grep `case 'login'` thiếu ở App — audit overlay dispatch (kind ↔ case) nên là gate; (2) auth key là dữ liệu nhạy cảm: Web input dùng type=password, key KHÔNG đi ngược từ backend ra client (chỉ hasKey boolean).

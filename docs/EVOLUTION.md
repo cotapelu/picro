@@ -308,3 +308,11 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Overlays**: tree/fork/help/ trust thật; help-content dùng chung Ink+Web (hết duplicate).
   - **Verify**: tsc 0 errors; 3576/3576 tests (256 files); lint 0 errors; build + build:web pass.
   - **Còn lại**: login overlay (cả 2 UI đều chưa có UI thật), ảnh/OSC52/alt-screen, controller 2 import tui/ink (getTheme, ProgramStatusReporter), markdown renderer nâng cấp (table, task list, syntax highlight).
+
+## Completed (Iteration 40 - 2026-12-15)
+
+- **Evolution Round 40**: Login thật cho cả 2 UI — hết "cửa sổ chưa khả dụng".
+  - **Problem**: `/login`, `/logout` chỉ mở overlay rỗng; OAuthSelector/RadiusLoginSelector/LoginDialog là dead shell (0 caller) — người dùng không thể nhập API key trong app.
+  - **Solution**: contract `getAuthProviders/setApiKey/removeApiKey`; overlay props mang provider thật; Ink `LoginPanel` + Web `LoginOverlay`; http-server dispatch + snapshot.
+  - **Verify**: tsc 0 errors; 3581/3581 tests (257 files); lint 0 errors; build + build:web pass; 5/5 auth tests.
+  - **Còn lại**: ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search trên Web; controller 2 import tui/ink (getTheme, ProgramStatusReporter); markdown table/syntax highlight; 1351 lint warnings; branch coverage 71%.

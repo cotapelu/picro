@@ -138,6 +138,12 @@ export interface InteractiveControllerLike {
   navigateTree?(entryId: string): Promise<void>;
   /** Fork phiên tại một tin nhắn (overlay fork). */
   fork?(entryId: string): Promise<void>;
+  /** Nhà cung cấp + trạng thái API key (overlay login — cả 2 UI dùng). */
+  getAuthProviders?(): Array<{ id: string; name: string; hasKey: boolean }>;
+  /** Lưu API key cho provider (backend ghi auth storage + registry). */
+  setApiKey?(provider: string, apiKey: string): Promise<void>;
+  /** Xoá API key của provider. */
+  removeApiKey?(provider: string): Promise<void>;
   /** Snapshot dữ liệu footer (git/extension/session) — backend sinh, UI chỉ render. */
   getFooterData?(): FooterData;
   /** Đăng ký nghe footer thay đổi; trả về hàm hủy đăng ký. */
