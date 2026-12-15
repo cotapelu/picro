@@ -28,6 +28,7 @@ import { runMigrations, showDeprecationWarnings } from "./migrations.js";
 import type { Model } from "./llm/index.js";
 import { startInteractiveApp } from "./tui/ink/interactive-app.js";
 import { InteractiveController } from "./modes/interactive/interactive-controller.js";
+import { nodePlatform } from "./modes/interactive/utils/platform.js";
 import { startHttpServer } from "./modes/http/index.js";
 
 /**
@@ -384,7 +385,39 @@ async function main(): Promise<void> {
     stdinContent: undefined, // No stdin pre-read in TTY
   });
 
-  const controller = new InteractiveController({ runtime });
+  // Chuyển controller sang nhận adapter trung tính (Bước 2d). Ở Ink entry ta
+  // NỐI hành vi UI thật qua options để GIỮ NGUYÊN 100% hành vi cũ:
+  //  - themeApplier: đổi theme bằng đúng dynamic import setThemeInstance/
+  //    loadBuiltinTheme + requestRenderBus.publish như trước.
+  //  - platform.openExternalEditor: gọi editInExternalEditor (tui/ink) như trước.
+  // Các hành vi Node còn lại (exit/suspend/clipboard/env/cwd) dùng nodePlatform
+  // mặc định — giống hệt trước đây.
+  const controller = new InteractiveController({
+    runtime,
+    themeApplier: async (name) => {
+      const { setThemeInstance, loadBuiltinTheme } = await import(
+        "./tui/ink/theme/theme.js"
+      );
+      setThemeInstance(loadBuiltinTheme(name));
+      const { requestRenderBus } = await import("./tui/ink/core/RenderBus.js");
+      requestRenderBus.publish();
+    },
+    platform: {
+      ...nodePlatform,
+      openExternalEditor: async (content, opts) => {
+        const { editInExternalEditor } = await import(
+          "./tui/ink/core/ExternalEditor.js"
+        );
+        const result = await editInExternalEditor({
+          command: opts.command ?? "vi",
+          content,
+        });
+        return result.status === "complete"
+          ? { ok: true, content: result.content }
+          : { ok: false, message: result.message };
+      },
+    },
+  });
 
   // Lưu tin nhắn ban đầu để gửi sau khi TUI khởi động (xem startInteractiveApp)
   // Không gửi trước đây: TUI chưa render, lỗi model/auth sẽ không hiển thị overlay.

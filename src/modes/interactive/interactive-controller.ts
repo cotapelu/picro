@@ -13,7 +13,11 @@ import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-r
 import { shareSession } from '../../session/session-share.js';
 import { clearCrashLog } from '../../session/crash-log.js';
 import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from '../../utils/context-usage.js';
-import { resolve } from 'path';
+// Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
+// import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
+import { nodeEnv, type EnvReader } from './utils/env.js';
+import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
+import { nodePlatform, type ExternalEditorResult, type PlatformAdapter } from './utils/platform.js';
 
 /** Gộp text từ kết quả tool (chuỗi hoặc mảng block). */
 function textOfToolResult(result: any): string {
@@ -149,6 +153,18 @@ export interface ModalState {
 
 export interface InteractiveControllerOptions {
   runtime: AgentSessionRuntimeInterface;
+  /** Đọc biến môi trường + cwd (mặc định `nodeEnv`). */
+  env?: EnvReader;
+  /** Truy cập file/đường dẫn cho /changelog, /export, đường dẫn /bug (mặc định `nodeFs`). */
+  fs?: FileSystemAdapter;
+  /** Hành vi nền tảng: exit/suspend/clipboard/editor/signal (mặc định `nodePlatform`). */
+  platform?: PlatformAdapter;
+  /**
+   * Ink wiring: áp chủ đề thật (dynamic import setThemeInstance/loadBuiltinTheme
+   * + requestRenderBus.publish). KHÔNG import trực tiếp từ controller để tầng
+   * trung tính khỏi phụ thuộc tui/ink. Không set (test/Web) → applyTheme no-op.
+   */
+  themeApplier?: (name: string) => void | Promise<void>;
 }
 
 /**
@@ -175,6 +191,14 @@ const OVERLAY_BLOCKED_STATUS: Partial<Record<OverlayRequest['kind'], BlockedStat
 
 export class InteractiveController {
   private runtime: AgentSessionRuntimeInterface;
+  /** Đọc env/cwd — mặc định Node; Web/test inject khác. */
+  private readonly env: EnvReader;
+  /** File/đường dẫn — mặc định Node; Web/test inject khác. */
+  private readonly fs: FileSystemAdapter;
+  /** Hành vi nền tảng — mặc định Node; Ink override editor/theme. */
+  private readonly platform: PlatformAdapter;
+  /** Ink wiring cho /theme; undefined = applyTheme no-op. */
+  private readonly themeApplier?: (name: string) => void | Promise<void>;
   private messages: ChatMessage[] = [];
   private status: RuntimeStatus;
   private modal: ModalState = { type: 'none' };
@@ -206,6 +230,10 @@ export class InteractiveController {
 
   constructor(options: InteractiveControllerOptions) {
     this.runtime = options.runtime;
+    this.env = options.env ?? nodeEnv;
+    this.fs = options.fs ?? nodeFs;
+    this.platform = options.platform ?? nodePlatform;
+    this.themeApplier = options.themeApplier;
     this.status = {
       model: 'unknown',
       tokens: '0/0',
@@ -234,7 +262,7 @@ export class InteractiveController {
    * cần và không được đụng Node trực tiếp.
    */
   private initFooterData(): void {
-    void getGitInfo(this.runtime.cwd || process.cwd())
+    void getGitInfo(this.runtime.cwd || this.env.cwd())
       .then((info) => this.footerProvider.setGitInfo(info ?? undefined))
       .catch(() => {
         // Không có git hoặc git lỗi: bỏ qua, footer không hiện nhánh.
@@ -753,7 +781,7 @@ export class InteractiveController {
   /**
    * Danh sách phiên theo phạm vi — backend lọc theo cwd và chuẩn hóa kiểu
    * (modified: Date → ms) để cả HTTP bridge đều serialize được. Web/UI KHÔNG
-   * được tự lọc (trước đây UI dùng process.cwd — không chạy được trên Web).
+   * được tự lọc (trước đây UI tự đọc thư mục làm việc — không chạy được trên Web).
    * Lỗi: toast + trả về [] (contract không trả undefined).
    */
   async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
@@ -777,7 +805,7 @@ export class InteractiveController {
       firstMessage: s.firstMessage,
     }));
     if (scope === 'current') {
-      const cwd = this.runtime.cwd || process.cwd();
+      const cwd = this.runtime.cwd || this.env.cwd();
       return sessions.filter((s) => s.cwd && s.cwd === cwd);
     }
     return sessions;
@@ -791,7 +819,7 @@ export class InteractiveController {
 
   /** Gợi ý đường dẫn (contract `getPathSuggestions`) — backend quét fs. */
   async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
-    return nodePathSuggestions(this.runtime.cwd || process.cwd(), prefix);
+    return nodePathSuggestions(this.runtime.cwd || this.env.cwd(), prefix);
   }
 
   /** Dựng các dòng cài đặt cho bảng /settings. */
@@ -1202,26 +1230,26 @@ export class InteractiveController {
    * nếu không sau khi `fg` app không nhận thêm phím nào.
    */
   handleCtrlZ(): void {
-    if (process.platform === 'win32') {
-      this.addToast('Tạm dừng ra nền không hỗ trợ trên Windows', 'info');
+    if (this.platform.supportsSuspend && !this.platform.supportsSuspend()) {
+      this.addToast('Tạm dừng ra nền không khả dụng trên nền tảng này', 'info');
       return;
     }
     const keepAlive = setInterval(() => {}, 2 ** 30);
     const ignoreSigint = () => {};
-    process.on('SIGINT', ignoreSigint);
+    this.platform.onSignal('SIGINT', ignoreSigint);
     const onContinue = () => {
       clearInterval(keepAlive);
-      process.removeListener('SIGINT', ignoreSigint);
+      this.platform.offSignal('SIGINT', ignoreSigint);
       this.onResume?.();
     };
-    process.once('SIGCONT', onContinue);
+    this.platform.onceSignal('SIGCONT', onContinue);
     try {
       this.onSuspend?.();
-      process.kill(0, 'SIGTSTP');
+      this.platform.suspend();
     } catch (error) {
       clearInterval(keepAlive);
-      process.removeListener('SIGINT', ignoreSigint);
-      process.removeListener('SIGCONT', onContinue);
+      this.platform.offSignal('SIGINT', ignoreSigint);
+      this.platform.offSignal('SIGCONT', onContinue);
       this.addToast(`Không tạm dừng được: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
     }
   }
@@ -1261,22 +1289,26 @@ export class InteractiveController {
 
   /** Ctrl+G: mở editor ngoài với nội dung ô nhập. */
   async openExternalEditor(): Promise<void> {
-    let result;
+    const command =
+      this.env.get('PICRO_EDITOR') ?? this.env.get('VISUAL') ?? this.env.get('EDITOR') ?? 'vi';
+    let result: ExternalEditorResult;
     try {
-      const { editInExternalEditor } = await import('../../tui/ink/core/ExternalEditor.js');
-      result = await editInExternalEditor({
-        command: process.env.PICRO_EDITOR ?? process.env.VISUAL ?? process.env.EDITOR ?? 'vi',
-        content: this.getEditorText(),
-      });
+      result = await this.platform.openExternalEditor(this.getEditorText(), { command });
     } catch (error) {
       this.addToast(`Không mở được editor ngoài: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
       return;
     }
-    if (result.status === 'complete') {
-      this.onEditorSetText?.(result.content);
+    if (result.ok) {
+      this.onEditorSetText?.(result.content ?? '');
       return;
     }
-    this.addToast(result.message, 'info');
+    if (result.message) {
+      this.addToast(result.message, 'info');
+      return;
+    }
+    if (result.error) {
+      this.addToast(`Không mở được editor ngoài: ${result.error}`, 'error');
+    }
   }
 
   /**
@@ -1607,7 +1639,7 @@ export class InteractiveController {
       case 'quit':
       case 'exit':
         // Thoát an toàn: dừng phiên rồi mới exit (pi-mono dùng
-        // shutdownHandler thay vì process.exit trần để session file được flush).
+        // shutdownHandler thay vì thoát trần để session file được flush).
         void this.shutdown();
         return;
 
@@ -1769,12 +1801,13 @@ export class InteractiveController {
 
       case 'changelog': {
         try {
-          const { readFileSync } = await import('node:fs');
-          const { fileURLToPath } = await import('node:url');
-          const path = await import('node:path');
-          const here = path.dirname(fileURLToPath(import.meta.url));
-          const changelogPath = path.resolve(here, '../../CHANGELOG.md');
-          const text = readFileSync(changelogPath, 'utf8');
+          const { fileUrlToPath, dirname } = this.fs;
+          if (typeof fileUrlToPath !== 'function' || typeof dirname !== 'function') {
+            throw new Error('fs adapter không hỗ trợ fileUrlToPath/dirname');
+          }
+          const here = dirname(fileUrlToPath(import.meta.url));
+          const changelogPath = this.fs.resolve(here, '../../CHANGELOG.md');
+          const text = await this.fs.readFile(changelogPath);
           this.addToast(text.split('\n').slice(0, 40).join('\n'), 'info');
         } catch {
           this.addToast('Chưa có changelog trong bản build này.', 'info');
@@ -2008,8 +2041,7 @@ export class InteractiveController {
       return;
     }
     try {
-      const { writeClipboardText } = await import('../../utils/clipboard.js');
-      const ok = await writeClipboardText(text);
+      const ok = await this.platform.copyToClipboard(text);
       this.addToast(ok ? okMessage : 'Clipboard không khả dụng trên máy này.', ok ? 'success' : 'warning');
     } catch (error) {
       this.addToast(`Copy thất bại: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
@@ -2018,7 +2050,7 @@ export class InteractiveController {
 
   /** Thoát an toàn: nhờ chủ app dừng terminal rồi mới exit.
    *
-   * pi-mono dùng shutdownHandler của session thay vì process.exit trần, để
+   * pi-mono dùng shutdownHandler của session thay vì thoát trần, để
    * terminal được khôi phục (raw mode tắt, con trỏ hiện lại) trước khi tiến
    * trình kết thúc. Nếu không có ai đăng ký (ví dụ test), dispose rồi exit.
    */
@@ -2032,7 +2064,7 @@ export class InteractiveController {
     } catch {
       // dispose là best-effort.
     }
-    process.exit(0);
+    this.platform.exit(0);
   }
 
   /** Thoát qua hook của view (khôi phuc terminal) — dùng cho Ctrl+C lần 2. */
@@ -2104,7 +2136,6 @@ export class InteractiveController {
       return;
     }
     try {
-      const fs = await import('node:fs');
       const entries = (this.runtime.sessionManager as any).getEntries?.() ?? [];
       const header = (this.runtime.sessionManager as any).getHeader?.() ?? {
         type: 'session',
@@ -2113,7 +2144,7 @@ export class InteractiveController {
         cwd: this.runtime.cwd,
       };
       const lines = [JSON.stringify(header), ...entries.map((e: unknown) => JSON.stringify(e))];
-      fs.writeFileSync(path, `${lines.join('\n')}\n`, 'utf8');
+      await this.fs.writeFile(path, `${lines.join('\n')}\n`);
       this.addToast(`Đã xuất phiên ra: ${path}`, 'success');
     } catch (error) {
       this.addToast(`Xuất phiên thất bại: ${error instanceof Error ? error.message : String(error)}`, 'error');
@@ -2169,7 +2200,7 @@ export class InteractiveController {
     const bundle = buildBugReportBundle(session, options, summary);
 
     // Write archive to file
-    const archivePath = resolve(process.cwd(), `pi-bug-report-${bundle.metadata.id}.jsonl`);
+    const archivePath = this.fs.resolve(this.env.cwd(), `pi-bug-report-${bundle.metadata.id}.jsonl`);
     try {
       await writeBugReportArchive(bundle, archivePath);
       this.addToast(`Bug report exported to: ${archivePath}`, 'success');
@@ -2190,8 +2221,7 @@ export class InteractiveController {
       showStatus: (msg) => this.addToast(msg, 'info'),
       showError: (msg) => this.addToast(msg, 'error'),
       copyToClipboard: async (text) => {
-        const { writeClipboardText } = await import('../../utils/clipboard.js');
-        await writeClipboardText(text);
+        await this.platform.copyToClipboard(text);
       },
     });
   }
@@ -2243,12 +2273,15 @@ export class InteractiveController {
       return;
     }
     try {
-      // Import tĩnh, KHÔNG dùng require(): package này là ESM nên `require`
-      // không tồn tại lúc runtime và mọi lần đổi theme đều rơi vào catch.
-      const { setThemeInstance, loadBuiltinTheme } = await import('../../tui/ink/theme/theme.js');
-      setThemeInstance(loadBuiltinTheme(themeName));
-      const { requestRenderBus } = await import('../../tui/ink/core/RenderBus.js');
-      requestRenderBus.publish();
+      // Ink wiring (options.themeApplier) làm phép đổi theme thật bằng cách
+      // dynamic import setThemeInstance/loadBuiltinTheme + requestRenderBus.publish
+      // (KHÔNG require: package ESM). Không set (test/Web) → platform.applyTheme
+      // (no-op ở Node mặc định), không crash.
+      if (this.themeApplier) {
+        await this.themeApplier(themeName);
+      } else {
+        this.platform.applyTheme(themeName);
+      }
       this.addToast(`Đã đổi chủ đề: ${themeName}`, 'success');
     } catch (error) {
       this.addToast(`Không đổi được chủ đề: ${error instanceof Error ? error.message : String(error)}`, 'error');
