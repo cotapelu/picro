@@ -213,6 +213,18 @@ export class Theme {
     return colorToHex(parseColor(raw));
   }
 
+  /**
+   * Toàn bộ token → mã hex (Web UI map sang CSS variables — KHÔNG sinh ANSI).
+   * Đây là phần "tách resolve màu khỏi sinh ANSI" cho Web.
+   */
+  tokenColors(): Record<ThemeToken, string> {
+    const out = {} as Record<ThemeToken, string>;
+    for (const token of Object.keys(THEME_TOKENS) as ThemeToken[]) {
+      out[token] = this.colorToHex(token);
+    }
+    return out;
+  }
+
   // In đám phụ: các phương thức style.
   bold(text: string): string {
     return `\x1b[1m${text}\x1b[22m`;

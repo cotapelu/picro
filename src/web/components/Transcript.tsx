@@ -1,0 +1,77 @@
+// Transcript (Web) — render DOM từ bridge.getTranscript(). Chỉ vẽ.
+import React from "react";
+import type { HttpControllerBridge } from "../http-controller-bridge.js";
+import type { TranscriptItem } from "../../modes/interactive/controller-bridge.js";
+
+const box: React.CSSProperties = {
+  border: "1px solid #30363d",
+  borderRadius: 6,
+  padding: "6px 10px",
+  margin: "6px 0",
+  whiteSpace: "pre-wrap",
+  wordBreak: "break-word",
+};
+
+function toolText(item: TranscriptItem): string {
+  const result = item.toolResult;
+  const parts: string[] = [];
+  if (item.toolArgs) parts.push(typeof item.toolArgs === "string" ? item.toolArgs : JSON.stringify(item.toolArgs));
+  if (result) {
+    for (const block of result.content ?? []) {
+      if (block.text) parts.push(block.text);
+    }
+  }
+  return parts.join("\n").slice(0, 4000);
+}
+
+function renderItem(item: TranscriptItem): React.ReactNode {
+  switch (item.kind) {
+    case "user":
+      return (
+        <div key={item.id} style={{ ...box, background: "#161b22" }}>
+          {item.text}
+        </div>
+      );
+    case "assistant":
+      return (
+        <div key={item.id} style={box}>
+          {item.thinking ? <div style={{ color: "#8b949e", fontStyle: "italic" }}>{item.thinking}</div> : null}
+          <div>{item.text}</div>
+          {item.errorMessage ? <div style={{ color: "#f85149" }}>{item.errorMessage}</div> : null}
+        </div>
+      );
+    case "tool":
+      return (
+        <div key={item.id} style={{ ...box, borderColor: item.toolResult?.isError ? "#f85149" : "#30363d" }}>
+          <div style={{ color: "#d2a8ff", fontSize: 12 }}>{item.toolName}</div>
+          <pre style={{ margin: "4px 0 0", fontSize: 12, color: "#c9d1d9" }}>{toolText(item)}</pre>
+        </div>
+      );
+    case "bash":
+      return (
+        <div key={item.id} style={box}>
+          <div style={{ color: "#79c0ff" }}>$ {item.command}</div>
+          <pre style={{ margin: "4px 0 0", fontSize: 12 }}>{item.output}</pre>
+        </div>
+      );
+    case "compaction":
+      return (
+        <div key={item.id} style={{ ...box, borderStyle: "dashed", color: "#8b949e" }}>
+          [nén ngữ cảnh] {item.summary ?? ""}
+        </div>
+      );
+    default:
+      return (
+        <div key={item.id} style={{ ...box, color: "#8b949e" }}>
+          {item.text ?? item.label ?? item.summary ?? item.kind}
+        </div>
+      );
+  }
+}
+
+export const Transcript: React.FC<{ bridge: HttpControllerBridge }> = ({ bridge }) => {
+  const items = bridge.getTranscript();
+  return <div data-testid="web-transcript">{items.map(renderItem)}</div>;
+};
+
+export default Transcript;
