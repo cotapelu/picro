@@ -9,6 +9,9 @@ import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
 import type { InteractiveControllerLike, SessionScope } from "../interactive/controller-bridge.js";
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 interface HttpServerOptions {
   port?: number;
@@ -38,6 +41,8 @@ export class HttpServer {
    * (getEditorText/getEditorCursor) đọc từ cache này vì không đọc được DOM.
    */
   private editorState: { text: string; cursor: number } = { text: "", cursor: 0 };
+  /** Thư mục bundle Web UI (dist/web) — tính từ vị trí file đã build. */
+  private readonly webDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
 
   constructor(options: HttpServerOptions) {
     this.options = options;
@@ -272,6 +277,9 @@ export class HttpServer {
       return;
     }
 
+    // Static Web UI bundle (dist/web) — chỉ file tĩnh, không traverse được.
+    if (method === "GET" && this.serveStatic(path, res)) return;
+
     // ---- Kênh Web UI (contract surface) --------------------------------------
 
     // Snapshot toàn bộ state (Web pre-fetch).
@@ -397,6 +405,32 @@ export class HttpServer {
     // 404
     res.writeHead(404, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Not found" }));
+  }
+
+  /**
+   * Serve bundle Web UI từ dist/web. Chỉ cho phép đúng 2 file của bundle
+   * (index.html, app.js) — không directory traversal, không serve src/.
+   */
+  private serveStatic(path: string, res: http.ServerResponse): boolean {
+    const STATIC: Record<string, string> = {
+      "/": "index.html",
+      "/index.html": "index.html",
+      "/app.js": "app.js",
+    };
+    const file = STATIC[path];
+    if (!file) return false;
+    const full = resolve(this.webDir, file);
+    const base = resolve(this.webDir);
+    if (!full.startsWith(base)) return false;
+    if (!existsSync(full)) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("Web bundle not found — chạy: npm run build:web");
+      return true;
+    }
+    const contentType = file.endsWith(".html") ? "text/html; charset=utf-8" : "text/javascript";
+    res.writeHead(200, { "Content-Type": contentType });
+    res.end(readFileSync(full));
+    return true;
   }
 
   /** Dispatch một hành động contract từ body {action, ...args}. */

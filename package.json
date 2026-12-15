@@ -22,7 +22,9 @@
     "test:watch": "vitest",
     "test:coverage:each": "bash scripts/test-coverage-each.sh",
     "test:coverage:single": "vitest run --coverage --reporter=json",
-    "audit:jsx": "node scripts/check-jsx-string-children.cjs"
+    "audit:jsx": "node scripts/check-jsx-string-children.cjs",
+    "build:web": "node scripts/build-web.mjs",
+    "web": "npm run build:web && node dist/cli.js --web"
   },
   "keywords": [
     "picro",

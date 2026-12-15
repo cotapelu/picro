@@ -668,3 +668,19 @@ management, and OOM safeguards all ported and working.
 - **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 3566/3566 pass (253 files); `npm run lint` 0 errors (1309 warnings).
 - **Rollbacks**: 0 — **Regressions**: None (3566 tests + tsc clean xác nhận; TUI behavior không đổi — type-only + move, không sửa logic) — **MTTR**: ~1 giờ
 - **Lesson**: (1) ổn định đường dẫn tương đối: từ `tui/ink/components/` cần `../../../modes/...` (3 cấp) — lần đầu viết nhầm 2 cấp, tsc bắt được ngay; (2) re-export type tại chỗ cũ (MessageList/Toast/Transcript/SettingsSelector) giữ tương thích ngược cho ~40 file UI mà không sửa hàng loạt; (3) việc "định vị bằng tên hàm" trong TODO.md giúp verify Bước 0 chỉ bằng grep, không cần đọc 2266 dòng.
+
+### Iteration 36 (2026-12-15)
+
+- **Focus**: Web UI unification — Bước 1 (contract), 2a/2b/2c (footer/sessions/autocomplete qua contract), 3a (transport)
+- **Status**: ✅ Success (2d/2e đang chạy song song)
+- **Tags**: R, D, T, S
+- **Tasks Completed**:
+  - Bước 1: contract + shared types trung tính (`modes/interactive/types.ts`, `controller-bridge.ts`, `renderers/`); `tui/ink/controller-bridge.ts` re-export; controller không còn import type/value UI cho contract types; 3 inline Terminal annotation → `ControllerTerminal`.
+  - Bước 2a: footer data qua contract (`getFooterData`/`onFooterDataChange` + `FooterData` neutral); App.tsx hết spawnSync/getGitInfo; xóa `buildFullSettingsList` dead-dup + duplicate Props residue.
+  - Bước 2b: session filtering về backend (`getSessions`/`setSessionScope`), `modified` Date→ms (JSON-serializable), SessionSelector hết `process.cwd()`.
+  - Bước 2c: autocomplete path qua contract (`getPathSuggestions`); `nodePathSuggestions` backend-only; `core/Autocomplete.ts` thuần (inject PathSuggestionSource).
+  - Bước 3a: http-server phủ contract (`/api/state`, `/api/action`, `/api/sessions`, `/api/editor-state`, WS subscribe toàn bộ onX + event forwarding + cmd editor.*); auth luôn enforce; serve dist/web; `HttpControllerBridge` + 3 test end-to-end thật (server thật ↔ bridge thật, 401 token sai, modified=number).
+  - Bundler: `scripts/build-web.mjs` (esbuild, pin qua overrides), `npm run build:web`/`web`; vitest coverage exclude `src/web/**`.
+- **Verification**: tsc clean; full suite 3566/3566 + bridge tests 3/3; lint 0 errors (1309 warnings).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~4 giờ (2 người/máy song song 2d+2e)
+- **Lesson**: (1) Chia sắt working tree cho 2 subagent song song phải có ranh giới file TUYỆT ĐỐI + commit bằng path cụ thể — 1 lần chạy `npm test` trùng lặp do quên kill job cũ làm 216 file fail giả (thấy 0 test fail, chỉ import lỗi) → phủ bằng chạy lại sạch mới tin; (2) Node global WebSocket (undici) xung đột Event với vitest — inject `ws` package qua `wsFactory` là cách đúng (bridge vốn đã injectable); (3) kiểm thử transport phải là server THẬT ↔ bridge THẬT, không mock HTTP.

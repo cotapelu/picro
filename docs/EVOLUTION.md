@@ -273,3 +273,11 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Solution**: `modes/interactive/types.ts` (8 type trung tính) + `controller-bridge.ts` (InteractiveControllerLike + `ready?()`) + `renderers/` (markdown-transform, mermaid, mermaid.test — git mv); tui re-export; ControllerTerminal thay 3 inline annotation Terminal; ProgramStatusReporter nhận StatusTerminal tối thiểu.
   - **Build**: ✅ tsc clean, 3566/3566 tests, lint 0 errors (1309 warnings).
   - **Next (Bước 2)**: dời logic khỏi UI — App.tsx footer qua `getFooterData()`, SessionSelector (trash/cwd/tree/flatten/filter) về backend, xóa `buildFullSettingsList` dead-dup, Autocomplete gợi ý qua contract; controller nhận adapter env/fs/platform; theme tách `colorToHex` khỏi ANSI; dời 15 file pure + hàm rời vào `ui-shared/`.
+
+## Completed (Iteration 36 - 2026-12-15)
+
+- **Evolution Round 36 (Web UI unification, Bước 1→3a)**: Contract trung tính + backend sạch UI-coupling + transport Web.
+  - **Problem**: Backend import type/value từ `tui/ink`; UI tự đọc git/fs/cwd/trash; không có kênh nào cho Web UI dùng contract.
+  - **Solution**: types/controller-bridge/renderers trung tính; footer/sessions/autocomplete/path-suggestions qua contract; http-server phủ toàn bộ action + event qua HTTP/WS với auth bắt buộc; `HttpControllerBridge` (src/web/) + test end-to-end; bundler esbuild cho dist/web.
+  - **Build**: ✅ tsc clean, 3566/3566 + 3/3 bridge tests, lint 0 errors.
+  - **Next (Bước 2d/2e/3b→6)**: adapter env/fs/platform (đang chạy); ui-shared extraction (đang chạy); `--web` branch trong main.ts; Web UI components; build + Chrome --app; verify grep kiến trúc (web không import tui/ink).

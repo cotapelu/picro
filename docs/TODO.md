@@ -378,44 +378,44 @@ src/
 - **Còn lại ở controller (đúng kế hoạch Bước 2)**: `getTheme`, `ProgramStatusReporter`, `ExternalEditor`, `theme`, `RenderBus` (5 tham chiếu `tui/ink`)
 
 ### Bước 2 — Tách backend khỏi "UI gọi Node trực tiếp" + **dời logic ra khỏi UI** (3-4 giờ)
-- [ ] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract (`getFooterData()`)
-- [ ] `SessionSelector.tsx`: bỏ `spawnSync("trash")` → thành lệnh backend `deleteSession(id)` qua contract
-- [ ] `SessionSelector.tsx`: bỏ lọc `process.cwd()` (271, 397) → backend trả danh sách đã lọc
-- [ ] `SessionSelector.tsx`: chuyển `buildSessionTree`/`flattenSessionTree`/`filterAndSortSessions` về backend hoặc shared (gộp với `flattenTree` của `TreeSelector` thành **một** bộ)
-- [ ] **XÓA** `SettingsSelector.tsx:36 buildFullSettingsList()` — trùng y hệt `controller.buildSettingRows()` (line 742), đang 0 caller
-- [ ] `core/Autocomplete.ts`: gợi ý đường dẫn do backend trả qua contract, UI không tự `readdirSync`
-- [ ] Controller: nhận `env`, `fs`, `platform` qua options (mặc định = impl Node, tương thích ngược)
-- [ ] `theme.ts`: tách resolve màu (`colorToHex`) khỏi sinh ANSI
-- [ ] Đưa 15 file pure + hàm rời (mục 3.2b/3.3) vào thư mục dùng chung để Web import được
+- [x] `App.tsx`: bỏ import `footer-data-provider` → footer do backend cung cấp qua contract (`getFooterData()`/`onFooterDataChange`) — Round 2a (2026-12-15)
+- [x] `SessionSelector.tsx`: bỏ `spawnSync("trash")` — delete flow ĐÃ bị gỡ từ Iteration 33 (owner chọn dọn contract); chỗ trống chỉ còn dead comment → đã xóa comment (Round 2b)
+- [x] `SessionSelector.tsx`: bỏ lọc `process.cwd()` → backend trả danh sách đã lọc qua contract `getSessions(scope)`/`setSessionScope` (Round 2b); `modified` Date→ms chuẩn hóa sẵn
+- [~] `SessionSelector.tsx`: `buildSessionTree`/`flattenSessionTree`/`filterAndSortSessions` — CHUYỂN SANG ui-shared/select + gộp flatten tree (Round 2e, đang chạy)
+- [x] **XÓA** `SettingsSelector.tsx` `buildFullSettingsList()` — trùng y hệt `controller.buildSettingRows()`, 0 caller (+ xóa duplicate `SettingsSelectorProps` residue) (Round 2a)
+- [x] `core/Autocomplete.ts`: gợi ý đường dẫn do backend trả qua contract `getPathSuggestions` — UI hết đọc fs (Round 2c)
+- [~] Controller: nhận `env`, `fs`, `platform` qua options (mặc định = impl Node, tương thích ngược) — Round 2d (đang chạy)
+- [~] `theme.ts`: tách resolve màu (`colorToHex`) khỏi sinh ANSI — làm sau khi 2d xong
+- [~] Đưa 15 file pure + hàm rời (mục 3.2b/3.3) vào `ui-shared/` — Round 2e (đang chạy)
 - [ ] `npm test` pass; `picro` chạy y như cũ
 
 ### Bước 3 — Hoàn thiện kênh vận chuyển + **giải quyết 3 rào cản** (4-5 giờ)
 
-**3a. Mở rộng `modes/http/http-server.ts`** — phủ đủ bề mặt contract:
+**3a. Mở rộng `modes/http/http-server.ts`** — phủ đủ bề mặt contract — ✅ ĐÃ XONG (Round 3a, 2026-12-15):
 - [ ] gọi: `sendMessage`, `runCommand`, `queueFollowUp`, `restoreQueue`, `updateSetting`, `handleCtrlC/D/Z`, `handleEscape`, `cycleModel`, `cycleThinkingLevel`, `toggleToolExpansion`, `toggleThinkingBlock`, `pasteFromClipboard`
 - [ ] đọc: `getMessages`, `getStatus`, `getToasts`, `getTranscript`, `getQueue`, `getHistory`, `getToolsExpanded`, `getThinkingBlockHidden`, `getPromptTemplates`, `getExtensionCommands`, `getSkillCommands`, `getFooterData` (mới)
-- [ ] stream (WS): `onMessage`, `onStatusChange`, `onToast`, `onIndicator`, `onOverlayRequest/Close`, `onQueueChange`, `onToolsExpandedChange`, `onThinkingBlockChange`
-- [ ] command ngược (WS server→client): `editor.clear`, `editor.setText`, `editor.insert` (giải Rào cản 3)
-- [ ] **Thêm auth cho kênh** (xem mục 6)
+- [x] stream (WS): `onMessage`, `onStatusChange`, `onToast`, `onIndicator`, `onOverlayRequest/Close`, `onQueueChange`, `onToolsExpandedChange`, `onThinkingBlockChange`, `onFooterDataChange`, `subscribeEvents`
+- [x] command ngược (WS server→client): `editor.clear`, `editor.setText`, `editor.insert` (giải Rào cản 3)
+- [x] **Thêm auth cho kênh**: token LUÔN sinh + LUÔN enforce (bỏ bypass test), WS handshake bắt buộc token, không gửi token trong message; serve bundle dist/web; `/api/state` snapshot; `/api/action` dispatch; `/api/editor-state`; `/api/sessions?scope=`
 
-**3b. Giải Rào cản 1 (contract đồng bộ):**
-- [ ] Thêm `ready?(): Promise<void>` vào `InteractiveControllerLike`
-- [ ] `GET /api/state` trả snapshot: messages, status, transcript, toasts, queue, history, footer, toolsExpanded…
-- [ ] `HttpControllerBridge` pre-fetch snapshot, `getX()` trả từ cache (vẫn đồng bộ), `onX` cập nhật cache
-- [ ] Ink impl: `ready()` = `Promise.resolve()` (không cần sửa App)
+**3b. Giải Rào cản 1 (contract đồng bộ):** ✅ (Round 3a)
+- [x] Thêm `ready?(): Promise<void>` vào `InteractiveControllerLike`
+- [x] `GET /api/state` trả snapshot: messages, status, transcript, toasts, queue, history, footer, toolsExpanded…
+- [x] `HttpControllerBridge` (src/web/) pre-fetch snapshot, `getX()` trả từ cache (vẫn đồng bộ), `onX` cập nhật cache
+- [~] Ink impl: `ready()` — controller chưa khai báo `ready()`; thêm khi cần (bridge đã optional)
 
-**3c. Giải Rào cản 2 (transformer là function):**
-- [ ] Backend trả metadata transformer (`{type, config}`), không trả function
-- [ ] Web dùng `renderers/mermaid.ts` dùng chung; transformer của extension chỉ báo "không khả dụng trên Web"
+**3c. Giải Rào cản 2 (transformer là function):** ✅ (Round 3a)
+- [x] Backend trả metadata transformer (`{type}`), không trả function — contract `getMarkdownTransformerMetadata()`
+- [x] Web dựng transformer dùng chung từ `modes/interactive/renderers/mermaid.js`; transformer của extension chỉ báo "không khả dụng trên Web"
 
-**3d. Giải Rào cản 3 (controller gọi ngược view):**
-- [ ] `editor.clear/setText/insert/cursor` → WS command từ backend, Web tự thực thi
-- [ ] `getEditorText()`/`getEditorCursor()` → Web gửi state lên (`POST /api/editor-state`) hoặc UI tự kiểm tra trước khi gọi `handleCtrlD`
-- [ ] `handleCtrlZ`/`setTerminal`/`onShutdown` → Web impl no-op/toast
+**3d. Giải Rào cản 3 (controller gọi ngược view):** ✅ (Round 3a)
+- [x] `editor.clear/setText/insert/cursor` → WS command từ backend, Web tự thực thi (bridge hooks)
+- [x] `getEditorText()`/`getEditorCursor()` → Web đẩy state lên (`POST /api/editor-state` + WS `editorState`); backend hooks đọc cache
+- [x] `handleCtrlZ`/`setTerminal`/`onShutdown` → bridge impl no-op/toast
 
-**3e. Viết `web/http-controller-bridge.ts`** — impl `InteractiveControllerLike` qua HTTP/WS
+**3e. Viết `web/http-controller-bridge.ts`** — ✅ (Round 3a): impl `InteractiveControllerLike` qua HTTP/WS + test end-to-end thật (server thật ↔ bridge thật: 3/3 pass)
 
-**3f. Rào cản phụ:** cẩn `sessions[].modified` (`Date`) → ISO string trong mọi payload.
+**3f. Rào cản phụ:** `sessions[].modified` (`Date`) → ms number trong mọi payload (Round 2b) — test chứng minh `typeof modified === 'number'` qua bridge.
 
 ### Bước 4 — Nhánh `--web` trong `main.ts` (1-2 giờ)
 - [ ] Quyết định: cờ `--web` riêng hay `--mode web` (`--mode` hiện nhận `tty|http|rpc`)
