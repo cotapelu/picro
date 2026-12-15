@@ -12,6 +12,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CombinedAutocompleteProvider } from './Autocomplete.js';
+import { nodePathSuggestions } from '../../../modes/interactive/utils/path-suggest.js';
 
 const COMMANDS = [
   { name: 'help', description: 'Show help' },
@@ -37,7 +38,7 @@ afterEach(() => {
 const never = new AbortController().signal;
 
 function provider() {
-  return new CombinedAutocompleteProvider(COMMANDS, basePath);
+  return new CombinedAutocompleteProvider(COMMANDS, basePath, [], [], nodePathSuggestions);
 }
 
 describe('slash command completion', () => {
@@ -160,7 +161,7 @@ describe('prompt template completion', () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [
       { name: 'review', description: 'Review code' },
       { name: 'reflect', description: 'Reflect on session' },
-    ]);
+    ], [], nodePathSuggestions);
     const result = await p.getSuggestions(['/re'], 0, 3, { signal: never });
     const values = result?.items.map((i) => i.value) ?? [];
     expect(values).toContain('review');
@@ -170,7 +171,7 @@ describe('prompt template completion', () => {
   it('merges prompt templates with built-in commands', async () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [
       { name: 'review', description: 'Review code' },
-    ]);
+    ], [], nodePathSuggestions);
     const result = await p.getSuggestions(['/'], 0, 1, { signal: never });
     const values = result?.items.map((i) => i.value) ?? [];
     expect(values).toContain('help');
@@ -180,7 +181,7 @@ describe('prompt template completion', () => {
   it('applies a template completion like a slash command', () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [
       { name: 'review', description: 'Review code' },
-    ]);
+    ], [], nodePathSuggestions);
     const result = p.applyCompletion(['/rev'], 0, 4, { value: 'review', label: 'review' }, '/rev');
     expect(result.lines[0]).toBe('/review ');
   });
@@ -191,7 +192,7 @@ describe('extension command completion', () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [], [
       { name: 'deploy', description: 'Deploy app' },
       { name: 'debug', description: 'Open debugger' },
-    ]);
+    ], nodePathSuggestions);
     const result = await p.getSuggestions(['/de'], 0, 3, { signal: never });
     const values = result?.items.map((i) => i.value) ?? [];
     expect(values).toContain('deploy');
@@ -204,6 +205,7 @@ describe('extension command completion', () => {
       basePath,
       [{ name: 'review', description: 'Review code' }],
       [{ name: 'deploy', description: 'Deploy app' }],
+      nodePathSuggestions,
     );
     const result = await p.getSuggestions(['/'], 0, 1, { signal: never });
     const values = result?.items.map((i) => i.value) ?? [];
@@ -215,7 +217,7 @@ describe('extension command completion', () => {
   it('applies an extension command completion like a slash command', () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [], [
       { name: 'deploy', description: 'Deploy app' },
-    ]);
+    ], nodePathSuggestions);
     const result = p.applyCompletion(['/dep'], 0, 4, { value: 'deploy', label: 'deploy' }, '/dep');
     expect(result.lines[0]).toBe('/deploy ');
   });
@@ -231,7 +233,7 @@ describe('extension command completion', () => {
           return [{ value: 'prod', label: 'prod' }];
         },
       },
-    ]);
+    ], nodePathSuggestions);
     // "/deploy pro" — command name recognised, argPrefix = "pro"
     const result = await p.getSuggestions(['/deploy pro'], 0, 11, { signal: never });
     expect(result?.items.map((i) => i.value)).toEqual(['prod']);
@@ -244,7 +246,7 @@ describe('skill command completion', () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [], [
       { name: 'skill:review', description: 'Review code' },
       { name: 'skill:test', description: 'Run tests' },
-    ]);
+    ], nodePathSuggestions);
     const result = await p.getSuggestions(['/skill:'], 0, 7, { signal: never });
     const values = result?.items.map((i) => i.value) ?? [];
     expect(values).toContain('skill:review');
@@ -254,7 +256,7 @@ describe('skill command completion', () => {
   it('applies a skill command completion like a slash command', () => {
     const p = new CombinedAutocompleteProvider(COMMANDS, basePath, [], [
       { name: 'skill:review', description: 'Review code' },
-    ]);
+    ], nodePathSuggestions);
     // The prefix must include the "skill:" part already typed.
     const result = p.applyCompletion(['/skill:re'], 0, 9, { value: 'skill:review', label: 'skill:review' }, 'skill:re');
     expect(result.lines[0]).toBe('/skill:review ');

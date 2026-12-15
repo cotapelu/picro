@@ -5,9 +5,6 @@
 //   - applyCompletion ghép lại dòng và đặt con trỏ
 // Port sang TSX riêng, khong copy code truc iep.
 
-import { readdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
 import { fuzzyFilter } from "./Fuzzy.js";
 import { autocompleteSeparatorRegex } from "./TextPredicates.js";
 import type { AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions, SlashCommand } from "./EditorComponent.js";
@@ -18,74 +15,19 @@ const PATH_DELIMITERS = new Set([" ", "\t", '"', "'", "="]);
 
 export type { AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions, SlashCommand };
 
+/**
+ * Nguồn gợi ý đường dẫn — UI không tự đọc fs. Ink truyền impl backend
+ * (`modes/interactive/utils/path-suggest.ts`); Web truyền qua HTTP bridge.
+ * Không truyền = không có gợi ý đường dẫn.
+ */
+export type PathSuggestionSource = (
+  baseDir: string,
+  prefix: string,
+) => Promise<Array<{ value: string; label: string }>> | Array<{ value: string; label: string }>;
+
 /** Ghép nhãn + mô tả để lọc. */
 function itemText(item: AutocompleteItem): string {
   return `${item.label} ${item.description ?? ""}`;
-}
-
-function expandHome(path: string): string {
-  if (path.startsWith("~/")) {
-    const expanded = join(homedir(), path.slice(2));
-    return path.endsWith("/") && !expanded.endsWith("/") ? `${expanded}/` : expanded;
-  }
-  if (path === "~") return homedir();
-  return path;
-}
-
-/** Gợi ý file trong thư mục theo tiền tố. */
-function fileSuggestions(baseDir: string, prefix: string): AutocompleteItem[] {
-  try {
-    let searchDir: string;
-    let searchPrefix: string;
-    const displayPrefix = prefix;
-
-    if (prefix === "" || prefix === "./" || prefix === "../" || prefix === "~" || prefix === "~/" || prefix === "/") {
-      searchDir = prefix.startsWith("~") || prefix === "/" ? expandHome(prefix) : join(baseDir, prefix);
-      searchPrefix = "";
-    } else if (prefix.endsWith("/")) {
-      searchDir = prefix.startsWith("~") || prefix.startsWith("/") ? expandHome(prefix) : join(baseDir, prefix);
-      searchPrefix = "";
-    } else {
-      const dir = dirname(expandHome(prefix));
-      const file = basename(expandHome(prefix));
-      searchDir = dir.startsWith("/") ? dir : join(baseDir, dir);
-      searchPrefix = file;
-    }
-
-    const entries = readdirSync(searchDir, { withFileTypes: true });
-    const suggestions: AutocompleteItem[] = [];
-    for (const entry of entries) {
-      if (searchPrefix && !entry.name.toLowerCase().startsWith(searchPrefix.toLowerCase())) continue;
-      let isDir = entry.isDirectory();
-      if (!isDir && entry.isSymbolicLink()) {
-        try {
-          isDir = statSync(join(searchDir, entry.name)).isDirectory();
-        } catch {
-          // Symlink hỏng: coi như file.
-        }
-      }
-      let rel: string;
-      if (displayPrefix.endsWith("/")) rel = `${displayPrefix}${entry.name}`;
-      else if (displayPrefix.includes("/")) {
-        const d = dirname(displayPrefix);
-        rel = d === "." ? entry.name : join(d, entry.name);
-        if (displayPrefix.startsWith("./") && !rel.startsWith("./")) rel = `./${rel}`;
-      } else rel = entry.name;
-      suggestions.push({
-        value: isDir ? `${rel}/` : rel,
-        label: entry.name + (isDir ? "/" : ""),
-      });
-    }
-    suggestions.sort((a, b) => {
-      const aDir = a.label.endsWith("/");
-      const bDir = b.label.endsWith("/");
-      if (aDir !== bDir) return aDir ? -1 : 1;
-      return a.label.localeCompare(b.label);
-    });
-    return suggestions;
-  } catch {
-    return [];
-  }
 }
 
 /** Tìm token kiểu đường dẫn ngay trước con trỏ. */
@@ -114,17 +56,20 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
   private promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>;
   private extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => Awaitable<AutocompleteItem[] | null> }>;
   private basePath: string;
+  private pathSource: PathSuggestionSource;
 
   constructor(
     commands: SlashCommand[],
     basePath: string,
     promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }> = [],
     extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => Awaitable<AutocompleteItem[] | null> }> = [],
+    pathSource?: PathSuggestionSource,
   ) {
     this.commands = commands;
     this.basePath = basePath;
     this.promptTemplates = promptTemplates;
     this.extensionCommands = extensionCommands;
+    this.pathSource = pathSource ?? (async () => []);
   }
 
   async getSuggestions(
@@ -195,7 +140,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
       (pathPrefix === "" && beforeCursor.length > 0);
     if (!looksPathish) return null;
 
-    const items = fileSuggestions(this.basePath, pathPrefix);
+    const items = await this.pathSource(this.basePath, pathPrefix);
     return items.length > 0 ? { items, prefix: pathPrefix } : null;
   }
 

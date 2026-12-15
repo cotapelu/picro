@@ -4,6 +4,7 @@
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow } from './types.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
+import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { createMermaidMarkdownTransformer } from './renderers/mermaid.js';
 import { getTheme } from '../../tui/ink/theme/theme.js';
@@ -786,6 +787,11 @@ export class InteractiveController {
   async setSessionScope(scope: SessionScope): Promise<void> {
     this.sessionScope = scope;
     await this.openSessionSelector();
+  }
+
+  /** Gợi ý đường dẫn (contract `getPathSuggestions`) — backend quét fs. */
+  async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
+    return nodePathSuggestions(this.runtime.cwd || process.cwd(), prefix);
   }
 
   /** Dựng các dòng cài đặt cho bảng /settings. */

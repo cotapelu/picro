@@ -527,6 +527,9 @@ export const App: React.FC<AppProps> = ({
               promptTemplates={controller.getPromptTemplates?.() ?? []}
               extensionCommands={controller.getExtensionCommands?.() ?? []}
               skillCommands={controller.getSkillCommands?.() ?? []}
+              pathSuggestions={(prefix) =>
+                controller.getPathSuggestions?.(prefix) ?? Promise.resolve([])
+              }
             />
           ) : (
             <Box flexDirection="column" width={width}>

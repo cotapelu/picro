@@ -141,6 +141,11 @@ export interface InteractiveControllerLike {
   /** Đổi phạm vi danh sách phiên và mở lại selector với dữ liệu mới. */
   setSessionScope?(scope: SessionScope): Promise<void>;
   /**
+   * Gợi ý đường dẫn cho autocomplete — BACKEND quét fs (Web không đọc đĩa).
+   * Không có impl = không có gợi ý đường dẫn.
+   */
+  getPathSuggestions?(prefix: string): Promise<Array<{ value: string; label: string }>>;
+  /**
    * View chạy một lần trước khi mount lần đầu — chờ dữ liệu sẵn sàng.
    * Ink (cùng tiến trình): Promise.resolve(). Web (HTTP bridge): pre-fetch
    * snapshot GET /api/state. Không bắt buộc: impl cũ không cần thêm.

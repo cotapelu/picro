@@ -49,6 +49,8 @@ export interface MessageInputProps {
   onSearchCancel?: () => void;
   /** Có bật autocomplete đường dẫn không. */
   enablePathCompletion?: boolean;
+  /** Nguồn gợi ý đường dẫn (backend qua contract — UI không đọc fs). */
+  pathSuggestions?: (prefix: string) => Promise<Array<{ value: string; label: string }>>;
 }
 
 export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
@@ -73,6 +75,7 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
       onSearchSubmit,
       onSearchCancel,
       enablePathCompletion = true,
+      pathSuggestions,
     },
     ref,
   ) => {
@@ -138,6 +141,7 @@ export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
         onSearchSubmit={onSearchSubmit}
         onSearchCancel={onSearchCancel}
         enablePathCompletion={enablePathCompletion}
+        pathSuggestions={pathSuggestions}
       />
     </Box>
   );
@@ -174,8 +178,9 @@ const MessageEditor = React.forwardRef<
     onSearchCancel?: () => void;
     onHeightChange?: (lines: number) => void;
     enablePathCompletion: boolean;
+    pathSuggestions?: (prefix: string) => Promise<Array<{ value: string; label: string }>>;
   }
->(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion }, ref) => {
+>(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion, pathSuggestions }, ref) => {
   // Shift+Enter (byte \n) xếp hàng thay vì xuống dòng: giống pi-mono
   // app.message.followUp (Ink không phân biệt được Alt+Enter).
   const handleQueue = React.useCallback(
@@ -195,8 +200,9 @@ const MessageEditor = React.forwardRef<
       process.cwd(),
       promptTemplates,
       [...extensionCommands, ...skillCommands],
+      pathSuggestions,
     );
-  }, [slashCommands, enablePathCompletion, promptTemplates, extensionCommands, skillCommands]);
+  }, [slashCommands, enablePathCompletion, promptTemplates, extensionCommands, skillCommands, pathSuggestions]);
   return (
     <Editor
       ref={ref}
