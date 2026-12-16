@@ -41,7 +41,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
       if (selected) onSelect(selected.value);
       return;
     }
-    if (input === "\u001b" && !key.ctrl && !key.meta) {
+    if (key.escape) {
       onCancel();
       return;
     }

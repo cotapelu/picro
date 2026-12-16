@@ -10,7 +10,7 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Text, useInput } from "ink";
+import { Box, Text } from "ink";
 import { theme, fg, bg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
@@ -117,96 +117,6 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
     if (clamped >= 0 && clamped !== selected) setSelected(clamped);
   }, [clamped, selected]);
 
-  useInput((input, key) => {
-    // Xử lý chế độ đổi tên
-    if (renameMode) {
-      if (key.escape) {
-        setRenameMode(null);
-        setRenameInput("");
-        return;
-      }
-      if (key.return) {
-        if (renameInput.trim() && onRename) {
-          onRename(renameMode.sessionId, renameInput.trim());
-        }
-        setRenameMode(null);
-        setRenameInput("");
-        return;
-      }
-      if (key.backspace) {
-        setRenameInput((prev: string) => prev.slice(0, -1));
-        return;
-      }
-      if (input && input.length === 1 && input.charCodeAt(0) >= 32) {
-        setRenameInput((prev: string) => prev + input);
-        return;
-      }
-      return;
-    }
-
-    if (key.upArrow) {
-      setSelected((i: number) => (i <= 0 ? Math.max(0, displayNodes.length - 1) : i - 1));
-      return;
-    }
-    if (key.downArrow) {
-      setSelected((i: number) => (i >= displayNodes.length - 1 ? 0 : i + 1));
-      return;
-    }
-    if (key.return) {
-      const node = displayNodes[clamped];
-      if (node) onSelect(node.session.id);
-      return;
-    }
-    if (input === "\t") {
-      const nextScope: SessionScope = scope === "current" ? "all" : "current";
-      setScope(nextScope);
-      // Backend lọc lại danh sách theo phạm vi mới và mở lại overlay.
-      if (onScopeToggle) onScopeToggle(nextScope === "all");
-      return;
-    }
-    if (key.escape) {
-      onCancel();
-      return;
-    }
-    if (key.backspace) {
-      setQuery(prev => prev.slice(0, -1));
-      return;
-    }
-    // Ctrl+P: toggle hiển thị đường dẫn
-    if (key.ctrl && input === "p") {
-      setShowPath((prev: boolean) => !prev);
-      return;
-    }
-    // Ctrl+Backspace: xóa ký tự trong query (không còn ràng buộc với luồng xóa phiên)
-    if (key.ctrl && input === "\x7f") {
-      if (query.length > 0) {
-        setQuery(prev => prev.slice(0, -1));
-      }
-      return;
-    }
-    // Rename: Ctrl+R
-    if (key.ctrl && input === "r") {
-      const node = displayNodes[clamped];
-      if (node && onRename) {
-        setRenameMode({ sessionId: node.session.id, currentName: node.session.name ?? "" });
-        setRenameInput(node.session.name ?? "");
-      }
-      return;
-    }
-    // Toggle sort mode: Ctrl+S
-    if (key.ctrl && input === "s") {
-      setSortMode((prev: SortMode) => prev === "threaded" ? "recent" : prev === "recent" ? "relevance" : "threaded");
-      return;
-    }
-    // Toggle name filter: Ctrl+N
-    if (key.ctrl && input === "n") {
-      setNameFilter((prev: NameFilter) => prev === "all" ? "named" : "all");
-      return;
-    }
-    if (input && input.length === 1 && input.charCodeAt(0) >= 32) {
-      setQuery((prev: string) => prev + input);
-    }
-  });
 
   const { start, end } = window;
   const visible = displayNodes.slice(start, end);
@@ -261,7 +171,47 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
         <Text>{rightTitle}</Text>
       </Box>
       <Text> </Text>
-      <TextInput value={query} placeholder="Tìm phiên…" onChange={setQuery} />
+      <TextInput
+        value={query}
+        placeholder="Tìm phiên…"
+        onChange={setQuery}
+        disabled={renameMode !== null}
+        onSubmit={() => {
+          const node = displayNodes[clamped];
+          if (node) onSelect(node.session.id);
+        }}
+        onEscape={onCancel}
+        autoFocus={true}
+        onKey={(_input, isUp, isDown) => {
+          if (isUp) {
+            setSelected((i) => (i <= 0 ? Math.max(0, displayNodes.length - 1) : i - 1));
+          }
+          if (isDown) {
+            setSelected((i) => (i >= displayNodes.length - 1 ? 0 : i + 1));
+          }
+        }}
+        onTab={() => {
+          const nextScope: SessionScope = scope === "current" ? "all" : "current";
+          setScope(nextScope);
+          if (onScopeToggle) onScopeToggle(nextScope === "all");
+        }}
+        onCtrlP={() => setShowPath((prev: boolean) => !prev)}
+        onCtrlR={() => {
+          const node = displayNodes[clamped];
+          if (node && onRename) {
+            setRenameMode({ sessionId: node.session.id, currentName: node.session.name ?? "" });
+            setRenameInput(node.session.name ?? "");
+          }
+        }}
+        onCtrlS={() => {
+          setSortMode((prev: SortMode) =>
+            prev === "threaded" ? "recent" : prev === "recent" ? "relevance" : "threaded",
+          );
+        }}
+        onCtrlN={() => {
+          setNameFilter((prev: NameFilter) => (prev === "all" ? "named" : "all"));
+        }}
+      />
       <Text> </Text>
       {visible.map((node, offset) => {
         const index = start + offset;

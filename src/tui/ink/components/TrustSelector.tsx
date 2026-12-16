@@ -74,7 +74,7 @@ export const TrustSelector: React.FC<TrustSelectorProps> = ({
     savedDecision.path === option.savedPath;
 
   useInput((data, key) => {
-    if (matchesEscape(data, key)) {
+    if (key.escape) {
       onCancel();
       return;
     }
@@ -116,6 +116,4 @@ export const TrustSelector: React.FC<TrustSelectorProps> = ({
   );
 };
 
-function matchesEscape(data: string, key: { ctrl?: boolean; meta?: boolean }): boolean {
-  return data === "\u001b" && !key.ctrl && !key.meta;
-}
+

@@ -47,16 +47,22 @@ describe('Editor autocomplete', () => {
     expect(out).toContain('/help');
   });
 
-  it('closes the menu on Escape', async () => {
+  it('closes the menu on Escape without submitting', async () => {
     const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
+    const onSubmit = vi.fn();
     const { stdin, lastFrame } = render(
-      <Editor value="" autocompleteProvider={provider} width={50} />,
+      <Editor value="" autocompleteProvider={provider} onSubmit={onSubmit} width={50} />,
     );
     stdin.write('/');
     await new Promise((r) => setTimeout(r, 30));
+    // Chọn "model" rồi nhấn Escape: menu đóng, KHÔNG gửi lệnh.
+    stdin.write('\x1b[B');
+    await new Promise((r) => setTimeout(r, 30));
     stdin.write('\x1b');
     await new Promise((r) => setTimeout(r, 30));
-    expect(strip(lastFrame())).not.toContain('→ model');
+    const out = strip(lastFrame());
+    expect(out).not.toMatch(/→/);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('stays closed when no provider is given', async () => {
@@ -68,7 +74,7 @@ describe('Editor autocomplete', () => {
     expect(strip(lastFrame())).not.toContain('trợ giúp');
   });
 
-  it('does not submit while the menu is open', async () => {
+  it('Enter submits the highlighted slash command while the menu is open', async () => {
     const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
     const onSubmit = vi.fn();
     const { stdin } = render(
@@ -76,9 +82,55 @@ describe('Editor autocomplete', () => {
     );
     stdin.write('/');
     await new Promise((r) => setTimeout(r, 30));
+    // Chỉ gõ "/" rồi Enter chọn mục đầu tiên ("help") và gửi luôn.
     stdin.write('\r');
     await new Promise((r) => setTimeout(r, 30));
-    // Enter selects the highlighted command (and submits a slash command).
-    expect(onSubmit).not.toHaveBeenCalledWith('/');
+    expect(onSubmit).toHaveBeenCalledWith('/help');
+  });
+
+  it('di chuyển chọn lên/xuống bằng mũi tên trong menu slash', async () => {
+    const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
+    const { stdin, lastFrame } = render(
+      <Editor value="" autocompleteProvider={provider} width={50} />,
+    );
+    stdin.write('/');
+    await new Promise((r) => setTimeout(r, 30));
+    // Mặc định chọn mục đầu tiên ("help").
+    let out = strip(lastFrame());
+    expect(out).toContain('→ help');
+    expect(out).not.toContain('→ model');
+
+    // Mũi tên xuống → chọn "model".
+    stdin.write('\x1b[B');
+    await new Promise((r) => setTimeout(r, 30));
+    out = strip(lastFrame());
+    expect(out).toContain('→ model');
+    expect(out).not.toContain('→ help');
+
+    // Mũi tên lên trở lại → chọn "help".
+    stdin.write('\x1b[A');
+    await new Promise((r) => setTimeout(r, 30));
+    out = strip(lastFrame());
+    expect(out).toContain('→ help');
+  });
+
+  it('Enter chọn mục đang nhấn, đóng menu và áp dụng nội dung vào ô nhập', async () => {
+    const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
+    const onSubmit = vi.fn();
+    const { stdin, lastFrame } = render(
+      <Editor value="" autocompleteProvider={provider} onSubmit={onSubmit} width={50} />,
+    );
+    stdin.write('/');
+    await new Promise((r) => setTimeout(r, 30));
+    // Chọn "model" rồi nhấn Enter.
+    stdin.write('\x1b[B');
+    await new Promise((r) => setTimeout(r, 30));
+    stdin.write('\r');
+    await new Promise((r) => setTimeout(r, 30));
+    // Menu đóng (không còn dấu "→") và nội dung được áp dụng rồi editor reset.
+    const out = strip(lastFrame());
+    expect(out).not.toMatch(/→/);
+    // Enter chọn slash command thì phải gửi luôn (không chỉ dừng lại ở ô input).
+    expect(onSubmit).toHaveBeenCalledWith('/model');
   });
 });

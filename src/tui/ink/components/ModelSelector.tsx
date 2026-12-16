@@ -9,7 +9,7 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { Box, Text, useInput } from "ink";
+import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
@@ -72,9 +72,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const [scope, setScope] = useState<ModelScope>(scopedModels.length > 0 ? "scoped" : "all");
-  useState(() => new AbortController())
-
-  useRef<NodeJS.Timeout | null>(null)
 
   const allModels = models;
   const scopedModelItems = scopedModels.map((s) => ({
@@ -127,53 +124,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     onRefresh();
   }, [onRefresh, refreshing]);
 
-  useInput((input, key) => {
-    if (key.upArrow) {
-      setSelected((i: number) => (i <= 0 ? Math.max(0, list.length - 1) : i - 1));
-      return;
-    }
-    if (key.downArrow) {
-      setSelected((i: number) => (i >= list.length - 1 ? 0 : i + 1));
-      return;
-    }
-    if (key.return) {
-      const model = list[clamped];
-      if (model) onSelect(model);
-      return;
-    }
-    if (key.ctrl && input === "\u0003") return;
-    if (input === "\u001b" && !key.ctrl && !key.meta) {
-      onCancel();
-      return;
-    }
-    if (key.backspace) {
-      setQuery((q: string) => q.slice(0, -1));
-      return;
-    }
-    if (input === "\t") {
-      if (scopedModels.length > 0) {
-        setScope((prev: ModelScope) => prev === "all" ? "scoped" : "all");
-      }
-      return;
-    }
-    // Ctrl+R: refresh model catalogs
-    if (key.ctrl && input === "r") {
-      handleRefresh();
-      return;
-    }
-    // Ctrl+S: select and save as default
-    if (key.ctrl && input === "s" && onSelectAsDefault) {
-      const model = list[clamped];
-      if (model) {
-        onSelectAsDefault(model);
-      }
-      return;
-    }
-    if (input && input.length === 1 && input.charCodeAt(0) >= 32) {
-      setQuery((q: string) => q + input);
-    }
-  });
-
   const { start, end } = window;
   const visible = list.slice(start, end);
   const active = list[clamped];
@@ -181,6 +131,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const scopeText = scope === "all" ? fg("muted", "all") : fg("accent", "scoped");
   const otherScopeText = scope === "all" ? fg("accent", "scoped") : fg("muted", "all");
   const scopeHint = `Tab để chuyển: ${scopeText} | ${otherScopeText}`;
+
+  // DEBUG: log render state
+  if (process.env.DEBUG_MODELSELECTOR) {
+    console.error('[ModelSelector] render:', { query, selected, listLength: list.length, visibleLength: visible.length });
+  }
 
   return (
     <Box flexDirection="column" width={width}>
@@ -191,7 +146,37 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         <Text>{fg("muted", scopeHint)}</Text>
       </Box>
       <Text> </Text>
-      <TextInput value={query} placeholder="Tìm mô hình…" onChange={setQuery} />
+      <TextInput
+        value={query}
+        placeholder="Tìm mô hình…"
+        onChange={setQuery}
+        onSubmit={() => {
+          const model = list[clamped];
+          if (model) onSelect(model);
+        }}
+        onEscape={onCancel}
+        onKey={(_input, isUp, isDown) => {
+          if (isUp) {
+            setSelected((i) => (i <= 0 ? Math.max(0, list.length - 1) : i - 1));
+          }
+          if (isDown) {
+            setSelected((i) => (i >= list.length - 1 ? 0 : i + 1));
+          }
+        }}
+        onTab={() => {
+          if (scopedModels.length > 0) {
+            setScope((prev: ModelScope) => (prev === "all" ? "scoped" : "all"));
+          }
+        }}
+        onCtrlR={handleRefresh}
+        onCtrlS={() => {
+          if (onSelectAsDefault) {
+            const model = list[clamped];
+            if (model) onSelectAsDefault(model);
+          }
+        }}
+        autoFocus={true}
+      />
       <Text> </Text>
       {visible.map((model, offset) => {
         const index = start + offset;

@@ -277,7 +277,7 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
       }
       return;
     }
-    if (matchesKey(data, "escape")) {
+    if (key.escape) {
       if (query) {
         setQuery("");
         setFolded(new Set());

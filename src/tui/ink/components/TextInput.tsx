@@ -8,7 +8,7 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Text, useInput } from "ink";
+import { Box, Text, useInput, useFocus } from "ink";
 import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
 import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
@@ -30,6 +30,18 @@ export interface TextInputProps {
   disabled?: boolean;
   /** Cho phép lớp ngoài can thiệp phím điều hướng (vd cuộn transcript). */
   onKey?: (data: string, isUp: boolean, isDown: boolean) => void;
+  /** Nhấn Tab. */
+  onTab?: () => void;
+  /** Ctrl+R. */
+  onCtrlR?: () => void;
+  /** Ctrl+S. */
+  onCtrlS?: () => void;
+  /** Ctrl+P. */
+  onCtrlP?: () => void;
+  /** Ctrl+N. */
+  onCtrlN?: () => void;
+  /** Yêu cầu focus input khi mount (dùng cho overlay). */
+  autoFocus?: boolean;
   /** Chiều rộng khung nhìn (chỉ để tương thích API). */
   width?: number;
 }
@@ -43,6 +55,12 @@ export const TextInput: React.FC<TextInputProps> = ({
   onEscape,
   disabled = false,
   onKey,
+  onTab,
+  onCtrlR,
+  onCtrlS,
+  onCtrlP,
+  onCtrlN,
+  autoFocus = false,
   width,
 }) => {
   const [text, setText] = useState(value);
@@ -53,14 +71,16 @@ export const TextInput: React.FC<TextInputProps> = ({
   const undoStack = useRef(new UndoStack<{ value: string; cursor: number }>());
   const lastAction = useRef<"kill" | "yank" | "type-word" | null>(null);
 
+  // Focus management - only handle input when focused
+  const { isFocused } = useFocus({ autoFocus, isActive: true });
+
   /** Chèn văn bản tại con trỏ (một lượt undo cho cả đoạn). */
   const insertAtCursor = (payload: string): void => {
     if (!payload) return;
     undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
     const before = ref.current.text.slice(0, ref.current.cursor);
     const after = ref.current.text.slice(ref.current.cursor);
-    setText(before + payload + after);
-    setCursor(ref.current.cursor + payload.length);
+    apply(before + payload + after, ref.current.cursor + payload.length);
   };
 
   useEffect(() => {
@@ -92,8 +112,9 @@ export const TextInput: React.FC<TextInputProps> = ({
 
   const kb = getKeybindings();
 
+  // Only handle input when this TextInput is focused
   useInput((input, key) => {
-    if (disabled) return;
+    if (!isFocused || disabled) return;
 
     // Dịch sự kiện Ink thành DANH TÍNH phím (giống Keys.ts), rồi mới so khớp.
     // Ink không giao byte thô: Ctrl+C -> ("c", key.ctrl), Esc -> ("", key.escape).
@@ -140,6 +161,28 @@ export const TextInput: React.FC<TextInputProps> = ({
     // --- Thoát ---
     if (keyId === "escape") {
       onEscape?.();
+      return;
+    }
+
+    // --- Tab / Ctrl+R / Ctrl+S ---
+    if (keyId === "tab") {
+      onTab?.();
+      return;
+    }
+    if (key.ctrl && input === "r") {
+      onCtrlR?.();
+      return;
+    }
+    if (key.ctrl && input === "s") {
+      onCtrlS?.();
+      return;
+    }
+    if (key.ctrl && input === "p") {
+      onCtrlP?.();
+      return;
+    }
+    if (key.ctrl && input === "n") {
+      onCtrlN?.();
       return;
     }
 
@@ -258,7 +301,12 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Ký tự in được (có modifier nhưng không khớp keybinding) ---
-    const printable = decodePrintableKey(input);
+    // keyId có thể là ký tự đơn (vd 'g') khi Ink map được, hoặc undefined khi không map được.
+    // decodePrintableKey chỉ xử lý CSI-u sequences, nên cần fallback cho keyId là ký tự thường.
+    let printable = decodePrintableKey(input);
+    if (printable === undefined && keyId !== undefined && keyId.length === 1 && keyId.charCodeAt(0) >= 32) {
+      printable = keyId;
+    }
     if (printable !== undefined) {
       insertAtCursor(printable);
       return;
@@ -293,13 +341,17 @@ export const TextInput: React.FC<TextInputProps> = ({
   const rest = visibleText.slice(cursorCol + atCursor.length);
   const before = visibleText.slice(0, cursorCol);
 
+  // Khi cursor ở cuối text, atCursor là space → inverse space khó thấy.
+  // Dùng block cursor "█" để rõ ràng hơn.
+  const displayCursor = cursorCol >= visibleText.length ? "█" : atCursor;
+
   return (
     <Box flexDirection="row">
       <Text>{prompt}</Text>
       {text.length === 0 && placeholder ? (
         <Text>{fg("dim", placeholder)}</Text>
       ) : (
-        <Text>{`${before}${theme.inverse(atCursor)}${rest}`}</Text>
+        <Text>{`${before}${theme.inverse(displayCursor)}${rest}`}</Text>
       )}
     </Box>
   );

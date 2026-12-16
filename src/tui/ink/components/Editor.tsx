@@ -1192,22 +1192,22 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       return;
     }
 
-    const appAction = APP_ACTION_KEYS[keyId ?? ""];
-    if (appAction) {
-      onAppAction?.(appAction);
-      return;
-    }
     /** Khớp một hành động theo danh tính Ink (từ inkKeyId) — Ink đã chuyển byte thô sang danh tính, không so byte trực tiếp. */
     const hit = (action: string): boolean =>
       keyId !== undefined && kb.matchesKeyId(keyId, action);
 
     // --- Gợi ý đang mở: điều hướng + chọn ---
+    //
+    // Khi menu gợi ý đang mở, phím điều hướng/escape/enter/tab thuộc về menu
+    // (triết lý pimono: menu sở hữu các phím này khi hiển thị; hành động cấp app
+    // chỉ áp dụng khi menu đã đóng). Điều này tránh trường hợp ấn Escape bị chặn
+    // bởi appAction trước khi đến đoạn xử lý menu.
     if (autocompleteRef.current) {
-      if (hit("escape")) {
+      if (hit("tui.select.cancel")) {
         closeAutocomplete();
         return;
       }
-      if (hit("up")) {
+      if (hit("tui.select.up")) {
         setAutocomplete({
           ...autocompleteRef.current,
           selected:
@@ -1217,7 +1217,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         });
         return;
       }
-      if (hit("down")) {
+      if (hit("tui.select.down")) {
         setAutocomplete({
           ...autocompleteRef.current,
           selected:
@@ -1232,8 +1232,12 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         applyAutocomplete();
         return;
       }
-      if (hit("enter")) {
-        const wasSlash = autocompleteRef.current.prefix.length > 0 && (stateRef.current.lines[stateRef.current.cursorLine] ?? "").trimStart().startsWith("/");
+      if (hit("tui.select.confirm")) {
+        // Chọn slash command bằng Enter: chỉ cần dòng bắt đầu bằng "/", KHÔNG
+        // yêu cầu prefix dài hơn 0. Người dùng chỉ gõ "/" rồi Enter chọn mục
+        // đầu tiên (vd "model") vẫn phải gửi lệnh sau khi áp dụng.
+        const line = stateRef.current.lines[stateRef.current.cursorLine] ?? "";
+        const wasSlash = line.trimStart().startsWith("/");
         if (applyAutocomplete() && wasSlash) {
           // Chọn lệnh slash xong thì gửi luôn (pi-mono: Tab chọn, Enter gửi).
           submit();
@@ -1241,6 +1245,14 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         }
         return;
       }
+    }
+
+    // Hành động cấp app khi KHÔNG có menu mở (escape hủy stream, ctrl+g editor
+    // ngoài, ctrl+v dán, ...). Chỉ đến đây khi menu đã đóng hoặc không có menu.
+    const appAction = APP_ACTION_KEYS[keyId ?? ""];
+    if (appAction) {
+      onAppAction?.(appAction);
+      return;
     }
     // Esc khi KHÔNG có autocomplete: huỷ stream / thoát bash mode / mở tree
     // (pi-mono defaultEditor.onEscape).

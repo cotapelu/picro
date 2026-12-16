@@ -53,7 +53,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
     }
     if (keyEvent.upArrow) setSelected((i) => (i <= 0 ? providers.length - 1 : i - 1));
     if (keyEvent.downArrow) setSelected((i) => (i >= providers.length - 1 ? 0 : i + 1));
-    if (keyEvent.escape) onCancel();
+    if (keyEvent.escape) { onCancel(); return; }
     if (keyEvent.return) {
       const provider = providers[selected];
       if (provider) setKeyMode(provider.id);

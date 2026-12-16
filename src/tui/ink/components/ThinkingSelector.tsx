@@ -12,7 +12,6 @@ import { DynamicBorder } from "./DynamicBorder.js";
 import { SelectList } from "./SelectList.js";
 import { TextInput } from "./TextInput.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
-import { matchesKey } from "../core/Keys.js";
 
 const LEVEL_DESCRIPTIONS: Record<string, string> = {
   off: "Không suy luận",
@@ -69,7 +68,7 @@ export const ThinkingSelector: React.FC<ThinkingSelectorProps> = ({
       if (selected) onSelectAsDefault(selected.value);
       return;
     }
-    if (matchesKey(data, "escape")) {
+    if (key.escape) {
       onCancel();
       return;
     }

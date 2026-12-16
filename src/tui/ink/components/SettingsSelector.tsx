@@ -54,7 +54,7 @@ export const SettingsSelector: React.FC<SettingsSelectorProps> = ({
       }
       return;
     }
-    if (input === "\u001b" && !key.ctrl && !key.meta) {
+    if (key.escape) {
       onCancel();
       return;
     }
