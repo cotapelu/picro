@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
 import type { InteractiveControllerLike, SessionScope, SessionSortMode, SessionNameFilter } from "../interactive/controller-bridge.js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,11 @@ interface HttpServerOptions {
 
 /** Hard cap on request bodies: unbounded accumulation let any client OOM the agent process. */
 const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10MB
+
+/** Method của request, mặc định GET khi thiếu. */
+function reqMethod(req: http.IncomingMessage): string {
+  return req.method || "GET";
+}
 
 function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return true;
@@ -52,19 +57,32 @@ export class HttpServer {
     this.authToken = options.authToken ?? randomBytes(32).toString("hex");
   }
 
+  /**
+   * So sánh token chống timing attack — CẤM dùng === trực tiếp với secret
+   * (X.md §14: không giả định hệ thống an toàn). So độ dài trước vì
+   * timingSafeEqual throw nếu hai buffer khác độ dài.
+   */
+  private safeTokenEqual(provided: string | null | undefined): boolean {
+    if (typeof provided !== "string") return false;
+    const a = Buffer.from(provided, "utf8");
+    const b = Buffer.from(this.authToken, "utf8");
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+  }
+
   /** Kiểm tra auth token từ header Authorization hoặc query param ?token= */
   private checkAuth(req: http.IncomingMessage): boolean {
     // Header: Authorization: Bearer <token>
     const authHeader = req.headers["authorization"];
     if (authHeader && typeof authHeader === "string") {
       const match = authHeader.match(/^Bearer\s+(.+)$/i);
-      if (match && match[1] === this.authToken) return true;
+      if (match && this.safeTokenEqual(match[1])) return true;
     }
 
     // Query param: ?token=<token>
     try {
       const url = new URL(req.url || "", `http://${req.headers.host || "localhost"}`);
-      if (url.searchParams.get("token") === this.authToken) return true;
+      if (this.safeTokenEqual(url.searchParams.get("token"))) return true;
     } catch {
       // Bỏ qua lỗi parse URL
     }
@@ -89,8 +107,10 @@ export class HttpServer {
   async start(): Promise<void> {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => {
-        // Bỏ qua auth cho health check
-        if (req.url === "/health" && req.method === "GET") {
+        // Bỏ qua auth cho health check — so path (đã tách query), để probe
+        // kiểu /health?verbose=1 không bị 401 oan.
+        const healthPath = (req.url || "/").split("?")[0];
+        if (healthPath === "/health" && reqMethod(req) === "GET") {
           this.handleHttpRequest(req, res);
           return;
         }
@@ -115,7 +135,7 @@ export class HttpServer {
         // Xác thực qua query param ?token= trên handshake
         try {
           const url = new URL(req.url || "", `http://${req.headers?.host || "localhost"}`);
-          if (url.searchParams.get("token") !== this.authToken) {
+          if (!this.safeTokenEqual(url.searchParams.get("token"))) {
             ws.close(1008, "Unauthorized");
             return;
           }
@@ -365,7 +385,9 @@ export class HttpServer {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, result: result ?? null }));
       } catch (err: any) {
-        res.writeHead(err?.statusCode === 400 ? 400 : 500, { "Content-Type": "application/json" });
+        // JSON hỏng là lỗi client (400), không phải lỗi server (500).
+        const isBadRequest = err?.statusCode === 400 || err instanceof SyntaxError;
+        res.writeHead(isBadRequest ? 400 : 500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, error: err.message || "Action failed" }));
       }
       return;
@@ -374,10 +396,12 @@ export class HttpServer {
     // Web UI đẩy trạng thái ô nhập lên backend (Rào cản 3).
     if (path === "/api/editor-state" && method === "POST") {
       try {
-        const body = JSON.parse(await this.readBody(req));
+        const body = JSON.parse(await this.readBody(req)) ?? {};
         this.editorState = {
           text: typeof body.text === "string" ? body.text : "",
-          cursor: typeof body.cursor === "number" ? body.cursor : 0,
+          // Validate range: cursor phải là số nguyên không âm (X.md §14 —
+          // validate type/range của mọi external input).
+          cursor: Number.isInteger(body.cursor) && body.cursor >= 0 ? body.cursor : 0,
         };
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
@@ -571,7 +595,7 @@ export class HttpServer {
       if (msg.type === "editorState") {
         this.editorState = {
           text: typeof msg.text === "string" ? msg.text : "",
-          cursor: typeof msg.cursor === "number" ? msg.cursor : 0,
+          cursor: Number.isInteger(msg.cursor) && msg.cursor >= 0 ? msg.cursor : 0,
         };
         send({ type: "ack", ok: true });
         return;

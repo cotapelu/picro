@@ -271,6 +271,23 @@ function loadEntriesFromFile(filePath: string): FileEntry[] {
   return parseSessionEntries(content);
 }
 
+/**
+ * Version của session header TRÊN ĐĨA (1 nếu thiếu hoặc không đọc được).
+ * Cần thiết vì parseSessionEntries đã migrate IN-MEMORY — đọc version từ
+ * entries sau khi parse luôn cho giá trị đã migrate.
+ */
+function readSessionVersionOnDisk(filePath: string): number {
+  try {
+    const content = readFileSync(filePath, "utf8");
+    const firstLine = content.trim().split("\n")[0];
+    if (!firstLine) return 1;
+    const header = JSON.parse(firstLine) as { version?: number };
+    return typeof header.version === "number" ? header.version : 1;
+  } catch {
+    return 1;
+  }
+}
+
 function isValidSessionFile(filePath: string): boolean {
   try {
     const fd = openSync(filePath, "r");
@@ -566,7 +583,11 @@ export class SessionManager {
       const header = this.fileEntries.find((e) => e.type === "session") as SessionHeader | undefined;
       this.sessionId = header?.id ?? createSessionId();
 
-      if (migrateToCurrentVersion(this.fileEntries)) {
+      // parseSessionEntries đã migrate in-memory nên migrateToCurrentVersion
+      // không bao giờ trả true ở đây ⇒ file trên đĩa giữ version cũ VÀ thiếu
+      // id; entry append sau đó có parentId trỏ tới id không tồn tại trên đĩa
+      // ⇒ chain đứt khi load lại. Rewrite khi version trên đĩa < CURRENT.
+      if (migrateToCurrentVersion(this.fileEntries) || readSessionVersionOnDisk(this.sessionFile) < CURRENT_SESSION_VERSION) {
         this._rewriteFile();
       }
 
@@ -955,6 +976,12 @@ export class SessionManager {
       sessionData = wrapper;
     }
 
+    // Validate schema: payload không có header ⇒ lỗi rõ ràng, không phải
+    // TypeError "Cannot read properties of undefined" từ vòng lặp bên dưới.
+    if (!sessionData || typeof sessionData !== "object" || !sessionData.header) {
+      throw new Error("Invalid session data: missing header");
+    }
+
     const entries: FileEntry[] = [sessionData.header as SessionHeader];
     entries.push(...(sessionData.entries || []));
 
@@ -1060,7 +1087,8 @@ export class SessionManager {
 
   getHeader(): SessionHeader | null {
     const h = this.fileEntries.find((e) => e.type === "session");
-    return h as SessionHeader | null;
+    // find trả undefined khi không có header — ép về null cho đúng kiểu đã khai.
+    return (h as SessionHeader | undefined) ?? null;
   }
 
   getEntries(): SessionEntry[] {

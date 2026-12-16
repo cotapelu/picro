@@ -219,8 +219,11 @@ const NON_RETRYABLE_MESSAGE =
   /insufficient[_ ]?quota|quota.*(exhaust|exceeded)|out[- ]of[- ]?budget|billing|payment required|insufficient balance|credit.*(exhaust|insufficient)|monthly.?limit|usage limit.*(exceed|reach)|free[- ]?tier.*limit|subscription.*usage.*limit/i;
 
 // Transient transport/provider conditions: worth retrying.
+// Lưu ý: dùng từ khoá rộng ("busy", "unavailable") vì NON_RETRYABLE được kiểm
+// tra TRƯỚC — quota/billing vẫn fail fast; còn thông báo transient dài kiểu
+// "The server is busy, please try again later" phải được retry.
 const RETRYABLE_MESSAGE =
-  /rate.?limit|too many requests|\b429\b|overloaded|server[_ ]?busy|currently experiencing high demand|temporarily unavailable|service unavailable|server.?error|internal.?error|bad gateway|gateway.?(timeout|error)|connection.?(reset|refused|closed|lost|aborted|dropped)|network.?(error|failure)|upstream.*(error|failed|unavailable)|fetch failed|socket hang up|econnreset|econnrefused|etimedout|enetunreach|econnaborted|eai_again|resource[_ ]?exhausted|stream (closed|failed|interrupted)|timed.?out/i;
+  /rate.?limit|too many requests|\b429\b|overloaded|busy|high demand|unavailable|service.?unavailable|server.?error|internal.?error|bad gateway|gateway.?(timeout|error)|connection.?(reset|refused|closed|lost|aborted|dropped)|network.?(error|failure)|upstream.*(error|failed|unavailable)|fetch failed|socket hang up|econnreset|econnrefused|etimedout|enetunreach|econnaborted|eai_again|resource[_ ]?exhausted|stream (closed|failed|interrupted)|timed.?out/i;
 
 function errorMessage(err: unknown): string {
   if (!err) return "";
@@ -386,9 +389,9 @@ export const noopRetryMetrics: RetryMetrics = {};
  * Provides counters, histograms, and gauges with text format export.
  */
 export class PrometheusMetrics {
-  private counters: Map<string, { value: number; labels: Record<string, string>; help: string }> = new Map();
-  private histograms: Map<string, { values: number[]; labels: Record<string, string>; help: string; buckets: number[] }> = new Map();
-  private gauges: Map<string, { value: number; labels: Record<string, string>; help: string }> = new Map();
+  private counters: Map<string, { name: string; value: number; labels: Record<string, string>; help: string }> = new Map();
+  private histograms: Map<string, { name: string; values: number[]; labels: Record<string, string>; help: string; buckets: number[] }> = new Map();
+  private gauges: Map<string, { name: string; value: number; labels: Record<string, string>; help: string }> = new Map();
 
   /** Default histogram buckets for latency (ms) */
   private static readonly DEFAULT_BUCKETS = [10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, 60000];
@@ -400,7 +403,7 @@ export class PrometheusMetrics {
     if (existing) {
       existing.value += value;
     } else {
-      this.counters.set(key, { value, labels: { ...labels }, help });
+      this.counters.set(key, { name, value, labels: { ...labels }, help });
     }
   }
 
@@ -411,14 +414,14 @@ export class PrometheusMetrics {
     if (existing) {
       existing.values.push(value);
     } else {
-      this.histograms.set(key, { values: [value], labels: { ...labels }, help, buckets });
+      this.histograms.set(key, { name, values: [value], labels: { ...labels }, help, buckets });
     }
   }
 
   /** Set a gauge value */
   setGauge(name: string, value: number, labels: Record<string, string> = {}, help = ''): void {
     const key = this.metricKey(name, labels);
-    this.gauges.set(key, { value, labels: { ...labels }, help });
+    this.gauges.set(key, { name, value, labels: { ...labels }, help });
   }
 
   /** Get all metrics in Prometheus text format */
@@ -426,16 +429,18 @@ export class PrometheusMetrics {
     const lines: string[] = [];
 
     // Counters
-    for (const [key, { value, labels, help }] of this.counters) {
-      if (help) lines.push(`# HELP ${key} ${help}`);
-      lines.push(`# TYPE ${key} counter`);
-      lines.push(`${this.formatMetricLine(key, labels)} ${value}`);
+    for (const { name, value, labels, help } of this.counters.values()) {
+      const line = this.formatMetricLine(name, labels);
+      if (help) lines.push(`# HELP ${line} ${help}`);
+      lines.push(`# TYPE ${line} counter`);
+      lines.push(`${line} ${value}`);
     }
 
     // Histograms
-    for (const [key, { values, labels, help, buckets }] of this.histograms) {
-      if (help) lines.push(`# HELP ${key} ${help}`);
-      lines.push(`# TYPE ${key} histogram`);
+    for (const { name, values, labels, help, buckets } of this.histograms.values()) {
+      const line = this.formatMetricLine(name, labels);
+      if (help) lines.push(`# HELP ${line} ${help}`);
+      lines.push(`# TYPE ${line} histogram`);
 
       const bucketCounts = new Map<number, number>();
       for (const bucket of buckets) {
@@ -450,33 +455,43 @@ export class PrometheusMetrics {
       }
       for (const [bucket, count] of bucketCounts) {
         const bucketLabels = { ...labels, le: bucket.toString() };
-        lines.push(`${this.formatMetricLine(key + '_bucket', bucketLabels)} ${count}`);
+        lines.push(`${this.formatMetricLine(`${name}_bucket`, bucketLabels)} ${count}`);
       }
-      lines.push(`${this.formatMetricLine(key + '_bucket', { ...labels, le: '+Inf' })} ${values.length}`);
-      lines.push(`${this.formatMetricLine(key + '_sum', labels)} ${values.reduce((a, b) => a + b, 0)}`);
-      lines.push(`${this.formatMetricLine(key + '_count', labels)} ${values.length}`);
+      lines.push(`${this.formatMetricLine(`${name}_bucket`, { ...labels, le: '+Inf' })} ${values.length}`);
+      lines.push(`${this.formatMetricLine(`${name}_sum`, labels)} ${values.reduce((a, b) => a + b, 0)}`);
+      lines.push(`${this.formatMetricLine(`${name}_count`, labels)} ${values.length}`);
     }
 
     // Gauges
-    for (const [key, { value, labels, help }] of this.gauges) {
-      if (help) lines.push(`# HELP ${key} ${help}`);
-      lines.push(`# TYPE ${key} gauge`);
-      lines.push(`${this.formatMetricLine(key, labels)} ${value}`);
+    for (const { name, value, labels, help } of this.gauges.values()) {
+      const line = this.formatMetricLine(name, labels);
+      if (help) lines.push(`# HELP ${line} ${help}`);
+      lines.push(`# TYPE ${line} gauge`);
+      lines.push(`${line} ${value}`);
     }
 
     return lines.join('\n') + '\n';
   }
 
-  private metricKey(name: string, _labels: Record<string, string>): string {
-    // Sanitize name for Prometheus
-    return name.replace(/[^a-zA-Z0-9_:]/g, '_');
+  /**
+   * Key nội bộ cho Map — PHẢI bao gồm labels, nếu không các series cùng tên
+   * metric nhưng khác labels bị gộp vào một entry (bug cũ: chỉ dùng name).
+   */
+  private metricKey(name: string, labels: Record<string, string>): string {
+    const base = name.replace(/[^a-zA-Z0-9_:]/g, '_');
+    const labelPart = Object.entries(labels)
+      .map(([k, v]) => `${k.replace(/[^a-zA-Z0-9_]/g, '_')}="${v.replace(/"/g, '\\"')}"`)
+      .join(',');
+    return labelPart ? `${base}{${labelPart}}` : base;
   }
 
   private formatMetricLine(name: string, labels: Record<string, string>): string {
+    // Sanitize tên metric ở output (trước đây tên đã sanitized sẵn vì in từ map key).
+    const base = name.replace(/[^a-zA-Z0-9_:]/g, '_');
     const labelStr = Object.entries(labels)
-      .map(([k, v]) => `${k}="${v.replace(/"/g, '"')}"`)
+      .map(([k, v]) => `${k}="${v.replace(/"/g, '\\"')}"`)
       .join(',');
-    return labelStr ? `${name}{${labelStr}}` : name;
+    return labelStr ? `${base}{${labelStr}}` : base;
   }
 
   /** Clear all metrics */

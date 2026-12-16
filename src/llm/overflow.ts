@@ -43,7 +43,7 @@ function estimateMessageTokens(msg: Message): number {
         // truncate before the provider sees an orphaned/invalid call.
         tokens += estimateTokens(b.name);
         tokens += estimateTokens(JSON.stringify(b.arguments ?? {}));
-      } else if (b.type === 'toolResult' || b.type === 'image') {
+      } else if (b.type === 'toolResult') {
         // Tool results (scan output, file contents) can be very large.
         if (typeof b.text === 'string') {
           tokens += estimateTokens(b.text);
@@ -108,9 +108,10 @@ export function truncateContext(
   const availableForMessages = availableTokens - systemPromptTokens;
 
   if (availableForMessages <= 0) {
-    // System prompt alone exceeds context - must truncate it to a snippet
+    // System prompt alone exceeds context - must truncate it to a snippet.
+    // Chú ý: slice(-0) === slice(0) trả về NGUYÊN chuỗi — phải guard maxChars > 0.
     const maxChars = Math.max(0, availableTokens * 4);
-    const truncated = context.systemPrompt?.slice(-maxChars) || '';
+    const truncated = maxChars > 0 ? context.systemPrompt?.slice(-maxChars) || '' : '';
     return {
       systemPrompt: truncated,
       messages: [],

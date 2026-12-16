@@ -4,10 +4,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { existsSync, mkdirSync, rmdirSync, unlinkSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmdirSync, unlinkSync, readdirSync, writeFileSync, symlinkSync } from 'node:fs';
 
 // Import functions to test
-import { loadExtensions, loadExtensionFromFactory, discoverAndLoadExtensions } from './loader.js';
+import { loadExtensions, loadExtension, loadExtensionFromFactory, discoverAndLoadExtensions, resolveExtensionEntries } from './loader.js';
 import type { ExtensionFactory } from './types.js';
 import { createExtensionRuntime } from './runner.js';
 
@@ -75,6 +75,28 @@ export default async (context) => ({
 });`;
   writeFileSync(indexJs, code);
   return extDir;
+}
+
+// Mark a directory as ES-module-only so vite can import plain .js files from it.
+function writeEsModuleMarker(dir: string): void {
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
+}
+
+// Create a plain (non-.mjs) ES module extension file.
+function createJsExtensionFile(baseDir: string, name: string, tools: string[] = [], commands: string[] = []): string {
+  writeEsModuleMarker(baseDir);
+  const filePath = join(baseDir, `${name}.js`);
+  const toolsMap = tools.map(t => `['${t}', {}]`).join(', ');
+  const commandsMap = commands.map(c => `['${c}', {}]`).join(', ');
+  const code = `// ES module
+export default async (context) => ({
+  name: '${name}',
+  path: context.extensionDir,
+  tools: new Map([${toolsMap}]),
+  commands: new Map([${commandsMap}]),
+});`;
+  writeFileSync(filePath, code);
+  return filePath;
 }
 
 describe('Extension Loader - loadExtensionFromFactory', () => {
@@ -428,5 +450,315 @@ describe('Extension Loader - createExtensionAPI (indirect)', () => {
     expect(typeof capturedApi).toBe('object');
     capturedApi.testProp = 'value';
     expect(capturedApi.testProp).toBe('value');
+  });
+});
+
+describe('Extension Loader - resolveExtensionEntries', () => {
+  let cwd: string;
+
+  beforeEach(() => {
+    cwd = createTempDir();
+  });
+
+  afterEach(() => {
+    cleanupDir(cwd);
+  });
+
+  it('prefers index.ts when present', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'index.ts'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'index.js'), 'export default {}');
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'index.ts')]);
+  });
+
+  it('falls back to index.js when only index.js is present', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'index.js'), 'export default {}');
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'index.js')]);
+  });
+
+  it('returns null when neither index nor package.json exist', () => {
+    mkdirSync(join(cwd, 'empty'), { recursive: true });
+    expect(resolveExtensionEntries(join(cwd, 'empty'))).toBeNull();
+    expect(resolveExtensionEntries(join(cwd, 'does-not-exist'))).toBeNull();
+  });
+
+  it('resolves declared pi.extensions entries in declaration order', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'a.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'b.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'package.json'), JSON.stringify({ pi: { extensions: ['./a.js', './b.js'] } }));
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([
+      join(cwd, 'ext', 'a.js'),
+      join(cwd, 'ext', 'b.js'),
+    ]);
+  });
+
+  it('skips declared pi.extensions entries that do not exist', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'a.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'package.json'), JSON.stringify({ pi: { extensions: ['./missing.js', './a.js'] } }));
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'a.js')]);
+  });
+
+  it('falls back to index files when every declared entry is missing', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'index.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'package.json'), JSON.stringify({ pi: { extensions: ['./gone.js'] } }));
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'index.js')]);
+  });
+
+  it('falls back to index files when pi.extensions is an empty array', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'index.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'package.json'), JSON.stringify({ pi: { extensions: [] } }));
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'index.js')]);
+  });
+
+  it('ignores a package.json without a pi section', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'index.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'package.json'), JSON.stringify({ name: 'x' }));
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'index.js')]);
+  });
+
+  it('ignores a malformed package.json and uses the index file', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'index.js'), 'export default {}');
+    writeFileSync(join(cwd, 'ext', 'package.json'), '{ not json');
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toEqual([join(cwd, 'ext', 'index.js')]);
+  });
+
+  it('returns null when pi.extensions is set but no files exist', () => {
+    mkdirSync(join(cwd, 'ext'), { recursive: true });
+    writeFileSync(join(cwd, 'ext', 'package.json'), JSON.stringify({ pi: { extensions: ['./gone.js'] } }));
+    expect(resolveExtensionEntries(join(cwd, 'ext'))).toBeNull();
+  });
+});
+
+describe('Extension Loader - loadExtension (single path)', () => {
+  let cwd: string;
+
+  beforeEach(() => {
+    cwd = createTempDir();
+  });
+
+  afterEach(() => {
+    cleanupDir(cwd);
+  });
+
+  it('loads a plain .js file and points extensionDir at its parent', async () => {
+    const file = createJsExtensionFile(cwd, 'js-ext', ['jsTool']);
+    const runtime = createExtensionRuntime();
+    const extension = await loadExtension(file, cwd, null, runtime);
+    expect(extension?.name).toBe('js-ext');
+    expect((extension as any).path).toBe(cwd);
+    expect(extension?.tools.has('jsTool')).toBe(true);
+  });
+
+  it('keeps the file path as extensionDir for a .mjs file', async () => {
+    const file = createMjsExtensionFile(cwd, 'mjs-ext');
+    const extension = await loadExtension(file, cwd, null, createExtensionRuntime());
+    expect((extension as any).path).toBe(file);
+  });
+
+  it('throws for a path that does not exist', async () => {
+    await expect(loadExtension(join(cwd, 'nope.mjs'), cwd, null, createExtensionRuntime()))
+      .rejects.toThrow(/Extension path does not exist/);
+  });
+
+  it('throws when a directory has no entry point', async () => {
+    const dir = join(cwd, 'empty-ext');
+    mkdirSync(dir, { recursive: true });
+    await expect(loadExtension(dir, cwd, null, createExtensionRuntime()))
+      .rejects.toThrow(/No extension entry point found/);
+  });
+
+  it('reports the underlying import failure', async () => {
+    const file = join(cwd, 'broken.mjs');
+    writeFileSync(file, 'export default ( oops');
+    await expect(loadExtension(file, cwd, null, createExtensionRuntime()))
+      .rejects.toThrow(/^Failed to load extension:/);
+  });
+
+  it('accepts a module that exports "extension" instead of "default"', async () => {
+    const file = join(cwd, 'named.mjs');
+    writeFileSync(file, "export const extension = async (ctx) => ({ name: 'named-ext', path: ctx.extensionDir, tools: new Map([['namedTool', {}]]), commands: new Map() });");
+    const extension = await loadExtension(file, cwd, null, createExtensionRuntime());
+    expect(extension?.name).toBe('named-ext');
+    expect(extension?.tools.has('namedTool')).toBe(true);
+  });
+
+  it('accepts a non-function default export as the extension object', async () => {
+    const file = join(cwd, 'obj.mjs');
+    writeFileSync(file, "export default { name: 'obj-ext', path: 'fixed-path', tools: new Map([['objTool', {}]]), commands: new Map() };");
+    const extension = await loadExtension(file, cwd, null, createExtensionRuntime());
+    expect((extension as any).name).toBe('obj-ext');
+    expect((extension as any).path).toBe('fixed-path');
+    expect(extension?.tools.has('objTool')).toBe(true);
+  });
+
+  it('uses the first entry point declared in package.json for a directory', async () => {
+    const dir = join(cwd, 'pkg-dir');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module', pi: { extensions: ['./entry.js'] } }));
+    writeFileSync(join(dir, 'entry.js'), "export default async (ctx) => ({ name: 'pkg-entry', path: ctx.extensionDir, tools: new Map(), commands: new Map() });");
+    const extension = await loadExtension(dir, cwd, null, createExtensionRuntime());
+    expect(extension?.name).toBe('pkg-entry');
+    // a directory keeps its own path as extensionDir
+    expect((extension as any).path).toBe(dir);
+  });
+
+  it('always provides log helpers in the extension context', async () => {
+    const file = createMjsExtensionFile(cwd, 'ctx-ext');
+    let seenLog: any;
+    const factory = async (ctx: any) => {
+      seenLog = ctx.log;
+      return { name: 'ctx-ext', path: ctx.extensionDir, tools: new Map(), commands: new Map() };
+    };
+    const extension = await loadExtension(file, cwd, null, createExtensionRuntime());
+    expect(extension?.name).toBe('ctx-ext');
+    await loadExtensionFromFactory(factory as any, cwd, null, createExtensionRuntime(), '/p');
+    expect(typeof seenLog.info).toBe('function');
+    expect(typeof seenLog.warn).toBe('function');
+    expect(typeof seenLog.error).toBe('function');
+  });
+
+  it('returns null from loadExtensions for a path whose factory returns null', async () => {
+    const file = join(cwd, 'nullexport.mjs');
+    writeFileSync(file, 'export default async () => null;');
+    const result = await loadExtensions([file], cwd);
+    expect(result.extensions).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+});
+
+describe('Extension Loader - discoverAndLoadExtensions (discovery details)', () => {
+  let cwd: string;
+  let agentDir: string;
+
+  beforeEach(() => {
+    cwd = createTempDir();
+    agentDir = createTempDir();
+  });
+
+  afterEach(() => {
+    cleanupDir(cwd);
+    cleanupDir(agentDir);
+  });
+
+  it('picks up a direct .js file inside the extensions directory', async () => {
+    const agentExtDir = join(agentDir, 'extensions');
+    mkdirSync(agentExtDir, { recursive: true });
+    createJsExtensionFile(agentExtDir, 'direct-js', ['directTool']);
+    const result = await discoverAndLoadExtensions({ cwd, agentDir });
+    expect(result.errors).toEqual([]);
+    expect(result.extensions.map(e => e.name)).toEqual(['direct-js']);
+    expect(result.extensions[0].tools.has('directTool')).toBe(true);
+  });
+
+  it('ignores files that are neither .js nor .ts', async () => {
+    const agentExtDir = join(agentDir, 'extensions');
+    mkdirSync(agentExtDir, { recursive: true });
+    writeFileSync(join(agentExtDir, 'notes.txt'), 'not an extension');
+    writeFileSync(join(agentExtDir, 'README.md'), 'not an extension');
+    const result = await discoverAndLoadExtensions({ cwd, agentDir });
+    expect(result.extensions).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('picks up a symlinked .js file inside the extensions directory', async () => {
+    const agentExtDir = join(agentDir, 'extensions');
+    mkdirSync(agentExtDir, { recursive: true });
+    const realDir = join(agentDir, 'real');
+    mkdirSync(realDir, { recursive: true });
+    createJsExtensionFile(realDir, 'linked-ext');
+    try {
+      symlinkSync(join(realDir, 'linked-ext.js'), join(agentExtDir, 'linked-ext.js'));
+    } catch {
+      return; // symlinks not permitted in this environment
+    }
+    const result = await discoverAndLoadExtensions({ cwd, agentDir });
+    expect(result.errors).toEqual([]);
+    expect(result.extensions.map(e => e.name)).toEqual(['linked-ext']);
+  });
+
+  it('falls back to the directory itself when it has no entry point (and reports the load error)', async () => {
+    const agentExtDir = join(agentDir, 'extensions');
+    mkdirSync(agentExtDir, { recursive: true });
+    mkdirSync(join(agentExtDir, 'no-entry'), { recursive: true });
+    const result = await discoverAndLoadExtensions({ cwd, agentDir });
+    expect(result.extensions).toEqual([]);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].error).toContain('No extension entry point found');
+  });
+
+  it('ignores additional paths that do not exist', async () => {
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, additionalPaths: ['./missing-ext'] });
+    expect(result.extensions).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('loads a plain .js file passed as an additional path', async () => {
+    createJsExtensionFile(cwd, 'extra-js', ['extraTool']);
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, additionalPaths: ['./extra-js.js'] });
+    expect(result.errors).toEqual([]);
+    expect(result.extensions.map(e => e.name)).toEqual(['extra-js']);
+    expect(result.extensions[0].tools.has('extraTool')).toBe(true);
+  });
+
+  it('ignores an additional path with an unsupported extension', async () => {
+    writeFileSync(join(cwd, 'extra.txt'), 'not an extension');
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, additionalPaths: ['./extra.txt'] });
+    expect(result.extensions).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('discovers individual .js files in an additional directory without an entry point', async () => {
+    const dir = join(cwd, 'plain-dir');
+    mkdirSync(dir, { recursive: true });
+    createJsExtensionFile(dir, 'inner-a');
+    createJsExtensionFile(dir, 'inner-b');
+    writeFileSync(join(dir, 'ignore.txt'), 'nope');
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, additionalPaths: ['./plain-dir'] });
+    expect(result.errors).toEqual([]);
+    expect(result.extensions.map(e => e.name).sort()).toEqual(['inner-a', 'inner-b']);
+  });
+
+  it('prefers the declared entry points of an additional directory', async () => {
+    const dir = join(cwd, 'entry-dir');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module', pi: { extensions: ['./main.js'] } }));
+    writeFileSync(join(dir, 'main.js'), "export default async (ctx) => ({ name: 'main-ext', path: ctx.extensionDir, tools: new Map(), commands: new Map() });");
+    writeFileSync(join(dir, 'other.js'), "export default async (ctx) => ({ name: 'other-ext', path: ctx.extensionDir, tools: new Map(), commands: new Map() });");
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, additionalPaths: ['./entry-dir'] });
+    expect(result.errors).toEqual([]);
+    expect(result.extensions.map(e => e.name)).toEqual(['main-ext']);
+  });
+
+  it('keeps going when the extensions directory holds both a good and a broken extension', async () => {
+    const agentExtDir = join(agentDir, 'extensions');
+    mkdirSync(agentExtDir, { recursive: true });
+    createJsExtensionFile(agentExtDir, 'good');
+    writeFileSync(join(agentExtDir, 'bad.js'), 'export default ( oops');
+    const result = await discoverAndLoadExtensions({ cwd, agentDir });
+    expect(result.extensions.map(e => e.name)).toEqual(['good']);
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0].error).toContain('Failed to load extension');
+  });
+
+  it('returns an empty result when only additionalPaths are given and they are all missing', async () => {
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, additionalPaths: ['/definitely/not/here'] });
+    expect(result.extensions).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('passes the eventBus through to loadExtensions without breaking discovery', async () => {
+    const agentExtDir = join(agentDir, 'extensions');
+    mkdirSync(agentExtDir, { recursive: true });
+    createEsModuleExtensionDir(agentExtDir, 'bus-ext');
+    const result = await discoverAndLoadExtensions({ cwd, agentDir, eventBus: { on: () => () => {} } });
+    expect(result.extensions.map(e => e.name)).toEqual(['bus-ext']);
+    expect(result.errors).toEqual([]);
   });
 });

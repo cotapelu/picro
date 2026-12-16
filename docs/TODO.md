@@ -522,3 +522,23 @@ Do đó kênh Web↔backend phải có:
 - [~] **Số dòng cứng trong tài liệu**: TODO.md còn vài số dòng minh hoạ (đã đánh dấu "có thể lệch") — quy ước định vị bằng tên đã áp dụng.
 - [x] Tỷ lệ backend logic: 30.960/51.451 = **60%** dòng backend dùng chung (vượt mục tiêu ~40%); `ui-shared/` 5.434 dòng thuần dùng chung 2 UI.
 - [~] Web chạy khi tắt terminal: `src/web/` không import node/Ink; bundle chạy trong Chrome (chưa capture screenshot trong môi trường headless — cần chạy tay để xác nhận trực quan).
+---
+
+## 12. PROTOCOL ADOPTION (X.md — Master Unified Protocol v5.0)
+
+Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOPTION.md`.
+
+**Đã áp dụng:**
+- [x] Coverage gate: baseline 79.93% stmt / 69.88% branch → vượt ngưỡng 80% (4 metric) bằng ~1.010 test behavioral thật (fuzzy/text/latex/tool-render/retry-policy/model-catalog/overflow/http-server/settings/session/loader/compaction/clipboard/session-manager)
+- [x] Security: so token auth bằng `crypto.timingSafeEqual`; validate `cursor`/body ở `/api/editor-state`; malformed JSON → 400
+- [x] Sửa 17 bug thật do audit test phát hiện (danh sách đầy đủ trong PROTOCOL_ADOPTION.md §2.6) — gồm: settings write lần đầu luôn fail (lock trước mkdir), session legacy chain đứt khi load lại, fetch model-catalog trùng, alias tool-render code chết, SGR reset bị drop, Prometheus series bị gộp
+- [x] CI: `.github/workflows/ci.yml` (lint → type-check → test+coverage gate → audit:jsx → npm audit high → build + verify artifact)
+- [x] Pre-commit: `.githooks/pre-commit` (lint + type-check) + `git config core.hooksPath .githooks`
+- [x] Dọn debug/no-op/dead code: ModelSelector DEBUG, 2 no-op trong TerminalText, regional-indicator trùng
+
+**Còn lại (xem PROTOCOL_ADOPTION.md §4):**
+- [ ] Bật branch protection + required status checks trên GitHub (thao tác thủ công, không làm được từ local)
+- [ ] Test cho `interactive-controller.ts` (520 nhánh) và `agent-session.ts` (255 nhánh) — lỗ lớn nhất còn lại
+- [ ] Giảm complexity warning `http-controller-bridge.ts` (34/16); cân nhắc đưa `src/web/**` vào coverage gate sau khi có test
+- [ ] God Object `http-server.ts` 661 dòng — tách routing table (task riêng)
+- [ ] Latex `splitRows` nested environments; `flattenTree` toolCalls write-only map; `wrapTextWithAnsi` nhân đôi SGR — đã có test khoá behavior, chờ task riêng

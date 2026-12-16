@@ -85,7 +85,12 @@ export function buildParams(
   messages = messages.map(msg => {
     if (msg.role !== 'assistant') return msg;
     const asst = msg as any;
-    const newContent = asst.content.map((block: any) => {
+    // Content dạng string (round stream lỗi để lại, hoặc provider trả string)
+    // phải chuẩn hoá thành block text — nếu không .map() throw TypeError.
+    const blocks = typeof asst.content === 'string'
+      ? [{ type: 'text', text: asst.content }]
+      : (asst.content ?? []);
+    const newContent = blocks.map((block: any) => {
       if (block.type === 'thinking' && compat.requiresThinkingAsText) {
         return { type: 'text', text: block.thinking };
       }
@@ -133,10 +138,15 @@ export function buildParams(
       const asst = msg as any;
       const asstMsg: any = { role: 'assistant' };
 
-      const textBlocks = asst.content.filter((b: any) => b.type === 'text');
+      // Chuẩn hoá content string → block text (xem chú thích ở messages.map).
+      const asstBlocks = typeof asst.content === 'string'
+        ? [{ type: 'text', text: asst.content }]
+        : (asst.content ?? []);
+
+      const textBlocks = asstBlocks.filter((b: any) => b.type === 'text');
       if (textBlocks.length > 0) asstMsg.content = textBlocks.map((b: any) => sanitizeSurrogates(b.text)).join('');
 
-      const thinkingBlocks = asst.content.filter((b: any) => b.type === 'thinking');
+      const thinkingBlocks = asstBlocks.filter((b: any) => b.type === 'thinking');
       if (thinkingBlocks.length > 0 && compat.requiresThinkingAsText) {
         const text = thinkingBlocks.map((b: any) => b.thinking).join('\n');
         asstMsg.content = asstMsg.content
@@ -144,7 +154,7 @@ export function buildParams(
           : [{ type: 'text', text }];
       }
 
-      const toolCalls = asst.content.filter((b: any) => b.type === 'toolCall');
+      const toolCalls = asstBlocks.filter((b: any) => b.type === 'toolCall');
       if (toolCalls.length > 0) {
         asstMsg.tool_calls = toolCalls.map((tc: any) => {
           const args =

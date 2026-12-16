@@ -177,6 +177,15 @@ class FileSettingsStorage implements SettingsStorage {
     const lockPath = path + ".lock";
     const dir = dirname(path);
 
+    // Phải tạo dir TRƯỚC khi tạo lock file: openSync(lockPath, "wx") fail với
+    // ENOENT (không phải EEXIST) khi dir chưa tồn tại ⇒ mọi write đầu tiên
+    // (agent dir / cwd/.pi chưa có) đều fail "Failed to acquire lock".
+    try {
+      mkdirSync(dir, { recursive: true });
+    } catch {
+      // Để read/write phía dưới báo lỗi thật nếu dir không tạo được.
+    }
+
     const acquireLock = (): number | undefined => {
       try {
         const fd = openSync(lockPath, "wx");
@@ -625,7 +634,9 @@ export class SettingsManager {
 
   // Tool management
   getDisabledTools(): string[] {
-    return this.settings.disabledTools || [];
+    // Trả BẢN SAO như getPackages()/getSkillPaths() — trả mảng nội bộ thì
+    // caller mutate được state của settings.
+    return [...(this.settings.disabledTools || [])];
   }
 
   setToolDisabled(name: string, disabled: boolean): void {

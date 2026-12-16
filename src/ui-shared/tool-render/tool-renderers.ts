@@ -29,10 +29,13 @@ export interface ToolRenderers {
   ) => string;
 }
 
-/** Lấy chuỗi an toàn từ args (null nếu không phải string). */
+/**
+ * Lấy chuỗi an toàn từ args. Key THIẾU (null/undefined) phải trả null — không
+ * trả "" — để các fallback alias `str(a) ?? str(b) ?? ""` bên dưới hoạt động.
+ * (Bug cũ: trả "" ⇒ `??` không bao giờ rơi sang alias `file_path`/`old_string`…)
+ */
 function str(value: unknown): string | null {
   if (typeof value === "string") return value;
-  if (value === null || value === undefined) return "";
   return null;
 }
 

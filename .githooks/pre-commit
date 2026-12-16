@@ -1,0 +1,13 @@
+#!/bin/sh
+# Pre-commit gate theo X.md §15 + AGENTS.md §2.
+# Gate nhanh (lint + type-check). Full test+coverage chạy ở CI (.github/workflows/ci.yml)
+# vì suite đầy đủ ~80s — không chặn commit local bằng build nặng (X.md §11).
+set -e
+
+echo "[pre-commit] lint..."
+npm run lint --silent
+
+echo "[pre-commit] type-check..."
+npm run typecheck --silent
+
+echo "[pre-commit] OK"

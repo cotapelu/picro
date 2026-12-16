@@ -132,11 +132,6 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const otherScopeText = scope === "all" ? fg("accent", "scoped") : fg("muted", "all");
   const scopeHint = `Tab để chuyển: ${scopeText} | ${otherScopeText}`;
 
-  // DEBUG: log render state
-  if (process.env.DEBUG_MODELSELECTOR) {
-    console.error('[ModelSelector] render:', { query, selected, listLength: list.length, visibleLength: visible.length });
-  }
-
   return (
     <Box flexDirection="column" width={width}>
       <DynamicBorder width={width} />

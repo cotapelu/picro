@@ -109,13 +109,10 @@ function graphemeWidth(segment: string): number {
     if (code === 0x09) return TAB_WIDTH;
   }
   if (ZERO_WIDTH_REGEX.test(segment)) return 0;
-  if (couldBeEmoji(segment) && /^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]$/u.test(segment)) return 2;
+  if (couldBeEmoji(segment) && /^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}-\u{2B55}]$/u.test(segment)) return 2;
   const base = segment.replace(LEADING_NON_PRINTING, "");
   const cp = base.codePointAt(0);
   if (cp === undefined) return 0;
-
-  // Regional indicator (cờ) thường chiếm 2 cột.
-  if (cp >= 0x1f1e6 && cp <= 0x1f1ff) return 2;
 
   // Regional indicator (cờ) thường chiếm 2 cột.
   if (cp >= 0x1f1e6 && cp <= 0x1f1ff) return 2;
@@ -391,6 +388,21 @@ function getActiveOsc8Close(text: string): string {
   return tracker.lineEndReset().includes("\x1b]8;") ? "\x1b]8;;\x1b\\" : "";
 }
 
+/**
+ * ESC[0m nếu `text` đang có SGR mở chưa reset (tránh màu loá sang dòng/cột
+ * tiếp theo). SGR cuối đã là reset (0 hoặc rỗng) thì không cần thêm gì.
+ */
+function getActiveSgrClose(text: string): string {
+  if (!text.includes("\x1b")) return "";
+  const re = /\x1b\[[0-9;]*m/g;
+  let last: RegExpExecArray | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) last = m;
+  if (!last) return "";
+  const codes = last[0].slice(2, -1);
+  return codes === "" || codes === "0" ? "" : "\x1b[0m";
+}
+
 /** Tách chuỗi thành các token, giữ mã màu đi kèm. */
 function splitIntoTokens(text: string): string[] {
   const tokens: string[] = [];
@@ -601,9 +613,6 @@ export function truncateToWidth(text: string, maxWidth: number, ellipsis = "..."
     const code = text.charCodeAt(k);
     if (code < 0x20 || code > 0x7e) { asciiOnly = false; break; }
   }
-  text.includes("\x1b")
-  text.includes("\t")
-
   if (asciiOnly) {
     if (text.length <= maxWidth) return pad ? text + " ".repeat(maxWidth - text.length) : text;
     const target = maxWidth - ellipsisWidth;
@@ -666,7 +675,10 @@ export function truncateToWidth(text: string, maxWidth: number, ellipsis = "..."
   }
 
   if (!overflowed && i >= text.length) {
-    return pad ? result + " ".repeat(Math.max(0, maxWidth - keptWidth)) : result;
+    // Text vừa khung: vẫn phải đóng SGR còn mở, nếu không màu loá sang dòng
+    // tiếp theo (OSC-8 không mở ở đây nên không cần linkClose).
+    const sgrClose = getActiveSgrClose(result);
+    return pad ? result + sgrClose + " ".repeat(Math.max(0, maxWidth - keptWidth)) : result + sgrClose;
   }
   // Đóng hyperlink OSC 8 còn mở TRƯỚC khi thêm ellipsis: nếu không, link vẫn mở
   // và phần padding phía sau bị coi là một phần của liên kết.

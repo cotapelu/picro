@@ -4,6 +4,12 @@
  * Covers system message role selection, system prompt omission, max tokens param variation,
  * thinking-to-text transformation when requiresThinkingAsText, toolCall ID cleaning,
  * and tools/tool_choice passthrough.
+ *
+ * Extended with the still-uncovered branches of the module: empty/odd assistant-turn
+ * filtering, toolCall argument shapes, toolResult placeholders, OpenRouter cache-control
+ * edge cases, tool-definition defaults, session-affinity/OpenRouter routing headers,
+ * finish-reason mapping and the whole streaming event machine (reasoning blocks,
+ * tool-call delta continuation, usage accounting, error/abort handling, compat merge).
  */
 
 import { vi, describe, it, expect } from 'vitest';
@@ -18,8 +24,31 @@ vi.mock('../transform-messages.js', () => ({
 vi.mock('../utils/sanitize-unicode.js', () => ({
   sanitizeSurrogates: vi.fn().mockImplementation(s => s),
 }));
+// stream()/complete() collaborators: compat detection, API key lookup, client registry.
+vi.mock('../compat-detection.js', () => ({
+  detectCompat: vi.fn().mockReturnValue({
+    supportsDeveloperRole: false,
+    requiresThinkingAsText: false,
+    insertAssistantBetweenToolAndUser: false,
+    strictModeAvailable: false,
+    needToolResultName: false,
+    supportsReasoningEffort: false,
+    thinkingFormat: 'default',
+    reportUsageInStream: false,
+    supportsStore: false,
+    maxTokensParam: 'max_tokens',
+  }),
+  mergeCompat: vi.fn().mockImplementation((detected: any, overrides: any) => ({ ...detected, ...overrides })),
+}));
+vi.mock('../env-api-keys.js', () => ({
+  getApiKey: vi.fn().mockReturnValue('test-api-key'),
+}));
+vi.mock('../api-registry.js', () => ({
+  apiRegistry: { getOrCreate: vi.fn() },
+}));
 
-import { buildParams } from './openai-compatible.js';
+import { buildParams, stream, complete } from './openai-compatible.js';
+import { apiRegistry } from '../api-registry.js';
 import type { Model, Context, StreamOptions } from '../../llm/types.js';
 
 // Helper to create a default model
@@ -388,5 +417,568 @@ describe('buildParams branch coverage', () => {
       const params = buildParams(model, ctx, options, defaultCompat());
       expect(params.tool_choice).toBeUndefined();
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Shared helpers for the streaming tests below.
+// ---------------------------------------------------------------------------
+
+function streamModel(overrides: Partial<Model> = {}): Model {
+  return {
+    id: 'gpt-4',
+    name: 'GPT-4',
+    api: 'openai-completions',
+    provider: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    reasoning: false,
+    input: ['text'],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 8192,
+    maxTokens: 4096,
+    ...overrides,
+  } as Model;
+}
+
+function streamContext(overrides: Partial<Context> = {}): Context {
+  return {
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+    systemPrompt: 'You are a helpful assistant',
+    tools: [],
+    ...overrides,
+  } as Context;
+}
+
+/** Registers a mock client whose stream yields the given SSE chunks. */
+function sseClient(chunks: any[]) {
+  const create = vi.fn().mockReturnValue({
+    async *[Symbol.asyncIterator]() {
+      for (const chunk of chunks) yield chunk;
+    },
+  });
+  vi.mocked(apiRegistry.getOrCreate).mockReturnValue({ chat: { completions: { create } } } as any);
+  return create;
+}
+
+/** Registers a mock client whose request fails with the given error. */
+function failingClient(error: any) {
+  const create = vi.fn().mockRejectedValue(error);
+  vi.mocked(apiRegistry.getOrCreate).mockReturnValue({ chat: { completions: { create } } } as any);
+  return create;
+}
+
+async function drain(streamResult: any): Promise<any[]> {
+  const events: any[] = [];
+  for await (const event of streamResult) events.push(event);
+  return events;
+}
+
+function eventTypes(events: any[]): string[] {
+  return events.map((e: any) => e.type);
+}
+
+function chunkWith(delta: any, finish?: string): any {
+  return { choices: [{ index: 0, delta, ...(finish ? { finish_reason: finish } : {}) }] };
+}
+
+// ---------------------------------------------------------------------------
+// buildParams: assistant turn filtering
+// ---------------------------------------------------------------------------
+
+describe('buildParams: assistant turn filtering', () => {
+  it('drops an assistant turn whose string content is blank', () => {
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{ role: 'assistant', content: '   ' } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    expect(params.messages.filter((m: any) => m.role === 'assistant')).toHaveLength(0);
+    expect(params.messages).toHaveLength(1);
+    expect(params.messages[0].role).toBe('system');
+  });
+
+  it('normalizes a non-blank string-content assistant turn to a text block (no crash)', () => {
+    // Đã sửa: trước đây asst.content.map/filter throw TypeError
+    // "asst.content.map is not a function" với content dạng string — dù chính
+    // dropEmptyAssistantTurns đã thừa nhận dạng content này (typeof === 'string').
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{ role: 'assistant', content: 'Hello there' } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    const assistant = params.messages.filter((m: any) => m.role === 'assistant');
+    expect(assistant).toHaveLength(1);
+    expect(assistant[0].content).toBe('Hello there');
+  });
+
+  it('drops an assistant turn whose content is neither a string nor blocks', () => {
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{ role: 'assistant', content: undefined } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    expect(params.messages.filter((m: any) => m.role === 'assistant')).toHaveLength(0);
+  });
+
+  it('drops an assistant turn that only carries a thinking block when thinking is not inlined', () => {
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'hmm' }] } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat({ requiresThinkingAsText: false }));
+    expect(params.messages.filter((m: any) => m.role === 'assistant')).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildParams: tool call argument shapes
+// ---------------------------------------------------------------------------
+
+describe('buildParams: tool call argument shapes', () => {
+  it('keeps tool arguments that are already a JSON string', () => {
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: 'c1', name: 'read', arguments: '{"path":"a.ts"}' }],
+      } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    const asst = params.messages.find((m: any) => m.role === 'assistant');
+    expect(asst.tool_calls[0].function.arguments).toBe('{"path":"a.ts"}');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildParams: tool result payloads and unhandled roles
+// ---------------------------------------------------------------------------
+
+describe('buildParams: tool result payloads', () => {
+  it('uses a placeholder when the tool result has no text block', () => {
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{
+        role: 'toolResult',
+        content: [{ type: 'image', mimeType: 'image/png', data: 'QUJD' }],
+        toolCallId: 'call_1',
+        toolName: 'screenshot',
+      } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    const tool = params.messages.find((m: any) => m.role === 'tool');
+    expect(tool.content).toBe('(see image)');
+    expect(tool.tool_call_id).toBe('call_1');
+  });
+
+  it('skips messages whose role the request builder does not handle', () => {
+    const model = defaultModel();
+    const ctx = defaultContext({
+      messages: [{ role: 'tool', content: 'raw provider tool message' } as any],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    expect(params.messages.map((m: any) => m.role)).toEqual(['system']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildParams: OpenRouter cache control edge cases
+// ---------------------------------------------------------------------------
+
+describe('buildParams: OpenRouter cache control edge cases', () => {
+  const orModel = (extra: Partial<Model> = {}) =>
+    defaultModel({ provider: 'openrouter', id: 'anthropic/claude-sonnet-4', ...extra });
+
+  it('skips tool messages while looking for the last cacheable message', () => {
+    const ctx = defaultContext({
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'first' }] },
+        { role: 'toolResult', content: [{ type: 'text', text: 'tool out' }], toolCallId: 'call_1' },
+      ],
+    });
+    const params = buildParams(orModel(), ctx, defaultOptions(), defaultCompat());
+    expect(params.messages.map((m: any) => m.role)).toEqual(['system', 'user', 'tool']);
+    const user = params.messages[1];
+    expect(user.content[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(params.messages[2].cache_control).toBeUndefined();
+  });
+
+  it('leaves an assistant tool-call-only message without a content array', () => {
+    const ctx = defaultContext({
+      messages: [{
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } }],
+      } as any],
+    });
+    const params = buildParams(orModel(), ctx, defaultOptions(), defaultCompat());
+    const asst = params.messages.find((m: any) => m.role === 'assistant');
+    expect(asst.content).toBeUndefined();
+    expect(asst.tool_calls).toHaveLength(1);
+    expect(asst.cache_control).toBeUndefined();
+  });
+
+  it('marks no cache point when the last message has no text part', () => {
+    const model = orModel({ input: ['text', 'image'] });
+    const ctx = defaultContext({
+      messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'QUJD' }] }],
+    });
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    const user = params.messages.find((m: any) => m.role === 'user');
+    expect(user.content).toHaveLength(1);
+    expect(user.content[0].type).toBe('image_url');
+    expect(user.content[0].cache_control).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildParams: tool definitions
+// ---------------------------------------------------------------------------
+
+describe('buildParams: tool definitions', () => {
+  it('defaults a missing description and parameters', () => {
+    const ctx = defaultContext({ tools: [{ name: 'noop' } as any] });
+    const params = buildParams(defaultModel(), ctx, defaultOptions(), defaultCompat());
+    expect(params.tools[0].function.description).toBe('');
+    expect(params.tools[0].function.parameters).toEqual({});
+  });
+
+  it('adds strict:false when the provider supports strict mode', () => {
+    const ctx = defaultContext({
+      tools: [{ name: 'noop', description: 'does nothing', parameters: { type: 'object' } } as any],
+    });
+    const params = buildParams(defaultModel(), ctx, defaultOptions(), defaultCompat({ strictModeAvailable: true }));
+    expect(params.tools[0].function.strict).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildParams: session affinity and OpenRouter routing headers
+// ---------------------------------------------------------------------------
+
+describe('buildParams: session affinity and routing headers', () => {
+  it('omits session headers for providers that opt out of sessions', () => {
+    const model = defaultModel({ sessionAffinityFormat: 'openai-nosession' });
+    const params = buildParams(model, defaultContext(), defaultOptions(), defaultCompat());
+    expect(params.headers).toBeUndefined();
+  });
+
+  it('uses the openrouter session header when the affinity format is openrouter', () => {
+    const model = defaultModel({ sessionAffinityFormat: 'openrouter' });
+    const params = buildParams(model, defaultContext(), defaultOptions(), defaultCompat());
+    expect(params.headers['openrouter-session-id']).toBe('auto');
+    expect(params.headers['openai-session-id']).toBeUndefined();
+  });
+
+  it('turns routing options into x-openrouter headers and skips undefined values', () => {
+    const model = defaultModel({
+      provider: 'openrouter',
+      id: 'openrouter/auto',
+      sessionAffinityFormat: 'openai-nosession',
+      openRouterRouting: { data_collection: 'deny', require_parameters: undefined } as any,
+    });
+    const params = buildParams(model, defaultContext(), defaultOptions(), defaultCompat());
+    expect(params.headers['x-openrouter-data-collection']).toBe('deny');
+    expect('x-openrouter-require-parameters' in params.headers).toBe(false);
+  });
+
+  it('merges routing headers with an existing session header', () => {
+    const model = defaultModel({
+      provider: 'openrouter',
+      id: 'openrouter/auto',
+      sessionAffinityFormat: 'openrouter',
+      openRouterRouting: { zdr: true } as any,
+    });
+    const params = buildParams(model, defaultContext(), defaultOptions(), defaultCompat());
+    expect(params.headers['openrouter-session-id']).toBe('auto');
+    expect(params.headers['x-openrouter-zdr']).toBe('true');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: finish reason mapping
+// ---------------------------------------------------------------------------
+
+describe('stream: finish reason mapping', () => {
+  const finishChunk = (finish: string) => ({ choices: [{ index: 0, delta: {}, finish_reason: finish }] });
+
+  it('maps length to the length stop reason', async () => {
+    sseClient([chunkWith({ content: 'partial' }), finishChunk('length')]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.reason).toBe('length');
+    expect(done.message.stopReason).toBe('length');
+  });
+
+  it('maps the legacy end finish reason to stop', async () => {
+    sseClient([chunkWith({ content: 'done' }), finishChunk('end')]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(events.find((e: any) => e.type === 'done').reason).toBe('stop');
+  });
+
+  it('maps function_call to toolUse like tool_calls', async () => {
+    sseClient([chunkWith({ content: 'calling' }), finishChunk('function_call')]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(events.find((e: any) => e.type === 'done').reason).toBe('toolUse');
+  });
+
+  it('fails the stream when the provider filters content', async () => {
+    sseClient([chunkWith({ content: 'blocked' }), finishChunk('content_filter')]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const error = events.find((e: any) => e.type === 'error');
+    expect(error.reason).toBe('error');
+    expect(error.error.errorMessage).toBe('Content filtered by provider');
+  });
+
+  it('fails the stream on an unknown finish reason', async () => {
+    sseClient([chunkWith({ content: 'hmm' }), finishChunk('mystery_reason')]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const error = events.find((e: any) => e.type === 'error');
+    expect(error.reason).toBe('error');
+    expect(error.error.errorMessage).toBe('Provider finish reason: mystery_reason');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: payload rewriting, odd chunks and usage
+// ---------------------------------------------------------------------------
+
+describe('stream: payload and chunk handling', () => {
+  it('sends the payload returned by onPayload', async () => {
+    const create = sseClient([chunkWith({ content: 'ok' }), chunkWith({}, 'stop')]);
+    const onPayload = vi.fn().mockImplementation((payload: any) => ({ ...payload, temperature: 0.25 }));
+    await complete(streamModel(), streamContext(), { ...defaultOptions(), onPayload } as any);
+
+    expect(onPayload).toHaveBeenCalledTimes(1);
+    expect(onPayload.mock.calls[0][0].model).toBe('gpt-4');
+    expect(create.mock.calls[0][0].temperature).toBe(0.25);
+  });
+
+  it('skips null chunks emitted by the provider', async () => {
+    sseClient([
+      null,
+      { id: 'chatcmpl-1', choices: [{ index: 0, delta: { content: 'Hello' } }] },
+      chunkWith({}, 'stop'),
+    ]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.content).toBe('Hello');
+  });
+
+  it('ends without a final block when the provider only reports usage', async () => {
+    sseClient([{ usage: { prompt_tokens: 30, completion_tokens: 5 }, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(eventTypes(events)).toEqual(['start', 'done']);
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.usage.input).toBe(30);
+    expect(done.message.usage.output).toBe(5);
+    expect(done.message.usage.totalTokens).toBe(35);
+  });
+
+  it('keeps usage at zero when the provider never reports it', async () => {
+    sseClient([chunkWith({ content: 'Hi' }), chunkWith({}, 'stop')]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.usage.input).toBe(0);
+    expect(result.usage.output).toBe(0);
+    expect(result.usage.totalTokens).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: reasoning blocks
+// ---------------------------------------------------------------------------
+
+describe('stream: reasoning blocks', () => {
+  it('closes a thinking block when text arrives', async () => {
+    sseClient([
+      chunkWith({ reasoning_content: 'Think' }),
+      chunkWith({ content: 'Answer' }),
+      chunkWith({}, 'stop'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(eventTypes(events)).toEqual([
+      'start', 'thinking_start', 'thinking_delta', 'thinking_end',
+      'text_start', 'text_delta', 'text_end', 'done',
+    ]);
+    const thinkingEnd = events.find((e: any) => e.type === 'thinking_end');
+    expect(thinkingEnd.contentIndex).toBe(0);
+    expect(thinkingEnd.content).toBe('Think');
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content).toEqual([
+      { type: 'thinking', thinking: 'Think', source: 'reasoning_content' },
+      { type: 'text', text: 'Answer' },
+    ]);
+  });
+
+  it('continues the same thinking block across consecutive reasoning deltas', async () => {
+    sseClient([
+      chunkWith({ reasoning_content: 'first ' }),
+      chunkWith({ reasoning_content: 'second' }),
+      chunkWith({}, 'stop'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    // A second reasoning delta must not open a new thinking block.
+    expect(eventTypes(events)).toEqual([
+      'start', 'thinking_start', 'thinking_delta', 'thinking_delta', 'thinking_end', 'done',
+    ]);
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content).toEqual([
+      { type: 'thinking', thinking: 'first second', source: 'reasoning_content' },
+    ]);
+  });
+
+  it('closes a text block when a reasoning delta arrives', async () => {
+    sseClient([
+      chunkWith({ content: 'Hi' }),
+      chunkWith({ reasoning_text: 'hmm' }),
+      chunkWith({}, 'stop'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(eventTypes(events)).toEqual([
+      'start', 'text_start', 'text_delta', 'text_end',
+      'thinking_start', 'thinking_delta', 'thinking_end', 'done',
+    ]);
+    expect(events.find((e: any) => e.type === 'text_end').content).toBe('Hi');
+    expect(events.find((e: any) => e.type === 'thinking_start').contentIndex).toBe(1);
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content).toEqual([
+      { type: 'text', text: 'Hi' },
+      { type: 'thinking', thinking: 'hmm', source: 'reasoning_text' },
+    ]);
+  });
+
+  it('closes a tool call block with a thinking_end when reasoning arrives', async () => {
+    sseClient([
+      chunkWith({ tool_calls: [{ id: 'call_1', function: { name: 'ls', arguments: '{"path":"."}' } }] }),
+      chunkWith({ reasoning_content: 'now thinking' }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    // A reasoning delta closes the open tool call with a thinking_end event
+    // (no toolcall_end is emitted for it).
+    expect(eventTypes(events)).toEqual([
+      'start', 'toolcall_start', 'toolcall_delta', 'thinking_end',
+      'thinking_start', 'thinking_delta', 'thinking_end', 'done',
+    ]);
+    const firstThinkingEnd = events.find((e: any) => e.type === 'thinking_end');
+    expect(firstThinkingEnd.contentIndex).toBe(0);
+    expect(firstThinkingEnd.content).toBeUndefined();
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content).toHaveLength(2);
+    expect(done.message.content[0].type).toBe('toolCall');
+    expect(done.message.content[1]).toEqual({ type: 'thinking', thinking: 'now thinking', source: 'reasoning_content' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: tool call deltas
+// ---------------------------------------------------------------------------
+
+describe('stream: tool call deltas', () => {
+  it('closes an open thinking block when a tool call id arrives', async () => {
+    sseClient([
+      chunkWith({ reasoning_content: 'Plan: list files' }),
+      chunkWith({ tool_calls: [{ id: 'call_1', function: { name: 'ls', arguments: '{}' } }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(eventTypes(events)).toEqual([
+      'start', 'thinking_start', 'thinking_delta', 'thinking_end',
+      'toolcall_start', 'toolcall_delta', 'toolcall_end', 'done',
+    ]);
+    expect(events.find((e: any) => e.type === 'thinking_end').content).toBe('Plan: list files');
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content[0]).toEqual({ type: 'thinking', thinking: 'Plan: list files', source: 'reasoning_content' });
+    expect(done.message.content[1].id).toBe('call_1');
+  });
+
+  it('continues arguments in chunks that carry no id', async () => {
+    sseClient([
+      chunkWith({ tool_calls: [{ id: 'call_1', function: { name: 'ls', arguments: '{"path"' } }] }),
+      chunkWith({ tool_calls: [{ function: { arguments: ': "/tmp"}' } }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.toolCalls).toEqual([{ id: 'call_1', name: 'ls', arguments: { path: '/tmp' } }]);
+  });
+
+  it('handles a tool call delta that carries only an id', async () => {
+    sseClient([
+      chunkWith({ tool_calls: [{ id: 'call_9' }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    expect(eventTypes(events)).toEqual(['start', 'toolcall_start', 'toolcall_end', 'done']);
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content[0].name).toBe('');
+    expect(done.message.content[0].arguments).toEqual({});
+  });
+
+  it('normalizes tool arguments that parse to null', async () => {
+    sseClient([
+      chunkWith({ tool_calls: [{ id: 'call_n', function: { name: 'noop', arguments: 'null' } }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.toolCalls).toEqual([{ id: 'call_n', name: 'noop', arguments: {} }]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: error handling
+// ---------------------------------------------------------------------------
+
+describe('stream: error handling', () => {
+  it('marks the result aborted when the signal was already aborted', async () => {
+    failingClient(new Error('The operation was aborted'));
+    const controller = new AbortController();
+    controller.abort();
+    const events = await drain(await stream(streamModel(), streamContext(), {
+      ...defaultOptions(),
+      signal: controller.signal,
+    } as any));
+    const error = events.find((e: any) => e.type === 'error');
+    expect(error.reason).toBe('aborted');
+    expect(error.error.stopReason).toBe('aborted');
+  });
+
+  it('reports the message of a plain Error rejection', async () => {
+    failingClient(new Error('rate limited by provider'));
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const error = events.find((e: any) => e.type === 'error');
+    expect(error.reason).toBe('error');
+    expect(error.error.errorMessage).toBe('rate limited by provider');
+  });
+
+  it('stringifies a rejection that is not an Error', async () => {
+    failingClient('boom');
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const error = events.find((e: any) => e.type === 'error');
+    expect(error.reason).toBe('error');
+    expect(error.error.errorMessage).toBe('boom');
+  });
+
+  it('appends the raw provider payload to the error message', async () => {
+    const failure: any = new Error('upstream returned 500');
+    failure.error = { metadata: { raw: '{"detail":"boom"}' } };
+    failingClient(failure);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const error = events.find((e: any) => e.type === 'error');
+    expect(error.reason).toBe('error');
+    expect(error.error.errorMessage).toBe('upstream returned 500\n{"detail":"boom"}');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: compat resolution
+// ---------------------------------------------------------------------------
+
+describe('stream: compat resolution', () => {
+  it('merges model.compat over the detected compat settings', async () => {
+    const create = sseClient([chunkWith({ content: 'ok' }), chunkWith({}, 'stop')]);
+    const model = streamModel({ compat: { maxTokensParam: 'max_completion_tokens' } as any });
+    await complete(model, streamContext(), defaultOptions() as any);
+
+    const payload = create.mock.calls[0][0];
+    expect(payload.model).toBe('gpt-4');
+    expect(payload.max_completion_tokens).toBe(1000);
+    expect(payload.max_tokens).toBeUndefined();
   });
 });

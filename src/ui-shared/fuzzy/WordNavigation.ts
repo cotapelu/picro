@@ -10,10 +10,13 @@ const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 
 export function findWordBackward(text: string, cursor: number): number {
   if (cursor <= 0) return 0;
+  // Clamp như findWordForward: cursor vượt text.length bị kéo về text.length,
+  // không trả giá trị lạc rang ngoài chuỗi.
+  const from = Math.min(cursor, text.length);
 
-  const before = text.slice(0, cursor);
+  const before = text.slice(0, from);
   const segments = [...wordSegmenter.segment(before)];
-  let newCursor = cursor;
+  let newCursor = from;
 
   while (
     segments.length > 0 &&

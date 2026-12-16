@@ -3,8 +3,8 @@
  * Branch coverage tests for cli-args parsing.
  */
 
-import { describe, it, expect } from 'vitest';
-import { parseArgs } from './cli-args.js';
+import { describe, it, expect, vi } from 'vitest';
+import { parseArgs, isValidThinkingLevel, printHelp } from './cli-args.js';
 
 describe('cli-args - parseArgs branch coverage', () => {
   it('handles unknown short flag with error diagnostic', () => {
@@ -172,5 +172,302 @@ describe('cli-args - parseArgs branch coverage', () => {
     const args = parseArgs(['--mode', 'http']);
     expect(args.mode).toBe('http');
     expect(args.diagnostics).toEqual([]);
+  });
+
+  it('accepts every valid --mode value', () => {
+    for (const mode of ['tty', 'http', 'rpc', 'web']) {
+      const args = parseArgs(['--mode', mode]);
+      expect(args.mode).toBe(mode);
+      expect(args.diagnostics).toEqual([]);
+    }
+  });
+
+  it('warns when --mode has no value', () => {
+    const args = parseArgs(['--mode']);
+    expect(args.mode).toBeUndefined();
+    // --mode is a consumed flag; with no value it lands in unknownFlags as true
+    expect(args.unknownFlags.get('--mode')).toBe(true);
+    expect(args.diagnostics.some(d => d.message.includes('Invalid mode'))).toBe(false);
+  });
+
+  it('parses the --web alias as mode web', () => {
+    const args = parseArgs(['--web', '--mode', 'rpc']);
+    expect(args.mode).toBe('rpc');
+  });
+
+  it('parses --thinking for every valid level', () => {
+    for (const level of ['off', 'minimal', 'low', 'medium', 'high', 'xhigh']) {
+      const args = parseArgs(['--thinking', level]);
+      expect(args.thinking).toBe(level);
+      expect(args.diagnostics).toEqual([]);
+    }
+  });
+
+  it('drops --thinking when it has no value', () => {
+    const args = parseArgs(['--thinking']);
+    expect(args.thinking).toBeUndefined();
+    expect(args.unknownFlags.get('--thinking')).toBe(true);
+    expect(args.diagnostics).toEqual([]);
+  });
+
+  it('warns when --port is not a number and falls back to 3000', () => {
+    const args = parseArgs(['--port', 'abc']);
+    expect(args.port).toBe(3000);
+    expect(args.diagnostics.some(d => d.type === 'warning' && d.message.includes('Invalid port: abc'))).toBe(true);
+  });
+
+  it('rejects out-of-range ports and falls back to 3000', () => {
+    for (const port of ['0', '-1', '65536', '99999']) {
+      const args = parseArgs(['--port', port]);
+      expect(args.port).toBe(3000);
+      expect(args.diagnostics.some(d => d.type === 'warning' && d.message.includes(`Invalid port: ${port}`))).toBe(true);
+    }
+  });
+
+  it('accepts boundary ports 1 and 65535', () => {
+    expect(parseArgs(['--port', '1']).port).toBe(1);
+    expect(parseArgs(['--port', '65535']).port).toBe(65535);
+    expect(parseArgs(['--port', '65535']).diagnostics).toEqual([]);
+  });
+
+  it('accepts a numeric port with trailing junk (parseInt semantics)', () => {
+    const args = parseArgs(['--port', '8080abc']);
+    expect(args.port).toBe(8080);
+    expect(args.diagnostics).toEqual([]);
+  });
+
+  it('drops --port when it has no value', () => {
+    const args = parseArgs(['--port']);
+    expect(args.port).toBeUndefined();
+    expect(args.unknownFlags.get('--port')).toBe(true);
+  });
+
+  it('drops value flags that are the last token (no argument)', () => {
+    for (const flag of ['--provider', '--model', '--api-key', '--system-prompt', '--session', '--fork', '--session-dir', '--host', '--append-system-prompt', '--models', '--tools', '--skills', '--skill', '--prompt-template', '--theme', '--export', '--thinking', '--port', '--mode']) {
+      const args = parseArgs([flag]);
+      expect(args.unknownFlags.get(flag)).toBe(true);
+      expect(args.diagnostics).toEqual([]);
+    }
+    expect(parseArgs(['--provider']).provider).toBeUndefined();
+    expect(parseArgs(['--model']).model).toBeUndefined();
+    expect(parseArgs(['--api-key']).apiKey).toBeUndefined();
+    expect(parseArgs(['--system-prompt']).systemPrompt).toBeUndefined();
+    expect(parseArgs(['--session']).session).toBeUndefined();
+    expect(parseArgs(['--fork']).fork).toBeUndefined();
+    expect(parseArgs(['--session-dir']).sessionDir).toBeUndefined();
+    expect(parseArgs(['--host']).host).toBeUndefined();
+    expect(parseArgs(['--models']).models).toBeUndefined();
+    expect(parseArgs(['--tools']).tools).toBeUndefined();
+    expect(parseArgs(['--skills']).skills).toBeUndefined();
+    expect(parseArgs(['--prompt-template']).promptTemplates).toBeUndefined();
+    expect(parseArgs(['--theme']).themes).toBeUndefined();
+  });
+
+  it('consumes the next token as a value even when it looks like a flag (documents current behaviour)', () => {
+    // Only --list-models and the generic unknown-flag branch guard against a
+    // dash-prefixed next token; the typed value flags do not.
+    const args = parseArgs(['--models', '--tools']);
+    expect(args.models).toEqual(['--tools']);
+    expect(args.tools).toBeUndefined();
+  });
+
+  it('drops --append-system-prompt when it has no value', () => {
+    const args = parseArgs(['--append-system-prompt']);
+    expect(args.appendSystemPrompt).toBeUndefined();
+    expect(args.unknownFlags.get('--append-system-prompt')).toBe(true);
+  });
+
+  it('drops --models and --tools when each is the last token', () => {
+    expect(parseArgs(['--models']).models).toBeUndefined();
+    expect(parseArgs(['--tools']).tools).toBeUndefined();
+    expect(parseArgs(['--models']).unknownFlags.get('--models')).toBe(true);
+    expect(parseArgs(['--tools']).unknownFlags.get('--tools')).toBe(true);
+  });
+
+  it('reports an error for --extension without a value', () => {
+    const args = parseArgs(['--extension']);
+    expect(args.extensions).toBeUndefined();
+    expect(args.diagnostics).toHaveLength(1);
+    expect(args.diagnostics[0]).toEqual({ type: 'error', message: '--extension requires a value' });
+  });
+
+  it('reports an error for -e without a value', () => {
+    const args = parseArgs(['-e']);
+    expect(args.extensions).toBeUndefined();
+    expect(args.diagnostics.some(d => d.type === 'error' && d.message === '--extension requires a value')).toBe(true);
+  });
+
+  it('reports an unknown option error for -t without a value', () => {
+    const args = parseArgs(['-t']);
+    expect(args.tools).toBeUndefined();
+    expect(args.diagnostics).toHaveLength(1);
+    expect(args.diagnostics[0]).toEqual({ type: 'error', message: 'Unknown option: -t' });
+  });
+
+  it('drops --skills, --skill, --prompt-template and --theme when each is the last token', () => {
+    expect(parseArgs(['--skills']).skills).toBeUndefined();
+    expect(parseArgs(['--skill']).skills).toBeUndefined();
+    expect(parseArgs(['--prompt-template']).promptTemplates).toBeUndefined();
+    expect(parseArgs(['--theme']).themes).toBeUndefined();
+    for (const flag of ['--skills', '--skill', '--prompt-template', '--theme']) {
+      expect(parseArgs([flag]).unknownFlags.get(flag)).toBe(true);
+    }
+  });
+
+  it('parses the short aliases of the boolean flags', () => {
+    const args = parseArgs(['-nt', '-nbt', '-ne', '-ns', '-np', '-nc']);
+    expect(args.noTools).toBe(true);
+    expect(args.noBuiltinTools).toBe(true);
+    expect(args.noExtensions).toBe(true);
+    expect(args.noSkills).toBe(true);
+    expect(args.noPromptTemplates).toBe(true);
+    expect(args.noContextFiles).toBe(true);
+    expect(args.diagnostics).toEqual([]);
+  });
+
+  it('parses -e with a value like its long form', () => {
+    const args = parseArgs(['-e', 'ext1', '-e', 'ext2']);
+    expect(args.extensions).toEqual(['ext1', 'ext2']);
+  });
+
+  it('filters empty entries out of a comma separated --models value', () => {
+    const args = parseArgs(['--models', ' a , , b ,']);
+    expect(args.models).toEqual(['a', 'b']);
+  });
+
+  it('keeps duplicates in --models', () => {
+    const args = parseArgs(['--models', 'a,a']);
+    expect(args.models).toEqual(['a', 'a']);
+  });
+
+  it('returns an empty array when --models has only separators', () => {
+    const args = parseArgs(['--models', ',']);
+    expect(args.models).toEqual([]);
+  });
+
+  it('returns an empty array when --tools has only separators', () => {
+    const args = parseArgs(['--tools', ' , ']);
+    expect(args.tools).toEqual([]);
+  });
+
+  it('accumulates repeated --tools flags by overwriting', () => {
+    const args = parseArgs(['--tools', 'read', '--tools', 'write,bash']);
+    expect(args.tools).toEqual(['write', 'bash']);
+  });
+
+  it('treats the token after --list-models as a search when it is not a flag', () => {
+    const args = parseArgs(['--list-models', 'gpt']);
+    expect(args.listModels).toBe('gpt');
+  });
+
+  it('treats a leading dash as "no search" for --list-models', () => {
+    const args = parseArgs(['--list-models', '--verbose']);
+    expect(args.listModels).toBe(true);
+    expect(args.verbose).toBe(true);
+  });
+
+  it('treats a leading @ as "no search" for --list-models', () => {
+    const args = parseArgs(['--list-models', '@file.txt']);
+    expect(args.listModels).toBe(true);
+    expect(args.fileArgs).toEqual(['file.txt']);
+  });
+
+  it('records an empty value for an unknown flag with a trailing equals', () => {
+    const args = parseArgs(['--myflag=']);
+    expect(args.unknownFlags.get('--myflag')).toBe('');
+  });
+
+  it('keeps the full flag name as key for an unknown flag with equals', () => {
+    const args = parseArgs(['--a-b=c=d']);
+    expect(args.unknownFlags.get('--a-b')).toBe('c=d');
+  });
+
+  it('records true when an unknown flag is followed by another flag', () => {
+    const args = parseArgs(['--first', '--second']);
+    expect(args.unknownFlags.get('--first')).toBe(true);
+    expect(args.unknownFlags.get('--second')).toBe(true);
+  });
+
+  it('records true when an unknown flag is followed by a file argument', () => {
+    const args = parseArgs(['--first', '@file.txt']);
+    expect(args.unknownFlags.get('--first')).toBe(true);
+    expect(args.fileArgs).toEqual(['file.txt']);
+  });
+
+  it('records a value when an unknown long flag is followed by a plain token', () => {
+    const args = parseArgs(['--first', 'value', 'msg']);
+    expect(args.unknownFlags.get('--first')).toBe('value');
+    expect(args.messages).toEqual(['msg']);
+  });
+
+  it('records a bare "--" as an unknown flag', () => {
+    const args = parseArgs(['--']);
+    expect(args.unknownFlags.get('--')).toBe(true);
+  });
+
+  it('accepts @file arguments and strips the @', () => {
+    const args = parseArgs(['@a.txt', '@dir/b.md', '@']);
+    expect(args.fileArgs).toEqual(['a.txt', 'dir/b.md', '']);
+  });
+
+  it('treats a negated number as an unknown option error', () => {
+    const args = parseArgs(['-5']);
+    expect(args.messages).toEqual([]);
+    expect(args.diagnostics.some(d => d.type === 'error' && d.message === 'Unknown option: -5')).toBe(true);
+  });
+
+  it('treats an empty string as a message', () => {
+    const args = parseArgs(['']);
+    expect(args.messages).toEqual(['']);
+    expect(args.fileArgs).toEqual([]);
+  });
+
+  it('treats dot-only tokens as file arguments (they contain a dot)', () => {
+    const args = parseArgs(['/abs/path', '~/home', '.', '..']);
+    expect(args.messages).toEqual(['/abs/path', '~/home']);
+    expect(args.fileArgs).toEqual(['.', '..']);
+  });
+
+  it('returns an empty result for no arguments', () => {
+    const args = parseArgs([]);
+    expect(args.messages).toEqual([]);
+    expect(args.fileArgs).toEqual([]);
+    expect(args.unknownFlags.size).toBe(0);
+    expect(args.diagnostics).toEqual([]);
+  });
+
+  it('accumulates diagnostics from several invalid inputs', () => {
+    const args = parseArgs(['--thinking', 'ultra', '--port', '99999', '--mode', 'nope', '-z']);
+    expect(args.diagnostics.map(d => d.type)).toEqual(['warning', 'warning', 'warning', 'error']);
+  });
+});
+
+describe('cli-args - isValidThinkingLevel', () => {
+  it('accepts every documented level', () => {
+    for (const level of ['off', 'minimal', 'low', 'medium', 'high', 'xhigh']) {
+      expect(isValidThinkingLevel(level)).toBe(true);
+    }
+  });
+
+  it('rejects unknown levels', () => {
+    for (const level of ['', 'ultra', 'HIGH', 'high ', 'medium2']) {
+      expect(isValidThinkingLevel(level)).toBe(false);
+    }
+  });
+});
+
+describe('cli-args - printHelp', () => {
+  it('prints the usage text to stdout', () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      printHelp();
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      const output = String(logSpy.mock.calls[0][0]);
+      expect(output).toContain('pi - AI coding assistant');
+      expect(output).toContain('--list-models');
+      expect(output).toContain('--mode <mode>');
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 });

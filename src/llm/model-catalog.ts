@@ -201,7 +201,10 @@ export class ModelCatalog {
     const models: Record<string, Model> = {};
     for (const [id, model] of Object.entries(data)) {
       // Normalize to our Model interface
+      // Spread payload TRƯỚC, field đã chuẩn hoá SAU — nếu không, payload từ xa có
+      // thể ghi đè `provider`/`id` (entry của provider này mang tên provider khác).
       models[id] = {
+        ...model,
         id: model.id ?? id,
         name: model.name ?? id,
         api: model.api ?? 'openai',
@@ -212,7 +215,6 @@ export class ModelCatalog {
         cost: model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: model.contextWindow ?? 0,
         maxTokens: model.maxTokens ?? 0,
-        ...model,
       } as any;
     }
     return models;
@@ -255,15 +257,18 @@ export class ModelCatalog {
   }
 
   private async runWithConcurrency<T>(items: T[], fn: (item: T) => Promise<void>, concurrency: number): Promise<void> {
+    // Queue DÙNG CHUNG giữa mọi worker: mỗi phần tử chỉ được xử lý đúng 1 lần
+    // và in-flight không vượt `concurrency`. (Bug cũ: đệ quy copy […items] nên
+    // mỗi worker có queue riêng ⇒ fetch trùng, vượt concurrency.)
     const queue = [...items];
 
     const runNext = async (): Promise<void> => {
-      if (queue.length === 0) return;
-      const item = queue.shift()!;
+      const item = queue.shift();
+      if (item === undefined) return;
       try {
         await fn(item);
       } finally {
-        await this.runWithConcurrency(queue, fn, concurrency);
+        await runNext();
       }
     };
 

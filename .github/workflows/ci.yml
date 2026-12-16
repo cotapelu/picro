@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Thứ tự gate theo X.md §38: lint → type-check → test + coverage → security scan → build
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests + coverage gate (>=80% statements/branches/functions/lines)
+        run: npx vitest run --coverage
+
+      - name: JSX children audit (custom gate)
+        run: npm run audit:jsx
+
+      - name: Security scan (fail on high/critical)
+        run: npm audit --audit-level=high
+
+      - name: Build artifact + verify it runs
+        run: |
+          npm run build
+          node dist/cli.js --help > /dev/null

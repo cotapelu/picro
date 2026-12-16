@@ -760,3 +760,15 @@ management, and OOM safeguards all ported and working.
 - **Verification**: tsc 0 errors; **npm test 3623/3623 (259 files)**; lint 0 errors (1351 warnings); build pass.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 minutes
 - **Lesson**: (1) Branch coverage tests must verify actual implementation behavior, not assumed behavior — run the function manually to confirm expected output; (2) Lint errors in new test files are common when copying patterns — always run `npm run lint` after creating test files.
+
+### Iteration 3 (2026-12-16) — Protocol Adoption (X.md v5.0)
+
+- **Focus**: Áp dụng Production App Engineering Master Unified Protocol vào picro
+- **Tasks Completed**:
+  - Coverage gate từ FAIL (79.93% stmt / 69.88% branch) lên PASS (≥80% cả 4 metric) bằng 1.040 test behavioral thật
+  - Thêm CI pipeline (.github/workflows/ci.yml) + pre-commit hook (.githooks)
+  - Sửa 17 bug thật do audit phát hiện (data-integrity: session legacy chain; persistence: settings lock race; security: timing-safe token; 13 bug khác)
+- **Test Results**: 268 file / 4665 test pass; coverage gate exit 0; lint 0 error; tsc 0; build + artifact verify pass
+- **Rollbacks**: 0
+- **Regressions**: None (mọi test pin behavior cũ đã được cập nhật có chủ đích kèm comment)
+- **MTTR**: ~4 giờ (5 agent song song viết test + lead integrate)
