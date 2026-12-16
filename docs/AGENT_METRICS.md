@@ -746,3 +746,17 @@ management, and OOM safeguards all ported and working.
 - **Verification**: tsc 0 errors; **npm test 3581/3581 (257 files)**; lint 0 errors (1351 warnings); build + build:web pass.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
 - **Lesson**: (1) "Nút giả" kiểu cũ (overlay rỗng) sống lâu vì không ai grep `case 'login'` thiếu ở App — audit overlay dispatch (kind ↔ case) nên là gate; (2) auth key là dữ liệu nhạy cảm: Web input dùng type=password, key KHÔNG đi ngược từ backend ra client (chỉ hasKey boolean).
+
+### Iteration 41 (2026-12-16)
+
+- **Focus**: Fix truncate branch tests + http-server test lint errors
+- **Status**: ✅ Success
+- **Tags**: T, Q
+- **Tasks Completed**:
+  - Fixed `src/utils/truncate.branches.test.ts`: corrected expected values for `truncateTail` mid-walk overflow case (expected 'd\ne' not '\ne') and surrogate pair byte counting (4 bytes for valid pair + 3 bytes each for lone surrogates with separators = 13 total, not 11).
+  - Fixed `src/modes/http/http-server.test.ts` lint errors: prefixed unused `vi` import as `_vi`, unused param `s` as `_s`, removed unused `status` variable assignment.
+  - Added defensive nullish coalescing in `src/modes/http/http-server.ts` for sessionManager access.
+  - Created `src/utils/truncate.branches.test.ts` (new file, 28 branch coverage tests) and `src/modes/http/http-server.test.ts` (new file, 3 HTTP server integration tests).
+- **Verification**: tsc 0 errors; **npm test 3623/3623 (259 files)**; lint 0 errors (1351 warnings); build pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 minutes
+- **Lesson**: (1) Branch coverage tests must verify actual implementation behavior, not assumed behavior — run the function manually to confirm expected output; (2) Lint errors in new test files are common when copying patterns — always run `npm run lint` after creating test files.
