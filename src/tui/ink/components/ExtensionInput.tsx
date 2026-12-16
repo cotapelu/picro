@@ -48,7 +48,7 @@ export const ExtensionInput: React.FC<ExtensionInputProps> = ({
         </>
       ) : null}
       <Text> </Text>
-      <TextInput value={value} placeholder={placeholder} onChange={setValue} onSubmit={onSubmit} onEscape={onCancel} />
+      <TextInput value={value} placeholder={placeholder} onChange={setValue} onSubmit={onSubmit} onEscape={onCancel} interactive />
       <Text> </Text>
       {timeout && timeout > 0 ? (
         <CountdownTimer durationMs={timeout} onTimeout={onCancel} label="tự đóng sau" />

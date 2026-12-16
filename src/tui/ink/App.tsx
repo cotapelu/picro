@@ -752,7 +752,7 @@ function renderOverlay(options: {
     case "help":
       return (
         <Box flexDirection="column" width={width}>
-          <HelpBody />
+          <HelpBody onClose={onClose} />
         </Box>
       );
     case "login": {

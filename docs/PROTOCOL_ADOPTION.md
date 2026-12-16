@@ -78,8 +78,6 @@ Audit tìm ra và đã fix nguyên nhân; mỗi bug đều có test khoá behavi
 
 ## 3. Kết quả verify sau thay đổi
 
-Gate cuối (2026-12-16, `npx vitest run --coverage`, exit code **0**):
-
 | Metric | Trước | Sau | Gate §27 | Trạng thái |
 |---|---|---|---|---|
 | Test suite | 259 file / 3625 test | **268 file / 4652 test, tất cả pass** | §24 | PASS |
@@ -114,3 +112,32 @@ PROTOCOL_ADOPTION.md thay vì viết test giả (§27 cấm).
   `npm run lint`, `npm run typecheck`, `npx vitest run --coverage`, `npm audit`.
 - Không refactor ngoài scope (§19). Không test giả (§27). Không tự push/merge/deploy (§37).
 - Nếu hai yêu cầu cùng cấp mâu thuẫn → dừng và hỏi (§3).
+---
+
+## 6. Round 2 — Luồng nghiệp vụ TUI thật (2026-12-16, phản biện từ user)
+
+> "Vài nghìn test mà app không chạy" — đúng: coverage cao không chứng minh luồng chạy.
+> Round này đọc source → tái hiện bằng phím THẬT qua App → sửa nguyên nhân → khoá bằng flow test.
+
+### Bug thật tìm được và đã sửa (tái hiện bằng reproduced test trước khi sửa)
+
+| # | Luồng | Triệu chứng | Nguyên nhân | Fix |
+|---|---|---|---|---|
+| 1 | Model/session selector | Gõ chữ, mũi tên, backspace KHÔNG có tác dụng — chỉ Enter chọn được mục đầu | Refactor ủy quyền bàn phím cho TextInput gate bằng `useFocus` (`isFocused` không bao giờ true cho overlay mount sau) ⇒ `useInput` early-return toàn bộ | Bỏ gate focus; thay bằng prop `interactive` (mặc định passive — an toàn cho màn có useInput riêng như LoginPanel) |
+| 2 | Mọi TextInput overlay | **Backspace/Delete/Ctrl+U/Ctrl+K… chết** | Gọi `kb.matches(keyId, ...)` — hàm này nhận RAW data, không nhận keyId ⇒ không bao giờ match | Đổi sang `kb.matchesKeyId(keyId, ...)` (14 chỗ) |
+| 3 | `/help` | Overlay mở nhưng **Esc không đóng được** — ghi chú "Esc để đóng" nhưng không handler nào | `HelpBody` không có `useInput`; Editor (chủ escape app) bị unmount khi overlay mở | `HelpBody` nhận `onClose` + `useInput` escape |
+| 4 | `ExtensionInput` | Không gõ được vào ô nhập extension | Cùng bug #1 (thiếu `interactive`) | Thêm `interactive` |
+
+### Flow test mới (drive phím thật qua App + InteractiveController thật, X.md §25)
+
+- `src/tui/ink/overlay-flows.test.tsx` — model: `/model` → gõ lọc → xoá → mũi tên → Enter đổi model → Esc không đổi; focus về ô nhập sau khi đóng.
+- `src/tui/ink/command-flows.test.tsx` — ma trận MỌI lệnh mở overlay (`/model /help /theme /thinking /settings /login /trust /resume`): mở → Esc đóng; session selector: lọc, xoá, Ctrl+R đổi tên; ô nhập chính: gõ → gửi; autocomplete "/" → menu → lọc "m" → Enter mở overlay; Esc đóng menu không gửi.
+
+### Bài học (ghi vào AGENTS.md nếu được phép)
+
+- **Coverage ≠ luồng chạy.** Module test 100% vẫn có thể chết khi ráp lại. Mọi thay đổi vào đường phím (keyboard routing/focus) PHẢI có flow test drive phím thật qua App.
+- `useFocus` của ink KHÔNG dùng được làm gate cho overlay mount-sau; cơ chế focus thật của app là "một ô nhập tại một thời điểm" (App render XOR).
+
+### Verify round 2
+
+`npm run lint` 0 error · `npx tsc --noEmit` 0 · `npx vitest run --coverage` exit 0 (270 file / ~4682 test, gate ≥80% giữ nguyên).

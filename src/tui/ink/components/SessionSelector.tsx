@@ -181,7 +181,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
           if (node) onSelect(node.session.id);
         }}
         onEscape={onCancel}
-        autoFocus={true}
+        interactive={true}
         onKey={(_input, isUp, isDown) => {
           if (isUp) {
             setSelected((i) => (i <= 0 ? Math.max(0, displayNodes.length - 1) : i - 1));

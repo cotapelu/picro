@@ -170,7 +170,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             if (model) onSelectAsDefault(model);
           }
         }}
-        autoFocus={true}
+        interactive={true}
       />
       <Text> </Text>
       {visible.map((model, offset) => {

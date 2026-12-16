@@ -8,7 +8,7 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Text, useInput, useFocus } from "ink";
+import { Box, Text, useInput } from "ink";
 import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
 import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
@@ -40,8 +40,18 @@ export interface TextInputProps {
   onCtrlP?: () => void;
   /** Ctrl+N. */
   onCtrlN?: () => void;
-  /** Yêu cầu focus input khi mount (dùng cho overlay). */
-  autoFocus?: boolean;
+  /**
+   * TextInput CÓ tự xử lý bàn phím không. Mặc định false = passive (chỉ hiển
+   * thị; cha tự xử lý phím — vd LoginPanel, ThinkingSelector). Chỉ các màn
+   * ỦY QUYỀN toàn bộ bàn phím cho TextInput (ModelSelector, SessionSelector,
+   * ExtensionInput) mặc true.
+   *
+   * Lưu ý: KHÔNG dùng useFocus làm gate — focus manager của ink không cấp
+   * focus đáng tin cẽ cho overlay mount sau (regression thực tế: mọi phím
+   * trong overlay selector bị early-return, người dùng không gõ/điều hướng
+   * được). App đảm b bảo chỉ một ô nhập tương tác Mount tại một thời điểm.
+   */
+  interactive?: boolean;
   /** Chiều rộng khung nhìn (chỉ để tương thích API). */
   width?: number;
 }
@@ -60,7 +70,7 @@ export const TextInput: React.FC<TextInputProps> = ({
   onCtrlS,
   onCtrlP,
   onCtrlN,
-  autoFocus = false,
+  interactive = false,
   width,
 }) => {
   const [text, setText] = useState(value);
@@ -70,9 +80,6 @@ export const TextInput: React.FC<TextInputProps> = ({
   const killRing = useRef(new KillRing());
   const undoStack = useRef(new UndoStack<{ value: string; cursor: number }>());
   const lastAction = useRef<"kill" | "yank" | "type-word" | null>(null);
-
-  // Focus management - only handle input when focused
-  const { isFocused } = useFocus({ autoFocus, isActive: true });
 
   /** Chèn văn bản tại con trỏ (một lượt undo cho cả đoạn). */
   const insertAtCursor = (payload: string): void => {
@@ -112,9 +119,10 @@ export const TextInput: React.FC<TextInputProps> = ({
 
   const kb = getKeybindings();
 
-  // Only handle input when this TextInput is focused
+  // Chỉ xử lý phím khi cha ủy quyền (interactive) — App bảo đản chỉ một ô
+  // nhập tương tác mount tại một thời điểm (overlay XOR editor).
   useInput((input, key) => {
-    if (!isFocused || disabled) return;
+    if (!interactive || disabled) return;
 
     // Dịch sự kiện Ink thành DANH TÍNH phím (giống Keys.ts), rồi mới so khớp.
     // Ink không giao byte thô: Ctrl+C -> ("c", key.ctrl), Esc -> ("", key.escape).
@@ -187,19 +195,19 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Xóa ---
-    if (kb.matches(keyId, "tui.editor.deleteCharBackward") || keyId === "shift+backspace") {
+    if (kb.matchesKeyId(keyId, "tui.editor.deleteCharBackward") || keyId === "shift+backspace") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       const next = removeGrapheme(ref.current.text, ref.current.cursor, "backward");
       apply(next.text, next.cursor);
       return;
     }
-    if (kb.matches(keyId, "tui.editor.deleteCharForward") || keyId === "shift+delete") {
+    if (kb.matchesKeyId(keyId, "tui.editor.deleteCharForward") || keyId === "shift+delete") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       const next = removeGrapheme(ref.current.text, ref.current.cursor, "forward");
       apply(next.text, next.cursor);
       return;
     }
-    if (kb.matches(keyId, "tui.editor.deleteWordBackward") || keyId === "ctrl+w" || keyId === "alt+backspace") {
+    if (kb.matchesKeyId(keyId, "tui.editor.deleteWordBackward") || keyId === "ctrl+w" || keyId === "alt+backspace") {
       const target = findWordBackward(ref.current.text, ref.current.cursor);
       killRing.current.push(ref.current.text.slice(target, ref.current.cursor), {
         prepend: true,
@@ -209,7 +217,7 @@ export const TextInput: React.FC<TextInputProps> = ({
       apply(ref.current.text.slice(0, target) + ref.current.text.slice(ref.current.cursor), target);
       return;
     }
-    if (kb.matches(keyId, "tui.editor.deleteToLineStart") || keyId === "ctrl+u") {
+    if (kb.matchesKeyId(keyId, "tui.editor.deleteToLineStart") || keyId === "ctrl+u") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       if (ref.current.cursor > 0) {
         killRing.current.push(ref.current.text.slice(0, ref.current.cursor), {
@@ -221,7 +229,7 @@ export const TextInput: React.FC<TextInputProps> = ({
       }
       return;
     }
-    if (kb.matches(keyId, "tui.editor.deleteToLineEnd") || keyId === "ctrl+k") {
+    if (kb.matchesKeyId(keyId, "tui.editor.deleteToLineEnd") || keyId === "ctrl+k") {
       undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
       if (ref.current.cursor < ref.current.text.length) {
         killRing.current.push(ref.current.text.slice(ref.current.cursor), {
@@ -235,7 +243,7 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Kill ring ---
-    if (kb.matches(keyId, "tui.editor.yank") || keyId === "ctrl+y") {
+    if (kb.matchesKeyId(keyId, "tui.editor.yank") || keyId === "ctrl+y") {
       const text = killRing.current.peek();
       if (text) {
         insertAtCursor(text);
@@ -243,7 +251,7 @@ export const TextInput: React.FC<TextInputProps> = ({
       }
       return;
     }
-    if (kb.matches(keyId, "tui.editor.yankPop") || keyId === "alt+y") {
+    if (kb.matchesKeyId(keyId, "tui.editor.yankPop") || keyId === "alt+y") {
       if (lastAction.current === "yank" && killRing.current.length > 1) {
         const prev = killRing.current.peek() ?? "";
         const stripped =
@@ -256,7 +264,7 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Hoàn tác ---
-    if (kb.matches(keyId, "tui.editor.undo") || keyId === "ctrl+-") {
+    if (kb.matchesKeyId(keyId, "tui.editor.undo") || keyId === "ctrl+-") {
       const snapshot = undoStack.current.pop();
       if (snapshot) {
         apply(snapshot.value, snapshot.cursor);
@@ -265,31 +273,31 @@ export const TextInput: React.FC<TextInputProps> = ({
     }
 
     // --- Di chuyển con trỏ ---
-    if (kb.matches(keyId, "tui.editor.cursorLeft") || keyId === "ctrl+b") {
+    if (kb.matchesKeyId(keyId, "tui.editor.cursorLeft") || keyId === "ctrl+b") {
       const g = toGraphemes(ref.current.text.slice(0, ref.current.cursor));
       const len = g.at(-1)?.length ?? 1;
       setCursor(Math.max(0, ref.current.cursor - len));
       return;
     }
-    if (kb.matches(keyId, "tui.editor.cursorRight") || keyId === "ctrl+f") {
+    if (kb.matchesKeyId(keyId, "tui.editor.cursorRight") || keyId === "ctrl+f") {
       const g = toGraphemes(ref.current.text.slice(ref.current.cursor));
       const len = g[0]?.length ?? 1;
       setCursor(Math.min(ref.current.text.length, ref.current.cursor + len));
       return;
     }
-    if (kb.matches(keyId, "tui.editor.cursorWordLeft") || keyId === "alt+left" || keyId === "ctrl+left" || keyId === "alt+b") {
+    if (kb.matchesKeyId(keyId, "tui.editor.cursorWordLeft") || keyId === "alt+left" || keyId === "ctrl+left" || keyId === "alt+b") {
       setCursor(findWordBackward(ref.current.text, ref.current.cursor));
       return;
     }
-    if (kb.matches(keyId, "tui.editor.cursorWordRight") || keyId === "alt+right" || keyId === "ctrl+right" || keyId === "alt+f") {
+    if (kb.matchesKeyId(keyId, "tui.editor.cursorWordRight") || keyId === "alt+right" || keyId === "ctrl+right" || keyId === "alt+f") {
       setCursor(findWordForward(ref.current.text, ref.current.cursor));
       return;
     }
-    if (kb.matches(keyId, "tui.editor.cursorLineStart") || keyId === "home" || keyId === "ctrl+a") {
+    if (kb.matchesKeyId(keyId, "tui.editor.cursorLineStart") || keyId === "home" || keyId === "ctrl+a") {
       setCursor(0);
       return;
     }
-    if (kb.matches(keyId, "tui.editor.cursorLineEnd") || keyId === "end" || keyId === "ctrl+e") {
+    if (kb.matchesKeyId(keyId, "tui.editor.cursorLineEnd") || keyId === "end" || keyId === "ctrl+e") {
       setCursor(ref.current.text.length);
       return;
     }
