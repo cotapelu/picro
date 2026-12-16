@@ -192,3 +192,33 @@ export interface SessionInfo {
 
 /** Phạm vi danh sách phiên: thư mục hiện tại hoặc tất cả. */
 export type SessionScope = "current" | "all";
+
+/** Chế độ sắp xếp phiên. */
+export type SessionSortMode = "threaded" | "recent" | "relevance";
+
+/** Bộ lọc tên phiên. */
+export type SessionNameFilter = "all" | "named";
+
+/** Nút cây phiên cho hiển thị phân cấp. */
+export interface SessionTreeNode {
+  session: SessionInfo;
+  children: SessionTreeNode[];
+  latestActivity: number;
+}
+
+/** Nút làm phẳng để hiển thị với thông tin cấu trúc cây. */
+export interface FlatSessionNode {
+  session: SessionInfo;
+  depth: number;
+  isLast: boolean;
+  /** Với mỗi cấp tổ tiên, có thêm anh chị em sau không. */
+  ancestorContinues: boolean[];
+}
+
+/** Kết quả cây phiên cho UI hiển thị. */
+export interface SessionTreeResult {
+  /** Các nút gốc của cây (đã sắp xếp theo hoạt động gần nhất). */
+  roots: SessionTreeNode[];
+  /** Danh sách làm phẳng cho render (threaded mode). */
+  flatNodes: FlatSessionNode[];
+}

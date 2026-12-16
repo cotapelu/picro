@@ -7,7 +7,7 @@ import http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
-import type { InteractiveControllerLike, SessionScope } from "../interactive/controller-bridge.js";
+import type { InteractiveControllerLike, SessionScope, SessionSortMode, SessionNameFilter } from "../interactive/controller-bridge.js";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -314,6 +314,45 @@ export class HttpServer {
       } catch (err: any) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to list sessions" }));
+      }
+      return;
+    }
+
+    // Cây phiên đã xử lý sẵn (build tree, flatten, filter, sort).
+    if (path === "/api/session-tree" && method === "GET") {
+      try {
+        const params = new URL(url, "http://localhost").searchParams;
+        const scope: SessionScope = params.get("scope") === "all" ? "all" : "current";
+        const query = params.get("query") ?? "";
+        const sortMode = (params.get("sortMode") as SessionSortMode) ?? "threaded";
+        const nameFilter = (params.get("nameFilter") as SessionNameFilter) ?? "all";
+        const c = this.options.controller as InteractiveControllerLike;
+        const tree = c.getSessionTree
+          ? await c.getSessionTree(scope, query, sortMode, nameFilter)
+          : { roots: [], flatNodes: [] };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(tree));
+      } catch (err: any) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message || "Failed to get session tree" }));
+      }
+      return;
+    }
+
+    // Gợi ý đường dẫn cho autocomplete.
+    if (path === "/api/path-suggestions" && method === "GET") {
+      try {
+        const params = new URL(url, "http://localhost").searchParams;
+        const prefix = params.get("prefix") ?? "";
+        const c = this.options.controller as InteractiveControllerLike;
+        const suggestions = c.getPathSuggestions
+          ? await c.getPathSuggestions(prefix)
+          : [];
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(suggestions));
+      } catch (err: any) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message || "Failed to get path suggestions" }));
       }
       return;
     }

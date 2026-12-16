@@ -532,6 +532,7 @@ export const App: React.FC<AppProps> = ({
               pathSuggestions={(prefix) =>
                 controller.getPathSuggestions?.(prefix) ?? Promise.resolve([])
               }
+              getCwd={controller.getCwd}
             />
           ) : (
             <Box flexDirection="column" width={width}>

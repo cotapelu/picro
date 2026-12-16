@@ -72,6 +72,8 @@ export interface EditorProps {
   onSearchSubmit?: () => void;
   /** Callback nhấn Esc trong hộp tìm kiếm (đóng hộp). */
   onSearchCancel?: () => void;
+  /** Lấy cwd hiện tại cho autocomplete basePath (backend qua contract). */
+  getCwd?: () => string;
 }
 
 /**

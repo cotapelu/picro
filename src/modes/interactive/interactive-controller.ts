@@ -2,7 +2,7 @@
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow } from './types.js';
+import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow, SessionTreeNode, FlatSessionNode, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
 import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
@@ -771,11 +771,18 @@ export class InteractiveController {
     this.onStatusChangeCallback?.(this.status);
   }
 
-  /** Mở SessionSelector với danh sách phiên khả dụng. */
+  /** Mở SessionSelector với cây phiên đã xử lý sẵn. */
   private async openSessionSelector(): Promise<void> {
-    const sessions = await this.getSessions(this.sessionScope);
-    if (sessions.length === 0 && this.lastSessionListFailed) return;
-    this.requestOverlay({ kind: 'session', props: { sessions } });
+    const tree = await this.getSessionTree(this.sessionScope);
+    if (tree.flatNodes.length === 0 && this.lastSessionListFailed) return;
+    this.requestOverlay({
+      kind: 'session',
+      props: {
+        sessions: tree.flatNodes.map((n) => n.session),
+        sessionTree: tree,
+        scope: this.sessionScope,
+      },
+    });
   }
 
   /**
@@ -809,6 +816,164 @@ export class InteractiveController {
       return sessions.filter((s) => s.cwd && s.cwd === cwd);
     }
     return sessions;
+  }
+
+  /**
+   * Xây dựng cấu trúc cây từ các phiên dựa trên parentSessionPath.
+   * Trả về các nút gốc sắp xếp theo hoạt động gần nhất (giảm dần).
+   */
+  private buildSessionTree(sessions: SessionInfo[]): SessionTreeNode[] {
+    const byPath = new Map<string, SessionTreeNode>();
+
+    for (const session of sessions) {
+      const sessionPath = session.path ?? session.id;
+      byPath.set(sessionPath, { session, children: [], latestActivity: session.modified ?? 0 });
+    }
+
+    const roots: SessionTreeNode[] = [];
+
+    for (const session of sessions) {
+      const sessionPath = session.path ?? session.id;
+      const node = byPath.get(sessionPath)!;
+      const parentPath = session.parentSessionPath;
+
+      if (parentPath && byPath.has(parentPath)) {
+        byPath.get(parentPath)!.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+
+    const updateLatestActivity = (node: SessionTreeNode): number => {
+      let latestActivity = node.session.modified ?? 0;
+      for (const child of node.children) {
+        latestActivity = Math.max(latestActivity, updateLatestActivity(child));
+      }
+      node.latestActivity = latestActivity;
+      return latestActivity;
+    };
+
+    for (const root of roots) {
+      updateLatestActivity(root);
+    }
+
+    // Sắp xếp con và gốc theo hoạt động gần nhất trong từng nhánh (giảm dần)
+    const sortNodes = (nodes: SessionTreeNode[]): void => {
+      nodes.sort((a, b) => b.latestActivity - a.latestActivity);
+      for (const node of nodes) {
+        sortNodes(node.children);
+      }
+    };
+    sortNodes(roots);
+
+    return roots;
+  }
+
+  /**
+   * Làm phẳng cây thành danh sách hiển thị với siêu dữ liệu cấu trúc cây.
+   */
+  private flattenSessionTree(roots: SessionTreeNode[]): FlatSessionNode[] {
+    const result: FlatSessionNode[] = [];
+
+    const walk = (node: SessionTreeNode, depth: number, ancestorContinues: boolean[], isLast: boolean): void => {
+      result.push({ session: node.session, depth, isLast, ancestorContinues });
+
+      for (let i = 0; i < node.children.length; i++) {
+        const childIsLast = i === node.children.length - 1;
+        // Chỉ hiển thị đường tiếp nối cho tổ tiên không phải gốc
+        const continues = depth > 0 ? !isLast : false;
+        walk(node.children[i]!, depth + 1, [...ancestorContinues, continues], childIsLast);
+      }
+    };
+
+    for (let i = 0; i < roots.length; i++) {
+      walk(roots[i]!, 0, [], i === roots.length - 1);
+    }
+
+    return result;
+  }
+
+  /**
+   * Lọc và sắp xếp các phiên (chế độ phẳng).
+   */
+  private filterAndSortSessions(
+    sessions: SessionInfo[],
+    query: string,
+    sortMode: SessionSortMode,
+    nameFilter: SessionNameFilter,
+  ): SessionInfo[] {
+    const trimmed = query.trim();
+
+    const nameFiltered = nameFilter === "all" ? sessions : sessions.filter((s) => s.name && s.name.trim().length > 0);
+
+    if (sortMode === "threaded" && !trimmed) {
+      // Threaded mode without search: show tree structure (handled separately)
+      return nameFiltered;
+    }
+
+    if (trimmed) {
+      // Tìm kiếm mờ cho tất cả các chế độ sắp xếp khi có truy vấn
+      // Sử dụng fuzzyFilter từ ui-shared (cần import)
+      const filtered = this.fuzzyFilterSessions(nameFiltered, trimmed);
+      return filtered;
+    }
+
+    // Không có truy vấn: sắp xếp theo chế độ
+    const sorted = [...nameFiltered];
+    switch (sortMode) {
+      case "recent":
+        sorted.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
+        break;
+      case "relevance":
+        // Default: modified desc
+        sorted.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
+        break;
+      default:
+        sorted.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
+    }
+    return sorted;
+  }
+
+  /**
+   * Tìm kiếm mờ sessions - dùng fuzzyFilter logic đơn giản (không phụ thuộc ui-shared).
+   */
+  private fuzzyFilterSessions(sessions: SessionInfo[], query: string): SessionInfo[] {
+    const lowerQuery = query.toLowerCase();
+    return sessions.filter((session) => {
+      const namePart = session.name ? `${session.name} ` : "";
+      const searchText = `${namePart}${session.id} ${session.cwd ?? ""} ${session.firstMessage ?? ""}`.toLowerCase();
+      // Simple contains check - for full fuzzy, would need ui-shared
+      return searchText.includes(lowerQuery);
+    });
+  }
+
+  /**
+   * Lấy cây phiên đã xử lý sẵn cho UI (threaded mode).
+   * Backend lo toàn bộ: build tree, flatten, filter, sort.
+   */
+  async getSessionTree(
+    scope: SessionScope,
+    query: string = "",
+    sortMode: SessionSortMode = "threaded",
+    nameFilter: SessionNameFilter = "all",
+  ): Promise<SessionTreeResult> {
+    const sessions = await this.getSessions(scope);
+
+    if (sortMode === "threaded" && !query.trim()) {
+      const roots = this.buildSessionTree(sessions);
+      const flatNodes = this.flattenSessionTree(roots);
+      return { roots, flatNodes };
+    }
+
+    const filtered = this.filterAndSortSessions(sessions, query, sortMode, nameFilter);
+    // Chế độ phẳng: bọc mỗi session vào FlatSessionNode
+    const flatNodes = filtered.map((session) => ({
+      session,
+      depth: 0,
+      isLast: true,
+      ancestorContinues: [],
+    }));
+    return { roots: [], flatNodes };
   }
 
   /** Đổi phạm vi danh sách phiên (contract `setSessionScope`). */
@@ -883,6 +1048,11 @@ export class InteractiveController {
   /** Gợi ý đường dẫn (contract `getPathSuggestions`) — backend quét fs. */
   async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
     return nodePathSuggestions(this.runtime.cwd || this.env.cwd(), prefix);
+  }
+
+  /** Lấy cwd hiện tại cho autocomplete basePath (Web không có process.cwd). */
+  getCwd(): string {
+    return this.runtime.cwd || this.env.cwd();
   }
 
   /** Dựng các dòng cài đặt cho bảng /settings. */

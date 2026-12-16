@@ -21,6 +21,9 @@ import type {
   OverlayRequest,
   SessionInfo,
   SessionScope,
+  SessionTreeResult,
+  SessionSortMode,
+  SessionNameFilter,
   ToastLike,
   TranscriptItem,
 } from "../modes/interactive/controller-bridge.js";
@@ -195,6 +198,36 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     if (!res.ok) throw new Error(`getSessions failed: HTTP ${res.status}`);
     const data = await res.json();
     return (data.sessions ?? []) as SessionInfo[];
+  }
+
+  async getSessionTree(
+    scope: SessionScope,
+    query?: string,
+    sortMode?: SessionSortMode,
+    nameFilter?: SessionNameFilter,
+  ): Promise<SessionTreeResult> {
+    const params = new URLSearchParams({ scope, token: this.token });
+    if (query) params.set("query", query);
+    if (sortMode) params.set("sortMode", sortMode);
+    if (nameFilter) params.set("nameFilter", nameFilter);
+    const res = await this.fetchFn(
+      `${this.baseUrl}/api/session-tree?${params.toString()}`,
+    );
+    if (!res.ok) throw new Error(`getSessionTree failed: HTTP ${res.status}`);
+    return (await res.json()) as SessionTreeResult;
+  }
+
+  getCwd(): string {
+    // Cache cwd from initial state or default to "."
+    return this.status.cwd || ".";
+  }
+
+  async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
+    const res = await this.fetchFn(
+      `${this.baseUrl}/api/path-suggestions?prefix=${encodeURIComponent(prefix)}&token=${encodeURIComponent(this.token)}`,
+    );
+    if (!res.ok) throw new Error(`getPathSuggestions failed: HTTP ${res.status}`);
+    return (await res.json()) as Array<{ value: string; label: string }>;
   }
 
   /**

@@ -51,6 +51,8 @@ export interface MessageInputProps {
   enablePathCompletion?: boolean;
   /** Nguồn gợi ý đường dẫn (backend qua contract — UI không đọc fs). */
   pathSuggestions?: (prefix: string) => Promise<Array<{ value: string; label: string }>>;
+  /** Lấy cwd hiện tại cho autocomplete basePath (backend qua contract — Web không có process.cwd). */
+  getCwd?: () => string;
 }
 
 export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
@@ -179,8 +181,9 @@ const MessageEditor = React.forwardRef<
     onHeightChange?: (lines: number) => void;
     enablePathCompletion: boolean;
     pathSuggestions?: (prefix: string) => Promise<Array<{ value: string; label: string }>>;
+    getCwd?: () => string;
   }
->(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion, pathSuggestions }, ref) => {
+>(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion, pathSuggestions, getCwd }, ref) => {
   // Shift+Enter (byte \n) xếp hàng thay vì xuống dòng: giống pi-mono
   // app.message.followUp (Ink không phân biệt được Alt+Enter).
   const handleQueue = React.useCallback(
@@ -197,12 +200,12 @@ const MessageEditor = React.forwardRef<
     if (!enablePathCompletion && slashCommands.length === 0) return undefined;
     return new CombinedAutocompleteProvider(
       [...slashCommands],
-      process.cwd(),
+      getCwd?.() ?? process.cwd(),
       promptTemplates,
       [...extensionCommands, ...skillCommands],
       pathSuggestions,
     );
-  }, [slashCommands, enablePathCompletion, promptTemplates, extensionCommands, skillCommands, pathSuggestions]);
+  }, [slashCommands, enablePathCompletion, promptTemplates, extensionCommands, skillCommands, pathSuggestions, getCwd]);
   return (
     <Editor
       ref={ref}
@@ -222,6 +225,7 @@ const MessageEditor = React.forwardRef<
       onSearchCancel={onSearchCancel}
       onHeightChange={onHeightChange}
       data-testid="message-input-searchActive"
+      getCwd={getCwd}
     />
   );
 });

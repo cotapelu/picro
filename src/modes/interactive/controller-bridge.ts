@@ -6,11 +6,11 @@
 // src/tui/ink/controller-bridge.ts chỉ còn re-export từ đây (tương thích ngược).
 // Bắt chước vai trò của AgentSession/InteractiveMode bridge trong pi-mono.
 
-import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike } from "./types.js";
+import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike, SessionTreeResult, SessionSortMode, SessionNameFilter, SessionTreeNode, FlatSessionNode } from "./types.js";
 import type { TranscriptItem } from "./types.js";
 import type { MarkdownTransformer } from "./renderers/markdown-transform.js";
 
-export type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike, TranscriptItem };
+export type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SessionTreeResult, SessionSortMode, SessionNameFilter, ToastLike, TranscriptItem, SessionTreeNode, FlatSessionNode };
 
 /** Giao diện view cần từ controller — không phụ thuộc lớp cụ thể bên app. */
 export interface InteractiveControllerLike {
@@ -160,6 +160,20 @@ export interface InteractiveControllerLike {
    * Không có impl = không có gợi ý đường dẫn.
    */
   getPathSuggestions?(prefix: string): Promise<Array<{ value: string; label: string }>>;
+  /**
+   * Lấy cây phiên đã xử lý sẵn cho UI (threaded mode).
+   * Backend lo toàn bộ: build tree, flatten, filter, sort.
+   */
+  getSessionTree?(
+    scope: SessionScope,
+    query?: string,
+    sortMode?: SessionSortMode,
+    nameFilter?: SessionNameFilter,
+  ): Promise<SessionTreeResult>;
+  /**
+   * Lấy cwd hiện tại cho autocomplete basePath (Web không có process.cwd).
+   */
+  getCwd?(): string;
   /**
    * View chạy một lần trước khi mount lần đầu — chờ dữ liệu sẵn sàng.
    * Ink (cùng tiến trình): Promise.resolve(). Web (HTTP bridge): pre-fetch
