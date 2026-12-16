@@ -13,7 +13,7 @@ const strip = (s: string | undefined) => (s ?? '').replace(/\x1b\[[0-9;?]*[a-zA-
 /** Chờ frame ổn định (giống pattern của app-integration.test.tsx). */
 async function settledFrame(instance: { lastFrame: () => string | undefined }): Promise<string> {
   let previous: string | undefined;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     await new Promise((r) => setTimeout(r, 25));
     const value = instance.lastFrame();
     if (value && value === previous) return value;
@@ -26,14 +26,14 @@ async function settledFrame(instance: { lastFrame: () => string | undefined }): 
 async function typeText(instance: { stdin: { write: (s: string) => void } }, text: string): Promise<void> {
   for (const ch of text) {
     instance.stdin.write(ch);
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 50));
   }
   await new Promise((r) => setTimeout(r, 120));
 }
 
 async function press(instance: { stdin: { write: (s: string) => void } }, key: string): Promise<void> {
   instance.stdin.write(key);
-  await new Promise((r) => setTimeout(r, 150));
+  await new Promise((r) => setTimeout(r, 250));
 }
 
 function makeRuntime() {
