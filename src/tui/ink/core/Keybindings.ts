@@ -28,7 +28,11 @@ export type Keybinding =
   | "tui.altScreen.halfPageDown" | "tui.altScreen.lineUp" | "tui.altScreen.lineDown"
   | "tui.altScreen.previousPrompt" | "tui.altScreen.nextPrompt"
   | "tui.altScreen.search" | "tui.altScreen.searchNext" | "tui.altScreen.searchPrevious"
-  | "tui.altScreen.searchClose" | "tui.altScreen.top" | "tui.altScreen.bottom";
+  | "tui.altScreen.searchClose" | "tui.altScreen.top" | "tui.altScreen.bottom"
+  | "tui.select.first" | "tui.select.last"
+  | "app.tree.foldOrUp" | "app.tree.unfoldOrDown" | "app.tree.filter.cycleForward"
+  | "app.tree.toggleLabelTimestamp" | "app.tree.editLabel"
+  | "app.message.copy";
 
 export interface KeybindingDefinition {
   defaultKeys: string | string[];
@@ -73,6 +77,8 @@ export const TUI_KEYBINDINGS = {
   "tui.select.pageDown": { defaultKeys: "pageDown", description: "Chọn xuống một trang" },
   "tui.select.confirm": { defaultKeys: "enter", description: "Xác nhận" },
   "tui.select.cancel": { defaultKeys: ["escape", "ctrl+c"], description: "Hủy" },
+  "tui.select.first": { defaultKeys: "home", description: "Chọn mục đầu" },
+  "tui.select.last": { defaultKeys: "end", description: "Chọn mục cuối" },
   "tui.altScreen.pageUp": { defaultKeys: "pageUp", description: "Cuộn vùng xem lên trang" },
   "tui.altScreen.pageDown": { defaultKeys: "pageDown", description: "Cuộn vùng xem xuống trang" },
   "tui.altScreen.halfPageUp": { defaultKeys: [], description: "Cuộn nửa trang lên" },
@@ -87,6 +93,12 @@ export const TUI_KEYBINDINGS = {
   "tui.altScreen.searchClose": { defaultKeys: "escape", description: "Đóng tìm kiếm" },
   "tui.altScreen.top": { defaultKeys: "ctrl+home", description: "Cuộn về đầu" },
   "tui.altScreen.bottom": { defaultKeys: "ctrl+end", description: "Cuộn xuống cuối" },
+  "app.tree.foldOrUp": { defaultKeys: "h", description: "Gấp nhánh / lên mục trước" },
+  "app.tree.unfoldOrDown": { defaultKeys: "l", description: "Mở nhánh / xuống mục sau" },
+  "app.tree.filter.cycleForward": { defaultKeys: "tab", description: "Xoay bộ lọc cây phiên" },
+  "app.tree.toggleLabelTimestamp": { defaultKeys: "t", description: "Bật/tắt thời gian nhãn" },
+  "app.tree.editLabel": { defaultKeys: "L", description: "Sửa nhãn nút" },
+  "app.message.copy": { defaultKeys: "y", description: "Sao chép nội dung nút" },
 } as const satisfies KeybindingDefinitions;
 
 export interface KeybindingConflict {

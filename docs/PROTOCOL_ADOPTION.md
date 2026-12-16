@@ -201,3 +201,29 @@ ConfigSelector/ScopedModelsSelector/ExtensionSelector — React docs công nhậ
 **Bài học**: 2 trong số effects bị xoá (`setFocused`, no-op VirtualMessageList)
 là DEAD CODE — cùng lớp với phát hiện dead-UI ở §7: audit định kỳ phải hỏi
 "chỗ này còn ai gói đúng mục đích không", không chỉ "xem code có đúng pattern không".
+
+---
+
+## 9. Round 5 — phím không-in-được chết (matchesKey vs matchesKeyId, lần 3)
+
+Tìm ra khi probe sâu TreeSelector: Tab/t không phản ứng. Cùng LỖI GỐC với lần sửa
+TextInput (§6) nhưng ở 3 component khác — lần trước tao chỉ grep nơi mình sửa, không
+quét toàn repo:
+
+1. **TreeSelector**: Tab xoay bộ lọc + t bật thời gian nhãn chết hoàn toàn. Hai lớp
+   nguyên nhân: (a) `matchesKey(data, ...)` — Ink giao Tab/t dạng data rỗng; (b) keybinding
+   `app.tree.*`, `app.message.copy` **không được định nghĩa** trong TUI_KEYBINDINGS nên
+   cả matchesKeyId cũng không cứu được.
+2. **SelectList** (settings submenu): pageUp/pageDown/home/end chết (data rỗng); mũi tên
+   sống nhờ fallback `key.upArrow` — chính fallback đó che mất lỗi.
+3. **AltScreen** (vùng xem toàn màn hình): pageUp/pageDown/up/down/home/end chết —
+   ngoài ra `handleViewportInput` chỉ nhận `data`, KHÔNG truyền `key` từ useInput nên
+   không có cách nào khớp; và các tên keybinding dùng ("pageup", "up"...) không tồn tại
+   trong bảng định nghĩa.
+
+Fix: chuyển 3 component sang `inkKeyId` + `matchesKeyId`, truyền `key` vào handler, và
+BỔ SUNG định nghĩa thiếu (`tui.select.first/last`, `app.tree.*`, `app.message.copy`).
+Flow test khoá: Tab → "(1/2)" → "[no-tools]" → "[user]", t → "+thời gian".
+
+**Bài học**: 3 lần cùng một lỗi gốc (`matchesKey` với dữ liệu Ink). Lần sau phải GREP
+TOÀN REPO cho pattern, không grep quanh chỗ đang sửa.

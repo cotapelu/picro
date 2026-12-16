@@ -13,7 +13,7 @@ import React, { useEffect, useImperativeHandle, useMemo, useRef, useState, forwa
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { truncateToWidth, visibleWidth } from "../../../ui-shared/text/TerminalText.js";
-import { matchesKey } from "../core/Keys.js";
+import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import { Focusable } from "../core/TuiTypes.js";
 
@@ -97,40 +97,44 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
       if (highlighted) onHighlight?.(highlighted);
     }, [selected, items]);
 
-    // Keyboard navigation
+    // Keyboard navigation. Ink giao phím không-in-được (mũi tên, trang, home/end,
+    // enter, esc) dưới dạng data RỖNG + flag nên matchesKey(data, ...) không bao
+    // giờ khớp — mọi phím đó từng chết. Chuẩn: dịch sang DANH TÍNH rồi matchesKeyId.
     const handleKey = (data: string, key: any) => {
       if (items.length === 0) return false;
+      const keyId = inkKeyId(data, key);
+      const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
 
-      if (matchesKey(data, "tui.select.up") || (key.upArrow && !key.ctrl)) {
+      if (hit("tui.select.up")) {
         setSelected((i) => (i <= 0 ? items.length - 1 : i - 1));
         return true;
       }
-      if (matchesKey(data, "tui.select.down") || (key.downArrow && !key.ctrl)) {
+      if (hit("tui.select.down")) {
         setSelected((i) => (i >= items.length - 1 ? 0 : i + 1));
         return true;
       }
-      if (matchesKey(data, "tui.select.pageUp")) {
+      if (hit("tui.select.pageUp")) {
         setSelected((i) => Math.max(0, i - maxVisible));
         return true;
       }
-      if (matchesKey(data, "tui.select.pageDown")) {
+      if (hit("tui.select.pageDown")) {
         setSelected((i) => Math.min(items.length - 1, i + maxVisible));
         return true;
       }
-      if (matchesKey(data, "tui.select.confirm") || matchesKey(data, "tui.input.submit")) {
+      if (hit("tui.select.confirm") || hit("tui.input.submit")) {
         const item = items[selected];
         if (item) onSelect?.(item);
         return true;
       }
-      if (matchesKey(data, "tui.select.cancel") || matchesKey(data, "escape")) {
+      if (hit("tui.select.cancel") || hit("escape")) {
         onCancel?.();
         return true;
       }
-      if (matchesKey(data, "tui.select.first")) {
+      if (hit("tui.select.first")) {
         setSelected(0);
         return true;
       }
-      if (matchesKey(data, "tui.select.last")) {
+      if (hit("tui.select.last")) {
         setSelected(items.length - 1);
         return true;
       }

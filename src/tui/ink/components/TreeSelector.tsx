@@ -15,7 +15,8 @@ import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../core/index.js";
-import { matchesKey } from "../core/Keys.js";
+import { inkKeyId } from "../core/InkKeys.js";
+import { getKeybindings } from "../core/Keybindings.js";
 import {
   flattenTree,
   findVisibleParent,
@@ -263,12 +264,17 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
   }, [visible, allFlat]);
 
   useInput((data, key) => {
+    // Ink không giao byte thô cho phím không in được (Tab, mũi tên, trang...):
+    // chúng đến với data RỖNG + flag. So matchesKey(data, ...) không bao giờ khớp
+    // => phím chết. Chuẩn: dịch sang DANH TÍNH rồi matchesKeyId.
+    const keyId = inkKeyId(data, key);
+    const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
     if (labelInput) {
       if (key.return) {
         const value = labelInput.value.trim();
         onLabelChange?.(labelInput.id, value || undefined);
         setLabelInput(null);
-      } else if (matchesKey(data, "escape")) {
+      } else if (hit("escape")) {
         setLabelInput(null);
       } else if (key.backspace) {
         setLabelInput({ ...labelInput, value: labelInput.value.slice(0, -1) });
@@ -294,7 +300,7 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
       return;
     }
     // Gấp/mở nhánh hoặc nhảy đoạn nhánh.
-    if (matchesKey(data, "app.tree.foldOrUp") || data === "h") {
+    if (hit("app.tree.foldOrUp") || data === "h") {
       const id = visible[clamped]?.node.entry.id;
       if (id && foldableIds.has(id) && !folded.has(id)) {
         setFolded((prev) => new Set(prev).add(id));
@@ -303,7 +309,7 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
       }
       return;
     }
-    if (matchesKey(data, "app.tree.unfoldOrDown") || data === "l") {
+    if (hit("app.tree.unfoldOrDown") || data === "l") {
       const id = visible[clamped]?.node.entry.id;
       if (id && folded.has(id)) setFolded((prev) => {
         const next = new Set(prev);
@@ -314,25 +320,25 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
       return;
     }
     // Xoay vòng bộ lọc.
-    if (data === "\t" || matchesKey(data, "app.tree.filter.cycleForward")) {
+    if (hit("app.tree.filter.cycleForward")) {
       const idx = MODES.indexOf(filterMode);
       setFilterMode(MODES[(idx + 1) % MODES.length]!);
       setFolded(new Set());
       return;
     }
     // Bật/tắt thời gian nhãn.
-    if (matchesKey(data, "app.tree.toggleLabelTimestamp")) {
+    if (hit("app.tree.toggleLabelTimestamp")) {
       setShowTime((v) => !v);
       return;
     }
     // Sửa nhãn.
-    if (matchesKey(data, "app.tree.editLabel") || data === "L") {
+    if (hit("app.tree.editLabel") || data === "L") {
       const node = visible[clamped];
       if (node && onLabelChange) setLabelInput({ id: node.node.entry.id, value: node.node.label ?? "" });
       return;
     }
     // Sao chép nội dung nút.
-    if (matchesKey(data, "app.message.copy") || data === "y") {
+    if (hit("app.message.copy") || data === "y") {
       onCopy?.(copyTextOf(visible[clamped]?.node));
       return;
     }

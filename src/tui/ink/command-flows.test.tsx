@@ -255,4 +255,33 @@ describe('Command overlay flows', () => {
     // Setting đầu tiên là "theme" → Enter xoay và báo toast cập nhật.
     expect(frame).toMatch(/Đã cập nhật|theme/);
   });
+
+  it('tree: Tab xoay bộ lọc + t bật/tắt thời gian nhãn (phím không-in-được)', async () => {
+    // Regression: TreeSelector dùng matchesKey(data, ...) — Ink giao Tab/t dạng
+    // data rỗng nên phím KHÔNG bao giờ tới; app.tree.* lại chưa có định nghĩa
+    // keybinding nào. Kết quả: xoay lọc và bật thời gian nhãn chết hoàn toàn.
+    const tree = [
+      { entry: msgEntry('e1', null, 'hoi 1'), children: [] },
+      { entry: msgEntry('e2', null, 'hoi 2'), children: [] },
+    ];
+    const runtime = makeRuntime();
+    (runtime as any).getTree = () => tree;
+    (runtime as any).getLeafId = () => 'e1';
+    (runtime as any).navigateTree = async () => ({ cancelled: false });
+    const controller = new InteractiveController({ runtime });
+    const instance = render(<App runtime={runtime} controller={controller} />);
+    await settledFrame(instance);
+    await controller.runCommand('tree');
+    const statusLine = () => strip(instance.lastFrame() ?? '').match(/\(\d+\/\d+\)[^/\n]*/)?.[0]?.trim() ?? '';
+
+    await settledFrame(instance);
+    expect(statusLine()).toBe('(1/2)');
+
+    await press(instance, '\t'); // Tab → no-tools
+    expect(statusLine()).toContain('[no-tools]');
+    await press(instance, '\t'); // Tab → user-only
+    expect(statusLine()).toContain('[user]');
+    await press(instance, 't'); // t → thời gian nhãn
+    expect(statusLine()).toContain('thời gian');
+  });
 });

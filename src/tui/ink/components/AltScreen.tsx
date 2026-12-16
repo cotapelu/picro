@@ -5,7 +5,8 @@
 import React, { useCallback, useRef, useState, useEffect } from "react";
 import { Box, useInput } from "ink";
 import { ScrollView } from "./ScrollView.js";
-import { matchesKey } from "../core/Keys.js";
+import { inkKeyId } from "../core/InkKeys.js";
+import { getKeybindings } from "../core/Keybindings.js";
 
 const ENTER_ALT_SCREEN = "\x1b[?1049h";
 const EXIT_ALT_SCREEN = "\x1b[?1049l";
@@ -134,21 +135,23 @@ export const AltScreen: React.FC<AltScreenProps> = ({
     });
   }, []);
 
-  const handleSearch = useCallback((data: string): boolean => {
-    if (matchesKey(data, "ctrl+shift+f")) {
+  const handleSearch = useCallback((data: string, key?: any): boolean => {
+    const keyId = key ? inkKeyId(data, key) : undefined;
+    const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+    if (hit("tui.altScreen.search") || keyId === "ctrl+shift+f") {
       startSearch();
       return true;
     }
     if (activeSearch) {
-      if (matchesKey(data, "n")) {
+      if (keyId === "n" || keyId === "ctrl+n") {
         navigateSearch(1);
         return true;
       }
-      if (matchesKey(data, "shift+n")) {
+      if (keyId === "shift+n" || keyId === "ctrl+shift+n") {
         navigateSearch(-1);
         return true;
       }
-      if (matchesKey(data, "escape")) {
+      if (keyId === "escape" || key?.escape) {
         closeSearch();
         return true;
       }
@@ -156,7 +159,12 @@ export const AltScreen: React.FC<AltScreenProps> = ({
     return false;
   }, [activeSearch, startSearch, navigateSearch, closeSearch]);
 
-  const handleViewportInput = useCallback((data: string): boolean => {
+  const handleViewportInput = useCallback((data: string, key?: any): boolean => {
+    // Ink giao phím không-in-được (pageup/down, home/end, mũi tên) với data RỖNG:
+    // matchesKey(data, ...) không bao giờ khớp => cuộn bàn phím chết. Dùng danh
+    // tính phím + keybinding ĐÃ ĐỊNH NGHĨA (tui.altScreen.*).
+    const keyId = key ? inkKeyId(data, key) : undefined;
+    const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
     if (data === "\x1b[O") { // FOCUS_OUT
       stopSelectionAutoScroll();
       selectionPressActiveRef.current = false;
@@ -171,38 +179,38 @@ export const AltScreen: React.FC<AltScreenProps> = ({
     if (handleMouseEvent(data)) return true;
 
     // Handle search keys
-    if (handleSearch(data)) return true;
+    if (handleSearch(data, key)) return true;
 
     // Handle page up/down, line up/down, top/bottom
-    if (matchesKey(data, "pageup")) {
+    if (hit("tui.altScreen.pageUp")) {
       scrollBy(-Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
       return true;
     }
-    if (matchesKey(data, "pagedown")) {
+    if (hit("tui.altScreen.pageDown")) {
       scrollBy(Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
       return true;
     }
-    if (matchesKey(data, "ctrl+u")) {
+    if (hit("tui.altScreen.halfPageUp") || keyId === "ctrl+u") {
       scrollBy(-Math.max(1, Math.floor(viewportHeight / 2)));
       return true;
     }
-    if (matchesKey(data, "ctrl+d")) {
+    if (hit("tui.altScreen.halfPageDown") || keyId === "ctrl+d") {
       scrollBy(Math.max(1, Math.floor(viewportHeight / 2)));
       return true;
     }
-    if (matchesKey(data, "up")) {
+    if (hit("tui.altScreen.lineUp") || keyId === "up") {
       scrollBy(-1);
       return true;
     }
-    if (matchesKey(data, "down")) {
+    if (hit("tui.altScreen.lineDown") || keyId === "down") {
       scrollBy(1);
       return true;
     }
-    if (matchesKey(data, "home")) {
+    if (hit("tui.altScreen.top") || keyId === "home") {
       scrollToTop();
       return true;
     }
-    if (matchesKey(data, "end")) {
+    if (hit("tui.altScreen.bottom") || keyId === "end") {
       scrollToBottom();
       return true;
     }
@@ -232,9 +240,9 @@ export const AltScreen: React.FC<AltScreenProps> = ({
   }, []);
 
   // Handle keyboard input for alt-screen
-  useInput((data) => {
+  useInput((data, key) => {
     if (!altScreenActive) return;
-    if (handleViewportInput(data)) return;
+    if (handleViewportInput(data, key)) return;
   });
 
   if (!altScreenActive) {
