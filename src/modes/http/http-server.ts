@@ -354,7 +354,7 @@ export class HttpServer {
     // List sessions (entries của session manager)
     if (path === "/sessions" && method === "GET") {
       try {
-        const sessionMgr = this.options.runtime.sessionManager as any;
+        const sessionMgr = (this.options.runtime.sessionManager as any) ?? {};
         const entries = sessionMgr.getEntries?.() || [];
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ sessions: entries }));
