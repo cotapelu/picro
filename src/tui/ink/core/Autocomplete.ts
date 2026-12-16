@@ -137,10 +137,16 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
       pathPrefix.includes("/") ||
       pathPrefix.startsWith(".") ||
       pathPrefix.startsWith("~") ||
+      pathPrefix.startsWith("@") || // trigger đính kèm file: '@' một mình cũng mở gợi ý
       (pathPrefix === "" && beforeCursor.length > 0);
     if (!looksPathish) return null;
 
-    const items = await this.pathSource(this.basePath, pathPrefix);
+    // Bỏ ký tự trigger '@' (đính kèm file) trước khi hỏi fs: fs không hiểu
+    // '@src/' — nếu không, mọi gợi ý đường dẫn sau '@' đều tra về 0 kết quả và
+    // menu không bao giờ mở. prefix giữ nguyên (có '@') để applyCompletion
+    // thay đúng đoạn người dùng đã gõ.
+    const query = pathPrefix.startsWith("@") ? pathPrefix.slice(1) : pathPrefix;
+    const items = await this.pathSource(this.basePath, query);
     return items.length > 0 ? { items, prefix: pathPrefix } : null;
   }
 

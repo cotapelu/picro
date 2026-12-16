@@ -529,7 +529,9 @@ export const App: React.FC<AppProps> = ({
               promptTemplates={controller.getPromptTemplates?.() ?? []}
               extensionCommands={controller.getExtensionCommands?.() ?? []}
               skillCommands={controller.getSkillCommands?.() ?? []}
-              pathSuggestions={(prefix) =>
+              pathSuggestions={(_base, prefix) =>
+                // PathSuggestionSource nhận (baseDir, prefix) — base do
+                // MessageInput tính từ getCwd; prefix mới là query cần hỏi.
                 controller.getPathSuggestions?.(prefix) ?? Promise.resolve([])
               }
               getCwd={controller.getCwd}

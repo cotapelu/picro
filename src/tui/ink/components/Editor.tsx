@@ -300,7 +300,11 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
   const historyRef = useRef(history);
   historyRef.current = history;
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const historyIndexRef = useRef(historyIndex);
+  historyIndexRef.current = historyIndex;
   const [historyDraft, setHistoryDraft] = useState<EditorState | null>(null);
+  const historyDraftRef = useRef(historyDraft);
+  historyDraftRef.current = historyDraft;
   const [scrollOffset, setScrollOffset] = useState(0);
   const [focused, setFocused] = useState(true);
   /** Gợi ý đang mở (null = tắt). */
@@ -727,8 +731,13 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
     setLines({ lines: snapshot.lines, cursorLine: snapshot.cursorLine, cursorCol: snapshot.cursorCol }, { undo: false });
   }, [setLines]);
 
+  // ĐỌC QUA REF: handler useInput của Ink giữ closure từ lần render ĐÃ CŨ
+  // (state qua useState bị stale — bằng chứng: sau khi submit, handler vẫn thấy
+  // history=[] nên duyệt lịch sử KHÔNG bao giờ chạy). Ref luôn fresh.
   const navigateHistory = useCallback(
     (direction: 1 | -1) => {
+      const history = historyRef.current;
+      const historyIndex = historyIndexRef.current;
       if (history.length === 0) return;
       lastAction.current = null;
       const nextIndex = historyIndex - direction;
@@ -741,7 +750,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       setHistoryIndex(nextIndex);
 
       if (nextIndex === -1) {
-        const draft = historyDraft;
+        const draft = historyDraftRef.current;
         setHistoryDraft(null);
         if (draft) {
           setLines(draft);
@@ -761,7 +770,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         );
       }
     },
-    [history, historyIndex, historyDraft, pushUndo, setLines],
+    [pushUndo, setLines],
   );
 
   /** Di chuyển con trỏ về trước một từ (giữ nguyên dòng). */
@@ -1089,7 +1098,16 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       refreshAutocomplete();
       return;
     }
-    if (stateRef.current.lines[stateRef.current.cursorLine]?.trimStart().startsWith("/")) {
+    const line = stateRef.current.lines[stateRef.current.cursorLine] ?? "";
+    const before = line.slice(0, stateRef.current.cursorCol);
+    if (before.trimStart().startsWith("/")) {
+      refreshAutocomplete();
+      return;
+    }
+    // Đang gõ TIẾP đường dẫn sau trigger '@' (vd '@R', '@src/i') — phải refresh
+    // để lọc. Trước đây chỉ '/' được refresh liên tục nên gợi ý đường dẫn
+    // KHÔNG bao giờ lọc được sau ký tự đầu.
+    if (/(^|[\s@])[.~\w][\w./-]*$/.test(before)) {
       refreshAutocomplete();
     }
   };
@@ -1407,7 +1425,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         return;
       }
       const isFirstVisual = buildVisualLineMap(lastWidth.current).length > 0 && findVisualLineAt(buildVisualLineMap(lastWidth.current), cursorLine, cursorCol) === 0;
-      if (isFirstVisual && (lines.length === 1 && lines[0] === "") || historyIndex > -1) {
+      if (isFirstVisual && (lines.length === 1 && lines[0] === "") || historyIndexRef.current > -1) {
         if (cursorCol === 0 || (lines.length === 1 && lines[0] === "")) {
           navigateHistory(-1);
           return;
@@ -1424,7 +1442,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       }
       const map = buildVisualLineMap(lastWidth.current);
       const isLastVisual = findVisualLineAt(map, cursorLine, cursorCol) === map.length - 1;
-      if (isLastVisual && historyIndex > -1) {
+      if (isLastVisual && historyIndexRef.current > -1) {
         navigateHistory(1);
         return;
       }

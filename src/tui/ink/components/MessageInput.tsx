@@ -50,7 +50,7 @@ export interface MessageInputProps {
   /** Có bật autocomplete đường dẫn không. */
   enablePathCompletion?: boolean;
   /** Nguồn gợi ý đường dẫn (backend qua contract — UI không đọc fs). */
-  pathSuggestions?: (prefix: string) => Promise<Array<{ value: string; label: string }>>;
+  pathSuggestions?: (baseDir: string, prefix: string) => Promise<Array<{ value: string; label: string }>>;
   /** Lấy cwd hiện tại cho autocomplete basePath (backend qua contract — Web không có process.cwd). */
   getCwd?: () => string;
 }
@@ -180,7 +180,7 @@ const MessageEditor = React.forwardRef<
     onSearchCancel?: () => void;
     onHeightChange?: (lines: number) => void;
     enablePathCompletion: boolean;
-    pathSuggestions?: (prefix: string) => Promise<Array<{ value: string; label: string }>>;
+    pathSuggestions?: (baseDir: string, prefix: string) => Promise<Array<{ value: string; label: string }>>;
     getCwd?: () => string;
   }
 >(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion, pathSuggestions, getCwd }, ref) => {
