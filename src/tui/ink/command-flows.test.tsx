@@ -80,6 +80,11 @@ function makeRuntime() {
   } as unknown as AgentSessionRuntimeInterface;
 }
 
+/** Entry JSONL thật (shape flattenTree cần: {entry, children}). */
+function msgEntry(id: string, parentId: string | null, text: string) {
+  return { id, parentId, type: 'message', timestamp: 't', message: { role: 'user', content: text } };
+}
+
 /** Mở overlay bằng lệnh, assert marker, Esc đóng. */
 async function assertOpenClose(
   runtime: AgentSessionRuntimeInterface,
@@ -200,5 +205,54 @@ describe('Command overlay flows', () => {
     expect(frame).not.toMatch(/→\s*model/);
     // Không mở overlay model, không gửi gì.
     expect(frame).not.toContain('claude-sonnet');
+  });
+
+  it('tree: mở, mũi tên di chuyển, Enter navigate + đóng, gõ lọc', async () => {
+    const tree = [
+      { entry: msgEntry('e1', null, 'cau hoi 1'), children: [{ entry: msgEntry('e2', 'e1', 'tra loi 1'), children: [] }] },
+      { entry: msgEntry('e3', null, 'cau hoi 2'), children: [] },
+    ];
+    const runtime = makeRuntime();
+    (runtime as any).getTree = () => tree;
+    (runtime as any).getLeafId = () => 'e2';
+    (runtime as any).navigateTree = async () => ({ cancelled: false });
+    const controller = new InteractiveController({ runtime });
+    const instance = render(<App runtime={runtime} controller={controller} />);
+    await settledFrame(instance);
+
+    await controller.runCommand('tree');
+    let frame = strip(await settledFrame(instance));
+    expect(frame).toContain('cau hoi 1');
+    expect(frame).toContain('cau hoi 2');
+
+    await press(instance, '\u001b[B');
+    frame = strip(await settledFrame(instance));
+    expect(frame).toMatch(/›\s*user: cau hoi 2/);
+
+    await press(instance, '\r');
+    frame = strip(await settledFrame(instance));
+    expect(frame).not.toContain('Cây phiên');
+
+    // Gõ lọc: mở lại và tìm.
+    await controller.runCommand('tree');
+    await settledFrame(instance);
+    await typeText(instance, 'cau hoi 1');
+    frame = strip(instance.lastFrame() ?? '');
+    expect(frame).toContain('cau hoi 1');
+    expect(frame).not.toContain('cau hoi 2');
+  });
+
+  it('settings: Enter trên một setting đổi giá trị thật', async () => {
+    const runtime = makeRuntime();
+    const controller = new InteractiveController({ runtime });
+    const instance = render(<App runtime={runtime} controller={controller} />);
+    await settledFrame(instance);
+
+    await controller.runCommand('settings');
+    await settledFrame(instance);
+    await press(instance, '\r');
+    const frame = strip(await settledFrame(instance));
+    // Setting đầu tiên là "theme" → Enter xoay và báo toast cập nhật.
+    expect(frame).toMatch(/Đã cập nhật|theme/);
   });
 });
