@@ -812,8 +812,9 @@ export class AgentLoop {
             round: this.state.round,
             tokensUsed: finalMessage?.usage?.totalTokens ?? 0,
             toolCallsCount:
-              finalMessage?.content.filter((c: any) => c.type === "toolCall")
-                .length || 0,
+              Array.isArray(finalMessage?.content)
+                ? finalMessage.content.filter((c: any) => c.type === "toolCall").length
+                : 0,
           } as any);
 
           if (streamError) {
@@ -1364,12 +1365,19 @@ export class AgentLoop {
   /** 
    * Copy a system message with its tool fields replaced by changes.
    */
-  private withToolChanges(message: SystemTurn, _changes: { toolsAdded?: any[]; toolsRemoved?: any[] }): SystemTurn {
-    const { toolsAdded, toolsRemoved, ...rest } = message;
+  /**
+   * Copy a system message with its tool fields replaced by `changes`.
+   * List rỗng = field bị bỏ (strip). Trước đây tham số `changes` bị bỏ qua và
+   * field lấy lại từ `message` ⇒ `declareToolChanges()` tính ra toolsAdded/
+   * toolsRemoved nhưng KHÔNG bao giờ apply được (tool thêm lúc runtime không
+   * tới model).
+   */
+  private withToolChanges(message: SystemTurn, changes: { toolsAdded?: any[]; toolsRemoved?: any[] }): SystemTurn {
+    const { toolsAdded: _prevAdded, toolsRemoved: _prevRemoved, ...rest } = message;
     return {
       ...rest,
-      ...((toolsAdded?.length ?? 0) > 0 ? { toolsAdded } : {}),
-      ...((toolsRemoved?.length ?? 0) > 0 ? { toolsRemoved } : {}),
+      ...((changes.toolsAdded?.length ?? 0) > 0 ? { toolsAdded: changes.toolsAdded } : {}),
+      ...((changes.toolsRemoved?.length ?? 0) > 0 ? { toolsRemoved: changes.toolsRemoved } : {}),
     };
   }
 

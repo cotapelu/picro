@@ -1194,14 +1194,13 @@ describe("AgentLoop Coverage", () => {
 
       expect(result.success).toBe(true);
       const system = captured[0].find((t: any) => t.role === "system");
-      // NOTE (known defect, reported separately): withToolChanges() ignores the
-      // `changes` argument and only re-emits the fields already on the message,
-      // so a runtime-added tool never reaches the model here.
-      expect(system.toolsAdded).toBeUndefined();
+      // Đã sửa: withToolChanges apply `changes` ⇒ tool thêm lúc runtime thực
+      // sự tới model (trước đổi bị bỏ qua và luôn undefined).
+      expect(system.toolsAdded).toEqual([expect.objectContaining({ name: "echo" })]);
       expect(system.toolsRemoved).toBeUndefined();
     });
 
-    it("preserves a toolsRemoved declaration already present on the system message", async () => {
+    it("replaces a stale declaration with the freshly computed tool changes", async () => {
       const systemTurn = {
         role: "system",
         content: [],
@@ -1222,8 +1221,12 @@ describe("AgentLoop Coverage", () => {
 
       expect(result.success).toBe(true);
       const system = captured[0].find((t: any) => t.role === "system");
-      expect(system.toolsRemoved).toEqual([{ name: "gone" }]);
-      expect(system.toolsAdded).toEqual([toolDeclaration()]);
+      // Đã sửa: declaration CŨ ({name:"gone"} + toolsAdded cũ) được thay bằng
+      // diff mới — tool 'echo' từng được declare added nhưng không còn trong
+      // runtime loadout ⇒ giờ declare REMOVED. (Trước: giữ nguyên declaration
+      // cũ mãi mãi.)
+      expect(system.toolsRemoved).toEqual([{ name: "echo" }]);
+      expect(system.toolsAdded).toBeUndefined();
     });
 
     it("inserts a leading system message when the transcript has no turns", async () => {
