@@ -141,3 +141,25 @@ PROTOCOL_ADOPTION.md thay vì viết test giả (§27 cấm).
 ### Verify round 2
 
 `npm run lint` 0 error · `npx tsc --noEmit` 0 · `npx vitest run --coverage` exit 0 (270 file / ~4682 test, gate ≥80% giữ nguyên).
+
+---
+
+## 7. Round 3 — Web UI flows + khoảng chết còn lại
+
+**Web UI (browser)**: 10 flow test mới (`src/web/components/selectors/overlay-flows.test.tsx`)
+drive DOM thật qua jsdom — model (lọc/chọn/Esc), session (lọc/chọn), login (chọn provider →
+gõ key → lưu → setApiKey; xoá key; ✕ đóng), theme, thinking. Tất cả action đi qua bridge
+contract (chỉ vẽ). **Không phát hiện bug chức năng** ở Web — khác với Ink, Web selector giữ
+nguyên handler DOM của mình, không bị refactor focus/keyboard ảnh hưởng.
+
+**Phát hiện quan trọng — 5 overlay Ink LÀ DEAD UI (không wire vào app)**:
+`ScopedModelsSelector`, `OAuthSelector`, `ConfigSelector`, `ExtensionSelector`,
+`FirstTimeSetup` (+ `RadiusLoginSelector`) chỉ được export qua `components/index.ts`,
+KHÔNG render ở `App.tsx`/`renderOverlay` (overlay kinds: model/session/settings/theme/
+thinking/help/login/tree/fork/trust). Bên Web cũng không có. Nghĩa là chúng không thuộc
+luồng nghiệp vụ nào — user không bao giờ chạm tới. Theo X.md §29 (dead code) + §19 (không
+xóa, không tự mở rộng scope): GHI NHẬN, không xóa, không tự wire. Nếu định dùng lại thì
+làm task riêng có spec.
+
+**Bài học thứ hai**: "có useInput riêng nên rủi ro thấp" — SAI. Rủi ro thấp chỉ đúng khi
+chúng ĐƯỢC WIRE. Chưa wire thì không phải rủi ro, là code chết.
