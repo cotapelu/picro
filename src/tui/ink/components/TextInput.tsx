@@ -7,7 +7,7 @@
 //   - Dùng danh tính phím (inkKeyId + KeybindingsManager) thay vì so byte thô
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
@@ -75,7 +75,7 @@ export const TextInput: React.FC<TextInputProps> = ({
 }) => {
   const [text, setText] = useState(value);
   const [cursor, setCursor] = useState(text.length);
-  const [viewportWidth, setViewportWidth] = useState<number>(() => width ?? 80);
+  const viewportWidth = width ?? 80;
   const ref = useRef({ text, cursor });
   const killRing = useRef(new KillRing());
   const undoStack = useRef(new UndoStack<{ value: string; cursor: number }>());
@@ -90,26 +90,26 @@ export const TextInput: React.FC<TextInputProps> = ({
     apply(before + payload + after, ref.current.cursor + payload.length);
   };
 
-  useEffect(() => {
-    if (width !== undefined) setViewportWidth(width);
-  }, [width]);
-
-  useEffect(() => {
-    if (value !== ref.current.text) {
-      ref.current = { text: value, cursor: Math.min(value.length, cursor) };
-      setText(value);
-      setCursor(ref.current.cursor);
-    }
-  }, [value]);
-
-  useEffect(() => {
-    onChange?.(text);
-  }, [text]);
+  // Không còn useEffect đồng bộ props → state (anti-pattern của React docs:
+  // "don't sync props to state"). Pattern CHUẨN: tracker giá trị trước đó,
+  // điều chỉnh TRONG LÚC RENDER — React re-render ngay trước khi commit, không
+  // thừa nhịp, không lệch. Cha vẫn là nguồn sự thật khi `value` đổi.
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    ref.current = { text: value, cursor: Math.min(value.length, cursor) };
+    setText(value);
+    setCursor(ref.current.cursor);
+  }
 
   const apply = useCallback((nextText: string, nextCursor: number) => {
     ref.current = { text: nextText, cursor: nextCursor };
     setText(nextText);
     setCursor(nextCursor);
+    // Thông báo NGAY tại mutation point (không qua useEffect — tránh nhịp render
+    // thừa và báo giá trị cũ).
+    setPrevValue(nextText);
+    onChange?.(nextText);
   }, []);
 
   // Bracketed paste: nội dung dán được bọc [200~...[201~ và bắt đầu bằng

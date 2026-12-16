@@ -7,7 +7,7 @@
 // callback onScroll, để tránh hai component cùng bắt một phím.
 // Viet lai bang Ink TSX, khong copy code truc iep.
 
-import React, { useEffect } from "react";
+import React from "react";
 import { Box } from "ink";
 import { MessageList } from "./MessageList.js";
 
@@ -39,9 +39,7 @@ export const VirtualMessageList: React.FC<VirtualMessageListProps> = ({
   const visibleCount = Math.max(1, Math.min(viewportHeight, total));
 
   // followEnd + kẹp biên: offset không vượt quãng khả dụng.
-  useEffect(() => {
-    // Không tự đổi offset ở đây; App giữ state để xử lý thống nhất.
-  }, [total, scrollOffset, visibleCount]);
+  // ĐÃ XOÁ useEffect no-op (không làm gì — chỉ tốn một nhịp render).
 
   const maxScroll = Math.max(0, total - visibleCount);
   const safeOffset = Math.max(0, Math.min(scrollOffset, maxScroll));

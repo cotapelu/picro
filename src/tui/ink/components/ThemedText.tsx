@@ -5,7 +5,7 @@
 //   - paddingX/paddingY như component Text
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useEffect, useState } from "react";
+import React, { useMemo } from "react";
 import { Text } from "ink";
 
 export interface ThemedTextProps {
@@ -20,11 +20,9 @@ export interface ThemedTextProps {
 }
 
 export const ThemedText: React.FC<ThemedTextProps> = ({ build, paddingX = 1, paddingY = 0, deps = [] }) => {
-  const [content, setContent] = useState(() => build());
-
-  useEffect(() => {
-    setContent(build());
-  }, deps);
+  // Derived data từ build()/deps: useMemo thay cho useState + useEffect
+  // (trước đây nội dung bị LỆCH 1 nhịp render so với deps).
+  const content = useMemo(() => build(), deps);
 
   const padX = " ".repeat(Math.max(0, paddingX));
   return (

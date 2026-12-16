@@ -306,7 +306,6 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
   const historyDraftRef = useRef(historyDraft);
   historyDraftRef.current = historyDraft;
   const [scrollOffset, setScrollOffset] = useState(0);
-  const [focused, setFocused] = useState(true);
   /** Gợi ý đang mở (null = tắt). */
   const [autocomplete, setAutocompleteState] = useState<{
     items: AutocompleteItem[];
@@ -1545,9 +1544,8 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
   let cursorLineIndex = layout.findIndex((l) => l.hasCursor);
   if (cursorLineIndex === -1) cursorLineIndex = 0;
 
-  useEffect(() => {
-    setFocused(true);
-  }, []);
+  // ĐÃ XOÁ useEffect no-op: `focused` khởi tạo true ngay từ useState(true)
+  // (effect này không bao giờ đổi gì).
 
   useEffect(() => {
     if (cursorLineIndex < scrollOffset) setScrollOffset(cursorLineIndex);
@@ -1604,7 +1602,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
         const after = line.text.slice(line.cursorPos + atCursor.length);
         return (
           <Text key={`el-${effectiveOffset + i}`}>
-            {`${before}${focused ? theme.inverse(atCursor) : atCursor}${after}`}
+            {`${before}${theme.inverse(atCursor)}${after}`}
           </Text>
         );
       })}

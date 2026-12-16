@@ -65,17 +65,14 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
   width = 80,
 }) => {
   const t = getTheme();
-  const [outputLines, setOutputLines] = useState<string[]>([]);
   const [previewRendered, setPreviewRendered] = useState<string[]>([]);
   const elapsedMs = useElapsedMs(running);
   // excludeFromContext: dim toàn dòng lệnh (pi-mono dùng dim cho `!!`).
   const commandColor = excludeFromContext ? "dim" : "bashMode";
   const pad = " ".repeat(outputPad);
 
-  useEffect(() => {
-    if (output === undefined) return;
-    setOutputLines((prev) => (prev.join("\n") === output ? prev : output.split("\n")));
-  }, [output]);
+  // Derived data: tách dòng TRỰC TIẾP khi render (useMemo thay useState + useEffect).
+  const outputLines = useMemo(() => (output === undefined ? [] : output.split("\n")), [output]);
 
   const view = useMemo(() => {
     const full = outputLines.join("\n");

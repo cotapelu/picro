@@ -5,7 +5,7 @@
 //   - Dòng onboarding gợi ý cách dùng
 // Viet lai bang Ink TSX, khong copy code truc tiep.
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
 
@@ -53,12 +53,9 @@ export const Header: React.FC<HeaderProps> = ({
   expanded = false,
 }) => {
   const hints = useKeyHints(expanded);
-  // Nội dung được dựng lại mỗi lần render nên đổi chủ đề vẫn áp dụng đúng màu.
-  const [label, setLabel] = useState<string>(`${title}${version ? ` v${version}` : ""}`);
-
-  useEffect(() => {
-    setLabel(`${title}${version ? ` v${version}` : ""}`);
-  }, [title, version]);
+  // Derived data: tính TRỰC TIẾP khi render (không state + useEffect — tránh
+  // thừa 1 nhịp render và lệch giá trị).
+  const label = `${title}${version ? ` v${version}` : ""}`;
 
   return (
     <Box flexDirection="column" paddingX={1}>

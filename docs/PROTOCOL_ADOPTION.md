@@ -163,3 +163,41 @@ làm task riêng có spec.
 
 **Bài học thứ hai**: "có useInput riêng nên rủi ro thấp" — SAI. Rủi ro thấp chỉ đúng khi
 chúng ĐƯỢC WIRE. Chưa wire thì không phải rủi ro, là code chết.
+
+---
+
+## 8. Round 4 — useEffect audit (thay dụng cụ đúng mục đích)
+
+Nguyên tắc: **useEffect chỉ để đồng bộ với hệ thống NGOÀI React** (subscription,
+listener, timer, thư viện non-React) — kèm cleanup. Mọi mục đích khác đều có
+công cụ đúng hơn.
+
+### Đã thay thế (7 chỗ)
+
+| File | Pattern cũ (sai) | Thay bằng | Vì sao |
+|---|---|---|---|
+| `components/Header.tsx` | `useState` + `useEffect` setLabel từ props | tính trực tiếp khi render | derived data — thừa 1 nhịp render + lệch giá trị |
+| `components/ThemedText.tsx` | `useState` + `useEffect` setContent(build()) | `useMemo(build, deps)` | derived data |
+| `components/TextInput.tsx` | `useEffect` sync `value` prop → state | tracker `prevValue` điều chỉnh TRONG RENDER | React docs: "đừng sync props to state" |
+| `components/TextInput.tsx` | `useEffect` `onChange(text)` | gọi trong `apply()` tại mutation point | rõ nhân-quả, khỏi nhịp thừa |
+| `components/TextInput.tsx` | `useEffect` sync `width` → viewportWidth state | derive `width ?? 80` | derived data |
+| `ink/App.tsx` | `useEffect` setSearchCount(searchMatches.length) | `const searchCount = searchMatches.length` | derived data |
+| `components/BashExecution.tsx` | `useEffect` setOutputLines(output.split) | `useMemo` | derived data |
+| `components/Editor.tsx` | `useEffect setFocused(true)` (one-time init) | xoá — state đã init `useState(true)`, luôn true | init một lần → initial state; Strict Mode double-mount không còn thừa |
+| `components/Editor.tsx` | `focused` state chỉ đọc 1 chỗ, luôn true | xoá luôn state + nhánh render | dead branch |
+| `components/VirtualMessageList.tsx` | `useEffect` no-op (comment only) | xoá | tốn nhịp render, không làm gì |
+
+### Giữ nguyên (đÚNG mục đích — đồng bộ hệ thống ngoài React)
+
+`stdout.resize` listener (Editor), `enterAltScreen/exitAltScreen` (AltScreen —
+xuyên hệ terminal), `controller.onX` registration + cleanup (App — đối tượng
+non-React), các `setInterval` (StatusIndicator/Toast/CountdownTimer/Loader) +
+`setTimeout` flash (ConfigSelector), `preview.setText/invalidate/render`
+(BashExecution/ToolExecution — thư viện non-React), clamp-selection effects
+(ModelSelector/SessionSelector/TreeSelector/SettingsList/SelectList/
+ConfigSelector/ScopedModelsSelector/ExtensionSelector — React docs công nhận
+"adjusting state when props change"), `onHeightChange` notify (Editor).
+
+**Bài học**: 2 trong số effects bị xoá (`setFocused`, no-op VirtualMessageList)
+là DEAD CODE — cùng lớp với phát hiện dead-UI ở §7: audit định kỳ phải hỏi
+"chỗ này còn ai gói đúng mục đích không", không chỉ "xem code có đúng pattern không".

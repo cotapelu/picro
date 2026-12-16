@@ -151,8 +151,7 @@ export const App: React.FC<AppProps> = ({
   const [search, setSearch] = useState<{ query: string; active: boolean }>({ query: "", active: false });
   /** Chỉ số kết quả đang chọn (-1 = chưa chọn). */
   const [searchIndex, setSearchIndex] = useState(-1);
-  /** Số kết quả của truy vấn hiện tại. */
-  const [searchCount, setSearchCount] = useState(0);
+  /** Số kết quả của truy vấn hiện tại — derived, xem dưới. */
 
   /** Ô nhập đang ở chế độ bash ("!" đầu dòng) → viền đổi màu (pi-mono). */
   const [bashMode, setBashMode] = useState(false);
@@ -251,9 +250,8 @@ export const App: React.FC<AppProps> = ({
     if (!search.query.trim()) return [];
     return searchCorpus(buildCorpus(searchableLines), search.query);
   }, [search.query, searchableLines]);
-  useEffect(() => {
-    setSearchCount(searchMatches.length);
-  }, [searchMatches]);
+  // Derived data: số kết quả tính TRỰC TIẾP (không state + useEffect).
+  const searchCount = searchMatches.length;
 
   /**
    * Nhảy tới kết quả đang chọn: cuộn transcript tới dòng khớp.
