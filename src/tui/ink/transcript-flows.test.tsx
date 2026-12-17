@@ -197,4 +197,36 @@ describe('Transcript flows (App, real keystrokes)', () => {
     expect(shown).toBeLessThan(120);
     expect(frame).toContain('tin nhan so 120');
   });
+
+  it('lệnh bash "!..." : lệnh VÀ kết quả thật xuất hiện trong transcript', async () => {
+    const { instance, controller } = mount(0);
+    await settledFrame(instance);
+    await controller.sendMessage('!echo xin-chao-bash');
+    await new Promise((r) => setTimeout(r, 800));
+    const frame = strip(instance.lastFrame());
+    expect(frame).toContain('echo xin-chao-bash');
+    expect(frame).toContain('xin-chao-bash');
+  });
+
+  it('streaming assistant: message_start → message_update → message_end/agent_end', async () => {
+    const { instance, runtime } = mount(0);
+    await settledFrame(instance);
+    runtime.emit({ type: 'agent_start', timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_start', message: { role: 'assistant', content: [], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    await new Promise((r) => setTimeout(r, 300));
+    runtime.emit({ type: 'message_update', message: { role: 'assistant', content: [{ type: 'text', text: 'dang-stream-abc' }], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    await new Promise((r) => setTimeout(r, 500));
+    let frame = strip(instance.lastFrame());
+    expect(frame).toContain('dang-stream-abc');
+    // Đang xử lý: indicator working.
+    expect(frame).toMatch(/Working|working/i);
+
+    runtime.emit({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'dang-stream-abc' }], stopReason: 'stop', timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'agent_end', timestamp: Date.now(), round: 1 });
+    await new Promise((r) => setTimeout(r, 600));
+    frame = strip(instance.lastFrame());
+    // Nội dung giữ lại + trạng thái trở về Ready.
+    expect(frame).toContain('dang-stream-abc');
+    expect(frame).toContain('Ready');
+  });
 });
