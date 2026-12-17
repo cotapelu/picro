@@ -5,8 +5,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { Extension, ExtensionFactory, ExtensionContext, ExtensionRuntime } from "./types.js";
-import type { LoadExtensionsResult } from "./types.js";
+import type { Extension, ExtensionFactory, ExtensionContext, ExtensionRuntime, LoadExtensionsResult } from "./types.js";
 import { createExtensionRuntime } from "./runner.js";
 
 /**

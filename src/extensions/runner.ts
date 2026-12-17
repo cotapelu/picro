@@ -3,8 +3,7 @@
  * Extensions Runner - Run extensions and emit events
  */
 
-import type { Extension, ExtensionRuntime, ExtensionCommand, LoadExtensionsResult } from "./types.js";
-import type { BeforeAgentStartEventResult, InputEventResult } from "./types.js";
+import type { Extension, ExtensionRuntime, ExtensionCommand, LoadExtensionsResult, BeforeAgentStartEventResult, InputEventResult } from "./types.js";
 
 /**
  * Create extension runtime

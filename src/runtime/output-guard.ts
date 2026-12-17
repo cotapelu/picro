@@ -11,7 +11,7 @@
  */
 
 import stripAnsi from 'strip-ansi';
-import { existsSync, readFileSync, unlinkSync, Stats } from 'fs';
+import { existsSync, readFileSync, unlinkSync, Stats, statSync } from 'fs';
 
 /**
  * Output validation result
@@ -253,8 +253,6 @@ export function safeReadFile(
     };
   }
 }
-
-import { statSync } from 'fs';
 
 // Helper to avoid circular require
 function statsSync(path: string): Stats {

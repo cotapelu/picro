@@ -1,5 +1,4 @@
-import type { Message, AssistantMessage, TextContent, ToolCall, ToolResultMessage } from './types.js';
-import type { Model } from './types.js';
+import type { Message, AssistantMessage, TextContent, ToolCall, ToolResultMessage, Model } from './types.js';
 
 const NON_VISION_USER_IMAGE_PLACEHOLDER = "(image omitted: model does not support images)";
 const NON_VISION_TOOL_IMAGE_PLACEHOLDER = "(tool image omitted: model does not support images)";

@@ -194,9 +194,9 @@ function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
   }
 
   for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i]!;
+    const seg = segments[i];
     const gWidth = visibleWidth(seg);
-    const charIndex = graphemeIndex[i]!;
+    const charIndex = graphemeIndex[i];
     const isWs = isWhitespaceChar(seg);
 
     if (currentWidth + gWidth > maxWidth) {
@@ -215,10 +215,10 @@ function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
     if (gWidth > maxWidth) {
       const sub = wordWrapLine(seg, maxWidth);
       for (let j = 0; j < sub.length - 1; j++) {
-        const sc = sub[j]!;
+        const sc = sub[j];
         chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
       }
-      const last = sub[sub.length - 1]!;
+      const last = sub[sub.length - 1];
       chunkStart = charIndex + last.startIndex;
       currentWidth = visibleWidth(last.text);
       wrapOppIndex = -1;
@@ -406,7 +406,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
 
   const findVisualLineAt = useCallback((visual: VisualLine[], line: number, col: number): number => {
     for (let i = 0; i < visual.length; i++) {
-      const vl = visual[i]!;
+      const vl = visual[i];
       if (vl.logicalLine !== line) continue;
       const offset = col - vl.startCol;
       const isLast = i === visual.length - 1 || visual[i + 1]?.logicalLine !== vl.logicalLine;
@@ -516,9 +516,9 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
       }
       const nextLines = [
         ...current.lines.slice(0, current.cursorLine),
-        before + inserted[0]!,
+        before + inserted[0],
         ...inserted.slice(1, -1),
-        inserted[inserted.length - 1]! + after,
+        inserted[inserted.length - 1] + after,
         ...current.lines.slice(current.cursorLine + 1),
       ];
       setLines(
@@ -526,7 +526,7 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
           ...current,
           lines: nextLines,
           cursorLine: current.cursorLine + inserted.length - 1,
-          cursorCol: inserted[inserted.length - 1]!.length,
+          cursorCol: inserted[inserted.length - 1].length,
         },
         { undo: false },
       );

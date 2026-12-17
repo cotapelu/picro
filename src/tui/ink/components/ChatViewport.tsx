@@ -10,8 +10,7 @@
 
 import React, { useCallback } from "react";
 import { Box, Box as InkBox } from "ink";
-import { ScrollView } from "./ScrollView.js";
-import type { ScrollViewOptions } from "./ScrollView.js";
+import { ScrollView, type ScrollViewOptions } from "./ScrollView.js";
 
 export interface ChatViewportProps {
   /** Vùng nội dung hội thoại (đã cuộn). */

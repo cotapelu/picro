@@ -100,7 +100,7 @@ export class FileMutationQueue {
     this.emit("enqueued", fullMutation);
 
     if (!this.processing) {
-      this._processQueue();
+      void this._processQueue();
     }
 
     // Wait for completion

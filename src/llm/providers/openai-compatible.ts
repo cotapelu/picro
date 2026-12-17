@@ -306,7 +306,7 @@ export async function stream(
   const eventStream = new AssistantMessageEventStream();
   const compat = resolveCompat(model);
 
-  (async () => {
+  void (async () => {
     const output: any = {
       role: 'assistant', content: [], api: model.api, provider: model.provider, model: model.id,
       usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },

@@ -1690,7 +1690,7 @@ export class AgentSession {
     }
 
     // Process event internally (uses colon event types)
-    this._processAgentEvent(event);
+    void this._processAgentEvent(event);
   };
 
   // =========================================================================

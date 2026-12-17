@@ -7,8 +7,7 @@
 // Port sang TSX riêng, không copy code trực tiếp.
 
 import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent } from "./TuiTypes.js";
-import { Terminal } from "./Terminal.js";
-import { ProcessTerminal } from "./Terminal.js";
+import { Terminal, ProcessTerminal } from "./Terminal.js";
 
 interface RenderState {
   cursor: { x: number; y: number; shape: "block" | "underline" | "bar"; visible: boolean };

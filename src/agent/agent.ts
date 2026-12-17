@@ -33,12 +33,7 @@ import { LoopStrategyFactory } from "./loop-strategy.js";
 import { MessageQueue } from "./message-queue.js";
 
 // Import from llm
-import { complete, stream } from "../llm/index.js";
-import type {
-  Model,
-  Context,
-  Tool,
-} from "../llm/index.js";
+import { complete, stream, type Model, type Context, type Tool } from "../llm/index.js";
 
 /**
  * Agent orchestrates AI interactions with tools.
@@ -525,7 +520,7 @@ export class Agent {
     const p = this.execute(turns, signal);
     const idle = p.then(() => undefined);
     this._currentRunIdlePromise = idle;
-    p.finally(() => {
+    void p.finally(() => {
       if (this._currentRunIdlePromise === idle)
         this._currentRunIdlePromise = null;
     });
@@ -583,7 +578,7 @@ export class Agent {
     );
     const idle = p.then(() => undefined);
     this._currentRunIdlePromise = idle;
-    p.finally(() => {
+    void p.finally(() => {
       if (this._currentRunIdlePromise === idle)
         this._currentRunIdlePromise = null;
     });

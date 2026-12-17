@@ -39,8 +39,7 @@ import {
 } from "./components/Transcript.js";
 import { HelpBody } from "./components/HelpBody.js";
 import { LoginPanel } from "./components/LoginPanel.js";
-import { AltScreenSearch } from "./components/AltScreenSearch.js";
-import { searchCorpus, buildCorpus } from "./components/AltScreenSearch.js";
+import { AltScreenSearch, searchCorpus, buildCorpus } from "./components/AltScreenSearch.js";
 
 export interface AppProps {
   runtime: AgentSessionRuntimeInterface;

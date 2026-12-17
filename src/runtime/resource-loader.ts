@@ -5,15 +5,13 @@
  * Loads external resources at runtime startup.
  */
 
-import type { Skill } from "./skills.js";
-import { loadSkills } from "./skills.js";
+import { loadSkills, type Skill } from "./skills.js";
 import { loadPromptTemplates } from "./prompt-templates.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { discoverAndLoadExtensions } from "../extensions/loader.js";
 import { stripBom } from "./frontmatter.js";
-import { createExtensionRuntime } from "../extensions/runner.js";
-import { ExtensionRunner } from "../extensions/runner.js";
+import { createExtensionRuntime, ExtensionRunner } from "../extensions/runner.js";
 
 /**
  * Resource loader interface for loading external resources

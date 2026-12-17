@@ -343,7 +343,7 @@ export class ToolExecutor {
                    // Create a wrapper for onProgress that emits events
                    const onProgressWrapper = (update: ToolProgressUpdate) => {
                      if (this.config.emitProgressUpdates !== false) {
-                       this.emitProgress(metadata, update);
+                       void this.emitProgress(metadata, update);
                      }
                      // Call original onProgress if provided, but don't return its value
                      // We just call it for side effects

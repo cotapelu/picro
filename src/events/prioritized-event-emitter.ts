@@ -179,7 +179,7 @@ export class PrioritizedEventEmitter {
       // If new events arrived during processing, continue
       const totalRemaining = this.queues.reduce((sum, q) => sum + q.length, 0);
       if (totalRemaining > 0) {
-        this._processQueue();
+        void this._processQueue();
       }
     }
   }

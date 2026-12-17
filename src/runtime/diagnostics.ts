@@ -9,9 +9,8 @@
  */
 
 import { cpus, freemem, totalmem, arch, platform, release, version, hostname, networkInterfaces } from 'os';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, type Stats } from 'fs';
 import { stat } from 'fs/promises';
-import type { Stats } from 'fs';
 import { join } from 'path';
 
 // Named constants replacing magic numbers

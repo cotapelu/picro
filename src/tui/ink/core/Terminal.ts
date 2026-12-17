@@ -732,7 +732,7 @@ export class ProcessTerminal implements Terminal {
   invalidate(): void {
     // Force re-query of terminal colors
     this.terminalColors = {};
-    this.queryTerminalColors({ timeoutMs: 100 });
+    void this.queryTerminalColors({ timeoutMs: 100 });
   }
 
   requestRender(): void {

@@ -9,8 +9,7 @@
 import * as fs from "node:fs";
 
 import { AgentSession } from "../session/agent-session.js";
-import type { AgentSessionServices } from "../session/agent-session-services.js";
-import { createAgentSessionServices, createAgentSessionFromServices } from "../session/agent-session-services.js";
+import { createAgentSessionServices, createAgentSessionFromServices, type AgentSessionServices } from "../session/agent-session-services.js";
 import { SessionManager } from "../session/session-manager.js";
 import { computeContextUsage, type ContextUsage } from "../utils/context-usage.js";
 import type { Model } from "../llm/index.js";

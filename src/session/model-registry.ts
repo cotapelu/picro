@@ -6,8 +6,7 @@
  * Uses @picro/llm MODELS and lookup functions
  */
 
-import { getModel, getProviders, getModels } from "../llm/index.js";
-import type { Model } from "../llm/index.js";
+import { getModel, getProviders, getModels, type Model } from "../llm/index.js";
 
 
 import { AuthStorage } from "./auth-storage.js";

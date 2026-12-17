@@ -11,8 +11,7 @@
 // Port sang TS thuần, khong copy code truc iep.
 
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
-import type { CreateAgentSessionRuntimeFactory } from "../../runtime/agent-session-runtime.js";
-import { createAgentSessionRuntime } from "../../runtime/agent-session-runtime.js";
+import { createAgentSessionRuntime, type CreateAgentSessionRuntimeFactory } from "../../runtime/agent-session-runtime.js";
 import { getAgentDir } from "../../config.js";
 import { InteractiveController } from "./interactive-controller.js";
 import { ProgramStatusReporter } from "../../tui/ink/core/ProgramStatusReporter.js";

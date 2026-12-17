@@ -350,7 +350,7 @@ class LatexParser {
   private parseSequence(end?: string): string {
     let result = "";
     while (this.position < this.source.length) {
-      const ch = this.source[this.position]!;
+      const ch = this.source[this.position];
       if (end && ch === end) {
         this.position++;
         return result;
@@ -418,14 +418,14 @@ class LatexParser {
       return "";
     }
     let command: string;
-    const first = this.source[this.position]!;
+    const first = this.source[this.position];
     if (first === "\n" || first === "\r") {
       this.position++;
       return " ";
     }
     if (/[A-Za-z]/.test(first)) {
       const start = this.position;
-      while (this.position < this.source.length && /[A-Za-z]/.test(this.source[this.position]!)) this.position++;
+      while (this.position < this.source.length && /[A-Za-z]/.test(this.source[this.position])) this.position++;
       command = this.source.slice(start, this.position);
     } else {
       command = first;
@@ -503,7 +503,7 @@ class LatexParser {
   }
 
   private parseArgument(): string {
-    while (this.position < this.source.length && /\s/.test(this.source[this.position]!)) this.position++;
+    while (this.position < this.source.length && /\s/.test(this.source[this.position])) this.position++;
     if (this.position >= this.source.length) {
       this.supported = false;
       return "";
@@ -513,13 +513,13 @@ class LatexParser {
       return this.parseSequence("}");
     }
     if (this.source[this.position] === "\\") return this.parseCommand();
-    const ch = this.source[this.position]!;
+    const ch = this.source[this.position];
     this.position++;
     return ch;
   }
 
   private parseOptional(): string | undefined {
-    while (this.position < this.source.length && /[ \t]/.test(this.source[this.position]!)) this.position++;
+    while (this.position < this.source.length && /[ \t]/.test(this.source[this.position])) this.position++;
     if (this.source[this.position] !== "[") return undefined;
     const end = this.source.indexOf("]", this.position + 1);
     if (end < 0) {
@@ -532,7 +532,7 @@ class LatexParser {
   }
 
   private readRawGroup(): string | undefined {
-    while (this.position < this.source.length && /[ \t]/.test(this.source[this.position]!)) this.position++;
+    while (this.position < this.source.length && /[ \t]/.test(this.source[this.position])) this.position++;
     if (this.source[this.position] !== "{") {
       this.supported = false;
       return undefined;
@@ -540,7 +540,7 @@ class LatexParser {
     const start = ++this.position;
     let depth = 1;
     while (this.position < this.source.length) {
-      const ch = this.source[this.position]!;
+      const ch = this.source[this.position];
       if (ch === "\\") {
         this.position += 2;
         continue;

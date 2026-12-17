@@ -6,8 +6,7 @@
 // src/tui/ink/controller-bridge.ts chỉ còn re-export từ đây (tương thích ngược).
 // Bắt chước vai trò của AgentSession/InteractiveMode bridge trong pi-mono.
 
-import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike, SessionTreeResult, SessionSortMode, SessionNameFilter, SessionTreeNode, FlatSessionNode } from "./types.js";
-import type { TranscriptItem } from "./types.js";
+import type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, ToastLike, SessionTreeResult, SessionSortMode, SessionNameFilter, SessionTreeNode, FlatSessionNode, TranscriptItem } from "./types.js";
 import type { MarkdownTransformer } from "./renderers/markdown-transform.js";
 
 export type { ChatMessageLike, ControllerStatus, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SessionTreeResult, SessionSortMode, SessionNameFilter, ToastLike, TranscriptItem, SessionTreeNode, FlatSessionNode };

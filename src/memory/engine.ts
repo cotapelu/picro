@@ -109,8 +109,7 @@ export class MemoryEngine {
 
   async add(content: string, action: AgentAction, metadata?: Partial<AgentMemoryMetadata>): Promise<string> {
     // Auto-apply forgetting to keep memory fresh
-    this.applyForgetting();
-    
+    await this.applyForgetting();
     const hash = memoryHash(content, { action, ...metadata });
     const memId = await this.storage.add(content, action, this.currentProject, metadata);
     this.eventLog.log("SAVE", memId, content, action, undefined, hash);

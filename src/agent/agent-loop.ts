@@ -5,32 +5,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type {
-  ConversationTurn,
-  AgentRuntimeState,
-  AgentConfig,
-  AgentRunResult,
-  LLMResponse,
-  ToolCallData,
-  ToolResult,
-  ToolContext,
-  LoopStrategy,
-  AgentTool,
-  StopReason,
-  ToolTurn,
-  AssistantTurn,
-  SystemTurn,
-  AgentContext,
-  TextBlock,
-  ImageBlock,
-  ThinkingBlock,
-  ToolCallBlock,
-  ContentBlock,
-  SuccessfulToolResult,
-  FailedToolResult,
-  SessionMetrics,
-} from "./types.js";
-import { createSessionMetrics } from "./types.js";
+import { ConversationTurn, AgentRuntimeState, AgentConfig, AgentRunResult, LLMResponse, ToolCallData, ToolResult, ToolContext, LoopStrategy, AgentTool, StopReason, ToolTurn, AssistantTurn, SystemTurn, AgentContext, TextBlock, ImageBlock, ThinkingBlock, ToolCallBlock, ContentBlock, SuccessfulToolResult, FailedToolResult, SessionMetrics, createSessionMetrics } from "./types.js";
 import {
   getCurrentTools,
   getToolStateChanges,
@@ -921,13 +896,13 @@ export class AgentLoop {
 
           const assistantTurn = this._finalizeAssistantTurn(response!);
           // Emit message:start and message:end for non-streaming
-          this.emitter.emit({
+          void this.emitter.emit({
             type: "message:start",
             timestamp: Date.now(),
             round: this.state.round,
             turn: assistantTurn,
           } as any);
-          this.emitter.emit({
+          void this.emitter.emit({
             type: "message:end",
             timestamp: Date.now(),
             round: this.state.round,

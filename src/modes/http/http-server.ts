@@ -115,7 +115,7 @@ export class HttpServer {
         // kiểu /health?verbose=1 không bị 401 oan.
         const healthPath = (req.url || "/").split("?")[0];
         if (healthPath === "/health" && reqMethod(req) === "GET") {
-          this.handleHttpRequest(req, res);
+          void this.handleHttpRequest(req, res);
           return;
         }
         // Bỏ qua auth cho bundle tĩnh (/, /app.js): browser tải /app.js không
@@ -123,14 +123,14 @@ export class HttpServer {
         // tĩnh trên server loopback.
         const staticPath = (req.url || "/").split("?")[0];
         if (req.method === "GET" && (staticPath === "/" || staticPath === "/index.html" || staticPath === "/app.js")) {
-          this.handleHttpRequest(req, res);
+          void this.handleHttpRequest(req, res);
           return;
         }
         if (!this.checkAuth(req)) {
           this.sendUnauthorized(res);
           return;
         }
-        this.handleHttpRequest(req, res);
+        void this.handleHttpRequest(req, res);
       });
 
       this.wss = new WebSocketServer({ server: this.server });
@@ -278,7 +278,7 @@ export class HttpServer {
       this.clients.delete(ws);
     });
     ws.on("message", (data: string) => {
-      this.handleWebSocketMessage(ws, data);
+      void this.handleWebSocketMessage(ws, data);
     });
   }
 
