@@ -39,7 +39,7 @@ export function isArminPixel(x: number, y: number): boolean {
   if (y >= HEIGHT) return false;
   const byteIndex = y * BYTES_PER_ROW + Math.floor(x / 8);
   const bitIndex = x % 8;
-  return ((BITS[byteIndex]! >> bitIndex) & 1) === 0;
+  return ((BITS[byteIndex] >> bitIndex) & 1) === 0;
 }
 
 /** Ký tự cho một ô (2 pixel dọc gói ghém). */
@@ -73,7 +73,7 @@ const shuffled = (): Array<[number, number]> => {
   }
   for (let i = positions.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [positions[i], positions[j]] = [positions[j]!, positions[i]!];
+    [positions[i], positions[j]] = [positions[j], positions[i]];
   }
   return positions;
 };
@@ -102,7 +102,7 @@ function tickEffect(
         const row = Math.floor(pos / WIDTH);
         const x = pos % WIDTH;
         if (row >= DISPLAY_HEIGHT) return true;
-        current[row]![x] = final[row]![x]!;
+        current[row][x] = final[row][x];
         state.pos = pos + 1;
       }
       return false;
@@ -110,7 +110,7 @@ function tickEffect(
     case "scanline": {
       const row = state.row ?? 0;
       if (row >= DISPLAY_HEIGHT) return true;
-      for (let x = 0; x < WIDTH; x++) current[row]![x] = final[row]![x]!;
+      for (let x = 0; x < WIDTH; x++) current[row][x] = final[row][x];
       state.row = row + 1;
       return false;
     }
@@ -119,15 +119,15 @@ function tickEffect(
       const grid = emptyGrid();
       let allSettled = true;
       for (let x = 0; x < WIDTH; x++) {
-        const drop = drops[x]!;
+        const drop = drops[x];
         for (let row = DISPLAY_HEIGHT - 1; row >= DISPLAY_HEIGHT - drop.settled; row--) {
-          if (row >= 0) grid[row]![x] = final[row]![x]!;
+          if (row >= 0) grid[row][x] = final[row][x];
         }
         if (drop.settled >= DISPLAY_HEIGHT) continue;
         allSettled = false;
         let targetRow = -1;
         for (let row = DISPLAY_HEIGHT - 1 - drop.settled; row >= 0; row--) {
-          if (final[row]![x] !== " ") {
+          if (final[row][x] !== " ") {
             targetRow = row;
             break;
           }
@@ -138,11 +138,11 @@ function tickEffect(
             drop.settled = DISPLAY_HEIGHT - targetRow;
             drop.y = -Math.floor(Math.random() * 5) - 1;
           } else {
-            grid[drop.y]![x] = "▓";
+            grid[drop.y][x] = "▓";
           }
         }
       }
-      for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = grid[r]!;
+      for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = grid[r];
       return allSettled;
     }
     case "fade":
@@ -152,8 +152,8 @@ function tickEffect(
       const perFrame = effect === "fade" ? 15 : 20;
       for (let i = 0; i < perFrame; i++) {
         if (idx >= positions.length) return true;
-        const [row, x] = positions[idx]!;
-        current[row]![x] = final[row]![x]!;
+        const [row, x] = positions[idx];
+        current[row][x] = final[row][x];
         state.idx = idx + 1;
       }
       return false;
@@ -165,9 +165,9 @@ function tickEffect(
       const top = midRow - expansion;
       const bottom = midRow + expansion;
       for (let row = Math.max(0, top); row <= Math.min(DISPLAY_HEIGHT - 1, bottom); row++) {
-        for (let x = 0; x < WIDTH; x++) grid[row]![x] = final[row]![x]!;
+        for (let x = 0; x < WIDTH; x++) grid[row][x] = final[row][x];
       }
-      for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = grid[r]!;
+      for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = grid[r];
       state.expansion = expansion + 1;
       return expansion > DISPLAY_HEIGHT;
     }
@@ -177,13 +177,13 @@ function tickEffect(
       if (phase < glitchFrames) {
         for (let r = 0; r < DISPLAY_HEIGHT; r++) {
           const offset = Math.floor(Math.random() * 7) - 3;
-          const row = [...final[r]!];
+          const row = [...final[r]];
           if (Math.random() < 0.3) {
             const shifted = row.slice(offset).concat(row.slice(0, offset));
             current[r] = shifted.slice(0, WIDTH);
           } else if (Math.random() < 0.2) {
             const swapRow = Math.floor(Math.random() * DISPLAY_HEIGHT);
-            current[r] = [...final[swapRow]!];
+            current[r] = [...final[swapRow]];
           } else {
             current[r] = row;
           }
@@ -191,7 +191,7 @@ function tickEffect(
         state.phase = phase + 1;
         return false;
       }
-      for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = [...final[r]!];
+      for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = [...final[r]];
       return true;
     }
     default:
