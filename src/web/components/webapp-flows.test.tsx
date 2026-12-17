@@ -138,7 +138,7 @@ describe('WebApp transcript flows (real server + bridge + DOM)', () => {
   });
 
   it('gõ vào textarea rồi Enter → bridge.sendMessage(text) (HTTP POST thật)', async () => {
-    const { utils, bridge } = await mountWeb();
+    const { utils } = await mountWeb();
     await settle(300);
     const input = utils.getByTestId('web-input') as HTMLTextAreaElement;
     await act(async () => {
