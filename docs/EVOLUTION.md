@@ -323,3 +323,19 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - Planned: Tiep tuc giam con 2147 errors — ưu tiên no-unnecessary-type-assertion, max-depth, max-lines-per-function, no-duplicate-imports, no-floating-promises. Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
 - Anticipated Debt: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config. Colors.ts/Armin.tsx/session-manager.ts/Keys.ts can refactor sau khi doc nghia business logic.
 - Roadmap: Dat muc tieu lint 0 errors trong 3-6 iteration keo theo micro-plan ORDRE §21.1.
+
+## Update (Iteration 7 - 2026-12-16)
+
+- In Progress: Giảm loi vp lint (2814 → 2109 errors). Nhom da xu ly: magic numbers (7 file, 85 loi), no-unnecessary-type-assertion (~25 file, ~150 assertions), max-depth (6 file: buildCorpus, searchCorpus, diff, file-processor, proxy-stream, prompt-templates).
+- Planned: Tiep tuc giam con 2109 errors — ưu tiên no-unnecessary-type-assertion, max-depth, max-lines-per-function, no-duplicate-imports, no-floating-promises. Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- Anticipated Debt: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config. Colors.ts/Armin.tsx/session-manager.ts/Keys.ts can refactor sau khi doc nghia business logic.
+- Roadmap: Dat muc tieu lint 0 errors trong 3-6 iteration keo theo micro-plan ORDRE §21.1.
+
+## Update (Iteration 8 - 2026-12-17)
+
+- **In Progress**: Giam loi `no-unnecessary-type-assertion` con ~200 (vp lint 2109 errors / 2417 warnings).
+- **Done**: Sửa 2 lỗi trong `src/tui/ink/theme/theme-controller.ts` (dòng 218, 234): xóa `as unknown as ThemeJsonInput["colors"]` không cần thiết (`ThemeJsonInput.colors` là `Record<string, ThemeColorValue>` khớp kiểu nguồn).
+- **Verify theo ORDRE §21.2**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), model-schema.ts (3), system-theme.ts (3), syntax-highlight.ts (3), FirstTimeSetup.tsx (3).
+- **Planned**: Tiep tuc giam con ~200 errors — file ngắn nhất truoc (theme-controller.ts xong, sau đó system-theme.ts/syntax-highlight.ts/FirstTimeSetup.tsx/model-schema.ts). Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

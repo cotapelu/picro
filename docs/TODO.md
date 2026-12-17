@@ -557,3 +557,27 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - Verification: tsc 0 errors; npm test 3623/3623 (259 files); coverage 94.42% stmt / 89.25% branch (≥80% gate pass); lint 2147 errors; build + build:web pass.
 - Rollbacks: 1 (flattenTree.ts hoàn tác vì tsc cần `!` cho array access). Regressions: 0.
 - Next: tiếp tục giảm 2147 errors — ưu tiên no-unnecessary-type-assertion (~250), max-depth (~190), max-lines-per-function (~100), no-duplicate-imports (~50), no-floating-promises (15). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+
+---
+
+## 14. CẬP NHẬT ORDER.MD / ORDRE.MD QUALITY GATE (2026-12-16, Iteration 7)
+
+- Áp dụng ORDER.md (tóm tắt X.md v5.0, ~600 dòng) và ORDRE.md (mệnh lệnh phát triển app) vào picro.
+- Quality gate theo ORDRE §3: hàm UI ≤50 dòng, complexity ≤10, nesting ≤3, duplication <5 dòng, error handling 100% public API, input validation 100% external, coverage ≥80%, tests pass.
+- Tiến độ giảm lỗi `vp lint`: 2814 → 2109 errors (2417 warnings).
+  - Magic numbers → named constants: 7 file, 85 lỗi (output-guard, diagnostics, settings-manager, performance-tracker, truncate, http-server, retrieval).
+  - No-unnecessary-type-assertion: ~25 file, ~150 assertions xóa (diff, provider-brand, Fuzzy, WordNavigation, markdown-html, image-layout, system-theme, TerminalText, HStack, TerminalProtocol, settings-cycle, markdown-layout, tool-renderers, theme/index, theme-schema, Toast, TerminalColors, StdinBuffer, SessionShare, settings-manager, agent-loop, agent, agent-session, tool-executor, model-catalog, api-registry, branch-summarization, bash-executor).
+  - Max-depth refactor (nesting >3): 6 file (buildCorpus, searchCorpus, diff, file-processor, proxy-stream, prompt-templates).
+- Config: vite.config.ts `max-lines-per-function` 50, `complexity` 10, `max-nested-callbacks` 3; tsconfig.json xóa `downlevelIteration`; package.json scripts chuyển sang `vp`.
+- Verification: tsc 0 errors; npm test 3623/3623 (259 files); coverage 94.42% stmt / 89.27% branch (≥80% gate pass); lint 2109 errors; build + build:web pass.
+- Rollbacks: 1 (flattenTree.ts hoàn tác vì tsc cần `!` cho array access). Regressions: 0.
+- Next: tiếp tục giảm 2109 errors — ưu tiên no-unnecessary-type-assertion (~200), max-depth (~190), max-lines-per-function (~100), no-duplicate-imports (~50), no-floating-promises (15). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+
+### Iteration 8 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), bắt đầu file ngắn nhất chưa sửa.
+- **Done**: `src/tui/ink/theme/theme-controller.ts` — 2 lỗi `as unknown as ThemeJsonInput["colors"]` (dòng 218, 234) xóa vì `ThemeJsonInput.colors` là `Record<string, ThemeColorValue>` khớp kiểu nguồn.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), model-schema.ts (3), system-theme.ts (3), syntax-highlight.ts (3), FirstTimeSetup.tsx (3).
+- **Planned**: File ngắn nhất tiếp theo: system-theme.ts, syntax-highlight.ts, FirstTimeSetup.tsx, model-schema.ts (3 lỗi mỗi file). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

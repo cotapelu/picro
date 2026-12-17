@@ -108,3 +108,11 @@
 ---
 
 *Last updated: 2026-12-16 – Order.md/OrdRE.md quality gate applied: magic numbers fixed (7 files, 85), unnecessary-type-assertion removed (~10 files), max-depth refactored (3 files). Tests 3623/3623 pass, coverage 94.42% stmt / 89.25% branch, lint 2147 errors (down from 2814), tsc 0, build pass.*
+
+---
+
+*Last updated: 2026-12-16 – Order.md/OrdRE.md quality gate applied: magic numbers fixed (7 files, 85), unnecessary-type-assertion removed (~25 files, ~150 assertions), max-depth refactored (6 files). Tests 3623/3623 pass, coverage 94.42% stmt / 89.27% branch, lint 2109 errors (down from 2814), tsc 0, build pass.*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 2 no-unnecessary-type-assertion errors in src/tui/ink/theme/theme-controller.ts (removed unnecessary `as unknown as ThemeJsonInput["colors"]` assertions; ThemeJsonInput.colors is Record<string, ThemeColorValue> matching source type). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean on edited file. Remaining no-unnecessary-type-assertion: ~200 across files incl. Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16).*

@@ -789,3 +789,31 @@ management, and OOM safeguards all ported and working.
 - **Regressions**: None (mọi test pin behavior cũ đã cập nhật có chủ ý)
 - **MTTR**: ~4 giờ
 - **Lesson**: (1) `max-lines-per-function` 20 quá khắt với UI component Ink (nhiều là 30-40 dòng) → đổi thành 50 theo ORDRE §3 làm errors giảm 667 (2814→2147); (2) `no-unnecessary-type-assertion` xóa `!` cần typecheck sau mỗi file — 1 file (flattenTree.ts) phải hoàn tác vì `tsc` cần `!` cho array access; (3) config đổi max-lines phải trước khi count errors, không thì số liệu sai so sánh.
+
+### Iteration 7 (2026-12-16) — Giảm max-depth nesting + magic numbers + unnecessary type assertions
+
+- **Focus**: Áp dụng ORDER.md/ORDRE.md quality gate: hàm UI ≤50 dòng, complexity ≤10, nesting ≤3; loại magic numbers, unnecessary type assertions, max-depth.
+- **Status**: ✅ Success
+- **Tags**: Q, R, T
+- **Tasks Completed**:
+  - Magic numbers → named constants: 7 file, 85 lỗi (output-guard, diagnostics, settings-manager, performance-tracker, truncate, http-server, retrieval)
+  - No-unnecessary-type-assertion: ~25 file, ~150 assertions xóa (diff, provider-brand, Fuzzy, WordNavigation, markdown-html, image-layout, system-theme, TerminalText, HStack, system-theme, TerminalProtocol, settings-cycle, markdown-layout, tool-renderers, theme/index, theme-schema, Toast, TerminalColors, StdinBuffer, SessionShare, settings-manager, agent-loop, agent, agent-session, tool-executor, model-catalog, api-registry, branch-summarization, bash-executor)
+  - Max-depth refactor (nesting >3): 6 file (buildCorpus, searchCorpus, diff, file-processor, proxy-stream, prompt-templates)
+  - Config: vite.config.ts max-lines-per-function 50, complexity 10, max-nested-callbacks 3; tsconfig.json xóa downlevelIteration; package.json scripts chuyển sang vp
+- **Verification**: tsc 0 errors; **npm test 3623/3623 (259 files)**; coverage 94.42% statements, 89.27% branches (≥80% gate pass); lint 2109 errors (giảm từ 2814); build + build:web pass.
+- **Rollbacks**: 1 (flattenTree.ts hoàn tác do TypeScript cần `!` cho array access)
+- **Regressions**: None
+- **MTTR**: ~5 giờ
+- **Lesson**: (1) Refactor max-depth cần tách helper function, không chỉ xóa magic number; (2) Mỗi file cần verify typecheck sau khi xóa `!` — flattenTree.ts phải hoàn tác vì tsc cần `!` cho array access; (3) Config đổi max-lines phải trước khi count errors.
+
+### Iteration 8 (2026-12-17) — ORDER.md/ORDRE.md quality gate: tiếp tục giảm no-unnecessary-type-assertion
+
+- **Focus**: Áp dụng ORDER.md (tóm tắt X.md v5.0) và ORDRE.md vào picro: loại unnecessary-type-assertion (~200 còn lại), bắt đầu file ngắn nhất chưa sửa.
+- **Status**: ✅ Success
+- **Tags**: Q, R
+- **Tasks Completed**:
+  - Sửa 2 lỗi `no-unnecessary-type-assertion` trong `src/tui/ink/theme/theme-controller.ts` (dòng 218, 234): xóa `as unknown as ThemeJsonInput["colors"]` assertions không cần thiết vì `ThemeJsonInput.colors` là `Record<string, ThemeColorValue>` khớp với kiểu của `merged` và `colors` cục bộ.
+  - Verify từng file theo ORDRE §21.2 micro-plan (typecheck + test sau mỗi file).
+- **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/tui/ink/theme/theme-controller.ts` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: (1) Oxlint trên file đơn lẻ có thể sạch nhưng full lint vẫn báo lỗi nếu edit chưa lưu — phải verify bằng `grep` trên file sau edit, không chỉ đọc lại; (2) `as unknown as X` assertion là unnecessary khi nguồn đã có kiểu khớp `X` — xóa trực tiếp, không cần cast trung gian.

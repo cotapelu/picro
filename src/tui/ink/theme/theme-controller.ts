@@ -215,7 +215,7 @@ function buildSystemTheme(colors: TerminalColors): Theme {
   const json: ThemeJsonInput = {
     name: SYSTEM_THEME_NAME,
     appearance,
-    colors: merged as unknown as ThemeJsonInput["colors"],
+    colors: merged,
   };
   return themeFromJson(json);
 }
@@ -231,7 +231,7 @@ function themeFromJson(json: ThemeJsonInput): Theme {
   const themeJson = {
     name: validated.name,
     appearance: validated.appearance,
-    colors: colors as unknown as ThemeJsonInput["colors"],
+    colors: colors,
   };
   return setThemeInstance(new Theme(themeJson));
 }
