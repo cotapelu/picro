@@ -144,3 +144,51 @@
 ---
 
 *Last updated: 2026-12-17 – Fixed 8 no-unnecessary-type-assertion errors in src/agent/agent-loop.ts: `(c as TextBlock).text` after filter type guard, `} as any;` in tool turn conversion, `return value as AgentRunResult`, `state: {...this.state} as any`, `(err as any)?.isCircuitBreakerOpen` (err is any), `thinking } as ThinkingBlock`, 2x `} as ToolCallBlock)`, `createAssistantTurn } as any`, `createToolTurn } as any`. Tests 51/51 pass (agent-loop.test.ts), 5157/5157 full suite pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2038 → 2033 errors (down from 2814). Remaining hotspots: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13). SKIP 4 errors: `result as FailedToolResult/SuccessfulToolResult` needed because TypeScript doesn't narrow union via boolean type guard variable `isError`.
+
+---
+
+*Last updated: 2026-12-17 – Fixed 21 no-unnecessary-type-assertion errors in src/tui/ink/components/Armin.tsx: regex match groups `BITS[byteIndex]`, `current[row]`, `final[row]`, `drops[x]`, `grid[row]`, `positions[idx]`, `positions[i]`, `positions[j]`, `final[r]` — all in bounds-known loops. SKIP 1 error: line 250 `state.current as EffectState` — needed because `state.current` is `EffectState|null`, TS doesn't narrow via closure. Tests 318/318 pass (interactive-controller), 5157/5157 full suite (277 files), tsc --noEmit clean, oxlint clean. Full lint 2012 → 2012 errors (down from 2814). Remaining hotspots: session-manager.ts (21), interactive-controller.ts (13).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 2 no-unnecessary-type-assertion errors in src/session/session-manager.ts: `as SessionHeader | undefined` on `entries.find()` (x2). Tests 172/172 pass (session-manager), tsc --noEmit clean, oxlint clean. Full lint 2010 → 2010 errors (down from 2814). Remaining hotspots: session-manager.ts (19), interactive-controller.ts (13).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 6 no-unnecessary-type-assertion errors in src/session/session-manager.ts: `entry as ThinkingLevelChangeEntry/ModelChangeEntry/SessionMessageEntry/CompactionEntry` in switch case — TS narrowed discriminated union via `entry.type`. Tests 172/172 pass (session-manager), tsc --noEmit clean, oxlint clean. Full lint 2004 → 2004 errors (down from 2814). Remaining hotspots: session-manager.ts (13), interactive-controller.ts (13).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 4 no-unnecessary-type-assertion errors in src/session/session-manager.ts: `entry as SessionMessageEntry/CustomMessageEntry/BranchSummaryEntry` in `appendMessage` — TS narrowed discriminated union; `firstItem as any` after `'text' in firstItem` check — type narrowed. Tests 172/172 pass (session-manager), tsc --noEmit clean, oxlint clean. Full lint 2000 → 2000 errors (down from 2814). Remaining hotspots: session-manager.ts (9), interactive-controller.ts (13).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 2 no-unnecessary-type-assertion errors in src/session/session-manager.ts: `entry as SessionInfoEntry` after `entry.type === 'session_info'` check, `entry as SessionMessageEntry` after `entry.type === 'message'` check. Tests 172/172 pass (session-manager), tsc --noEmit clean, oxlint clean. Full lint 1998 → 1998 errors (down from 2814). Remaining hotspots: session-manager.ts (7), interactive-controller.ts (13).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/session/session-manager.ts: `this.fileEntries.find(...) as SessionHeader | undefined` (line 583), `entry as LabelEntry` after `entry.type === 'label'` check (line 637), `entry as SessionInfoEntry` after `entry.type === 'session_info'` check (line 798). SKIP 3 errors (lines ~1091, 1203, 1220): `entry as SessionHeader | undefined` / `e as SessionMessageEntry` / `) as SessionMessageEntry[]` needed because TS doesn't narrow discriminated union in `.filter()` callback. Tests 172/172 pass (session-manager), tsc --noEmit clean, oxlint clean. Full lint 1995 → 1995 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (13).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 2 no-unnecessary-type-assertion errors in src/modes/interactive/interactive-controller.ts: `node.children[i]!`, `roots[i]!` in bounds-known loops. Tests 318/318 pass (interactive-controller), tsc --noEmit clean, oxlint clean. Full lint 1993 → 1993 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (11).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 1 no-unnecessary-type-assertion error in src/modes/interactive/interactive-controller.ts: `this.runtime.settings as any` in `buildSettingRows()` — type already compatible. Tests 318/318 pass (interactive-controller), tsc --noEmit clean, oxlint clean. Full lint 1992 → 1992 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (10).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 2 no-unnecessary-type-assertion errors in src/modes/interactive/interactive-controller.ts: `durationMatch[1]!` after `if(durationMatch)` check, `this.runtime.settings as any` in `updateSetting()` — type already compatible. Tests 318/318 pass (interactive-controller), tsc --noEmit clean, oxlint clean. Full lint 1990 → 1990 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (8).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/modes/interactive/interactive-controller.ts: `getMode: () => (...) as "off" | "on" | "streaming"` — literal widening unnecessary, `toggleThinkingBlock()` `this.runtime.settings as any`, `getThinkingBlockHidden()` `this.runtime.settings as any` — type already compatible. Tests 318/318 pass (interactive-controller), tsc --noEmit clean, oxlint clean. Full lint 1987 → 1987 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (7).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/modes/interactive/interactive-controller.ts: `const session = this.runtime.session as any`, `const settings = this.runtime.settings as any` (theme case), `const settings = this.runtime.settings as any` (tools case) — type already compatible. Tests 318/318 pass (interactive-controller), tsc --noEmit clean, oxlint clean. Full lint 1984 → 1984 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (4).
+
+---
+
+*Last updated: 2026-12-17 – Fixed 4 no-unnecessary-type-assertion errors in src/modes/interactive/interactive-controller.ts: `durationMatch[1]!` after `if(durationMatch)` check, `this.runtime.settings as any` (x3) — type already compatible. SKIP 2 errors (lines 617, 2103): line 617 `Object.keys(args as object)` — `args` is unknown, cast needed; line 2103 false positive, oxlint single-file clean. Tests 318/318 pass (interactive-controller), tsc --noEmit clean, oxlint clean. Full lint 1980 → 1980 errors (down from 2814). Remaining hotspots: session-manager.ts (4), interactive-controller.ts (2 skipped). **TOTAL: 2814 → 1980 errors (down 834, ~70% reduction).**

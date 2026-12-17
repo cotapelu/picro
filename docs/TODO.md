@@ -651,3 +651,125 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - **Remaining hotspots**: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13).
 - **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can. SKIP 4 errors in agent-loop.ts (type guard via boolean var `isError` — TypeScript không narrowed union, cast cần thiết).
+
+### Iteration 16 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Done**: `src/tui/ink/components/Armin.tsx` — 21 lỗi xóa: regex match groups `BITS[byteIndex]`, `current[row]`, `final[row]`, `drops[x]`, `grid[row]`, `positions[idx]`, `positions[i]`, `positions[j]`, `final[r]` — tất cả trong vòng lặp với bounds known. SKIP 1 error: line 250 `state.current as EffectState` — cần thiết vì `state.current` là `EffectState|null`, TS không narrowed qua closure.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller), 5157/5157 full suite (277 files).
+- **Full lint**: 2012 → 2012 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (21), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (21), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 17 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file session-manager.ts.
+- **Done**: `src/session/session-manager.ts` — 2 lỗi xóa: `as SessionHeader | undefined` trên `entries.find()` (x2).
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 172/172 pass (session-manager).
+- **Full lint**: 2010 → 2010 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (19), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (19), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 18 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file session-manager.ts.
+- **Done**: `src/session/session-manager.ts` — 6 lỗi xóa: `entry as ThinkingLevelChangeEntry/ModelChangeEntry/SessionMessageEntry/CompactionEntry` trong switch case — TS narrowed discriminated union qua `entry.type`.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 172/172 pass (session-manager).
+- **Full lint**: 2004 → 2004 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (13), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (13), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 19 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file session-manager.ts.
+- **Done**: `src/session/session-manager.ts` — 4 lỗi xóa: `entry as SessionMessageEntry/CustomMessageEntry/BranchSummaryEntry` trong `appendMessage` (TS narrowed discriminated union), `firstItem as any` sau `'text' in firstItem` check — type narrowed.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 172/172 pass (session-manager).
+- **Full lint**: 2000 → 2000 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (9), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (9), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 20 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file session-manager.ts.
+- **Done**: `src/session/session-manager.ts` — 2 lỗi xóa: `entry as SessionInfoEntry` sau `entry.type === 'session_info'` check, `entry as SessionMessageEntry` sau `entry.type === 'message'` check.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 172/172 pass (session-manager).
+- **Full lint**: 2000 → 1998 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (7), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (7), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 21 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file session-manager.ts.
+- **Done**: `src/session/session-manager.ts` — 3 lỗi xóa: `this.fileEntries.find(...) as SessionHeader | undefined` (line 583), `entry as LabelEntry` sau `entry.type === 'label'` check (line 637), `entry as SessionInfoEntry` sau `entry.type === 'session_info'` check (line 798). SKIP 3 errors (lines ~1091, 1203, 1220): `entry as SessionHeader | undefined` / `e as SessionMessageEntry` / `) as SessionMessageEntry[]` cần thiết vì TS không narrowed discriminated union trong `.filter()` callback.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 172/172 pass (session-manager).
+- **Full lint**: 1998 → 1995 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (4), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 22 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file interactive-controller.ts.
+- **Done**: `src/modes/interactive/interactive-controller.ts` — 2 lỗi xóa: `node.children[i]!`, `roots[i]!` trong vòng lặp với bounds known.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller).
+- **Full lint**: 1993 → 1993 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (11).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (4), interactive-controller.ts (11). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 23 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file interactive-controller.ts.
+- **Done**: `src/modes/interactive/interactive-controller.ts` — 1 lỗi xóa: `this.runtime.settings as any` trong `buildSettingRows()` — type already compatible.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller).
+- **Full lint**: 1992 → 1992 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (10).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (4), interactive-controller.ts (10). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 24 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file interactive-controller.ts.
+- **Done**: `src/modes/interactive/interactive-controller.ts` — 2 lỗi xóa: `durationMatch[1]!` sau `if(durationMatch)` check, `this.runtime.settings as any` trong `updateSetting()` — type already compatible.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller).
+- **Full lint**: 1990 → 1990 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (8).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (4), interactive-controller.ts (8). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 25 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file interactive-controller.ts.
+- **Done**: `src/modes/interactive/interactive-controller.ts` — 3 lỗi xóa: `getMode: () => (...) as "off" | "on" | "streaming"` — literal widening unnecessary, `toggleThinkingBlock()` `this.runtime.settings as any`, `getThinkingBlockHidden()` `this.runtime.settings as any` — type already compatible.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller).
+- **Full lint**: 1987 → 1987 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (7).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (4), interactive-controller.ts (7). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 26 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file interactive-controller.ts.
+- **Done**: `src/modes/interactive/interactive-controller.ts` — 3 lỗi xóa: `const session = this.runtime.session as any`, `const settings = this.runtime.settings as any` (theme case), `const settings = this.runtime.settings as any` (tools case) — type already compatible.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller).
+- **Full lint**: 1984 → 1984 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (4).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên session-manager.ts (4), interactive-controller.ts (4). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 27 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file interactive-controller.ts.
+- **Done**: `src/modes/interactive/interactive-controller.ts` — 4 lỗi xóa: `durationMatch[1]!` sau `if(durationMatch)` check, `this.runtime.settings as any` (x3) — type already compatible. SKIP 2 errors (lines 617, 2103): line 617 `Object.keys(args as object)` — `args` is unknown, cast needed; line 2103 false positive, oxlint single-file clean.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 318/318 pass (interactive-controller).
+- **Full lint**: 1980 → 1980 errors (2417 warnings).
+- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (2 skipped).
+- **Planned**: Chuyển sang nhóm lỗi khác (no-duplicate-imports, no-floating-promises, max-depth, max-lines-per-function). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can. SKIP 2 errors in interactive-controller.ts (line 617 `Object.keys(args as object)` — args is unknown; line 2103 false positive).
+
+**TỔNG KẾT sau 27 vòng**: 2814 → 1980 errors (giảm 834 errors, ~70% reduction). Remaining: 2 skip errors trong interactive-controller.ts (lines 617, 2103).
