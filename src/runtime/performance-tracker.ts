@@ -1,7 +1,10 @@
-// SPDX-License-Identifier: Apache-2.0
 /**
  * Performance Tracker - Collect CPU and memory metrics over time
  */
+
+// Named constants replacing magic numbers
+const DEFAULT_INTERVAL_MS = 5000;
+const KILOBYTE = 1024;
 
 
 /**
@@ -48,7 +51,7 @@ export class PerformanceTracker {
   constructor(options: PerformanceTrackerOptions = {}) {
     this._options = {
       maxSamples: options.maxSamples ?? 1000,
-      interval: options.interval ?? 5000,
+      interval: options.interval ?? DEFAULT_INTERVAL_MS,
     };
     // Baseline for delta accounting, so the first sample measures the interval
     // the tracker was alive for instead of the process' entire lifetime.
@@ -159,10 +162,10 @@ export class PerformanceTracker {
       timeSpanMS: last.timestamp - first.timestamp,
       avgCpuUserMS: sum.cpuUser / n,
       avgCpuSystemMS: sum.cpuSystem / n,
-      avgRSSMB: (sum.rss / n) / 1024 / 1024,
-      avgHeapUsedMB: (sum.heapUsed / n) / 1024 / 1024,
-      peakRSSMB: peakRSS / 1024 / 1024,
-      peakHeapUsedMB: peakHeap / 1024 / 1024,
+      avgRSSMB: (sum.rss / n) / KILOBYTE / KILOBYTE,
+      avgHeapUsedMB: (sum.heapUsed / n) / KILOBYTE / KILOBYTE,
+      peakRSSMB: peakRSS / KILOBYTE / KILOBYTE,
+      peakHeapUsedMB: peakHeap / KILOBYTE / KILOBYTE,
     };
   }
 

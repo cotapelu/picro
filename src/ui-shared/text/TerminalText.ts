@@ -223,7 +223,7 @@ export function stripTerminalSequences(str: string): string {
       i += len;
       continue;
     }
-    result += str[i]!;
+    result += str[i];
     i++;
   }
   return result;
@@ -265,7 +265,7 @@ class AnsiCodeTracker {
     if (!code.endsWith("m")) return;
     const match = /\x1b\[([\d;]*)m/.exec(code);
     if (!match) return;
-    const params = match[1]!;
+    const params = match[1];
     if (params === "" || params === "0") {
       this.reset();
       return;
@@ -273,7 +273,7 @@ class AnsiCodeTracker {
     const parts = params.split(";");
     let i = 0;
     while (i < parts.length) {
-      const code = Number.parseInt(parts[i]!, 10);
+      const code = Number.parseInt(parts[i], 10);
       if (code === 38 || code === 48) {
         if (parts[i + 1] === "5" && parts[i + 2] !== undefined) {
           const value = `${parts[i]};${parts[i + 1]};${parts[i + 2]}`;
@@ -543,8 +543,8 @@ function wrapSingleLine(line: string, width: number): string[] {
     if (tokenWidth > width && !whitespace) {
       if (current) pushLine();
       const broken = breakLongWord(token, width, tracker);
-      for (let i = 0; i < broken.length - 1; i++) wrapped.push(broken[i]!);
-      current += broken[broken.length - 1]!;
+      for (let i = 0; i < broken.length - 1; i++) wrapped.push(broken[i]);
+      current += broken[broken.length - 1];
       currentWidth = visibleWidth(current);
       trackText(token, tracker);
       continue;

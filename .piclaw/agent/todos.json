@@ -1,49 +1,7 @@
 {
   "version": 1,
-  "phases": [
-    {
-      "id": "phase-1",
-      "name": "Lint & Verify",
-      "tasks": [
-        {
-          "id": "task-1",
-          "content": "Thêm eslint/prettier + scripts check/lint/typecheck/link",
-          "status": "completed"
-        },
-        {
-          "id": "task-2",
-          "content": "Fix 862 lint errors -> 0 (codemods + manual)",
-          "status": "completed"
-        },
-        {
-          "id": "task-3",
-          "content": "npm run check PASS (0 errors)",
-          "status": "completed"
-        },
-        {
-          "id": "task-4",
-          "content": "npm run build PASS",
-          "status": "completed"
-        },
-        {
-          "id": "task-5",
-          "content": "npm test full suite pass",
-          "status": "in_progress"
-        },
-        {
-          "id": "task-6",
-          "content": "Smoke test npm link + CLI",
-          "status": "pending"
-        },
-        {
-          "id": "task-7",
-          "content": "Update docs (metrics/profile/evolution) + VERIFICATION",
-          "status": "pending"
-        }
-      ]
-    }
-  ],
-  "nextTaskId": 8,
-  "nextPhaseId": 2,
-  "updatedAt": "2026-12-14T04:37:02.280Z"
+  "phases": [],
+  "nextTaskId": 1,
+  "nextPhaseId": 1,
+  "updatedAt": "2026-12-17T10:07:52.230Z"
 }

@@ -9,7 +9,7 @@
 // khung nhìn, đúng như ScrollView của pi-mono (không cuộn theo số tin nhắn).
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, {  } from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { UserMessage } from "./UserMessage.js";
@@ -23,6 +23,7 @@ import { SummaryMessages } from "./SummaryMessages.js";
 import { wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 import type { TranscriptItem } from "../../../modes/interactive/types.js";
+import { ScrollViewContext } from "./ScrollView.js";
 
 export type { TranscriptItem };
 
@@ -241,6 +242,18 @@ export const Transcript: React.FC<TranscriptProps> = ({
   hiddenThinkingLabel = "Thinking...",
   markdownTransformers = [],
 }) => {
+  const scrollView = useContext(ScrollViewContext);
+  
+  // Report total rendered lines to ScrollView for follow-end tracking
+  const totalLines = useMemo(() => 
+    items.reduce((sum, item) => sum + itemToLines(item, width).length, 0),
+    [items, width]
+  );
+  
+  useEffect(() => {
+    scrollView?.measureContent(totalLines);
+  }, [scrollView, totalLines]);
+  
   return (
     <Box flexDirection="column">
       {items.map((item) => (
@@ -269,12 +282,19 @@ export function sliceTranscript(
   width: number,
   maxLines: number,
   skipLines: number,
-): { items: TranscriptItem[]; dropped: number } {
-  if (maxLines <= 0) return { items: [], dropped: items.length };
+): { items: TranscriptItem[]; dropped: number; totalLines: number } {
+  if (maxLines <= 0) return { items: [], dropped: items.length, totalLines: 0 };
   const kept: TranscriptItem[] = [];
   let used = 0;
   let skipped = 0;
   let dropped = 0;
+
+  /** Tạo placeholder và trả về số dòng thực tế. */
+  const makePlaceholder = (item: TranscriptItem, text: string): { item: TranscriptItem; placeholderLines: number } => {
+    const placeholder: TranscriptItem = { ...item, kind: "system", text };
+    const placeholderLines = itemToLines(placeholder, width).length;
+    return { item: placeholder, placeholderLines };
+  };
 
   for (const item of items) {
     const lines = itemToLines(item, width).length;
@@ -285,13 +305,10 @@ export function sliceTranscript(
         dropped++;
         continue;
       }
-      // Mục bị cắt một phần: giữ lại phần còn lại như một mục hệ thống.
-      kept.push({
-        ...item,
-        kind: "system",
-        text: `… (${lines - take} dòng đã cuộn qua)`,
-      });
-      used += 1;
+      // Mục bị cắt một phần: giữ lại placeholder (đo số dòng thực tế).
+      const { item: placeholder, placeholderLines } = makePlaceholder(item, `… (${lines - take} dòng đã cuộn qua)`);
+      kept.push(placeholder);
+      used += placeholderLines;
       continue;
     }
     if (used + lines > maxLines) {
@@ -300,20 +317,17 @@ export function sliceTranscript(
         dropped++;
         continue;
       }
-      kept.push({
-        ...item,
-        kind: "system",
-        text: `… (${lines - room} dòng nữa)`,
-      });
-      used += room;
+      // Cắt cuối: placeholder cho phần còn lại (đo số dòng thực tế).
+      const { item: placeholder, placeholderLines } = makePlaceholder(item, `… (${lines - room} dòng nữa)`);
+      kept.push(placeholder);
+      used += placeholderLines;
       continue;
     }
     kept.push(item);
     used += lines;
   }
 
-  void dropped;
-  return { items: kept, dropped };
+  return { items: kept, dropped, totalLines: used };
 }
 
 /** Gộp text thô từ một message content (mảng block hoặc chuỗi). */

@@ -51,7 +51,7 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
       let j = i + 1;
       const next = line[j];
       if (next === "[") {
-        while (j < line.length && !"mGKHJ".includes(line[j]!)) j++;
+        while (j < line.length && !"mGKHJ".includes(line[j])) j++;
         j = Math.min(line.length, j + 1);
       } else if (next === "]" || next === "_") {
         while (j < line.length && line[j] !== "\x07" && !(line[j] === "\x1b" && line[j + 1] === "\\")) j++;
@@ -65,7 +65,7 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
       continue;
     }
     // Một grapheme.
-    const seg = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line.slice(i))][0]?.segment ?? line[i]!;
+    const seg = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line.slice(i))][0]?.segment ?? line[i];
     const w = visibleWidth(seg);
     if (col >= startCol && col < startCol + length) {
       out += seg;

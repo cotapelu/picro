@@ -1,5 +1,5 @@
 // searchCorpus — tách từ component AltScreenSearch.tsx (logic thuần).
-import type { Corpus, SearchMatch, SearchMatchSegment } from "./buildCorpus.js";
+import type { Corpus, SearchMatch, SearchMatchSegment, SourceSpan } from "./buildCorpus.js";
 
 /**
  * Tìm truy vấn trong chỉ mục, trả về vùng cột khớp trên từng dòng.
@@ -21,25 +21,45 @@ export function searchCorpus(corpus: Corpus, query: string): SearchMatch[] {
     for (const span of corpus.spans) {
       if (span.textEnd <= start || span.textStart >= end) continue;
       if (span.linearColumns) {
-        const startCol = span.startCol + Math.max(start, span.textStart) - span.textStart;
-        const endCol = span.startCol + Math.min(end, span.textEnd) - span.textStart;
-        const previous = segments[segments.length - 1];
-        if (previous && previous.row === span.row && startCol <= previous.endCol) {
-          previous.endCol = Math.max(previous.endCol, endCol);
-        } else {
-          segments.push({ row: span.row, startCol, endCol });
-        }
+        mergeLinearSegment(segments, span, start, end);
       } else {
-        const previous = segments[segments.length - 1];
-        if (previous && previous.row === span.row && span.startCol <= previous.endCol) {
-          previous.endCol = Math.max(previous.endCol, span.endCol);
-        } else {
-          segments.push({ row: span.row, startCol: span.startCol, endCol: span.endCol });
-        }
+        mergePlainSegment(segments, span);
       }
     }
     if (segments.length > 0) matches.push({ segments });
     start = lowerText.indexOf(lowerQuery, start + 1);
   }
   return matches;
+}
+
+/** Gộp segment dạng cột tuyến tính (linearColumns). */
+function mergeLinearSegment(
+  segments: SearchMatchSegment[],
+  span: SourceSpan,
+  start: number,
+  end: number,
+): void {
+  const startCol = span.startCol + Math.max(start, span.textStart) - span.textStart;
+  const endCol = span.startCol + Math.min(end, span.textEnd) - span.textStart;
+  mergeSegment(segments, span.row, startCol, endCol);
+}
+
+/** Gộp segment dạng thường (non-linear). */
+function mergePlainSegment(segments: SearchMatchSegment[], span: SourceSpan): void {
+  mergeSegment(segments, span.row, span.startCol, span.endCol);
+}
+
+/** Gộp segment vào danh sách, nối liền với segment trước nếu cùng dòng và chồng nhau. */
+function mergeSegment(
+  segments: SearchMatchSegment[],
+  row: number,
+  startCol: number,
+  endCol: number,
+): void {
+  const previous = segments[segments.length - 1];
+  if (previous && previous.row === row && startCol <= previous.endCol) {
+    previous.endCol = Math.max(previous.endCol, endCol);
+  } else {
+    segments.push({ row, startCol, endCol });
+  }
 }

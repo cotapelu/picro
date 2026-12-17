@@ -15,6 +15,19 @@ import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { ProjectTrustStore } from "./trust-manager.js";
 
+// Named constants replacing magic numbers
+const LOCK_RETRY_DELAY_MS = 50;
+const DEFAULT_COMPACTION_RESERVE_TOKENS = 16384;
+const DEFAULT_COMPACTION_KEEP_RECENT_TOKENS = 20000;
+const DEFAULT_CONTEXT_WINDOW = 128000;
+const COMPACTION_RESERVE_RATIO = 0.125;
+const COMPACTION_KEEP_RECENT_RATIO = 0.15;
+const DEFAULT_BRANCH_SUMMARY_RESERVE_TOKENS = 16384;
+const DEFAULT_RETRY_MAX_RETRIES = 3;
+const DEFAULT_RETRY_BASE_DELAY_MS = 2000;
+const DEFAULT_RETRY_MAX_DELAY_MS = 60000;
+const DEFAULT_HTTP_IDLE_TIMEOUT_MS = 30000;
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -229,7 +242,7 @@ class FileSettingsStorage implements SettingsStorage {
       lockFd = acquireLock();
       if (lockFd !== undefined) break;
       // Retry after delay
-      const delay = 50 * (i + 1);
+      const delay = LOCK_RETRY_DELAY_MS * (i + 1);
       const start = Date.now();
       while (Date.now() - start < delay) { /* chủ đích trống: busy-wait */ }
     }
@@ -724,11 +737,11 @@ export class SettingsManager {
   }
 
   getCompactionReserveTokens(): number {
-    return this.settings.compaction?.reserveTokens ?? 16384;
+    return this.settings.compaction?.reserveTokens ?? DEFAULT_COMPACTION_RESERVE_TOKENS;
   }
 
   getCompactionKeepRecentTokens(): number {
-    return this.settings.compaction?.keepRecentTokens ?? 20000;
+    return this.settings.compaction?.keepRecentTokens ?? DEFAULT_COMPACTION_KEEP_RECENT_TOKENS;
   }
 
   getCompactionSettings(): { enabled: boolean; reserveTokens: number; keepRecentTokens: number; summarize?: boolean; summaryModelId?: string } {
@@ -743,9 +756,38 @@ export class SettingsManager {
     };
   }
 
+  /**
+   * Get compaction settings derived from model's contextWindow.
+   * If user has explicit values in settings, those take precedence.
+   * Otherwise calculate as percentage of contextWindow:
+   * - reserveTokens: 12.5% (1/8) of contextWindow
+   * - keepRecentTokens: 15% of contextWindow
+   */
+  getCompactionSettingsForModel(model?: { contextWindow?: number }): { enabled: boolean; reserveTokens: number; keepRecentTokens: number; summarize?: boolean; summaryModelId?: string } {
+    const base = this.getCompactionSettings();
+    const contextWindow = model?.contextWindow ?? DEFAULT_CONTEXT_WINDOW; // fallback default
+    
+    // User explicit values take precedence
+    const userReserveTokens = this.settings.compaction?.reserveTokens;
+    const userKeepRecentTokens = this.settings.compaction?.keepRecentTokens;
+    
+    const reserveTokens = userReserveTokens !== undefined 
+      ? userReserveTokens 
+      : Math.round(contextWindow * COMPACTION_RESERVE_RATIO); // 12.5%
+    const keepRecentTokens = userKeepRecentTokens !== undefined
+      ? userKeepRecentTokens
+      : Math.round(contextWindow * COMPACTION_KEEP_RECENT_RATIO); // 15%
+    
+    return {
+      ...base,
+      reserveTokens,
+      keepRecentTokens,
+    };
+  }
+
   getBranchSummarySettings(): { reserveTokens: number; skipPrompt: boolean } {
     return {
-      reserveTokens: this.settings.branchSummary?.reserveTokens ?? 16384,
+      reserveTokens: this.settings.branchSummary?.reserveTokens ?? DEFAULT_BRANCH_SUMMARY_RESERVE_TOKENS,
       skipPrompt: this.settings.branchSummary?.skipPrompt ?? false,
     };
   }
@@ -766,9 +808,9 @@ export class SettingsManager {
   getRetrySettings(): { enabled: boolean; maxRetries: number; baseDelayMs: number; maxDelayMs: number } {
     return {
       enabled: this.getRetryEnabled(),
-      maxRetries: this.settings.retry?.maxRetries ?? 3,
-      baseDelayMs: this.settings.retry?.baseDelayMs ?? 2000,
-      maxDelayMs: this.settings.retry?.maxDelayMs ?? 60000,
+      maxRetries: this.settings.retry?.maxRetries ?? DEFAULT_RETRY_MAX_RETRIES,
+      baseDelayMs: this.settings.retry?.baseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS,
+      maxDelayMs: this.settings.retry?.maxDelayMs ?? DEFAULT_RETRY_MAX_DELAY_MS,
     };
   }
 
@@ -783,7 +825,7 @@ export class SettingsManager {
   }
 
   getHttpIdleTimeoutMs(): number {
-    return 30000;
+    return DEFAULT_HTTP_IDLE_TIMEOUT_MS;
   }
 
   getShowHardwareCursor(): boolean {

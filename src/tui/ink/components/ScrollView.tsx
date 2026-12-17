@@ -59,10 +59,8 @@ export const ScrollView: React.FC<ScrollViewProps> = ({
   const scrollbarTrackStyle = options.scrollbarTrackStyle ?? ((text: string) => `\x1b[90m${text}\x1b[39m`);
   const scrollbarThumbStyle = options.scrollbarThumbStyle ?? ((text: string) => `\x1b[37m${text}\x1b[39m`);
 
-  // State chỉ đọc: mọi đường ghi (imperative hooks + markScrollbarActivity)
-  // đã bị xóa vì không bao giờ được gọi — xem ghi chú bên dưới. Giữ useState
-  // để nguyên shape cho tới khi ai đó wire lại scroll có chủ đích.
-  const [state] = useState<ScrollViewState>({
+  // State for scroll tracking - NOW ACTUALLY UPDATED
+  const [state, setState] = useState<ScrollViewState>({
     contentHeight: 0,
     viewportHeight: 0,
     scrollTop: 0,
@@ -73,11 +71,54 @@ export const ScrollView: React.FC<ScrollViewProps> = ({
   const requestRenderRef = useRef<(() => void) | undefined>(onRender);
   requestRenderRef.current = onRender;
 
-  // Ghi chú: bộ máy scrollbar transient (ẩn sau N ms không hoạt động) từng
-  // tồn tại nhưng KHÔNG bao giờ được gọi — mọi entry point (markScrollbarActivity
-  // và các hook imperative bên dưới) đã chết trước khi dọn dẹp. Giữ lại
-  // transientScrollbarVisibleRef để giữ ĐÚNG behavior hiện tại (scrollbar
-  // "auto" không bao giờ hiện) cho tới khi có ai đó wire lại có chủ đích.
+  // Ref to track content height via line count (Ink doesn't give pixel metrics)
+  const contentLinesRef = useRef(0);
+  const viewportLinesRef = useRef(0);
+
+  // Update scroll state when content or viewport changes
+  const updateScrollState = useCallback(() => {
+    setState((prev) => {
+      const contentHeight = contentLinesRef.current;
+      const viewportHeight = viewportLinesRef.current;
+      const maxScrollTop = Math.max(0, contentHeight - viewportHeight);
+      
+      let scrollTop: number;
+      let followingEnd = prev.followingEnd;
+      
+      if (followEnd) {
+        // Follow end: always scroll to bottom when content grows
+        scrollTop = maxScrollTop;
+        followingEnd = true;
+      } else {
+        // Clamp scrollTop to valid range
+        scrollTop = Math.min(prev.scrollTop, maxScrollTop);
+        // Re-enable follow-end if user scrolls to bottom
+        if (scrollTop >= maxScrollTop) {
+          followingEnd = true;
+        }
+      }
+      
+      return {
+        ...prev,
+        contentHeight,
+        viewportHeight,
+        scrollTop,
+        followingEnd,
+      };
+    });
+  }, [followEnd]);
+
+  // Measure content lines - called by Transcript via context or prop
+  const measureContent = useCallback((lines: number) => {
+    contentLinesRef.current = lines;
+    updateScrollState();
+  }, [updateScrollState]);
+
+  const measureViewport = useCallback((lines: number) => {
+    viewportLinesRef.current = lines;
+    updateScrollState();
+  }, [updateScrollState]);
+
   const transientScrollbarVisibleRef = useRef(false);
 
   const getContentWidth = useCallback((w: number) => {
@@ -103,13 +144,21 @@ export const ScrollView: React.FC<ScrollViewProps> = ({
     />
   ) : null;
 
+  // Provide measurement callbacks via context for children to report their line counts
+  const measureContext = useMemo(() => ({
+    measureContent,
+    measureViewport,
+  }), [measureContent, measureViewport]);
+
   return (
-    <Box flexDirection="column" width={width}>
-      <Box flexDirection="column" width={contentWidth}>
-        {children}
+    <ScrollViewContext.Provider value={measureContext}>
+      <Box flexDirection="column" width={width}>
+        <Box flexDirection="column" width={contentWidth}>
+          {children}
+        </Box>
+        {scrollbarElement}
       </Box>
-      {scrollbarElement}
-    </Box>
+    </ScrollViewContext.Provider>
   );
 };
 
@@ -160,5 +209,11 @@ const Scrollbar: React.FC<ScrollbarProps> = ({
     </Box>
   );
 };
+
+/** Context for child components to report their rendered line counts */
+export const ScrollViewContext = React.createContext<{
+  measureContent: (lines: number) => void;
+  measureViewport: (lines: number) => void;
+} | null>(null);
 
 export default ScrollView;

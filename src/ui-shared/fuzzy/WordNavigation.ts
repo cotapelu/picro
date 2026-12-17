@@ -26,13 +26,13 @@ export function findWordBackward(text: string, cursor: number): number {
   }
   if (segments.length === 0) return newCursor;
 
-  const last = segments[segments.length - 1]!;
+  const last = segments[segments.length - 1];
   if (last.isWordLike) {
     const matches = [...last.segment.matchAll(new RegExp(PUNCTUATION_REGEX, "g"))];
     if (matches.length <= 0) {
       newCursor -= last.segment.length;
     } else {
-      const lastMatch = matches[matches.length - 1]!;
+      const lastMatch = matches[matches.length - 1];
       newCursor -= last.segment.length - (lastMatch.index + lastMatch[0].length);
     }
   } else {

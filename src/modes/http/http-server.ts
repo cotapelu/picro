@@ -13,6 +13,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Named constants replacing magic numbers
+const KILOBYTE = 1024;
+const AUTH_TOKEN_BYTES = 32;
+
 interface HttpServerOptions {
   port?: number;
   host?: string;
@@ -24,7 +28,7 @@ interface HttpServerOptions {
 }
 
 /** Hard cap on request bodies: unbounded accumulation let any client OOM the agent process. */
-const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10MB
+const MAX_BODY_BYTES = 10 * KILOBYTE * KILOBYTE; // 10MB
 
 /** Method của request, mặc định GET khi thiếu. */
 function reqMethod(req: http.IncomingMessage): string {
@@ -54,7 +58,7 @@ export class HttpServer {
   constructor(options: HttpServerOptions) {
     this.options = options;
     // Sinh auth token ngẫu nhiên nếu không được cung cấp — LUÔN sinh và LUÔN enforce.
-    this.authToken = options.authToken ?? randomBytes(32).toString("hex");
+    this.authToken = options.authToken ?? randomBytes(AUTH_TOKEN_BYTES).toString("hex");
   }
 
   /**

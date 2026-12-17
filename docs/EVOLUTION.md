@@ -316,3 +316,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
   - **Solution**: contract `getAuthProviders/setApiKey/removeApiKey`; overlay props mang provider thật; Ink `LoginPanel` + Web `LoginOverlay`; http-server dispatch + snapshot.
   - **Verify**: tsc 0 errors; 3581/3581 tests (257 files); lint 0 errors; build + build:web pass; 5/5 auth tests.
   - **Còn lại**: ảnh Kitty/iTerm2, OSC52 clipboard, alt-screen search trên Web; controller 2 import tui/ink (getTheme, ProgramStatusReporter); markdown table/syntax highlight; 1351 lint warnings; branch coverage 71%.
+
+## Update (Iteration 4 - 2026-12-16)
+
+- In Progress: Giam loi vp lint (2814 → 2147 errors). Nhom da xu ly: magic numbers (7 file, 85 loi), no-unnecessary-type-assertion (~10 file, ~75 assertions), max-depth (3 file: buildCorpus, searchCorpus, diff).
+- Planned: Tiep tuc giam con 2147 errors — ưu tiên no-unnecessary-type-assertion, max-depth, max-lines-per-function, no-duplicate-imports, no-floating-promises. Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- Anticipated Debt: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config. Colors.ts/Armin.tsx/session-manager.ts/Keys.ts can refactor sau khi doc nghia business logic.
+- Roadmap: Dat muc tieu lint 0 errors trong 3-6 iteration keo theo micro-plan ORDRE §21.1.

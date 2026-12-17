@@ -20,7 +20,7 @@ interface ParsedLine {
 function parseDiffLine(line: string): ParsedLine | null {
   const m = /^([+-\s])(\s*\d*)\s(.*)$/.exec(line);
   if (!m) return null;
-  return { prefix: m[1]!, lineNum: m[2]!, content: m[3]! };
+  return { prefix: m[1], lineNum: m[2], content: m[3] };
 }
 
 function replaceTabs(text: string): string {
@@ -37,7 +37,7 @@ function wordDiff(oldText: string, newText: string): Array<{ value: string; remo
   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i]![j] = oldWords[i] === newWords[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
+      dp[i][j] = oldWords[i] === newWords[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
   const parts: Array<{ value: string; removed?: boolean; added?: boolean }> = [];
@@ -45,19 +45,19 @@ function wordDiff(oldText: string, newText: string): Array<{ value: string; remo
   let j = 0;
   while (i < n && j < m) {
     if (oldWords[i] === newWords[j]) {
-      parts.push({ value: oldWords[i]! });
+      parts.push({ value: oldWords[i] });
       i++;
       j++;
-    } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
-      parts.push({ value: oldWords[i]!, removed: true });
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      parts.push({ value: oldWords[i], removed: true });
       i++;
     } else {
-      parts.push({ value: newWords[j]!, added: true });
+      parts.push({ value: newWords[j], added: true });
       j++;
     }
   }
-  while (i < n) parts.push({ value: oldWords[i]!, removed: true });
-  while (j < m) parts.push({ value: newWords[j]!, added: true });
+  while (i < n) parts.push({ value: oldWords[i], removed: true });
+  while (j < m) parts.push({ value: newWords[j], added: true });
   return parts;
 }
 
@@ -72,7 +72,7 @@ function renderIntraLine(oldContent: string, newContent: string, theme?: ThemeLi
     commonIndent < oldContent.length &&
     commonIndent < newContent.length &&
     oldContent[commonIndent] === newContent[commonIndent] &&
-    /\s/.test(oldContent[commonIndent]!)
+    /\s/.test(oldContent[commonIndent])
   ) {
     commonIndent++;
   }
@@ -120,6 +120,23 @@ export interface RenderDiffOptions {
   filePath?: string;
 }
 
+/** Thu tất cả các dòng diff liên tiếp có cùng prefix ('-' hoặc '+'). */
+function collectDiffBlocks(
+  lines: string[],
+  startIndex: number,
+  prefix: string,
+): { blocks: ParsedLine[]; nextIndex: number } {
+  const blocks: ParsedLine[] = [];
+  let i = startIndex;
+  while (i < lines.length) {
+    const p = parseDiffLine(lines[i]);
+    if (!p || p.prefix !== prefix) break;
+    blocks.push(p);
+    i++;
+  }
+  return { blocks, nextIndex: i };
+}
+
 /** Render chuỗi diff thành văn bản có màu. */
 export function renderDiff(diffText: string, _options: RenderDiffOptions = {}, theme?: ThemeLike): string {
   const t = {
@@ -131,38 +148,30 @@ export function renderDiff(diffText: string, _options: RenderDiffOptions = {}, t
   let i = 0;
 
   while (i < lines.length) {
-    const parsed = parseDiffLine(lines[i]!);
+    const parsed = parseDiffLine(lines[i]);
     if (!parsed) {
-      result.push(t.fg("toolDiffContext", lines[i]!));
+      result.push(t.fg("toolDiffContext", lines[i]));
       i++;
       continue;
     }
 
     if (parsed.prefix === "-") {
-      const removed: ParsedLine[] = [];
-      while (i < lines.length) {
-        const p = parseDiffLine(lines[i]!);
-        if (!p || p.prefix !== "-") break;
-        removed.push(p);
-        i++;
-      }
-      const added: ParsedLine[] = [];
-      while (i < lines.length) {
-        const p = parseDiffLine(lines[i]!);
-        if (!p || p.prefix !== "+") break;
-        added.push(p);
-        i++;
-      }
+      const removedResult = collectDiffBlocks(lines, i, "-");
+      i = removedResult.nextIndex;
+      const addedResult = collectDiffBlocks(lines, i, "+");
+      i = addedResult.nextIndex;
 
-      if (removed.length === 1 && added.length === 1) {
-        const r = removed[0]!;
-        const a = added[0]!;
+      if (removedResult.blocks.length === 1 && addedResult.blocks.length === 1) {
+        const r = removedResult.blocks[0];
+        const a = addedResult.blocks[0];
         const intra = renderIntraLine(replaceTabs(r.content), replaceTabs(a.content), theme);
         result.push(t.fg("toolDiffRemoved", `-${r.lineNum} ${intra.removedLine}`));
         result.push(t.fg("toolDiffAdded", `+${a.lineNum} ${intra.addedLine}`));
       } else {
-        for (const r of removed) result.push(t.fg("toolDiffRemoved", `-${r.lineNum} ${replaceTabs(r.content)}`));
-        for (const a of added) result.push(t.fg("toolDiffAdded", `+${a.lineNum} ${replaceTabs(a.content)}`));
+        for (const r of removedResult.blocks)
+          result.push(t.fg("toolDiffRemoved", `-${r.lineNum} ${replaceTabs(r.content)}`));
+        for (const a of addedResult.blocks)
+          result.push(t.fg("toolDiffAdded", `+${a.lineNum} ${replaceTabs(a.content)}`));
       }
     } else if (parsed.prefix === "+") {
       result.push(t.fg("toolDiffAdded", `+${parsed.lineNum} ${replaceTabs(parsed.content)}`));

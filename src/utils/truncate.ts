@@ -8,8 +8,11 @@
  * Never returns partial lines (except bash tail truncation edge case).
  */
 
+// Named constants replacing magic numbers
+const KILOBYTE = 1024;
+
 export const DEFAULT_MAX_LINES = 2000;
-export const DEFAULT_MAX_BYTES = 50 * 1024; // 50KB
+export const DEFAULT_MAX_BYTES = 50 * KILOBYTE; // 50KB
 export const GREP_MAX_LINE_LENGTH = 500; // Max chars per grep match line
 
 export interface TruncationResult {
@@ -106,12 +109,12 @@ function replaceUnpairedSurrogates(content: string): string {
  * Format bytes as human-readable size.
  */
 export function formatSize(bytes: number): string {
-	if (bytes < 1024) {
+	if (bytes < KILOBYTE) {
 		return `${bytes}B`;
-	} else if (bytes < 1024 * 1024) {
-		return `${(bytes / 1024).toFixed(1)}KB`;
+	} else if (bytes < KILOBYTE * KILOBYTE) {
+		return `${(bytes / KILOBYTE).toFixed(1)}KB`;
 	} else {
-		return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+		return `${(bytes / (KILOBYTE * KILOBYTE)).toFixed(1)}MB`;
 	}
 }
 

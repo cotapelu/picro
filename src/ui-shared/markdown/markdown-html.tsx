@@ -35,7 +35,7 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
       nodes.push(<em key={key}>{tok.slice(1, -1)}</em>);
     } else {
       const linkMatch = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(tok);
-      if (linkMatch && URL_SCHEME.test(linkMatch[2]!)) {
+      if (linkMatch && URL_SCHEME.test(linkMatch[2])) {
         nodes.push(
           <a key={key} href={linkMatch[2]} target="_blank" rel="noreferrer noopener" style={{ color: "#58a6ff" }}>
             {linkMatch[1]}
@@ -68,15 +68,15 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
   let key = 0;
 
   while (i < lines.length) {
-    const line = lines[i]!;
+    const line = lines[i];
 
     // Code block
     if (line.trimStart().startsWith("```")) {
       const lang = line.trimStart().slice(3).trim();
       const buf: string[] = [];
       i++;
-      while (i < lines.length && !lines[i]!.trimStart().startsWith("```")) {
-        buf.push(lines[i]!);
+      while (i < lines.length && !lines[i].trimStart().startsWith("```")) {
+        buf.push(lines[i]);
         i++;
       }
       i++; // closing fence
@@ -91,11 +91,11 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
     // Heading
     const heading = /^(#{1,4})\s+(.*)$/.exec(line);
     if (heading) {
-      const level = heading[1]!.length;
+      const level = heading[1].length;
       const size = 1.4 - level * 0.12;
       out.push(
         <div key={`h${key++}`} style={{ fontSize: `${size}em`, fontWeight: 600, margin: "10px 0 4px" }}>
-          {inline(heading[2]!, `h${key}`)}
+          {inline(heading[2], `h${key}`)}
         </div>,
       );
       i++;
@@ -112,8 +112,8 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
     // Blockquote (gộp dòng liên tiếp)
     if (/^\s*>\s?/.test(line)) {
       const buf: string[] = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i]!)) {
-        buf.push(lines[i]!.replace(/^\s*>\s?/, ""));
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        buf.push(lines[i].replace(/^\s*>\s?/, ""));
         i++;
       }
       out.push(
@@ -128,8 +128,8 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
     if (/^\s*([-*+]\s|\d+\.\s)/.test(line)) {
       const ordered = /^\s*\d+\.\s/.test(line);
       const items: string[] = [];
-      while (i < lines.length && /^\s*([-*+]\s|\d+\.\s)/.test(lines[i]!)) {
-        items.push(lines[i]!.replace(/^\s*([-*+]\s|\d+\.\s)/, ""));
+      while (i < lines.length && /^\s*([-*+]\s|\d+\.\s)/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*([-*+]\s|\d+\.\s)/, ""));
         i++;
       }
       out.push(
@@ -148,8 +148,8 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
     // Paragraph (gộp đến dòng trống)
     if (line.trim() !== "") {
       const buf: string[] = [];
-      while (i < lines.length && lines[i]!.trim() !== "" && !/^(#{1,4}\s|```|\s*>\s?|\s*([-*+]\s|\d+\.\s))/.test(lines[i]!)) {
-        buf.push(lines[i]!);
+      while (i < lines.length && lines[i].trim() !== "" && !/^(#{1,4}\s|```|\s*>\s?|\s*([-*+]\s|\d+\.\s))/.test(lines[i])) {
+        buf.push(lines[i]);
         i++;
       }
       out.push(

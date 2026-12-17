@@ -25,10 +25,22 @@ export interface OutputValidation {
   truncated?: boolean;
 }
 
+// Named constants replacing magic numbers
+const KILOBYTE = 1024;
+const SAMPLE_SIZE = 4096;
+const MAX_ASCII_CODE = 127;
+const NON_ASCII_RATIO_THRESHOLD = 0.3;
+const CONTROL_CHAR_MIN_CODE = 32;
+const TAB_CODE = 9;
+const LINE_FEED_CODE = 10;
+const CARRIAGE_RETURN_CODE = 13;
+const CONTROL_CHAR_RATIO_THRESHOLD = 0.1;
+const HEX_PAD_WIDTH = 16;
+
 /**
  * Default maximum output size (5MB)
  */
-export const DEFAULT_MAX_OUTPUT_SIZE = 5 * 1024 * 1024;
+export const DEFAULT_MAX_OUTPUT_SIZE = 5 * KILOBYTE * KILOBYTE;
 
 /**
  * Default maximum line length
@@ -38,7 +50,7 @@ export const DEFAULT_MAX_LINE_LENGTH = 10000;
 /**
  * Enhanced binary detection using multiple heuristics
  */
-function isBinaryString(str: string, sampleSize = 4096): boolean {
+function isBinaryString(str: string, sampleSize = SAMPLE_SIZE): boolean {
   const sample = str.slice(0, sampleSize);
   if (!sample) return false;
 
@@ -57,20 +69,20 @@ function isBinaryString(str: string, sampleSize = 4096): boolean {
   // Heuristic 3: High ASCII ratio (non-ASCII characters)
   let nonAscii = 0;
   for (let i = 0; i < sample.length; i++) {
-    if (sample.charCodeAt(i) > 127) nonAscii++;
+    if (sample.charCodeAt(i) > MAX_ASCII_CODE) nonAscii++;
   }
   const ratio = nonAscii / sample.length;
-  if (ratio > 0.3) return true; // >30% high ASCII
+  if (ratio > NON_ASCII_RATIO_THRESHOLD) return true; // >30% high ASCII
 
   // Heuristic 4: Control characters (excluding \n, \r, \t)
   let controlChars = 0;
   for (let i = 0; i < sample.length; i++) {
     const code = sample.charCodeAt(i);
-    if (code < 32 && code !== 9 && code !== 10 && code !== 13) {
+    if (code < CONTROL_CHAR_MIN_CODE && code !== TAB_CODE && code !== LINE_FEED_CODE && code !== CARRIAGE_RETURN_CODE) {
       controlChars++;
     }
   }
-  if (controlChars > sample.length * 0.1) return true; // >10% control chars
+  if (controlChars > sample.length * CONTROL_CHAR_RATIO_THRESHOLD) return true; // >10% control chars
 
   return false;
 }
@@ -98,7 +110,7 @@ function sanitizeControlChars(str: string): string {
       '\x1F': '[US]',
       '\x7F': '[DEL]',
     };
-    return map[match] ?? `[0x${match.charCodeAt(0).toString(16).padStart(2, '0')}]`;
+    return map[match] ?? `[0x${match.charCodeAt(0).toString(16).padStart(HEX_PAD_WIDTH, '0')}]`;
   });
 }
 

@@ -542,3 +542,18 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - [ ] Giảm complexity warning `http-controller-bridge.ts` (34/16); cân nhắc đưa `src/web/**` vào coverage gate sau khi có test
 - [ ] God Object `http-server.ts` 661 dòng — tách routing table (task riêng)
 - [ ] Latex `splitRows` nested environments; `flattenTree` toolCalls write-only map; `wrapTextWithAnsi` nhân đôi SGR — đã có test khoá behavior, chờ task riêng
+
+---
+
+## 13. CẬP NHẬT ORDER.MD / ORDRE.MD QUALITY GATE (2026-12-16)
+
+- Áp dụng ORDER.md (tóm tắt X.md v5.0, ~600 dòng) và ORDRE.md (mệnh lệnh phát triển app) vào picro.
+- Quality gate theo ORDRE §3: hàm UI ≤50 dòng, complexity ≤10, nesting ≤3, duplication <5 dòng, error handling 100% public API, input validation 100% external, coverage ≥80%, tests pass.
+- Tiến độ giảm lỗi `vp lint`: 2814 → 2147 errors (2417 warnings).
+  - Magic numbers → named constants: 7 file, 85 lỗi (output-guard, diagnostics, settings-manager, performance-tracker, truncate, http-server, retrieval).
+  - No-unnecessary-type-assertion: ~10 file, ~75 assertions xóa (diff, provider-brand, Fuzzy, WordNavigation, markdown-html, image-layout, system-theme, TerminalText, HStack).
+  - Max-depth refactor (nesting >3): 3 file (buildCorpus, searchCorpus, diff).
+- Config: vite.config.ts `max-lines-per-function` 50, `complexity` 10, `max-nested-callbacks` 3; tsconfig.json xóa `downlevelIteration`; package.json scripts chuyển sang `vp`.
+- Verification: tsc 0 errors; npm test 3623/3623 (259 files); coverage 94.42% stmt / 89.25% branch (≥80% gate pass); lint 2147 errors; build + build:web pass.
+- Rollbacks: 1 (flattenTree.ts hoàn tác vì tsc cần `!` cho array access). Regressions: 0.
+- Next: tiếp tục giảm 2147 errors — ưu tiên no-unnecessary-type-assertion (~250), max-depth (~190), max-lines-per-function (~100), no-duplicate-imports (~50), no-floating-promises (15). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).

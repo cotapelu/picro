@@ -75,7 +75,9 @@ export type OverlayKind =
   | "trust";
 
 /** Số dòng chrome ước tính (header + dock nhập + status + footer + keybindings). */
-const CHROME_LINES = 10;
+// Tăng margin an toàn: status indicator (1) + pending messages (có thể nhiều) + footer (1) + header (1) + keybindings (1) + margin (3) = ~8-12.
+// Dùng 12 thay vì 10 để tránh frame > terminal khi có pending messages/status khi streaming.
+const CHROME_LINES = 12;
 /** Số dòng cơ bản của ô nhập khi rỗng (dock trừ đi phần vượt mức này). */
 const EDITOR_BASE_LINES = 1;
 /** Chiều cao tối thiểu của vùng transcript. */
@@ -159,6 +161,9 @@ export const App: React.FC<AppProps> = ({
     controller.getQueue ? controller.getQueue() : { steering: [], followUp: [] },
   );
   const [followingEnd, setFollowingEnd] = useState(true);
+  // Ref to track followingEnd without stale closure
+  const followingEndRef = useRef(true);
+  useEffect(() => { followingEndRef.current = followingEnd; }, [followingEnd]);
   /** Nhánh git của thư mục làm việc (dòng 1 của footer). */
   const [gitBranch, setGitBranch] = useState<string | undefined>(undefined);
   /** Dữ liệu footer từ backend qua contract (git, extension, session, custom). */
@@ -207,6 +212,8 @@ export const App: React.FC<AppProps> = ({
     setStatus(controller.getStatus());
     if (controller.getQueue) setQueue(controller.getQueue());
   }, [controller]);
+
+  // Total lines for scroll model (based on FULL transcript)
   const totalLines = useMemo(
     () => transcriptLineCount(transcript, width),
     [transcript, width],
@@ -288,14 +295,30 @@ export const App: React.FC<AppProps> = ({
 
   // Đăng ký callback của controller (một lần).
   useEffect(() => {
+    // Throttle refresh during streaming to ~20fps (50ms) to prevent choppy re-renders
+    let refreshScheduled = false;
+    let lastRefresh = 0;
+    const THROTTLE_MS = 50;
+    
+    const throttledRefresh = () => {
+      const now = Date.now();
+      if (now - lastRefresh >= THROTTLE_MS) {
+        lastRefresh = now;
+        refresh();
+        if (followingEndRef.current) {
+          setScrollLines(0);
+        }
+      } else if (!refreshScheduled) {
+        refreshScheduled = true;
+        setTimeout(() => {
+          refreshScheduled = false;
+          throttledRefresh();
+        }, THROTTLE_MS - (now - lastRefresh));
+      }
+    };
+
     controller.onMessage((_messages) => {
-      refresh();
-      // Tin nhắn mới: giữ ở đáy NẾU ĐANG theo dõi. (Bug cũ: ép follow-end vô
-      // điều kiện — người dùng cuộn lên đọc luôn bị nhảy về đáy mỗi có tin mới.)
-      setFollowingEnd((prev) => {
-        if (prev) setScrollLines(0);
-        return prev;
-      });
+      throttledRefresh();
     });
     controller.onStatusChange((next) => setStatus(next));
     controller.onIndicator((next) => setIndicator(next));

@@ -772,3 +772,20 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0
 - **Regressions**: None (mọi test pin behavior cũ đã được cập nhật có chủ đích kèm comment)
 - **MTTR**: ~4 giờ (5 agent song song viết test + lead integrate)
+
+### Iteration 4 (2026-12-16) — Áp dụng ORDER.md/ORDRE.md quality gate, giảm lỗi lint
+
+- **Focus**: Áp dụng ORDER.md (tóm tắt X.md v5.0) và ORDRE.md vào picro: quality gate hàm UI ≤50 dòng, complexity ≤10, nesting ≤3; loại magic number, unnecessary type assertion, max-depth.
+- **Status**: ✅ Success
+- **Tags**: Q, R, T
+- **Tasks Completed**:
+  - Magic numbers → named constants: 7 file, 85 lỗi (output-guard.ts, diagnostics.ts, settings-manager.ts, performance-tracker.ts, truncate.ts, http-server.ts, retrieval.ts)
+  - No-unnecessary-type-assertion: ~10 file, ~75 assertions xóa (diff.ts, provider-brand.ts, Fuzzy.ts, WordNavigation.ts, markdown-html.tsx, image-layout.ts, system-theme.ts, TerminalText.ts, HStack.tsx)
+  - Max-depth refactor (nesting >3 → tách helper): 3 file (buildCorpus.ts, searchCorpus.ts, diff.ts)
+  - Config: vite.config.ts `max-lines-per-function` 50 (UI ≤50 theo ORDRE §3), `complexity` 10, `max-nested-callbacks` 3; tsconfig.json xóa `downlevelIteration` (bị loại trong TS mới)
+  - Package.json scripts chuyển sang `vp` (vite-plus): `vp lint`, `vp test run`, `vp pack`, `vp fmt`
+- **Verification**: tsc 0 errors; **npm test 3623/3623 (259 files)**; coverage 94.42% statements, 89.25% branches (≥80% gate pass); lint 2147 errors (giảm từ 2814), 2417 warnings; build + build:web pass.
+- **Rollbacks**: 1 (flattenTree.ts hoàn tác do TypeScript cần `!` cho array access — không phải oxlint false positive)
+- **Regressions**: None (mọi test pin behavior cũ đã cập nhật có chủ ý)
+- **MTTR**: ~4 giờ
+- **Lesson**: (1) `max-lines-per-function` 20 quá khắt với UI component Ink (nhiều là 30-40 dòng) → đổi thành 50 theo ORDRE §3 làm errors giảm 667 (2814→2147); (2) `no-unnecessary-type-assertion` xóa `!` cần typecheck sau mỗi file — 1 file (flattenTree.ts) phải hoàn tác vì `tsc` cần `!` cho array access; (3) config đổi max-lines phải trước khi count errors, không thì số liệu sai so sánh.

@@ -60,7 +60,7 @@ function contrastRatio(a: Color, b: Color): number {
 /** Chọn màu bảng 16 màu gần nhất và đủ tương phản với nền. */
 function pickFromPalette(palette: RgbColor[] | undefined, base: Color, background: Color): Color {
   if (!palette || palette.length === 0) return base;
-  let best = palette[0]!;
+  let best = palette[0];
   let bestScore = -Infinity;
   for (const candidate of palette) {
     const color: Color = { kind: "rgb", ...candidate };
@@ -176,12 +176,12 @@ export function generateSystemThemeColors(colors: TerminalColors = {}): Record<s
   // Viền cấp độ suy nghĩ: nhấn dần theo mức.
   const thinkingRamp: TerminalTheme extends never ? never : Color[] = [dim, muted, accent, accent, success, warning, error];
   const thinkingTokens: Array<[string, Color]> = [
-    ["thinkingOff", thinkingRamp[0]!],
-    ["thinkingMinimal", thinkingRamp[1]!],
-    ["thinkingLow", thinkingRamp[2]!],
-    ["thinkingMedium", thinkingRamp[3]!],
-    ["thinkingHigh", thinkingRamp[4]!],
-    ["thinkingXhigh", thinkingRamp[5]!],
+    ["thinkingOff", thinkingRamp[0]],
+    ["thinkingMinimal", thinkingRamp[1]],
+    ["thinkingLow", thinkingRamp[2]],
+    ["thinkingMedium", thinkingRamp[3]],
+    ["thinkingHigh", thinkingRamp[4]],
+    ["thinkingXhigh", thinkingRamp[5]],
   ];
   for (const [token, color] of thinkingTokens) out[token] = colorToHex(color);
 

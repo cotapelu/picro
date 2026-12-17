@@ -6,6 +6,36 @@
 import type { AgentAction } from './types.js';
 import { performance } from 'perf_hooks';
 
+// Scoring algorithm constants
+const KEYWORD_MATCH_SCORE = 4;
+const MULTI_WORD_BONUS = 5;
+const PERFECT_MATCH_BONUS = 15;
+const PHRASE_MATCH_BONUS = 10;
+const FILE_PATH_EXACT_BONUS = 15;
+const FILE_PATH_PARTIAL_BONUS = 3;
+const ACTION_TYPE_BONUS = 2;
+const METADATA_MATCH_BONUS = 3;
+const ACTION_MISMATCH_PENALTY = 30;
+const RECENCY_LAST_HOUR = 3.0;
+const RECENCY_LAST_6_HOURS = 1.5;
+const RECENCY_LAST_24_HOURS = 1.2;
+const RECENCY_LAST_3_DAYS = 1.1;
+const RECENCY_LAST_WEEK = 1.05;
+const SHORT_CONTENT_THRESHOLD = 200;
+const SHORT_CONTENT_BONUS = 2;
+const ACCESS_COUNT_WEIGHT = 2.0;
+const BM25_K1 = 1.2;
+const BM25_B = 0.75;
+const BM25_IDF_SMOOTHING = 0.5;
+const P95_PERCENTILE = 0.95;
+const FUZZY_PREFIX_LEN = 4;
+const FUZZY_MULTI_WORD_BONUS = 3;
+const MIN_QUERY_WORD_LEN = 2;
+const DEFAULT_CACHE_TTL_MS = 300000;
+const MAX_RETENTION_SAMPLES = 1000;
+const DEFAULT_SEARCH_LIMIT = 5;
+const DEFAULT_FUZZY_LIMIT = 3;
+
 export interface RetrievalOptions {
   project?: string;
   action?: AgentAction;
@@ -100,21 +130,21 @@ export class MemoryScorer {
       const matches = content.match(regex);
       if (matches && matches.length > 0) {
         matchedWords++;
-        score += 4;
+        score += KEYWORD_MATCH_SCORE;
         if (matches.length > 1) score += (matches.length - 1);
       }
     }
 
     // Bonus: if multiple query words matched (+5)
-    if (matchedWords >= 2) score += 5;
+    if (matchedWords >= 2) score += MULTI_WORD_BONUS;
     // Perfect match bonus: all query words present
     if (matchedWords === this._compiledQueryWords.length && matchedWords > 0) {
-      score += 15;
+      score += PERFECT_MATCH_BONUS;
     }
 
     // 2. Exact phrase match bonus: if full normalized query appears as substring
     if (content.includes(this._compiledQuery)) {
-      score += 10;
+      score += PHRASE_MATCH_BONUS;
     }
 
     // 3. File path match (+15) - high priority for file queries
@@ -122,19 +152,19 @@ export class MemoryScorer {
       const pathLower = metadata.filePath.toLowerCase();
       // Exact path match
       if (pathLower.includes(this._compiledQuery) || this._compiledQuery.includes(pathLower.split('/').pop() || '')) {
-        score += 15;
+        score += FILE_PATH_EXACT_BONUS;
       }
       // Partial path match
       for (const qw of this._compiledQueryWords) {
         if (pathLower.includes(qw)) {
-          score += 3;
+          score += FILE_PATH_PARTIAL_BONUS;
         }
       }
     }
 
     // 4. Action type match (+2)
     if (metadata._action && this._compiledQuery.includes(metadata._action)) {
-      score += 2;
+      score += ACTION_TYPE_BONUS;
     }
 
     // 4b. Generic metadata match: query words in any string metadata field (+3 per word)
@@ -144,7 +174,7 @@ export class MemoryScorer {
         const valLower = val.toLowerCase();
         for (const qw of this._compiledQueryWords) {
           if (valLower.includes(qw)) {
-            score += 3;
+            score += METADATA_MATCH_BONUS;
           }
         }
       }
@@ -160,7 +190,7 @@ export class MemoryScorer {
     if (metadata._action) {
       const expected = this.getExpectedAction(this._compiledQueryWords);
       if (expected && metadata._action !== expected) {
-        baseScore -= 30;
+        baseScore -= ACTION_MISMATCH_PENALTY;
       }
     }
     // If no query match after penalties, return 0
@@ -172,19 +202,19 @@ export class MemoryScorer {
     let recencyFactor = 1.0;
     const ageMs = Date.now() - new Date(memory.created_at).getTime();
     const hoursAgo = ageMs / (1000 * 60 * 60);
-    if (hoursAgo < 1) recencyFactor = 3.0;      // Last hour: triple (experiment)
-    else if (hoursAgo < 6) recencyFactor = 1.5; // Last 6 hours: 1.5x
-    else if (hoursAgo < 24) recencyFactor = 1.2; // Last 24 hours: 1.2x
-    else if (hoursAgo < 72) recencyFactor = 1.1; // Last 3 days: 1.1x
-    else if (hoursAgo < 168) recencyFactor = 1.05; // Last week: 1.05x
+    if (hoursAgo < 1) recencyFactor = RECENCY_LAST_HOUR;      // Last hour: triple (experiment)
+    else if (hoursAgo < 6) recencyFactor = RECENCY_LAST_6_HOURS; // Last 6 hours: 1.5x
+    else if (hoursAgo < 24) recencyFactor = RECENCY_LAST_24_HOURS; // Last 24 hours: 1.2x
+    else if (hoursAgo < 72) recencyFactor = RECENCY_LAST_3_DAYS; // Last 3 days: 1.1x
+    else if (hoursAgo < 168) recencyFactor = RECENCY_LAST_WEEK; // Last week: 1.05x
     score = Math.floor(baseScore * recencyFactor);
 
     // 7. Content length bonus - prefer concise content
     const contentLength = memory.content.length;
-    if (contentLength < 200) score += 2;  // Short = more focused
+    if (contentLength < SHORT_CONTENT_THRESHOLD) score += SHORT_CONTENT_BONUS;  // Short = more focused
 
     // 8. Access count bonus - frequently accessed memories are more useful
-    score += (memory.access_count || 0) * 2.0; // increased weight
+    score += (memory.access_count || 0) * ACCESS_COUNT_WEIGHT; // increased weight
 
     return score;
   }
@@ -204,8 +234,8 @@ interface SearchDoc {
 function computeBM25(
   query: string,
   memories: any[],
-  k1 = 1.2,
-  b = 0.75
+  k1 = BM25_K1,
+  b = BM25_B
 ): { doc: SearchDoc; bm25Score: number }[] {
   const queryTerms = query.toLowerCase().split(/\s+/).filter(t => t.length > 0);
   const N = memories.length;
@@ -254,7 +284,7 @@ function computeBM25(
       const tf = tfs[i][j];
       const df = dfs[j];
       if (df === 0) continue;
-      const idf = Math.log((N - df + 0.5) / (df + 0.5) + 1);
+      const idf = Math.log((N - df + BM25_IDF_SMOOTHING) / (df + BM25_IDF_SMOOTHING) + 1);
       const numerator = tf * k1;
       const denominator = tf + k1 * (1 - b + b * (docLen / avgDocLen));
       bm25Score += idf * (numerator / denominator);
@@ -269,7 +299,7 @@ function computeBM25(
 
 export class MemoryRetriever {
   private scorer = new MemoryScorer();
-  private defaultLimit = 5;
+  private defaultLimit = DEFAULT_SEARCH_LIMIT;
   private cache: Map<string, {memories: any[], timestamp: number}> = new Map();
   private cacheTTL: number;
   // metrics
@@ -277,10 +307,10 @@ export class MemoryRetriever {
   private cacheMisses = 0;
   // Latency profiling
   private retrievalTimes: number[] = []; // keep last N
-  private maxRetention = 1000;
+  private maxRetention = MAX_RETENTION_SAMPLES;
 
   constructor() {
-    this.cacheTTL = 300000; // default 5 minutes
+    this.cacheTTL = DEFAULT_CACHE_TTL_MS;
   }
 
   setCacheTTL(ttl: number): void {
@@ -307,7 +337,7 @@ export class MemoryRetriever {
     const avg = sum / times.length;
     const max = Math.max(...times);
     const sorted = [...times].sort((a, b) => a - b);
-    const p95Index = Math.floor(sorted.length * 0.95);
+    const p95Index = Math.floor(sorted.length * P95_PERCENTILE);
     const p95 = sorted[p95Index] || max;
     return { count: times.length, avgMs: avg, p95Ms: p95, maxMs: max };
   }
@@ -470,12 +500,12 @@ export class MemoryRetriever {
     memories: any[],
     query: string,
     currentProject: string,
-    limit: number = 3
+    limit: number = DEFAULT_FUZZY_LIMIT
   ): Array<{ memory: any; score: number }> {
     if (!memories.length || !query) return [];
 
     const queryLower = query.toLowerCase();
-    const queryWords = queryLower.split(/\s+/).filter(w => w.length > 2);
+    const queryWords = queryLower.split(/\s+/).filter(w => w.length > MIN_QUERY_WORD_LEN);
 
     if (queryWords.length === 0) return [];
 
@@ -499,7 +529,7 @@ export class MemoryRetriever {
 
         for (const cw of contentWords) {
           // Partial match (starts with or contains)
-          if (cw.startsWith(qw.slice(0, 4)) || cw.includes(qw.slice(0, 4))) {
+          if (cw.startsWith(qw.slice(0, FUZZY_PREFIX_LEN)) || cw.includes(qw.slice(0, FUZZY_PREFIX_LEN))) {
             wordMatches++;
           }
         }
@@ -511,7 +541,7 @@ export class MemoryRetriever {
       }
 
       // Bonus for multiple word matches
-      if (matchCount >= 2) score += 3;
+      if (matchCount >= 2) score += FUZZY_MULTI_WORD_BONUS;
 
       return { memory: mem, score };
     });

@@ -36,8 +36,8 @@ export function radiusShimmer(text: string, elapsedMs: number, theme?: ThemeLike
     const amount = position / CHARS_PER_COLOR - band;
     // Smoothstep giữ mỗi dải màu nhận diện được nhưng vẫn hòa vào dải sau.
     const smooth = amount * amount * (3 - 2 * amount);
-    const from = RADIUS_COLORS[band]!;
-    const to = RADIUS_COLORS[(band + 1) % RADIUS_COLORS.length]!;
+    const from = RADIUS_COLORS[band];
+    const to = RADIUS_COLORS[(band + 1) % RADIUS_COLORS.length];
     result += foregroundAnsi(mixColors(from, to, smooth, "srgb"), mode) + char;
     index++;
   }

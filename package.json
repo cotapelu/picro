@@ -8,20 +8,22 @@
     "picro": "./dist/cli.js"
   },
   "scripts": {
-    "check": "npm run lint && npm run typecheck && npm run audit:jsx",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "check": "vp check && npm run audit:jsx",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
+    "format": "vp fmt",
+    "format:check": "vp fmt --check",
     "typecheck": "tsc --noEmit",
     "link": "npm unlink -g @picro/picro --silent 2>/dev/null || true; npm link",
     "build": "tsc && node scripts/copy-assets.mjs && chmod +x dist/cli.js",
+    "pack": "vp pack",
     "dev": "npm run build && VERBOSE=1 npm start",
     "start": "node dist/cli.js",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "vp test run",
+    "test:watch": "vp test watch",
+    "test:coverage": "vp test run --coverage",
     "test:coverage:each": "bash scripts/test-coverage-each.sh",
-    "test:coverage:single": "vitest run --coverage --reporter=json",
+    "test:coverage:single": "vp test run --coverage --reporter=json",
     "audit:jsx": "node scripts/check-jsx-string-children.cjs",
     "build:web": "node scripts/build-web.mjs",
     "web": "npm run build:web && node dist/cli.js --web"
@@ -62,6 +64,7 @@
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",
+    "vite-plus": "^1.11.0",
     "vitest": "^4.1.5"
   },
   "overrides": {

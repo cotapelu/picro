@@ -112,3 +112,15 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - ~~**ui-shared chưa độc lập hoàn toàn**~~ — ✅ ĐÃ XỬ LÝ (Iteration 38): relocate Colors/TerminalText/config-types + inject theme qua tham số. `grep import tui/ink src/ui-shared` = 0.
 - **Web UI phiên bản đầu**: markdown render bằng text thuần (chưa HTML renderer), thiếu ảnh/OSC52/alt-screen; overlay kind login/tree/fork/trust chỉ có JSON fallback.
 - **`ws` chưa khai báo dependency**: http-server (runtime) import `ws` nhưng package.json chỉ có nó dạng transitive qua tsup/esbuild — nên thêm vào dependencies khi ổn định.
+
+## Update (Iteration 4 - 2026-12-16)
+
+- **Weakness confirmed**: `vp lint` còn 2147 errors / 2417 warnings trên 315 file (giảm từ 2814 errors). Nhóm lỗi lớn: `no-unnecessary-type-assertion` (~250), `max-depth` (~190), `max-lines-per-function` (~100), `no-duplicate-imports` (~50), `no-floating-promises` (15). → Quy tắc: mỗi evolution round xử lý một nhóm, ≤30 phút/step, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Weakness confirmed**: 1 file (flattenTree.ts) không thể xóa `!` vì `tsc` cần cho array access — oxlint false positive trên union type. → Ghi vào override config khi cần.
+- **Fragile module**: `Colors.ts` (39 unnecessary assertions), `Armin.tsx` (21), `session-manager.ts` (21), `Keys.ts` (16) — refactor cần đọc kỹ business logic trước khi xóa `!`, không được đoán.
+
+## Update (Iteration 4 - 2026-12-16)
+
+- Weakness confirmed: vp lint con 2147 errors / 2417 warnings tren 315 file (giam tu 2814 errors). Nhom loi lon: no-unnecessary-type-assertion (~250), max-depth (~190), max-lines-per-function (~100), no-duplicate-imports (~50), no-floating-promises (15). -> Quy tac: moi evolution round xu ly mot nhom, <=30 phut/step, verify typecheck+test sau moi file (ORDRE §33).
+- Weakness confirmed: 1 file (flattenTree.ts) khong the xoa ! vi tsc can cho array access. -> Ghi vao override config khi can.
+- Fragile module: Colors.ts (39 unnecessary assertions), Armin.tsx (21), session-manager.ts (21), Keys.ts (16) — refactor can doc nghia business logic truoc khi xoa !, khong duoc doan.

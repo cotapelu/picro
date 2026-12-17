@@ -105,3 +105,6 @@
 ---
 
 *Last updated: 2026-12-16 – Fixed truncate branch tests + http-server test lint errors. 3623 tests pass (259 files); tsc 0 errors; lint 0 errors (1351 warnings). Build passes.*
+---
+
+*Last updated: 2026-12-16 – Order.md/OrdRE.md quality gate applied: magic numbers fixed (7 files, 85), unnecessary-type-assertion removed (~10 files), max-depth refactored (3 files). Tests 3623/3623 pass, coverage 94.42% stmt / 89.25% branch, lint 2147 errors (down from 2814), tsc 0, build pass.*

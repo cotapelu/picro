@@ -358,38 +358,44 @@ export class InteractiveController {
         // Báo cáo trạng thái là best-effort, không được phá luồng chính.
       }
       switch (event.type) {
+        // Agent lifecycle (accept both colon and underscore naming from different sources)
         case 'agent_start':
+        case 'agent:start': {
           this.setIsProcessing(true);
           this.phase = 'working';
           this.emitIndicator({ kind: 'working', message: 'Working' });
           this.pendingToolIds.clear();
           this.streamingId = undefined;
           break;
+        }
 
         case 'agent_end':
+        case 'agent:end': {
           this.setIsProcessing(false);
           this.phase = 'working';
           this.emitIndicator({ kind: 'none' });
-          // Dọn mọi tool row mồ côi còn sót (stream kết thúc bất thường mà không
-          // có message_end) — nếu không, row '○' treo và agent trông như đứng im.
           this.closeOrphanToolRows('agent run ended before the tool finished');
           this.streamingId = undefined;
           this.refreshStatusFromSession();
           break;
+        }
 
         case 'agent_settled':
+        case 'agent:settled': {
           this.setIsProcessing(false);
           this.phase = 'working';
           this.emitIndicator({ kind: 'none' });
           break;
+        }
 
-        case 'message_start': {
+        // Message events (accept both naming conventions)
+        case 'message_start':
+        case 'message:start': {
           this.setIsProcessing(true);
           const role = event.message?.role;
           if (role === 'user') {
             this.addUserMessage(this.textOfMessage(event.message));
           } else if (role === 'assistant') {
-            // Tạo message rỗng, sẽ được cập nhật liên tục trong message_update.
             this.phase = 'working';
             const id = this.addAssistantMessage('');
             this.streamingId = id;
@@ -397,15 +403,14 @@ export class InteractiveController {
           break;
         }
 
-        case 'message_update': {
+        case 'message_update':
+        case 'message:update': {
           if (event.message?.role !== 'assistant') break;
           this.setPhase(this.detectPhase(event.message?.content));
           const id = this.streamingId;
           const thinking = this.thinkingOfMessage(event.message);
           if (thinking && id) this.attachThinking(id, thinking);
           if (!id) break;
-          // Cập nhật NỘI DUNG message đang stream: bản cũ bỏ qua hoàn toàn
-          // message_update nên chữ chỉ xuất hiện nguyên khối khi kết thúc.
           this.updateMessage(id, this.textOfMessage(event.message));
           for (const content of event.message?.content ?? []) {
             if (content?.type === 'toolCall' && content.id) {
@@ -415,10 +420,9 @@ export class InteractiveController {
           break;
         }
 
-        case 'message_end': {
+        case 'message_end':
+        case 'message:end': {
           this.setIsProcessing(false);
-          // event.message.role có thể bị thiếu ở một số runtime (mock/nhánh chỉ
-          // phát message_end). Chỉ bỏ qua khi ROLE được khai báo và khác assistant.
           const role = event.message?.role;
           if (role !== undefined && role !== 'assistant') break;
           const text = this.textOfMessage(event.message);
@@ -427,14 +431,10 @@ export class InteractiveController {
             if (thinking) this.attachThinking(this.streamingId, thinking);
             this.updateMessage(this.streamingId, text);
           } else if (text.trim()) {
-            // Không có message_start đi trước: vẫn phải hiện nội dung.
             const id = this.addAssistantMessage(text);
             if (thinking) this.attachThinking(id, thinking);
           }
           const stopReason = event.message?.stopReason;
-          // Turn kết thúc bằng cắt token / lỗi / hủy: mọi tool row đang pending
-          // từ lượt stream này sẽ không bao giờ nhận tool_execution_end -> đóng
-          // nó lại thành lỗi để transcript không treo '○' vĩnh viễn.
           if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
             this.closeOrphanToolRows('model output was cut off before execution');
           }
@@ -445,23 +445,34 @@ export class InteractiveController {
           break;
         }
 
-        case 'tool_execution_start': {
+        // Tool execution events (map both tool:call:* and tool_execution_*)
+        case 'tool_execution_start':
+        case 'tool:call:start': {
           this.setIsProcessing(true);
           this.setPhase('working');
-          this.ensureToolMessage(event.toolCallId, event.toolName, event.args);
+          this.ensureToolMessage(event.toolCallId, event.toolName, event.arguments ?? event.args);
           break;
         }
 
-        case 'tool_execution_update': {
-          this.updateToolMessage(event.toolCallId, event.partialResult);
+        case 'tool_execution_update':
+        case 'tool:progress': {
+          this.updateToolMessage(event.toolCallId, event.partialResult ?? event.partial);
           break;
         }
 
-        case 'tool_execution_end': {
+        case 'tool_execution_end':
+        case 'tool:call:end': {
           this.updateToolMessage(event.toolCallId, event.result, {
             isError: event.isError,
             durationMs: event.durationMs,
           });
+          this.pendingToolIds.delete(event.toolCallId);
+          break;
+        }
+
+        // Tool error
+        case 'tool:error': {
+          this.updateToolMessage(event.toolCallId, { content: [{ type: 'text', text: event.errorMessage }] }, { isError: true });
           this.pendingToolIds.delete(event.toolCallId);
           break;
         }

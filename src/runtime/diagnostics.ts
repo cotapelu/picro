@@ -14,6 +14,9 @@ import { stat } from 'fs/promises';
 import type { Stats } from 'fs';
 import { join } from 'path';
 
+// Named constants replacing magic numbers
+const KILOBYTE = 1024;
+
 /**
  * System information
  */
@@ -66,9 +69,9 @@ export function getSystemInfo(): SystemInfo {
     hostname: hostname(),
     cpuModel: cpusInfo.length > 0 ? cpusInfo[0].model : 'Unknown',
     cpuCores: cpusInfo.length,
-    totalMemoryMB: Math.round(totalMem / 1024 / 1024),
-    freeMemoryMB: Math.round(freeMem / 1024 / 1024),
-    memoryUsageMB: Math.round((totalMem - freeMem) / 1024 / 1024),
+    totalMemoryMB: Math.round(totalMem / KILOBYTE / KILOBYTE),
+    freeMemoryMB: Math.round(freeMem / KILOBYTE / KILOBYTE),
+    memoryUsageMB: Math.round((totalMem - freeMem) / KILOBYTE / KILOBYTE),
   };
 }
 
@@ -152,10 +155,10 @@ export async function getFileStats(filePath: string): Promise<Stats | null> {
  * Format file size for display
  */
 export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
-  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  if (bytes < KILOBYTE) return bytes + ' B';
+  if (bytes < KILOBYTE * KILOBYTE) return (bytes / KILOBYTE).toFixed(1) + ' KB';
+  if (bytes < KILOBYTE * KILOBYTE * KILOBYTE) return (bytes / KILOBYTE / KILOBYTE).toFixed(1) + ' MB';
+  return (bytes / KILOBYTE / KILOBYTE / KILOBYTE).toFixed(2) + ' GB';
 }
 
 /**
@@ -202,9 +205,9 @@ export function collectDiagnostics(): Record<string, unknown> {
       execPath: process.execPath,
     },
     memory: {
-      rssMB: Math.round(mem.rss / 1024 / 1024),
-      heapUsedMB: Math.round(mem.heapUsed / 1024 / 1024),
-      heapTotalMB: Math.round(mem.heapTotal / 1024 / 1024),
+      rssMB: Math.round(mem.rss / KILOBYTE / KILOBYTE),
+      heapUsedMB: Math.round(mem.heapUsed / KILOBYTE / KILOBYTE),
+      heapTotalMB: Math.round(mem.heapTotal / KILOBYTE / KILOBYTE),
     },
     performance: {
       upTimeMS: perf.upTimeMS,

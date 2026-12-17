@@ -24,7 +24,7 @@ function scorePositions(textLower: string, positions: readonly number[]): number
       consecutive = 0;
       if (lastIndex >= 0) score += (i - lastIndex - 1) * 2;
     }
-    if (i === 0 || /[\s\-_./:]/.test(textLower[i - 1]!)) score -= 10;
+    if (i === 0 || /[\s\-_./:]/.test(textLower[i - 1])) score -= 10;
     score += i * 0.1;
     lastIndex = i;
   }
@@ -38,7 +38,7 @@ function matchQuery(query: string, textLower: string): FuzzyMatch {
   const positions: number[] = [];
   let last = -1;
   for (let i = 0; i < query.length; i++) {
-    const idx = textLower.indexOf(query[i]!, last + 1);
+    const idx = textLower.indexOf(query[i], last + 1);
     if (idx === -1) return { matches: false, score: 0 };
     positions.push(idx);
     last = idx;

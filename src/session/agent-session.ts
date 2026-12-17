@@ -896,7 +896,7 @@ export class AgentSession {
       if (!auth.ok || !auth.apiKey) throw new Error(`No API key for ${model.provider}/${model.id}`);
 
       const entries = this.sessionManager.getBranch();
-      const settings = this.settingsManager.getCompactionSettings();
+      const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
 
       const preparation = prepareCompaction(entries, settings);
       if (!preparation) {
@@ -2076,7 +2076,7 @@ export class AgentSession {
    * Called after agent_end.
    */
   private async _checkCompaction(assistantMessage: any, skipAbortedCheck = true): Promise<void> {
-    const settings = this.settingsManager.getCompactionSettings();
+    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
     if (!settings.enabled) return;
 
     // Skip if aborted (user cancelled) unless explicitly checking
@@ -2149,7 +2149,7 @@ export class AgentSession {
     if (this.isCompacting) return;
 
     const entries = this.sessionManager.getBranch();
-    const settings = this.settingsManager.getCompactionSettings();
+    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
 
     this._emit({ type: 'compaction_start', reason });
     this._autoCompactionAbortController = new AbortController();

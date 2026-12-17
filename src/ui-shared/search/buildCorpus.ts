@@ -31,79 +31,112 @@ export interface Corpus {
 
 const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 
+interface AppendContext {
+  chunks: string[];
+  spans: SourceSpan[];
+  textLength: number;
+  pendingSeparator: boolean;
+  row: number;
+  column: number;
+}
+
 /** Dựng chỉ mục tìm kiếm từ các dòng đã có escape bị lược bỏ. */
 export function buildCorpus(lines: readonly string[]): Corpus {
   const chunks: string[] = [];
   const spans: SourceSpan[] = [];
-  let textLength = 0;
-  let pendingSeparator = false;
+  let ctx: AppendContext = {
+    chunks,
+    spans,
+    textLength: 0,
+    pendingSeparator: false,
+    row: 0,
+    column: 0,
+  };
 
-  const appendSeparator = () => {
-    if (!pendingSeparator) return;
-    chunks.push(" ");
-    textLength += 1;
-    pendingSeparator = false;
+  const appendSeparator = (c: AppendContext): void => {
+    if (!c.pendingSeparator) return;
+    c.chunks.push(" ");
+    c.textLength += 1;
+    c.pendingSeparator = false;
   };
 
   for (let row = 0; row < lines.length; row++) {
     const line = stripTerminalSequences(lines[row] ?? "");
-    let column = 0;
+    ctx.row = row;
+    ctx.column = 0;
 
     // A row boundary is itself a separator, so a query can match across lines.
-    // Upstream inserts this between rows; without it the corpus glued
-    // "hello world" and "second line here" into "hello worldsecond line here"
-    // and a cross-row query could never match.
-    if (row > 0) pendingSeparator = true;
+    if (row > 0) ctx.pendingSeparator = true;
 
     if (PRINTABLE_ASCII.test(line)) {
-      let index = 0;
-      while (index < line.length) {
-        if (line.charCodeAt(index) === 0x20) {
-          if (textLength > 0) pendingSeparator = true;
-          column += 1;
-          index += 1;
-          continue;
-        }
-        let end = index + 1;
-        while (end < line.length && line.charCodeAt(end) !== 0x20) end++;
-        appendSeparator();
-        const text = line.slice(index, end);
-        chunks.push(text);
-        spans.push({
-          textStart: textLength,
-          textEnd: textLength + text.length,
-          row,
-          startCol: column,
-          endCol: column + text.length,
-          linearColumns: true,
-        });
-        textLength += text.length;
-        column += text.length;
-        index = end;
-      }
+      ctx = processAsciiLine(line, ctx, appendSeparator);
     } else {
-      for (const grapheme of graphemeSegmenter.segment(line)) {
-        const text = grapheme.segment;
-        const width = visibleWidth(text);
-        if (/^\s+$/u.test(text)) {
-          if (textLength > 0) pendingSeparator = true;
-          column += width;
-          continue;
-        }
-        appendSeparator();
-        chunks.push(text);
-        spans.push({
-          textStart: textLength,
-          textEnd: textLength + text.length,
-          row,
-          startCol: column,
-          endCol: column + width,
-          linearColumns: false,
-        });
-        textLength += text.length;
-        column += width;
-      }
+      ctx = processUnicodeLine(line, ctx, appendSeparator);
     }
   }
   return { text: chunks.join(""), spans };
+}
+
+/** Xử lý dòng chỉ chứa ký tự ASCII in được. */
+function processAsciiLine(
+  line: string,
+  ctx: AppendContext,
+  appendSeparator: (c: AppendContext) => void,
+): AppendContext {
+  let index = 0;
+  while (index < line.length) {
+    if (line.charCodeAt(index) === 0x20) {
+      if (ctx.textLength > 0) ctx.pendingSeparator = true;
+      ctx.column += 1;
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    while (end < line.length && line.charCodeAt(end) !== 0x20) end++;
+    appendSeparator(ctx);
+    const text = line.slice(index, end);
+    ctx.chunks.push(text);
+    ctx.spans.push({
+      textStart: ctx.textLength,
+      textEnd: ctx.textLength + text.length,
+      row: ctx.row,
+      startCol: ctx.column,
+      endCol: ctx.column + text.length,
+      linearColumns: true,
+    });
+    ctx.textLength += text.length;
+    ctx.column += text.length;
+    index = end;
+  }
+  return ctx;
+}
+
+/** Xử lý dòng chứa ký tự Unicode (phân đoạn grapheme). */
+function processUnicodeLine(
+  line: string,
+  ctx: AppendContext,
+  appendSeparator: (c: AppendContext) => void,
+): AppendContext {
+  for (const grapheme of graphemeSegmenter.segment(line)) {
+    const text = grapheme.segment;
+    const width = visibleWidth(text);
+    if (/^\s+$/u.test(text)) {
+      if (ctx.textLength > 0) ctx.pendingSeparator = true;
+      ctx.column += width;
+      continue;
+    }
+    appendSeparator(ctx);
+    ctx.chunks.push(text);
+    ctx.spans.push({
+      textStart: ctx.textLength,
+      textEnd: ctx.textLength + text.length,
+      row: ctx.row,
+      startCol: ctx.column,
+      endCol: ctx.column + width,
+      linearColumns: false,
+    });
+    ctx.textLength += text.length;
+    ctx.column += width;
+  }
+  return ctx;
 }
