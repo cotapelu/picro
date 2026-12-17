@@ -15,6 +15,43 @@ export interface ProxyOptions {
   signal?: AbortSignal;
 }
 
+/** Trích thông báo lỗi từ phản hồi JSON của proxy. */
+function extractProxyError(data: unknown, status: number, statusText: string): string {
+  let errorMsg = `Proxy error: ${status} ${statusText}`;
+  try {
+    if (typeof data === "object" && data !== null && "error" in data) {
+      const rawError = (data as { error: string }).error;
+      errorMsg =
+        rawError && rawError.toLowerCase() === "error"
+          ? `Proxy error: ${status} ${statusText} (server returned generic error)`
+          : rawError || errorMsg;
+    }
+  } catch {
+    // ignore
+  }
+  return errorMsg;
+}
+
+/** Xử lý một dòng SSE 'data: ...', yield event nếu có. */
+function* processStreamLine(
+  line: string,
+  decoder: TextDecoder,
+  buffer: string,
+  partial: AssistantTurn,
+  signal?: AbortSignal
+): Generator<LLMStreamEvent, void, unknown> {
+  if (!line.startsWith("data: ")) return;
+  const data = line.slice(6).trim();
+  if (!data) return;
+  try {
+    const event = JSON.parse(data) as ProxyStreamEvent;
+    const result = processProxyEvent(event, partial);
+    if (result) yield result;
+  } catch (e) {
+    console.warn("Failed to parse proxy event:", e);
+  }
+}
+
 /**
  * Stream function that proxies requests through a server.
  * Reconstructs assistant message from delta events.
@@ -53,20 +90,7 @@ export function createProxyStream(
       });
 
       if (!response.ok) {
-        let errorMsg = `Proxy error: ${response.status} ${response.statusText}`;
-        try {
-          const data = await response.json();
-          if (typeof data === 'object' && data !== null && 'error' in data) {
-            const rawError = (data as { error: string }).error;
-            // If the proxy returns a generic 'error', provide more context
-            errorMsg = rawError && rawError.toLowerCase() === 'error'
-              ? `Proxy error: ${response.status} ${response.statusText} (server returned generic error)`
-              : rawError || errorMsg;
-          }
-        } catch {
-          // ignore
-        }
-        throw new Error(errorMsg);
+        throw new Error(extractProxyError(await response.json().catch(() => null), response.status, response.statusText));
       }
 
       const reader = response.body?.getReader();
@@ -98,19 +122,7 @@ export function createProxyStream(
         buffer = lines.pop() || '';
 
         for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6).trim();
-            if (!data) continue;
-            try {
-              const event = JSON.parse(data) as ProxyStreamEvent;
-              const result = processProxyEvent(event, partial);
-              if (result) {
-                yield result;
-              }
-            } catch (e) {
-              console.warn('Failed to parse proxy event:', e);
-            }
-          }
+          yield* processStreamLine(line, decoder, buffer, partial, options.signal);
         }
       }
 

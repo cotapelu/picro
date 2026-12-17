@@ -47,33 +47,67 @@ function detectByExtension(filePath: string): string | null {
   return IMAGE_EXTENSIONS.get(ext) || null;
 }
 
+/** Kiểm tra xem dữ liệu có khớp với một signature ảnh nào không. */
+function matchImageSignature(data: Buffer, img: { mime: string; signature: number[]; minLength: number }): boolean {
+  if (data.length < img.minLength) return false;
+  for (let i = 0; i < img.signature.length; i++) {
+    if (data[i] !== img.signature[i]) return false;
+  }
+  return true;
+}
+
+/** Kiểm tra xem dữ liệu có phải WebP không ("WEBP" tại offset 8). */
+function isWebP(data: Buffer): boolean {
+  return data.length >= 12 &&
+    data[0] === 0x52 && data[1] === 0x49 && data[2] === 0x46 && data[3] === 0x46 &&
+    data[8] === 0x57 && data[9] === 0x45 && data[10] === 0x42 && data[11] === 0x50;
+}
+
 /** Detect image mime type by reading file magic numbers */
 async function detectByMagic(filePath: string): Promise<string | null> {
   try {
     const data = await readFile(filePath);
     for (const img of IMAGE_SIGNATURES) {
-      if (data.length >= img.minLength) {
-        let match = true;
-        for (let i = 0; i < img.signature.length; i++) {
-          if (data[i] !== img.signature[i]) {
-            match = false;
-            break;
-          }
-        }
-        if (match) return img.mime;
-      }
+      if (matchImageSignature(data, img)) return img.mime;
     }
-    // Special WebP check: needs "WEBP" at offset 8
-    if (data.length >= 12) {
-      if (data[0] === 0x52 && data[1] === 0x49 && data[2] === 0x46 && data[3] === 0x46 &&
-          data[8] === 0x57 && data[9] === 0x45 && data[10] === 0x42 && data[11] === 0x50) {
-        return "image/webp";
-      }
-    }
+    if (isWebP(data)) return "image/webp";
   } catch {
     // ignore read errors
   }
   return null;
+}
+
+/** Xử lý file ảnh: đọc, encode base64, trả về ImageContent. */
+async function processImageFile(
+  absolutePath: string,
+  mimeType: string,
+  options: ProcessFileOptions
+): Promise<{ textPart: string; image: ImageContent }> {
+  const content = await readFile(absolutePath);
+  const base64 = content.toString("base64");
+
+  if (options.autoResizeImages !== false && base64.length > 5 * 1024 * 1024) {
+    console.warn(`Warning: Image ${absolutePath} is ${(base64.length/1024/1024).toFixed(1)}MB, may exceed model limits.`);
+  }
+
+  const image: ImageContent = {
+    type: "image",
+    mimeType,
+    data: base64,
+  };
+
+  return {
+    textPart: `<file name="${absolutePath}"></file>\n`,
+    image,
+  };
+}
+
+/** Xử lý file văn bản: đọc utf-8, trả về textPart. */
+async function processTextFile(absolutePath: string): Promise<{ textPart: string }> {
+  const content = await readFile(absolutePath, "utf-8");
+  return {
+    textPart: `<file name="${absolutePath}">\n${content}\n</file>\n`,
+  };
 }
 
 /** Process a single file */
@@ -93,37 +127,13 @@ async function processFile(filePath: string, cwd: string, options: ProcessFileOp
   }
 
   if (mimeType) {
-    // Image file
-    const content = await readFile(absolutePath);
-    const base64 = content.toString("base64");
+    return processImageFile(absolutePath, mimeType, options);
+  }
 
-    // Simple size check: if autoResizeImages is true and base64 size > ~4.5MB, issue warning and still include.
-    // Actual resizing not implemented yet.
-    // Max size for Anthropic is 5MB; we allow up to that.
-    if (options.autoResizeImages !== false && base64.length > 5 * 1024 * 1024) {
-      console.warn(`Warning: Image ${absolutePath} is ${(base64.length/1024/1024).toFixed(1)}MB, may exceed model limits.`);
-    }
-
-    const image: ImageContent = {
-      type: "image",
-      mimeType,
-      data: base64,
-    };
-
-    return {
-      textPart: `<file name="${absolutePath}"></file>\n`,
-      image,
-    };
-  } else {
-    // Text file
-    try {
-      const content = await readFile(absolutePath, "utf-8");
-      return {
-        textPart: `<file name="${absolutePath}">\n${content}\n</file>\n`,
-      };
-    } catch (error: any) {
-      throw new Error(`Could not read file ${absolutePath}: ${error.message}`, { cause: error });
-    }
+  try {
+    return await processTextFile(absolutePath);
+  } catch (error: any) {
+    throw new Error(`Could not read file ${absolutePath}: ${error.message}`, { cause: error });
   }
 }
 

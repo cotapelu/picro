@@ -247,11 +247,6 @@ function normalizePath(input: string): string {
   return trimmed;
 }
 
-function resolvePromptPath(p: string, cwd: string): string {
-  const normalized = normalizePath(p);
-  return isAbsolute(normalized) ? normalized : resolve(cwd, normalized);
-}
-
 function isUnderPath(target: string, root: string): boolean {
   const normalizedRoot = resolve(root);
   if (target === normalizedRoot) {
@@ -315,26 +310,8 @@ export function loadPromptTemplates(
     templates.push(...loadTemplatesFromDir(projectPromptsDir, getSourceInfo));
   }
 
-  // Load explicit prompt paths
   for (const rawPath of promptPaths) {
-    const resolvedPath = resolvePromptPath(rawPath, resolvedCwd);
-    if (!existsSync(resolvedPath)) {
-      continue;
-    }
-
-    try {
-      const stats = statSync(resolvedPath);
-      if (stats.isDirectory()) {
-        templates.push(...loadTemplatesFromDir(resolvedPath, getSourceInfo));
-      } else if (stats.isFile() && resolvedPath.endsWith(".md")) {
-        const template = loadTemplateFromFile(resolvedPath, getSourceInfo);
-        if (template) {
-          templates.push(template);
-        }
-      }
-    } catch {
-      // Ignore read failures
-    }
+    loadTemplatesFromExplicitPath(rawPath, resolvedCwd, getSourceInfo, templates);
   }
 
   return templates;
@@ -355,10 +332,45 @@ export function expandPromptTemplate(
   const argsString = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
 
   const template = templates.find((t) => t.name === templateName);
-  if (template) {
-    const args = parseCommandArgs(argsString);
-    return substituteArgs(template.content, args);
-  }
+  if (!template) return text;
 
-  return text;
+  const args = parseCommandArgs(argsString);
+  return substituteArgs(template.content, args);
+}
+
+/**
+ * Resolve a raw prompt path against cwd, normalizing '~' prefix.
+ */
+function resolvePromptPathEntry(
+  rawPath: string,
+  resolvedCwd: string
+): string {
+  const normalized = normalizePath(rawPath);
+  return isAbsolute(normalized) ? normalized : resolve(resolvedCwd, normalized);
+}
+
+/**
+ * Load templates from one explicit path (file or directory).
+ * Appends found templates into `templates`.
+ */
+function loadTemplatesFromExplicitPath(
+  rawPath: string,
+  resolvedCwd: string,
+  getSourceInfo: (filePath: string) => SourceInfo,
+  templates: PromptTemplate[]
+): void {
+  const resolvedPath = resolvePromptPathEntry(rawPath, resolvedCwd);
+  if (!existsSync(resolvedPath)) return;
+
+  try {
+    const stats = statSync(resolvedPath);
+    if (stats.isDirectory()) {
+      templates.push(...loadTemplatesFromDir(resolvedPath, getSourceInfo));
+    } else if (stats.isFile() && resolvedPath.endsWith(".md")) {
+      const template = loadTemplateFromFile(resolvedPath, getSourceInfo);
+      if (template) templates.push(template);
+    }
+  } catch {
+    // Ignore read failures
+  }
 }
