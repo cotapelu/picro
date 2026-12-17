@@ -69,7 +69,7 @@ function resolveVarRefs(
   if (visited.has(value)) throw new Error(`Tham chiếu biến vòng lặp: ${value}`);
   if (!(value in vars)) throw new Error(`Không tìm thấy biến: ${value}`);
   visited.add(value);
-  return resolveVarRefs(vars[value]!, vars, visited);
+  return resolveVarRefs(vars[value], vars, visited);
 }
 
 function resolveColors<T extends Record<string, ThemeColorValue>>(
@@ -562,7 +562,7 @@ export function getLanguageFromPath(filePath: string): string | undefined {
 
 /** Lấy theme màu dùng cho xuất HTML (CSS custom properties). */
 export function getResolvedThemeColors(themeName?: string): Record<string, string> {
-  const colors = loadBuiltinTheme(themeName ?? (getTheme() as unknown as Theme).name ?? "dark").colors;
+  const colors = loadBuiltinTheme(themeName ?? getTheme().name ?? "dark").colors;
   return Object.fromEntries(
     Object.entries(colors).map(([token, color]) => [token, colorToHex(color)]),
   );
@@ -570,7 +570,7 @@ export function getResolvedThemeColors(themeName?: string): Record<string, strin
 
 /** Kiểm tra theme có phải light theme không (cho CSS light/dark variants). */
 export function isLightTheme(themeName?: string): boolean {
-  return loadBuiltinTheme(themeName ?? (getTheme() as unknown as Theme).name ?? "dark").appearance === "light";
+  return loadBuiltinTheme(themeName ?? getTheme().name ?? "dark").appearance === "light";
 }
 
 /** Lấy màu xuất HTML từ theme JSON. */
@@ -579,7 +579,7 @@ export function getThemeExportColors(themeName?: string): {
   cardBg?: string;
   infoBg?: string;
 } {
-  const name = themeName ?? (getTheme() as unknown as Theme).name ?? "dark";
+  const name = themeName ?? getTheme().name ?? "dark";
   if (name === "system") return {};
   try {
     const themeJson = loadThemeJson(name);
