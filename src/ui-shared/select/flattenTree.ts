@@ -88,7 +88,7 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
     while (pre.length > 0) {
       const node = pre.pop()!;
       all.push(node);
-      for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]!);
+      for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]);
     }
     for (let i = all.length - 1; i >= 0; i--) {
       const node = all[i]!;
@@ -100,7 +100,7 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
   const orderedRoots = [...roots].sort((a, b) => Number(containsActive.get(b)) - Number(containsActive.get(a)));
   for (let i = orderedRoots.length - 1; i >= 0; i--) {
     const isLast = i === orderedRoots.length - 1;
-    stack.push([orderedRoots[i]!, multipleRoots ? 1 : 0, multipleRoots, multipleRoots, isLast, [], multipleRoots]);
+    stack.push([orderedRoots[i], multipleRoots ? 1 : 0, multipleRoots, multipleRoots, isLast, [], multipleRoots]);
   }
 
   while (stack.length > 0) {
@@ -139,7 +139,7 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
     for (let i = orderedChildren.length - 1; i >= 0; i--) {
       const childIsLast = i === orderedChildren.length - 1;
       stack.push([
-        orderedChildren[i]!,
+        orderedChildren[i],
         childIndent,
         multipleChildren,
         multipleChildren,
