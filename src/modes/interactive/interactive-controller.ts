@@ -844,10 +844,15 @@ export class InteractiveController {
       }
     }
 
-    const updateLatestActivity = (node: SessionTreeNode): number => {
+    // Chống cycle: session file thủ công/hỏng có thể tạo chu trình cha-con
+    // (A cha của B, B cha của A) ⇒ đệ quy trần ⇒ stack overflow crash toàn bộ
+    // controller. Guard bằng tập đã thăm (X.md §14: dữ liệu ngoài = thù địch).
+    const updateLatestActivity = (node: SessionTreeNode, seen: Set<SessionTreeNode> = new Set()): number => {
+      if (seen.has(node)) return node.session.modified ?? 0;
+      seen.add(node);
       let latestActivity = node.session.modified ?? 0;
       for (const child of node.children) {
-        latestActivity = Math.max(latestActivity, updateLatestActivity(child));
+        latestActivity = Math.max(latestActivity, updateLatestActivity(child, seen));
       }
       node.latestActivity = latestActivity;
       return latestActivity;
@@ -858,10 +863,14 @@ export class InteractiveController {
     }
 
     // Sắp xếp con và gốc theo hoạt động gần nhất trong từng nhánh (giảm dần)
-    const sortNodes = (nodes: SessionTreeNode[]): void => {
+    // (cũng chống cycle — sortNodes chỉ sort, không đệ quy vô hạn vì tree
+    // đã được build từ map; vẫn giữ guard cho dữ liệu lạ.)
+    const sortNodes = (nodes: SessionTreeNode[], seen: Set<SessionTreeNode> = new Set()): void => {
       nodes.sort((a, b) => b.latestActivity - a.latestActivity);
       for (const node of nodes) {
-        sortNodes(node.children);
+        if (seen.has(node)) continue;
+        seen.add(node);
+        sortNodes(node.children, seen);
       }
     };
     sortNodes(roots);

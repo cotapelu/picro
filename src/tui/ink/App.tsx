@@ -697,9 +697,16 @@ function renderOverlay(options: {
         name?: string;
       }>;
       const models: ModelItem[] = all.map((m) => ({ id: m.id, provider: m.provider, name: m.name }));
+      // Scoped models của phiên — cùng nguồn với lệnh /scoped-models của
+      // controller. Trước đây App KHÔNG truyền ⇒ ModelSelector luôn nhận
+      // scopedModels=[] ⇒ Tab đổi phạm vi all↔scoped là tính năng chết.
+      const session = (runtime as any).session;
+      const scoped: any[] = session?._scopedModels ?? session?.scopedModels ?? [];
+      const scopedModels = scoped.map((m: any) => ({ id: m.id, provider: m.provider, name: m.name }));
       return (
         <ModelSelector
           models={models}
+          scopedModels={scopedModels}
           currentModel={String(props.current ?? "")}
           onSelect={(model) => {
             void controller.runCommand("model", `${model.provider}/${model.id}`);
