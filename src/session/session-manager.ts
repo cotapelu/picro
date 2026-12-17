@@ -233,7 +233,7 @@ function migrateV2ToV3(entries: FileEntry[]): void {
 }
 
 function migrateToCurrentVersion(entries: FileEntry[]): boolean {
-  const header = entries.find((e) => e.type === "session") as SessionHeader | undefined;
+  const header = entries.find((e) => e.type === "session");
   const version = header?.version ?? 1;
 
   if (version >= CURRENT_SESSION_VERSION) return false;
@@ -347,7 +347,7 @@ export async function buildSessionInfo(filePath: string): Promise<SessionInfo | 
     }
     if (entries.length === 0) return null;
 
-    const header = entries.find(e => e.type === 'session') as SessionHeader | undefined;
+    const header = entries.find(e => e.type === 'session');
     if (!header) return null;
 
     const info: SessionInfo = {
@@ -391,7 +391,7 @@ export async function buildSessionInfo(filePath: string): Promise<SessionInfo | 
             if (typeof firstItem === 'string') {
               info.firstMessage = firstItem.substring(0, 200);
             } else if (firstItem && typeof firstItem === 'object' && 'text' in firstItem) {
-              info.firstMessage = (firstItem as any).text.substring(0, 200);
+              info.firstMessage = firstItem.text.substring(0, 200);
             }
           }
           first = false;
@@ -451,19 +451,19 @@ export function buildSessionContext(
 
   for (const entry of path) {
     if (entry.type === "thinking_level_change") {
-      thinkingLevel = (entry as ThinkingLevelChangeEntry).thinkingLevel;
+      thinkingLevel = entry.thinkingLevel;
     } else if (entry.type === "model_change") {
       model = {
-        provider: (entry as ModelChangeEntry).provider,
-        modelId: (entry as ModelChangeEntry).modelId,
+        provider: entry.provider,
+        modelId: entry.modelId,
       };
-    } else if (entry.type === "message" && (entry as SessionMessageEntry).message.role === "assistant") {
-      const msg = (entry as SessionMessageEntry).message;
+    } else if (entry.type === "message" && entry.message.role === "assistant") {
+      const msg = entry.message;
       if (msg.provider && msg.model) {
         model = { provider: msg.provider, modelId: msg.model };
       }
     } else if (entry.type === "compaction") {
-      compaction = entry as CompactionEntry;
+      compaction = entry;
     }
   }
 
@@ -472,9 +472,9 @@ export function buildSessionContext(
   // Helper to append non-compaction entries to messages
   const appendMessage = (entry: SessionEntry) => {
     if (entry.type === "message") {
-      messages.push((entry as SessionMessageEntry).message);
+      messages.push(entry.message);
     } else if (entry.type === "custom_message") {
-      const cme = entry as CustomMessageEntry;
+      const cme = entry;
       messages.push({
         role: "custom",
         customType: cme.customType,
@@ -483,7 +483,7 @@ export function buildSessionContext(
         timestamp: cme.timestamp,
       });
     } else if (entry.type === "branch_summary") {
-      const bse = entry as BranchSummaryEntry;
+      const bse = entry;
       messages.push({
         role: "branchSummary",
         summary: bse.summary,
