@@ -374,7 +374,7 @@ export class ToolExecutor {
        let resultContent: string | (TextBlock | ImageBlock)[];
        if (typeof rawResult === 'string') {
          resultContent = [{ type: 'text', text: capToolText(rawResult) } as TextBlock];
-       } else if (Array.isArray(rawResult) && rawResult.every(item => (item as any).type === 'text' || (item as any).type === 'image')) {
+       } else if (Array.isArray(rawResult) && rawResult.every(item => item.type === 'text' || item.type === 'image')) {
          resultContent = rawResult.map((item: any) =>
            item?.type === 'text' && typeof item.text === 'string'
              ? { ...item, text: capToolText(item.text) }
@@ -410,7 +410,7 @@ export class ToolExecutor {
            if (after.result !== undefined) {
              result.content = typeof after.result === 'string'
                ? [{ type: 'text', text: after.result } as TextBlock]
-               : after.result as (TextBlock | ImageBlock)[];
+               : after.result;
            }
            if (after.isError) {
              result = {
