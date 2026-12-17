@@ -217,11 +217,18 @@ describe('cli-args - parseArgs branch coverage', () => {
   });
 
   it('rejects out-of-range ports and falls back to 3000', () => {
-    for (const port of ['0', '-1', '65536', '99999']) {
+    // 0 = cổng tự do (hợp lệ — listen(0) chọn cổng trống) nên KHÔNG còn ở đây.
+    for (const port of ['-1', '65536', '99999']) {
       const args = parseArgs(['--port', port]);
       expect(args.port).toBe(3000);
       expect(args.diagnostics.some(d => d.type === 'warning' && d.message.includes(`Invalid port: ${port}`))).toBe(true);
     }
+  });
+
+  it('accepts --port 0 as "cổng tự do" (không warn, không thay 3000)', () => {
+    const args = parseArgs(['--port', '0']);
+    expect(args.port).toBe(0);
+    expect(args.diagnostics).toEqual([]);
   });
 
   it('accepts boundary ports 1 and 65535', () => {

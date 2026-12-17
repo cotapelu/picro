@@ -31,7 +31,10 @@ export class HttpServerMode {
   }
 }
 
-export async function startHttpServer(options: HttpServerOptions): Promise<void> {
+export async function startHttpServer(options: HttpServerOptions): Promise<number> {
   const server = new HttpServer(options);
   await server.start();
+  // Trả cổng THỰC đã bind (khác yêu cầu khi port 0 = cổng tự do).
+  const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
+  return typeof bound === "object" && bound && typeof bound.port === "number" ? bound.port : options.port ?? 0;
 }

@@ -460,7 +460,9 @@ async function main(): Promise<void> {
 
   // Chọn mode: TTY (Ink), HTTP API, hoặc Web UI (--mode web / --web)
   if (parsed.mode === "http" || parsed.mode === "rpc") {
-    const port = parsed.port || 3000;
+    // `--port 0` phải giữ nguyên 0 (cổng tự do) — `|| 3000` từng biến 0 thành
+    // 3000 và ghi đè cả port hợp lệ.
+    const port = Number.isFinite(parsed.port) ? parsed.port : 3000;
     // Mặc định bind chỉ loopback để tránh RCE qua mạng
     const host = parsed.host || "127.0.0.1";
     // Sinh auth token ngẫu nhiên cho mỗi lần khởi động HTTP server
@@ -473,8 +475,9 @@ async function main(): Promise<void> {
       runtime,
       controller,
       authToken,
-    }).then(() => {
-      console.log(`HTTP API server running on ${host}:${port}`);
+    }).then((actualPort) => {
+      // In cổng THỰC (với --port 0 đây là cổng OS chọn, không phải 0).
+      console.log(`HTTP API server running on ${host}:${actualPort}`);
       console.log(`HTTP API auth token: ${authToken}`);
     }).catch((err) => {
       console.error("Failed to start HTTP server:", err);
