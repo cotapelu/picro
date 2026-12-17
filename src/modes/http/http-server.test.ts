@@ -1403,7 +1403,13 @@ describe('HttpServer — WS fan-out: callback controller → client', () => {
     await next((m) => m.type === 'state');
 
     state.onMessage([{ role: 'user', text: 'hi' }]);
-    expect(await next((m) => m.type === 'messages')).toEqual({ type: 'messages', messages: [{ role: 'user', text: 'hi' }] });
+    // Server gửi KÈM transcript trong event 'messages' (bridge Web chỉ refresh
+    // transcript từ snapshot trước đây ⇒ Web UI treo transcript cũ).
+    expect(await next((m) => m.type === 'messages')).toEqual({
+      type: 'messages',
+      messages: [{ role: 'user', text: 'hi' }],
+      transcript: [],
+    });
 
     state.onStatusChange({ model: 'm2' });
     expect(await next((m) => m.type === 'status')).toEqual({ type: 'status', status: { model: 'm2' } });

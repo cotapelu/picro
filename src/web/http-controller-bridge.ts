@@ -355,8 +355,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   // Subscriptions
   // ---------------------------------------------------------------------------
 
-  onMessage(cb: (messages: ChatMessageLike[]) => void): void {
+  onMessage(cb: (messages: ChatMessageLike[]) => void): () => void {
     this.messageListeners.add(cb);
+    return () => { this.messageListeners.delete(cb); };
   }
 
   subscribeEvents(listener: (event: unknown) => void): () => void {
@@ -366,24 +367,29 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     };
   }
 
-  onStatusChange(cb: (status: ControllerStatus) => void): void {
+  onStatusChange(cb: (status: ControllerStatus) => void): () => void {
     this.statusListeners.add(cb);
+    return () => { this.statusListeners.delete(cb); };
   }
 
-  onToast(cb: (toast: ToastLike, removed?: boolean) => void): void {
+  onToast(cb: (toast: ToastLike, removed?: boolean) => void): () => void {
     this.toastListeners.add(cb);
+    return () => { this.toastListeners.delete(cb); };
   }
 
-  onOverlayRequest(cb: (request: OverlayRequest) => void): void {
+  onOverlayRequest(cb: (request: OverlayRequest) => void): () => void {
     this.overlayRequestListeners.add(cb);
+    return () => { this.overlayRequestListeners.delete(cb); };
   }
 
-  onOverlayClose(cb: () => void): void {
+  onOverlayClose(cb: () => void): () => void {
     this.overlayCloseListeners.add(cb);
+    return () => { this.overlayCloseListeners.delete(cb); };
   }
 
-  onIndicator(cb: (state: IndicatorState) => void): void {
+  onIndicator(cb: (state: IndicatorState) => void): () => void {
     this.indicatorListeners.add(cb);
+    return () => { this.indicatorListeners.delete(cb); };
   }
 
   onQueueChange?: (queue: { steering: string[]; followUp: string[] }) => void;
@@ -490,6 +496,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
         break;
       case "messages":
         this.messages = msg.messages ?? [];
+        // Server gửi kèm transcript — cập nhật cache để getTranscript() không
+        // bị stale (trước đây chỉ snapshot 'state' mới refresh transcript).
+        if (Array.isArray(msg.transcript)) this.transcript = msg.transcript;
         this.messageListeners.forEach((fn) => fn(this.messages));
         break;
       case "status":

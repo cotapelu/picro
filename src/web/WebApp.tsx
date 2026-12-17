@@ -16,13 +16,23 @@ export const WebApp: React.FC<WebAppProps> = ({ bridge }) => {
   const [indicator, setIndicator] = useState<IndicatorState>({ kind: "none" });
   const [toasts, setToasts] = useState<ToastLike[]>(bridge.getToasts());
   const [overlay, setOverlay] = useState<OverlayRequest>({ kind: "none" });
+  // State cho messages/status: bridge cập nhật cache NGOÀI React (WS events) nên
+  // phải có listener trigger re-render — trước đây WebApp KHÔNG subscribe
+  // onMessage/onStatusChange ⇒ transcript/status treo mãi snapshot ban đầu.
+  const [, setRevision] = useState(0);
+  const bump = (): void => setRevision((v) => v + 1);
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
-    unsubs.push(() => bridge.onIndicator(setIndicator));
-    unsubs.push(() => bridge.onToast((toast) => setToasts((prev) => [...prev, toast])));
-    unsubs.push(() => bridge.onOverlayRequest(setOverlay));
-    unsubs.push(() => bridge.onOverlayClose(() => setOverlay({ kind: "none" })));
+    // Đăng ký TRỰC TIẾP (bridge onX trả unsubscribe). Pattern cũ bọc trong thunk
+    // `() => bridge.onX(cb)` chỉ chạy lúc CLEANUP ⇒ listener không bao giờ được
+    // đăng ký trong khi mount ⇒ WebApp không nhận được event realtime nào.
+    unsubs.push(bridge.onIndicator(setIndicator));
+    unsubs.push(bridge.onMessage(bump));
+    unsubs.push(bridge.onStatusChange(bump));
+    unsubs.push(bridge.onToast((toast) => setToasts((prev) => [...prev, toast])));
+    unsubs.push(bridge.onOverlayRequest(setOverlay));
+    unsubs.push(bridge.onOverlayClose(() => setOverlay({ kind: "none" })));
     const timer = window.setInterval(() => {
       // Toast hết hạn: backend là chủ thời hạn; Web chỉ lọc theo createdAt+duration.
       setToasts(bridge.getToasts());

@@ -239,7 +239,10 @@ export class HttpServer {
     // Snapshot ban đầu (Rào cản 1: Web pre-fetch rồi getX() đọc cache).
     send({ type: "state", state: this.buildSnapshot() });
 
-    on(() => c.onMessage((messages) => send({ type: "messages", messages })));
+    // Gửi KÈM transcript mỗi lần messages đổi: bridge chỉ cập nhật transcript từ
+    // snapshot 'state' — nếu không, Web UI treo transcript CŨ mãi (tin nhắn mới
+    // không bao giờ hiện trong DOM dù 'messages' vẫn tới).
+    on(() => c.onMessage((messages) => send({ type: "messages", messages, transcript: c.getTranscript() })));
     on(() => c.subscribeEvents((event) => send({ type: "event", event })));
     on(() => c.onStatusChange((status) => send({ type: "status", status })));
     on(() => c.onToast((toast, removed) => send({ type: "toast", toast, removed: !!removed })));
