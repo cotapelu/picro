@@ -1087,8 +1087,7 @@ export class SessionManager {
 
   getHeader(): SessionHeader | null {
     const h = this.fileEntries.find((e) => e.type === "session");
-    // find trả undefined khi không có header — ép về null cho đúng kiểu đã khai.
-    return (h as SessionHeader | undefined) ?? null;
+    return h ?? null;
   }
 
   getEntries(): SessionEntry[] {
