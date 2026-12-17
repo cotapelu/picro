@@ -120,3 +120,7 @@
 ---
 
 *Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/llm/model-schema.ts (lines 108, 134, 289: `obj as Record`, `(val as string)`, `value as number` — all unnecessary after type guards / receiver accepts type). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2107 → 2104 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/tui/ink/theme/system-theme.ts (lines 91, 96, 165: `{ kind: "rgb", ...X } as Color` — object literal spread already assignable to Color). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2104 → 2101 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), FirstTimeSetup.tsx (3), syntax-highlight.ts (3).*

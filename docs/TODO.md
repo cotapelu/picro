@@ -591,3 +591,13 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), system-theme.ts (3), syntax-highlight.ts (3), FirstTimeSetup.tsx (3).
 - **Planned**: File ngắn nhất tiếp theo: system-theme.ts, syntax-highlight.ts, FirstTimeSetup.tsx (3 lỗi mỗi file). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 10 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Done**: `src/tui/ink/theme/system-theme.ts` — 3 lỗi xóa: `{ kind: "rgb", ...colors.foreground } as Color` (dòng 91), `{ kind: "rgb", ...colors.background } as Color` (dòng 96), `{ kind: "rgb", ...palette[i] } as Color` (dòng 165). Tất cả object literal spread đã gán được trực tiếp cho `Color` → `as Color` unnecessary.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2104 → 2101 errors (2417 warnings).
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), FirstTimeSetup.tsx (3), syntax-highlight.ts (3).
+- **Planned**: File ngắn nhất tiếp theo: FirstTimeSetup.tsx, syntax-highlight.ts (3 lỗi mỗi file). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

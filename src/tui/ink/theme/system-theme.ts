@@ -88,12 +88,12 @@ function pickFromPalette(palette: RgbColor[] | undefined, base: Color, backgroun
 export function generateSystemThemeColors(colors: TerminalColors = {}): Record<string, ThemeColorValue> {
   const appearance = terminalAppearance(colors);
   const foreground: Color = colors.foreground
-    ? ({ kind: "rgb", ...colors.foreground } as Color)
+    ? ({ kind: "rgb", ...colors.foreground })
     : appearance === "dark"
       ? parseColor("#e5e5e7")
       : parseColor("#000000");
   const background: Color = colors.background
-    ? ({ kind: "rgb", ...colors.background } as Color)
+    ? ({ kind: "rgb", ...colors.background })
     : appearance === "dark"
       ? parseColor("#000000")
       : parseColor("#ffffff");
@@ -162,7 +162,7 @@ export function generateSystemThemeColors(colors: TerminalColors = {}): Record<s
   // Tô sáng cú pháp: lấy từ bảng màu nếu có, không thì theo vai trò.
   const palette = colors.palette ?? [];
   const paletteAt = (i: number, fallback: Color): Color =>
-    palette[i] ? ({ kind: "rgb", ...palette[i] } as Color) : fallback;
+    palette[i] ? ({ kind: "rgb", ...palette[i] }) : fallback;
   out.syntaxComment = colorToHex(dim);
   out.syntaxKeyword = colorToHex(paletteAt(4, accent));
   out.syntaxFunction = colorToHex(paletteAt(5, accent));

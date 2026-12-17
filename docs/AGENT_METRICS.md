@@ -833,3 +833,19 @@ management, and OOM safeguards all ported and working.
 - **Full lint**: 2107 → 2104 errors (giảm 3), 2417 warnings.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: (1) Sau `isObject`/`isStringVal` type guard + early return, biến đã narrowed → `as` assertion unnecessary; (2) `Number.isInteger` chấp nhận unknown type theo oxlint — xóa `as number` trực tiếp, tsc verify 0 errors xác nhận an toàn.
+
+### Iteration 10 (2026-12-17) — ORDER.md/ORDRE.md quality gate: tiếp tục giảm no-unnecessary-type-assertion
+
+- **Focus**: Áp dụng ORDER.md/ORDRE.md vào picro: loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Status**: ✅ Success
+- **Tags**: Q, R
+- **Tasks Completed**:
+  - Sửa 3 lỗi `no-unnecessary-type-assertion` trong `src/tui/ink/theme/system-theme.ts`:
+    - Dòng 91: `({ kind: "rgb", ...colors.foreground } as Color)` → `({ kind: "rgb", ...colors.foreground })` (receiver accepts original type)
+    - Dòng 96: `({ kind: "rgb", ...colors.background } as Color)` → `({ kind: "rgb", ...colors.background })` (receiver accepts original type)
+    - Dòng 165: `({ kind: "rgb", ...palette[i] } as Color)` → `({ kind: "rgb", ...palette[i] })` (receiver accepts original type)
+  - Verify theo ORDRE §21.2 micro-plan (typecheck + test sau mỗi file).
+- **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/tui/ink/theme/system-theme.ts` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2104 → 2101 errors (giảm 3), 2417 warnings.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Object literal spread `{ kind: "rgb", ...RgbColor }` đã có kiểu `Color` gán được trực tiếp → `as Color` unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.

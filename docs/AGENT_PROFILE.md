@@ -145,3 +145,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Full lint**: 2107 → 2104 errors.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
 - **Lesson**: (1) Sau type guard + early return, biến đã narrowed → `as` assertion unnecessary; (2) `Number.isInteger` chấp nhận unknown — xóa `as number` trực tiếp, tsc verify 0 errors xác nhận an toàn.
+
+## Update (Iteration 10 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2104 errors / 2417 warnings (giảm 3 từ iter 9).
+- **Fix applied**: `src/tui/ink/theme/system-theme.ts` — 3 assertions xóa: `({ kind: "rgb", ...colors.foreground } as Color)` (dòng 91), `({ kind: "rgb", ...colors.background } as Color)` (dòng 96), `({ kind: "rgb", ...palette[i] } as Color)` (dòng 165). Tất cả object literal spread đã gán được trực tiếp cho `Color` → `as Color` unnecessary. Verify: oxlint clean, tsc --noEmit exit 0, npm test 5157/5157 pass.
+- **Full lint**: 2104 → 2101 errors.
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), FirstTimeSetup.tsx (3), syntax-highlight.ts (3).
+- **Lesson**: Object literal spread `{ kind: "rgb", ...RgbColor }` đã có kiểu `Color` gán được trực tiếp → `as Color` unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.
