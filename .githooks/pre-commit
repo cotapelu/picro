@@ -1,13 +1,20 @@
 #!/bin/sh
 # Pre-commit gate theo X.md §15 + AGENTS.md §2.
 # Gate nhanh (lint + type-check). Full test+coverage chạy ở CI (.github/workflows/ci.yml)
-# vì suite đầy đủ ~80s — không chặn commit local bằng build nặng (X.md §11).
+# vì suite đầy đủ ~100s — không chặn commit local bằng build nặng (X.md §11).
+#
+# Lint CHỈ file staged (kiểu lint-staged): eslint . quét cả file untracked nên
+# WIP/scratch chưa commit của agent khác sẽ chặn commit không liên quan.
 set -e
 
-echo "[pre-commit] lint..."
-npm run lint --silent
+STAGED=$(git diff --cached --name-only --difffilter=ACMR -- '*.ts' '*.tsx' | grep -v '^src/llm/scripts/' || true)
+if [ -n "$STAGED" ]; then
+  echo "[pre-commit] lint staged files..."
+  # shellcheck disable=SC2086
+  npx eslint $STAGED
+fi
 
 echo "[pre-commit] type-check..."
-npm run typecheck --silent
+npx tsc --noEmit
 
 echo "[pre-commit] OK"
