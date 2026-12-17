@@ -98,7 +98,7 @@ const edit: ToolRenderers = {
   renderResult: (result, _options) => {
     const diff = (result as { details?: { diff?: string } })?.details?.diff;
     if (typeof diff === "string" && diff.trim()) return diff;
-    return textOf(result as never);
+    return textOf(result);
   },
 };
 

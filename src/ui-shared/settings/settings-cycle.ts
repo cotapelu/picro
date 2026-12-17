@@ -10,5 +10,5 @@
 export function nextCycleValue(values: readonly string[], current: string | undefined): string {
   if (values.length === 0) return current ?? '';
   const index = values.indexOf(current ?? '');
-  return values[(index + 1) % values.length]!;
+  return values[(index + 1) % values.length];
 }

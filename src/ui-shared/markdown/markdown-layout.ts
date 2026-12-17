@@ -94,7 +94,7 @@ export function clipMarkdownLine(line: string, maxWidth: number, ellipsis = "…
       i += escapeLen;
       continue;
     }
-    const grapheme = graphemes(line.slice(i))[0] ?? line[i]!;
+    const grapheme = graphemes(line.slice(i))[0] ?? line[i];
     const graphemeWidth = visibleWidth(grapheme);
     if (used + graphemeWidth > budget) break;
     taken += grapheme;
