@@ -117,7 +117,7 @@ function parseBlocks(source: string): Block[] {
       tableBuffer = [raw, next];
       i++;
       while (i + 1 < lines.length && (lines[i + 1] ?? "").includes("|") && (lines[i + 1] ?? "").trim() !== "") {
-        tableBuffer.push(lines[i + 1]!);
+        tableBuffer.push(lines[i + 1]);
         i++;
       }
       flushTable();
@@ -171,7 +171,7 @@ function listDepth(indent: number, stack: number[]): number {
 function parseListItem(raw: string, stack: number[], counters: number[]): ParsedListLine | undefined {
   const match = LIST_ITEM_RE.exec(raw);
   if (!match) return undefined;
-  const depth = listDepth(match[1]!.length, stack);
+  const depth = listDepth(match[1].length, stack);
   // Marker nằm trước nội dung: bullet/đánh số trước, cờ task theo sau (pi-mono).
   const task = match[5] !== undefined ? `[${match[5].toLowerCase() === "x" ? "x" : " "}] ` : "";
   if (match[3] !== undefined) {
@@ -179,7 +179,7 @@ function parseListItem(raw: string, stack: number[], counters: number[]): Parsed
     counters[depth] = (counters[depth] ?? 0) + 1;
     return { depth, marker: `${counters[depth]}${match[4]} ${task}`, text: match[6] ?? "" };
   }
-  return { depth, marker: `${LIST_BULLETS[depth % LIST_BULLETS.length]!} ${task}`, text: match[6] ?? "" };
+  return { depth, marker: `${LIST_BULLETS[depth % LIST_BULLETS.length]} ${task}`, text: match[6] ?? "" };
 }
 
 /**
@@ -222,7 +222,7 @@ function splitTableRow(line: string): string[] {
 /** Căn độ rộng cột cho bảng rồi kẻ viền, kết quả là các dòng đã định dạng. */
 function renderTableBlock(rows: string[]): string[] {
   if (rows.length < 2) return rows;
-  const header = splitTableRow(rows[0]!);
+  const header = splitTableRow(rows[0]);
   const body = rows.slice(2).map(splitTableRow);
   const colCount = Math.max(header.length, ...body.map((r) => r.length));
   const widths = Array.from({ length: colCount }, (_, c) =>
