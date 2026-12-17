@@ -136,7 +136,7 @@ export function highlightSyntax(code: string, language: string): SyntaxHighlight
   const isIdentPart = (c: string) => /[A-Za-z0-9_$]/.test(c);
 
   while (i < n) {
-    const c = code[i]!;
+    const c = code[i];
 
     // Comment dòng: // (C họ), # (python/bash/yaml), -- (sql)
     const commentStart =
@@ -175,7 +175,7 @@ export function highlightSyntax(code: string, language: string): SyntaxHighlight
     // Số
     if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
       let j = i;
-      while (j < n && /[0-9a-fA-FxXoObB._]/.test(code[j]!)) j++;
+      while (j < n && /[0-9a-fA-FxXoObB._]/.test(code[j])) j++;
       push("number", code.slice(i, j));
       i = j;
       continue;
@@ -184,7 +184,7 @@ export function highlightSyntax(code: string, language: string): SyntaxHighlight
     // Định danh / từ khóa
     if (isIdentStart(c)) {
       let j = i;
-      while (j < n && isIdentPart(code[j]!)) j++;
+      while (j < n && isIdentPart(code[j])) j++;
       const word = code.slice(i, j);
       const nextCh = code[j];
 

@@ -865,3 +865,19 @@ management, and OOM safeguards all ported and working.
 - **Full lint**: 2101 → 2098 errors (giảm 3), 2417 warnings.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Mảng truy cập bằng index đã clamp vào khoảng hợp lệ → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn (noUncheckedIndexedAccess không bật).
+
+### Iteration 12 (2026-12-17) — ORDER.md/ORDRE.md quality gate: tiếp tục giảm no-unnecessary-type-assertion
+
+- **Focus**: Áp dụng ORDER.md/ORDRE.md vào picro: loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Status**: ✅ Success
+- **Tags**: Q, R
+- **Tasks Completed**:
+  - Sửa 3 lỗi `no-unnecessary-type-assertion` trong `src/tui/ink/core/syntax-highlight.ts`:
+    - Dòng 139: `code[i]!` → `code[i]` (trong while `i < n`, index đã trong range)
+    - Dòng 178: `code[j]!` → `code[j]` (trong while `j < n`, index đã trong range)
+    - Dòng 187: `code[j]!` → `code[j]` (trong while `j < n`, index đã trong range)
+  - Verify theo ORDRE §21.2 micro-plan (typecheck + test sau mỗi file).
+- **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/tui/ink/core/syntax-highlight.ts` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2098 → 2095 errors (giảm 3), 2417 warnings.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Truy cập mảng bằng index trong vòng lặp có điều kiện range (`i < n` / `j < n`) → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.

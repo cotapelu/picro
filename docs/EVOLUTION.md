@@ -360,10 +360,18 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 
 ## Update (Iteration 11 - 2026-12-17)
 
-- **In Progress**: Giam loi `no-unnecessary-type-assertion` con ~200 (vp lint 2101 errors / 2417 warnings).
 - **Done**: Sửa 3 lỗi trong `src/tui/ink/components/FirstTimeSetup.tsx`: `THEME_OPTIONS[next]!.value` (dòng 53), `THEME_OPTIONS[themeIndex]!.value` (dòng 80), `ANALYTICS_OPTIONS[analyticsIndex]!.value` (dòng 81). Tất cả index đã clamp vào khoảng hợp lệ qua `Math.max(0, Math.min(length-1, ...))` → `!` non-null assertion unnecessary.
 - **Verify theo ORDRE §21.2**: oxlint clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
 - **Full lint**: 2101 → 2098 errors.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), syntax-highlight.ts (3).
 - **Planned**: File ngắn nhất tiếp theo: syntax-highlight.ts (3 lỗi). Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+## Update (Iteration 12 - 2026-12-17)
+
+- **Done**: Sửa 3 lỗi trong `src/tui/ink/core/syntax-highlight.ts`: `code[i]!` (dòng 139), `code[j]!` (dòng 178), `code[j]!` (dòng 187). Tất cả trong vòng lặp có điều kiện range (`i < n` / `j < n`) → index đã đảm bảo trong range → `!` non-null assertion unnecessary.
+- **Verify theo ORDRE §21.2**: oxlint clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2098 → 2095 errors.
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16). Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

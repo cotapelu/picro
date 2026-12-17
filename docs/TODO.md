@@ -611,3 +611,13 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), syntax-highlight.ts (3).
 - **Planned**: File ngắn nhất tiếp theo: syntax-highlight.ts (3 lỗi). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 12 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Done**: `src/tui/ink/core/syntax-highlight.ts` — 3 lỗi xóa: `code[i]!` (dòng 139), `code[j]!` (dòng 178), `code[j]!` (dòng 187). Tất cả trong vòng lặp có điều kiện range (`i < n` / `j < n`) → index đã đảm bảo trong range → `!` non-null assertion unnecessary.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2098 → 2095 errors (2417 warnings).
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

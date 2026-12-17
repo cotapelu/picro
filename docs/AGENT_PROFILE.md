@@ -161,3 +161,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Full lint**: 2101 → 2098 errors.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), syntax-highlight.ts (3).
 - **Lesson**: Mảng truy cập bằng index đã clamp vào khoảng hợp lệ → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn (noUncheckedIndexedAccess không bật).
+
+## Update (Iteration 12 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2098 errors / 2417 warnings (giảm 3 từ iter 11).
+- **Fix applied**: `src/tui/ink/core/syntax-highlight.ts` — 3 assertions xóa: `code[i]!` (dòng 139), `code[j]!` (dòng 178), `code[j]!` (dòng 187). Tất cả trong vòng lặp có điều kiện range (`i < n` / `j < n`) → index đã đảm bảo trong range → `!` non-null assertion unnecessary. Verify: oxlint clean, tsc --noEmit exit 0, npm test 5157/5157 pass.
+- **Full lint**: 2098 → 2095 errors.
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
+- **Lesson**: Truy cập mảng bằng index trong vòng lặp có điều kiện range (`i < n` / `j < n`) → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.

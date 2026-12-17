@@ -128,3 +128,7 @@
 ---
 
 *Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/tui/ink/components/FirstTimeSetup.tsx (lines 53, 80, 81: `THEME_OPTIONS[next]!.value`, `THEME_OPTIONS[themeIndex]!.value`, `ANALYTICS_OPTIONS[analyticsIndex]!.value` — indices clamped to valid range, `!` unnecessary). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2101 → 2098 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), syntax-highlight.ts (3).*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/tui/ink/core/syntax-highlight.ts (lines 139, 178, 187: `code[i]!`, `code[j]!` inside `i < n` / `j < n` while loops — index guaranteed in range, `!` unnecessary). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2098 → 2095 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).*
