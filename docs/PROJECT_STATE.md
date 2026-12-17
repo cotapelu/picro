@@ -116,3 +116,7 @@
 ---
 
 *Last updated: 2026-12-17 – Fixed 2 no-unnecessary-type-assertion errors in src/tui/ink/theme/theme-controller.ts (removed unnecessary `as unknown as ThemeJsonInput["colors"]` assertions; ThemeJsonInput.colors is Record<string, ThemeColorValue> matching source type). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean on edited file. Remaining no-unnecessary-type-assertion: ~200 across files incl. Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16).*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/llm/model-schema.ts (lines 108, 134, 289: `obj as Record`, `(val as string)`, `value as number` — all unnecessary after type guards / receiver accepts type). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2107 → 2104 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).*

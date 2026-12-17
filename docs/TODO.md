@@ -581,3 +581,13 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), model-schema.ts (3), system-theme.ts (3), syntax-highlight.ts (3), FirstTimeSetup.tsx (3).
 - **Planned**: File ngắn nhất tiếp theo: system-theme.ts, syntax-highlight.ts, FirstTimeSetup.tsx, model-schema.ts (3 lỗi mỗi file). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 9 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Done**: `src/llm/model-schema.ts` — 3 lỗi xóa: `obj as Record<string, unknown>` (dòng 108, sau isObject guard), `(val as string).trim()` (dòng 134, sau isStringVal guard), `Number.isInteger(value as number)` (dòng 289, receiver accepts original type).
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2107 → 2104 errors (2417 warnings).
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), system-theme.ts (3), syntax-highlight.ts (3), FirstTimeSetup.tsx (3).
+- **Planned**: File ngắn nhất tiếp theo: system-theme.ts, syntax-highlight.ts, FirstTimeSetup.tsx (3 lỗi mỗi file). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

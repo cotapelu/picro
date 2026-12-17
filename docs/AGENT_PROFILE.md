@@ -137,3 +137,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fix applied**: `theme-controller.ts` — 2 assertions `as unknown as ThemeJsonInput["colors"]` (dòng 218, 234) xóa vì `ThemeJsonInput.colors` là `Record<string, ThemeColorValue>` khớp với kiểu nguồn. Verify: oxlint file clean, tsc clean, tests 5157/5157 pass.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
 - **Lesson**: Oxlint file đơn lẻ sạch không full lint báo lỗi nếu edit chưa lưu → phải verify bằng `grep` trên file sau edit, không chỉ đọc lại.
+
+## Update (Iteration 9 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2107 errors / 2417 warnings (giảm 2 từ iter 8).
+- **Fix applied**: `src/llm/model-schema.ts` — 3 assertions xóa: `obj as Record<string, unknown>` (dòng 108, sau isObject guard), `(val as string).trim()` (dòng 134, sau isStringVal guard), `Number.isInteger(value as number)` (dòng 289, receiver accepts original type). Verify: oxlint clean, tsc --noEmit exit 0, npm test 5157/5157 pass.
+- **Full lint**: 2107 → 2104 errors.
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
+- **Lesson**: (1) Sau type guard + early return, biến đã narrowed → `as` assertion unnecessary; (2) `Number.isInteger` chấp nhận unknown — xóa `as number` trực tiếp, tsc verify 0 errors xác nhận an toàn.

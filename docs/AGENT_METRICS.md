@@ -817,3 +817,19 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/tui/ink/theme/theme-controller.ts` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: (1) Oxlint trên file đơn lẻ có thể sạch nhưng full lint vẫn báo lỗi nếu edit chưa lưu — phải verify bằng `grep` trên file sau edit, không chỉ đọc lại; (2) `as unknown as X` assertion là unnecessary khi nguồn đã có kiểu khớp `X` — xóa trực tiếp, không cần cast trung gian.
+
+### Iteration 9 (2026-12-17) — ORDER.md/ORDRE.md quality gate: tiếp tục giảm no-unnecessary-type-assertion
+
+- **Focus**: Áp dụng ORDER.md/ORDRE.md vào picro: loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Status**: ✅ Success
+- **Tags**: Q, R
+- **Tasks Completed**:
+  - Sửa 3 lỗi `no-unnecessary-type-assertion` trong `src/llm/model-schema.ts`:
+    - Dòng 108: `obj as Record<string, unknown>` → `obj` (sau `isObject` type guard, obj đã narrowed)
+    - Dòng 134: `(val as string).trim()` → `val.trim()` (sau `isStringVal` type guard)
+    - Dòng 289: `Number.isInteger(value as number)` → `Number.isInteger(value)` (oxlint: receiver accepts original type)
+  - Verify theo ORDRE §21.2 micro-plan (typecheck + test sau mỗi file).
+- **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/llm/model-schema.ts` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2107 → 2104 errors (giảm 3), 2417 warnings.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: (1) Sau `isObject`/`isStringVal` type guard + early return, biến đã narrowed → `as` assertion unnecessary; (2) `Number.isInteger` chấp nhận unknown type theo oxlint — xóa `as number` trực tiếp, tsc verify 0 errors xác nhận an toàn.

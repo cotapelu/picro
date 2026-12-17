@@ -105,7 +105,7 @@ function validateCostRates(obj: unknown, prefix: string) {
   if (!isObject(obj)) {
     return [{ field: prefix, message: "must be an object", value: obj }];
   }
-  const rates = obj as Record<string, unknown>;
+  const rates = obj;
   for (const key of ["input", "output", "cacheRead", "cacheWrite"]) {
     const val = rates[key];
     if (typeof val !== "number" || val < 0 || !Number.isFinite(val)) {
@@ -131,7 +131,7 @@ export function validateModel(model: Record<string, unknown>) {
   // Required fields
   for (const field of ["id", "name", "api", "provider", "baseUrl"]) {
     const val = model[field];
-    if (!isStringVal(val) || (val as string).trim() === "") {
+    if (!isStringVal(val) || val.trim() === "") {
       errors.push({ field, message: "required non-empty string", value: val });
     }
   }
@@ -286,7 +286,7 @@ export function validateModel(model: Record<string, unknown>) {
       errors.push({ field: "thinkingLevelMap", message: "must be an object", value: map });
     } else {
       for (const [level, value] of Object.entries(map)) {
-        if (value !== null && !Number.isInteger(value as number)) {
+        if (value !== null && !Number.isInteger(value)) {
           warnings.push({ field: `thinkingLevelMap.${level}`, message: "should be integer or null", value });
         }
       }
