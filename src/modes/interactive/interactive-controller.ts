@@ -902,12 +902,12 @@ export class InteractiveController {
         const childIsLast = i === node.children.length - 1;
         // Chỉ hiển thị đường tiếp nối cho tổ tiên không phải gốc
         const continues = depth > 0 ? !isLast : false;
-        walk(node.children[i]!, depth + 1, [...ancestorContinues, continues], childIsLast);
+        walk(node.children[i], depth + 1, [...ancestorContinues, continues], childIsLast);
       }
     };
 
     for (let i = 0; i < roots.length; i++) {
-      walk(roots[i]!, 0, [], i === roots.length - 1);
+      walk(roots[i], 0, [], i === roots.length - 1);
     }
 
     return result;
@@ -1024,7 +1024,7 @@ export class InteractiveController {
 
   /** Registry mô hình (qua services hoặc runtime — tương thích cả 2 shape). */
   private authRegistry(): any {
-    return (this.runtime.services?.modelRegistry as any) ?? (this.runtime as any).modelRegistry;
+    return (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
   }
 
   /** Danh sách provider + đã có key chưa (contract `getAuthProviders`). */
@@ -1084,7 +1084,7 @@ export class InteractiveController {
    * người dùng không tinh chinh được hành vi agent.
    */
   private buildSettingRows(): SettingRow[] {
-    const settings = this.runtime.settings as any;
+    const settings = this.runtime.settings;
     const levels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
     const pick = (fn: (() => unknown) | undefined, fallback: string | boolean | number): string => {
       try {
@@ -1256,7 +1256,7 @@ export class InteractiveController {
     let durationMs: number | undefined;
     const durationMatch = /\((\d+)ms\)\s*$/.exec(text);
     if (durationMatch) {
-      durationMs = Number.parseInt(durationMatch[1]!, 10);
+      durationMs = Number.parseInt(durationMatch[1], 10);
       text = text.slice(0, durationMatch.index).trim();
     }
     const colon = text.indexOf(":");
@@ -1273,7 +1273,7 @@ export class InteractiveController {
    * thinking level nên mọi hàng khác báo "chưa hỗ trợ".
    */
   updateSetting(id: string, value: string): void {
-    const settings = this.runtime.settings as any;
+    const settings = this.runtime.settings;
     const on = value === 'bật' || value === 'true' || value === 'on';
 
     const setters: Record<string, () => void> = {
@@ -1425,7 +1425,7 @@ export class InteractiveController {
 
   /** Mermaid markdown transformer (pi-mono style). */
   private readonly mermaidMarkdownTransformer: MarkdownTransformer = createMermaidMarkdownTransformer({
-    getMode: () => (this.runtime.session?.settingsManager?.getMermaidRenderingMode?.() ?? 'off') as "off" | "on" | "streaming",
+    getMode: () => (this.runtime.session?.settingsManager?.getMermaidRenderingMode?.() ?? 'off'),
     theme: {
       border: getTheme().fg('border', '│'),
       text: getTheme().fg('text', 'text'),
@@ -1639,7 +1639,7 @@ export class InteractiveController {
 
   /** Toggle thinking block visibility (Ctrl+Shift+T or similar). */
   toggleThinkingBlock(): void {
-    const settings = this.runtime.settings as any;
+    const settings = this.runtime.settings;
     const current = settings?.getHideThinkingBlock?.() ?? false;
     const next = !current;
     settings?.setHideThinkingBlock?.(next);
@@ -1649,7 +1649,7 @@ export class InteractiveController {
   }
 
   getThinkingBlockHidden(): boolean {
-    const settings = this.runtime.settings as any;
+    const settings = this.runtime.settings;
     return settings?.getHideThinkingBlock?.() ?? false;
   }
 
@@ -2099,7 +2099,7 @@ export class InteractiveController {
         // Có tham số -> đổi model ngay (pi-mono handleModelCommand: tìm đúng mô hình
         // theo provider/id rồi chuyển). Bản cũ BỎ QUA args và luôn mở lại selector,
         // nên chọn model trong overlay chỉ mở lại selector vô hạn.
-        const session = this.runtime.session as any;
+        const session = this.runtime.session;
         const registry = (this.runtime.services?.modelRegistry as any) ?? (this.runtime as any).modelRegistry;
         if (args) {
           const [provider, ...rest] = args.split('/');
@@ -2212,7 +2212,7 @@ export class InteractiveController {
       }
 
       case 'theme': {
-        const settings = this.runtime.settings as any;
+        const settings = this.runtime.settings;
         if (!args) {
           this.requestOverlay({
             kind: 'theme',
@@ -2228,7 +2228,7 @@ export class InteractiveController {
       }
 
       case 'tools': {
-        const settings = this.runtime.settings as any;
+        const settings = this.runtime.settings;
         if (!args) {
           const disabled = settings.getDisabledTools?.() || [];
           const active = (this.runtime.session as any).getActiveTools?.() || [];
