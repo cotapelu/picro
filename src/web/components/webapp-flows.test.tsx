@@ -4,7 +4,7 @@
 // toast, overlay mở qua WS event, status header cập nhật.
 import { describe, it, expect, afterEach } from 'vitest';
 import React from 'react';
-import { render, act } from '@testing-library/react';
+import { render, act, fireEvent } from '@testing-library/react';
 import { HttpServer } from '../../modes/http/http-server.js';
 import { InteractiveController } from '../../modes/interactive/interactive-controller.js';
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
@@ -91,7 +91,7 @@ describe('WebApp transcript flows (real server + bridge + DOM)', () => {
     await bridge.ready();
     bridge.onOverlayRequest((o) => console.log("DBGY overlayRequest:", JSON.stringify(o)));
     const utils = render(<WebApp bridge={bridge} />);
-    return { utils, runtime, controller };
+    return { utils, runtime, controller, bridge };
   }
 
   it('gửi tin nhắn từ Web → hiện trong transcript DOM (qua HTTP) ', async () => {
@@ -135,5 +135,37 @@ describe('WebApp transcript flows (real server + bridge + DOM)', () => {
     const { utils } = await mountWeb();
     await settle(300);
     expect(utils.getByTestId('web-model').textContent).toContain('gpt-4o');
+  });
+
+  it('gõ vào textarea rồi Enter → bridge.sendMessage(text) (HTTP POST thật)', async () => {
+    const { utils, bridge } = await mountWeb();
+    await settle(300);
+    const input = utils.getByTestId('web-input') as HTMLTextAreaElement;
+    await act(async () => {
+      fireEvent.change(input, { target: { value: 'chao tu web input' } });
+    });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+    await settle(600);
+    // Tin nhắn phải xuất hiện trong transcript DOM (đi qua POST + WS event).
+    expect(utils.getByTestId('web-transcript').textContent).toContain('chao tu web input');
+  });
+
+  it('Alt+Enter xếp hàng thay vì gửi (bridge.queueFollowUp)', async () => {
+    const { utils, bridge } = await mountWeb();
+    await settle(300);
+    const queued: string[] = [];
+    const orig = bridge.queueFollowUp.bind(bridge);
+    (bridge as any).queueFollowUp = async (t: string) => { queued.push(t); return orig(t); };
+    const input = utils.getByTestId('web-input') as HTMLTextAreaElement;
+    await act(async () => {
+      fireEvent.change(input, { target: { value: 'xep hang nhe' } });
+    });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter', altKey: true });
+    });
+    await settle(300);
+    expect(queued).toEqual(['xep hang nhe']);
   });
 });
