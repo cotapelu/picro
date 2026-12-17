@@ -96,7 +96,7 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
     }
 
     if (msg.role === "assistant") {
-      const assistantMsg = msg as AssistantMessage;
+      const assistantMsg = msg;
       const isSameModel =
         assistantMsg.provider === model.provider &&
         assistantMsg.api === model.api &&
@@ -125,7 +125,7 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
         }
 
         if (block.type === "toolCall") {
-          const toolCall = block as ToolCall;
+          const toolCall = block;
           let normalizedToolCall: ToolCall = toolCall;
 
           // Remove thoughtSignature for cross-model
@@ -194,7 +194,7 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
         continue;
       }
 
-      const toolCalls = assistantMsg.content.filter((b) => b.type === "toolCall") as ToolCall[];
+      const toolCalls = assistantMsg.content.filter((b) => b.type === "toolCall");
       if (toolCalls.length > 0) {
         pendingToolCalls = toolCalls;
         existingToolResultIds = new Set();
