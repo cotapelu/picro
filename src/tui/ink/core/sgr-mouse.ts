@@ -61,9 +61,9 @@ export function parseMouseEvent(data: string): MouseEvent | undefined {
   const sgr = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
   if (sgr) {
     return fromSgrParts(
-      Number.parseInt(sgr[1]!, 10),
-      Number.parseInt(sgr[2]!, 10),
-      Number.parseInt(sgr[3]!, 10),
+      Number.parseInt(sgr[1], 10),
+      Number.parseInt(sgr[2], 10),
+      Number.parseInt(sgr[3], 10),
       sgr[4] === "M",
     );
   }
@@ -71,9 +71,9 @@ export function parseMouseEvent(data: string): MouseEvent | undefined {
   const x10 = /^\x1b\[M([\s\S])([\s\S])([\s\S])$/.exec(data);
   if (x10) {
     // X10 mã hóa mỗi toạ độ thành một byte có giá trị 32 + toạ độ.
-    const button = x10[1]!.charCodeAt(0) - 32;
-    const x = x10[2]!.charCodeAt(0) - 32;
-    const y = x10[3]!.charCodeAt(0) - 32;
+    const button = x10[1].charCodeAt(0) - 32;
+    const x = x10[2].charCodeAt(0) - 32;
+    const y = x10[3].charCodeAt(0) - 32;
     if (button < 0 || x < 0 || y < 0) return undefined;
     // X10 chỉ báo press (không phân biệt release/motion).
     return fromSgrParts(button, x, y, true);
