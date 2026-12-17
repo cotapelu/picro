@@ -100,12 +100,12 @@ export class Agent {
     // Register any handlers from legacy executor config
     if (this.config.executor?.handlers) {
       for (const [name, handler] of Object.entries(this.config.executor.handlers)) {
-        (this.toolRegistry as any)[name] = handler as ToolHandler;
+        (this.toolRegistry as any)[name] = handler;
         this.toolExecutor.register({
           name,
           description: "",
           parameters: {},
-          handler: handler as ToolHandler,
+          handler: handler,
         } as ToolDefinition);
       }
     }
