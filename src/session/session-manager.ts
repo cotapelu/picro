@@ -365,7 +365,7 @@ export async function buildSessionInfo(filePath: string): Promise<SessionInfo | 
     // Look for SessionInfoEntry to get name
     for (const entry of entries) {
       if (entry.type === 'session_info') {
-        const si = entry as SessionInfoEntry;
+        const si = entry;
         if (si.name) {
           info.name = si.name;
           break; // use first name
@@ -377,7 +377,7 @@ export async function buildSessionInfo(filePath: string): Promise<SessionInfo | 
     let first = true;
     for (const entry of entries) {
       if (entry.type === 'message') {
-        const msgEntry = entry as SessionMessageEntry;
+        const msgEntry = entry;
         info.messageCount++;
         const msgText = JSON.stringify(msgEntry.message);
         info.allMessagesText += msgText + '\n';
