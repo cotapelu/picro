@@ -580,7 +580,7 @@ export class SessionManager {
         return;
       }
 
-      const header = this.fileEntries.find((e) => e.type === "session") as SessionHeader | undefined;
+      const header = this.fileEntries.find((e) => e.type === "session");
       this.sessionId = header?.id ?? createSessionId();
 
       // parseSessionEntries đã migrate in-memory nên migrateToCurrentVersion
@@ -634,7 +634,7 @@ export class SessionManager {
       this.byId.set(entry.id, entry);
       this.leafId = entry.id;
       if (entry.type === "label") {
-        const le = entry as LabelEntry;
+        const le = entry;
         if (le.label) {
           this.labelsById.set(le.targetId, le.label);
           this.labelTimestampsById.set(le.targetId, le.timestamp);
@@ -795,7 +795,7 @@ export class SessionManager {
     for (let i = entries.length - 1; i >= 0; i--) {
       const entry = entries[i];
       if (entry.type === "session_info") {
-        return (entry as SessionInfoEntry).name?.trim();
+        return entry.name?.trim();
       }
     }
     return undefined;
@@ -1033,7 +1033,7 @@ export class SessionManager {
     jsonl: string
   ): SessionManager {
     const entries = parseSessionEntries(jsonl);
-    const header = entries.find((e) => e.type === 'session') as SessionHeader | undefined;
+    const header = entries.find((e) => e.type === 'session');
     if (!header) {
       throw new Error('Invalid session file: missing session header');
     }
