@@ -1199,7 +1199,7 @@ export class SessionManager {
     const lowerQ = query.toLowerCase();
     return this.fileEntries.filter(e => {
       if (e.type !== "message") return false;
-      const msgEntry = e as SessionMessageEntry;
+      const msgEntry = e;
       const content = JSON.stringify(msgEntry.message).toLowerCase();
       return content.includes(lowerQ);
     }) as SessionMessageEntry[];
@@ -1216,7 +1216,7 @@ export class SessionManager {
 
   static open(path: string, sessionDir?: string, cwdOverride?: string): SessionManager {
     const entries = loadEntriesFromFile(path);
-    const header = entries.find((e) => e.type === "session") as SessionHeader | undefined;
+    const header = entries.find((e) => e.type === "session");
     const cwd = cwdOverride ?? header?.cwd ?? process.cwd();
     const dir = sessionDir ?? resolve(path, "..");
     return new SessionManager(cwd, dir, path, true);
