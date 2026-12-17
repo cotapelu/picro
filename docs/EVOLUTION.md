@@ -375,3 +375,12 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
 - **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16). Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+## Update (Iteration 13 - 2026-12-17)
+
+- **Done**: Sửa 16 lỗi trong `src/tui/ink/core/Keys.ts`: regex match groups `csi[1]`, `arrow[1]`/`[3]`, `func[1]`/`[3]`, `homeEnd[1]`, `fkey[1]`/`[3]`, `m[1]`/`[2]` trong `parseModifyOtherKeys` (tất cả sau `if (match)` đã xác định match thành công), và 4 assertions `as` trong Key object `ctrl`/`shift`/`alt`/`super` methods (template literal type đã khớp giá trị trả về).
+- **Verify theo ORDRE §21.2**: oxlint clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2081 → 2079 errors (từ 2095 trước iter 12, giảm 16).
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12). Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.

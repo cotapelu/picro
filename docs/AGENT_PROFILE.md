@@ -169,3 +169,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Full lint**: 2098 → 2095 errors.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).
 - **Lesson**: Truy cập mảng bằng index trong vòng lặp có điều kiện range (`i < n` / `j < n`) → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.
+
+## Update (Iteration 13 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2095 errors / 2417 warnings (giảm 3 từ iter 12).
+- **Fix applied**: `src/tui/ink/core/Keys.ts` — 16 assertions xóa: regex match groups `csi[1]`, `arrow[1]`/`[3]`, `func[1]`/`[3]`, `homeEnd[1]`, `fkey[1]`/`[3]`, `m[1]`/`[2]` trong `parseModifyOtherKeys` (tất cả sau `if (match)` đã xác định match thành công), và 4 assertions `as` trong Key object `ctrl`/`shift`/`alt`/`super` methods (template literal type đã khớp giá trị trả về). Verify: oxlint clean, tsc --noEmit exit 0, npm test 5157/5157 pass.
+- **Full lint**: 2095 → 2079 errors.
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).
+- **Lesson**: (1) Regex capture group sau khi match thành công → `!` unnecessary vì group đã được thiết lập; (2) Template literal return giá trị đã khớp kiểu generic → `as` unnecessary; (3) Luôn verify bằng `grep` trên file sau edit, không chỉ đọc lại.

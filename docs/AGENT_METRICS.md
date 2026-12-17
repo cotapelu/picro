@@ -881,3 +881,18 @@ management, and OOM safeguards all ported and working.
 - **Full lint**: 2098 → 2095 errors (giảm 3), 2417 warnings.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Truy cập mảng bằng index trong vòng lặp có điều kiện range (`i < n` / `j < n`) → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.
+
+### Iteration 13 (2026-12-17) — ORDER.md/ORDRE.md quality gate: tiếp tục giảm no-unnecessary-type-assertion
+
+- **Focus**: Áp dụng ORDER.md/ORDRE.md vào picro: loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Status**: ✅ Success
+- **Tags**: Q, R
+- **Tasks Completed**:
+  - Sửa 16 lỗi `no-unnecessary-type-assertion` trong `src/tui/ink/core/Keys.ts`:
+    - Regex match groups: `csi[1]`, `arrow[1]`/`[3]`, `func[1]`/`[3]`, `homeEnd[1]`, `fkey[1]`/`[3]`, `m[1]`/`[2]` trong `parseModifyOtherKeys` (tất cả sau `if (match)` đã xác định match thành công)
+    - 4 assertions `as` trong Key object: `ctrl`, `shift`, `alt`, `super` methods (template literal type đã khớp với giá trị trả về)
+  - Verify theo ORDRE §21.2 micro-plan (typecheck + test sau mỗi file).
+- **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/tui/ink/core/Keys.ts` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2081 → 2079 errors (giảm 16, từ 2095 trước iter 12), 2417 warnings.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: (1) Regex capture group sau khi match thành công → `!` unnecessary vì group đã được thiết lập; (2) Template literal return giá trị đã khớp kiểu generic → `as` unnecessary; (3) Luôn verify bằng `grep` trên file sau edit, không chỉ đọc lại.

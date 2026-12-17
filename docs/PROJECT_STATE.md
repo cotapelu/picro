@@ -132,3 +132,7 @@
 ---
 
 *Last updated: 2026-12-17 – Fixed 3 no-unnecessary-type-assertion errors in src/tui/ink/core/syntax-highlight.ts (lines 139, 178, 187: `code[i]!`, `code[j]!` inside `i < n` / `j < n` while loops — index guaranteed in range, `!` unnecessary). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2098 → 2095 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12).*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 16 no-unnecessary-type-assertion errors in src/tui/ink/core/Keys.ts: regex match groups `csi[1]`, `arrow[1]`/`[3]`, `func[1]`/`[3]`, `homeEnd[1]`, `fkey[1]`/`[3]`, `m[1]`/`[2]` (all after `if (match)` confirmed match success), plus 4 `as` assertions in Key object `ctrl`/`shift`/`alt`/`super` methods. Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2095 → 2079 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).*
