@@ -219,7 +219,7 @@ export class AgentLoop {
         } else if (turn.role === "tool") {
           const textContent = turn.content
             .filter((c) => c.type === "text")
-            .map((c) => (c as TextBlock).text)
+            .map((c) => c.text)
             .join("");
           return {
             role: "toolResult",
@@ -228,7 +228,7 @@ export class AgentLoop {
             toolName: turn.toolName,
             isError: turn.isError,
             timestamp: turn.timestamp,
-          } as any;
+          };
         }
         return null;
       })
@@ -261,7 +261,7 @@ export class AgentLoop {
         toolResults: this.lastTurnToolResults,
         newMessages: this.lastTurnNewMessages,
         round: this.state.round - 1,
-        state: { ...this.state } as any,
+        state: { ...this.state },
       });
       if (overrides?.reasoningLevel !== undefined) {
         this.config.reasoningLevel = overrides.reasoningLevel;
@@ -419,7 +419,7 @@ export class AgentLoop {
     while (true) {
       const { value, done } = await iterator.next();
       if (done) {
-        return value as AgentRunResult;
+        return value;
       }
     }
   }
@@ -451,7 +451,7 @@ export class AgentLoop {
     while (true) {
       const { value, done } = await iterator.next();
       if (done) {
-        return value as AgentRunResult;
+        return value;
       }
       yield value;
     }
@@ -722,7 +722,7 @@ export class AgentLoop {
             // circuit opened still goes through (fail-fast would need a
             // pre-flight check; kept deliberately simple).
             const cbKey = this.circuitBreakerKeyProvider?.();
-            const cbOpen = (err as any)?.isCircuitBreakerOpen === true;
+            const cbOpen = err?.isCircuitBreakerOpen === true;
             const retryable = !cbOpen && !aborted && isRetryableLLMError(err);
             if (cbKey && retryable) recordCircuitBreakerFailure(cbKey);
             const cbCheck = cbKey && retryable
@@ -1148,7 +1148,7 @@ export class AgentLoop {
           if (text.length > 0) contentBlocks.push({ type: 'text', text });
         } else if (block.type === 'thinking') {
           const thinking = typeof block.thinking === 'string' ? block.thinking : String(block.thinking ?? '');
-          if (thinking.length > 0) contentBlocks.push({ type: 'thinking', thinking } as ThinkingBlock);
+          if (thinking.length > 0) contentBlocks.push({ type: 'thinking', thinking });
         } else if (block.type === 'toolCall') {
           if (!block.id || !block.name) continue;
           contentBlocks.push({
@@ -1156,7 +1156,7 @@ export class AgentLoop {
             id: block.id,
             name: block.name,
             arguments: block.arguments ?? {},
-          } as ToolCallBlock);
+          });
         }
         // image blocks are not valid in assistant turns
       }
@@ -1184,7 +1184,7 @@ export class AgentLoop {
           id: tc.id,
           name: tc.name,
           arguments: args,
-        } as ToolCallBlock);
+        });
       }
     }
     return contentBlocks;
@@ -1199,7 +1199,7 @@ export class AgentLoop {
       stopReason: response.stopReason,
       errorMessage: response.errorMessage,
       usage: response.usage,
-    } as any;
+    };
   }
 
   private _buildToolContent(result: ToolResult): (TextBlock | ImageBlock)[] {
@@ -1228,7 +1228,7 @@ export class AgentLoop {
       isError,
       details: (result as any).metadata?.details,
       timestamp: Date.now(),
-    } as any;
+    };
   }
 
   private createAbortedResult(): AgentRunResult {

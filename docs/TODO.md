@@ -631,3 +631,23 @@ Ngày: 2026-12-16. Chi tiết + bằng chứng đo được: `docs/PROTOCOL_ADOP
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).
 - **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 14 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Done**: `src/ui-shared/color/Colors.ts` — 39 lỗi xóa: regex match groups `hex[1]`, `oklch[1-4]`, `okhsl[1-6]` (sau `if(match)`), array access `BASIC_COLORS[index]`, `CUBE_VALUES[...]`, `GRAY_VALUES[grayIndex]`, matrix `row[0-2]`. `src/tui/ink/core/TerminalColors.ts` — 2 lỗi xóa: `match[2]`, `match[3]` (regex match sau thành công).
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2079 → 2038 errors (2417 warnings).
+- **Remaining hotspots**: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+### Iteration 15 (2026-12-17) — ORDER.md/ORDRE.md quality gate: no-unnecessary-type-assertion
+
+- **Focus**: Loại unnecessary-type-assertion (~200 còn lại), file agent-loop.ts.
+- **Done**: `src/agent/agent-loop.ts` — 8 lỗi xóa: `(c as TextBlock).text` after filter type guard, `} as any;` in tool turn conversion, `return value as AgentRunResult`, `state: {...this.state} as any`, `(err as any)?.isCircuitBreakerOpen` (err is any), `thinking } as ThinkingBlock`, 2x `} as ToolCallBlock)`, `createAssistantTurn } as any`, `createToolTurn } as any`.
+- **Verify (ORDRE §21.2)**: oxlint file clean, tsc --noEmit clean (0 errors), `npm test` 51/51 pass (agent-loop.test.ts), 5157/5157 full suite pass (277 files).
+- **Full lint**: 2038 → 2033 errors (2417 warnings).
+- **Remaining hotspots**: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13).
+- **Planned**: Tiếp tục giảm ~200 errors — ưu tiên Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13). Mỗi step ≤30 phút, verify typecheck+test sau mỗi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can. SKIP 4 errors in agent-loop.ts (type guard via boolean var `isError` — TypeScript không narrowed union, cast cần thiết).

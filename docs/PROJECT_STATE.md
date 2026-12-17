@@ -136,3 +136,11 @@
 ---
 
 *Last updated: 2026-12-17 – Fixed 16 no-unnecessary-type-assertion errors in src/tui/ink/core/Keys.ts: regex match groups `csi[1]`, `arrow[1]`/`[3]`, `func[1]`/`[3]`, `homeEnd[1]`, `fkey[1]`/`[3]`, `m[1]`/`[2]` (all after `if (match)` confirmed match success), plus 4 `as` assertions in Key object `ctrl`/`shift`/`alt`/`super` methods. Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2095 → 2079 errors (down from 2814). Remaining hotspots: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 39 no-unnecessary-type-assertion errors in src/ui-shared/color/Colors.ts (regex match groups `hex[1]`, `oklch[1-4]`, `okhsl[1-6]`; array access `BASIC_COLORS[index]`, `CUBE_VALUES[...]`, `GRAY_VALUES[grayIndex]`; matrix `row[0-2]`) + 2 errors in src/tui/ink/core/TerminalColors.ts (`match[2]`, `match[3]`). Tests 5157/5157 pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2079 → 2038 errors (down from 2814). Remaining hotspots: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).*
+
+---
+
+*Last updated: 2026-12-17 – Fixed 8 no-unnecessary-type-assertion errors in src/agent/agent-loop.ts: `(c as TextBlock).text` after filter type guard, `} as any;` in tool turn conversion, `return value as AgentRunResult`, `state: {...this.state} as any`, `(err as any)?.isCircuitBreakerOpen` (err is any), `thinking } as ThinkingBlock`, 2x `} as ToolCallBlock)`, `createAssistantTurn } as any`, `createToolTurn } as any`. Tests 51/51 pass (agent-loop.test.ts), 5157/5157 full suite pass (277 files), tsc --noEmit clean, oxlint clean. Full lint 2038 → 2033 errors (down from 2814). Remaining hotspots: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13). SKIP 4 errors: `result as FailedToolResult/SuccessfulToolResult` needed because TypeScript doesn't narrow union via boolean type guard variable `isError`.

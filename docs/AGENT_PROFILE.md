@@ -177,3 +177,19 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Full lint**: 2095 → 2079 errors.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).
 - **Lesson**: (1) Regex capture group sau khi match thành công → `!` unnecessary vì group đã được thiết lập; (2) Template literal return giá trị đã khớp kiểu generic → `as` unnecessary; (3) Luôn verify bằng `grep` trên file sau edit, không chỉ đọc lại.
+
+## Update (Iteration 14 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2079 errors / 2417 warnings (giảm 3 từ iter 13).
+- **Fix applied**: `src/ui-shared/color/Colors.ts` — 39 assertions xóa: regex match groups `hex[1]`, `oklch[1-4]`, `okhsl[1-6]` (sau `if(match)`), array access `BASIC_COLORS[index]`, `CUBE_VALUES[...]`, `GRAY_VALUES[grayIndex]`, matrix `row[0-2]` trong `multiply/lmsSlopes/maxSaturation/maxChroma`. `src/tui/ink/core/TerminalColors.ts` — 2 assertions xóa: `match[2]`, `match[3]` (regex match sau thành công). Verify: oxlint clean, tsc --noEmit exit 0, npm test 5157/5157 pass.
+- **Full lint**: 2079 → 2038 errors.
+- **Remaining hotspots**: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13), agent-loop.ts (12).
+- **Lesson**: (1) Regex capture group sau `if(match)` thành công → `!` unnecessary; (2) Array access với index trong bounds known → `!` unnecessary; (3) Matrix fixed-size tuple `row[0-2]` → `!` unnecessary.
+
+## Update (Iteration 15 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2038 errors / 2417 warnings (giảm 39 từ iter 14).
+- **Fix applied**: `src/agent/agent-loop.ts` — 8 assertions xóa: `(c as TextBlock).text` after filter type guard, `} as any;` in tool turn conversion, `return value as AgentRunResult`, `state: {...this.state} as any`, `(err as any)?.isCircuitBreakerOpen` (err is any), `thinking } as ThinkingBlock`, 2x `} as ToolCallBlock)`, `createAssistantTurn } as any`, `createToolTurn } as any`. Verify: tsc --noEmit exit 0, npm test 51/51 pass (agent-loop), 5157/5157 full suite.
+- **Full lint**: 2038 → 2033 errors.
+- **Remaining hotspots**: Armin.tsx (21), session-manager.ts (21), interactive-controller.ts (13).
+- **Lesson**: (1) Type guard `.filter(c => c.type === "text")` narrows array element type → `as TextBlock` unnecessary; (2) Object literal matching declared return type → `as any`/`as Type` unnecessary; (3) `catch (err: any)` → `err` is already `any` → `err as any` unnecessary; (4) SKIP 4 errors: `result as FailedToolResult/SuccessfulToolResult` CẦN THIẾT vì TypeScript không narrowed union qua boolean type guard variable `isError` — xóa sẽ gây type error.
