@@ -153,3 +153,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Full lint**: 2104 → 2101 errors.
 - **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), FirstTimeSetup.tsx (3), syntax-highlight.ts (3).
 - **Lesson**: Object literal spread `{ kind: "rgb", ...RgbColor }` đã có kiểu `Color` gán được trực tiếp → `as Color` unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.
+
+## Update (Iteration 11 - 2026-12-17)
+
+- **Weakness confirmed**: `vp lint` con 2101 errors / 2417 warnings (giảm 3 từ iter 10).
+- **Fix applied**: `src/tui/ink/components/FirstTimeSetup.tsx` — 3 assertions xóa: `THEME_OPTIONS[next]!.value` (dòng 53), `THEME_OPTIONS[themeIndex]!.value` (dòng 80), `ANALYTICS_OPTIONS[analyticsIndex]!.value` (dòng 81). Tất cả index đã clamp vào khoảng hợp lệ qua `Math.max(0, Math.min(length-1, ...))` → `!` non-null assertion unnecessary. Verify: oxlint clean, tsc --noEmit exit 0, npm test 5157/5157 pass.
+- **Full lint**: 2101 → 2098 errors.
+- **Remaining hotspots**: Colors.ts (39), Armin.tsx (21), session-manager.ts (21), Keys.ts (16), interactive-controller.ts (13), agent-loop.ts (12), syntax-highlight.ts (3).
+- **Lesson**: Mảng truy cập bằng index đã clamp vào khoảng hợp lệ → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn (noUncheckedIndexedAccess không bật).

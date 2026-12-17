@@ -849,3 +849,19 @@ management, and OOM safeguards all ported and working.
 - **Full lint**: 2104 → 2101 errors (giảm 3), 2417 warnings.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Object literal spread `{ kind: "rgb", ...RgbColor }` đã có kiểu `Color` gán được trực tiếp → `as Color` unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn.
+
+### Iteration 11 (2026-12-17) — ORDER.md/ORDRE.md quality gate: tiếp tục giảm no-unnecessary-type-assertion
+
+- **Focus**: Áp dụng ORDER.md/ORDRE.md vào picro: loại unnecessary-type-assertion (~200 còn lại), file ngắn nhất chưa sửa.
+- **Status**: ✅ Success
+- **Tags**: Q, R
+- **Tasks Completed**:
+  - Sửa 3 lỗi `no-unnecessary-type-assertion` trong `src/tui/ink/components/FirstTimeSetup.tsx`:
+    - Dòng 53: `THEME_OPTIONS[next]!.value` → `THEME_OPTIONS[next].value` (index `next` đã clamp về [0, length-1])
+    - Dòng 80: `THEME_OPTIONS[themeIndex]!.value` → `THEME_OPTIONS[themeIndex].value` (themeIndex đã clamp)
+    - Dòng 81: `ANALYTICS_OPTIONS[analyticsIndex]!.value` → `ANALYTICS_OPTIONS[analyticsIndex].value` (analyticsIndex đã clamp)
+  - Verify theo ORDRE §21.2 micro-plan (typecheck + test sau mỗi file).
+- **Test Results**: `npx tsc --noEmit` clean (0 errors); `npx oxlint src/tui/ink/components/FirstTimeSetup.tsx` clean (0 type-assertion errors); `npm test` 5157/5157 pass (277 files).
+- **Full lint**: 2101 → 2098 errors (giảm 3), 2417 warnings.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Mảng truy cập bằng index đã clamp vào khoảng hợp lệ → `!` non-null assertion unnecessary, xóa trực tiếp, tsc verify 0 errors xác nhận an toàn (noUncheckedIndexedAccess không bật).

@@ -50,7 +50,7 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
       const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, themeIndex + delta));
       if (next !== themeIndex) {
         setThemeIndex(next);
-        onThemePreview(THEME_OPTIONS[next]!.value);
+        onThemePreview(THEME_OPTIONS[next].value);
       }
     } else {
       setAnalyticsIndex((i) => Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, i + delta)));
@@ -77,8 +77,8 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
         setStep("analytics");
       } else {
         onSubmit({
-          theme: THEME_OPTIONS[themeIndex]!.value,
-          shareAnalytics: ANALYTICS_OPTIONS[analyticsIndex]!.value,
+          theme: THEME_OPTIONS[themeIndex].value,
+          shareAnalytics: ANALYTICS_OPTIONS[analyticsIndex].value,
         });
       }
       return;
