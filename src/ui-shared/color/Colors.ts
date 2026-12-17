@@ -84,7 +84,7 @@ export function parseColor(value: string | number): Color {
 
   const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(value);
   if (hex) {
-    const digits = hex[1]!.length === 3 ? [...hex[1]!].map((d) => d + d).join("") : hex[1]!;
+    const digits = hex[1].length === 3 ? [...hex[1]].map((d) => d + d).join("") : hex[1];
     return rgbColor(
       Number.parseInt(digits.slice(0, 2), 16),
       Number.parseInt(digits.slice(2, 4), 16),
@@ -93,8 +93,8 @@ export function parseColor(value: string | number): Color {
   }
   const oklch = OKLCH_PATTERN.exec(value);
   if (oklch) {
-    const lightness = Number.parseFloat(oklch[1]!) / (oklch[2] ? 100 : 1);
-    return oklchColor(lightness, Number.parseFloat(oklch[3]!), Number.parseFloat(oklch[4]!));
+    const lightness = Number.parseFloat(oklch[1]) / (oklch[2] ? 100 : 1);
+    return oklchColor(lightness, Number.parseFloat(oklch[3]), Number.parseFloat(oklch[4]));
   }
   const okhsl = OKHSL_PATTERN.exec(value);
   if (okhsl) {
@@ -106,9 +106,9 @@ export function parseColor(value: string | number): Color {
     // the unitless form read the saturation group as a percent flag and the
     // lightness group as the saturation - silently collapsing saturation to
     // NaN (rendered as 0, i.e. a grey) for every colour.
-    const hue = Number.parseFloat(okhsl[1]!);
-    const saturation = Number.parseFloat(okhsl[3]!) / (okhsl[4] ? 100 : 1);
-    const lightness = Number.parseFloat(okhsl[5]!) / (okhsl[6] ? 100 : 1);
+    const hue = Number.parseFloat(okhsl[1]);
+    const saturation = Number.parseFloat(okhsl[3]) / (okhsl[4] ? 100 : 1);
+    const lightness = Number.parseFloat(okhsl[5]) / (okhsl[6] ? 100 : 1);
     return okhslColor(hue, saturation, lightness);
   }
   throw new Error(`Giá trị màu không hợp lệ: ${value}`);
@@ -128,14 +128,14 @@ const CUBE_VALUES = [0, 95, 135, 175, 215, 255] as const;
 const GRAY_VALUES = Array.from({ length: 24 }, (_, i) => 8 + i * 10);
 
 export function indexedToRgbPublic(index: number): RgbColorValue {
-  if (index < 16) return { ...BASIC_COLORS[index]!, kind: "rgb" };
+  if (index < 16) return { ...BASIC_COLORS[index], kind: "rgb" };
   if (index < 232) {
     const cube = index - 16;
     return {
       kind: "rgb",
-      r: CUBE_VALUES[Math.floor(cube / 36)]!,
-      g: CUBE_VALUES[Math.floor((cube % 36) / 6)]!,
-      b: CUBE_VALUES[cube % 6]!,
+      r: CUBE_VALUES[Math.floor(cube / 36)],
+      g: CUBE_VALUES[Math.floor((cube % 36) / 6)],
+      b: CUBE_VALUES[cube % 6],
     };
   }
   const gray = 8 + (index - 232) * 10;
@@ -221,7 +221,7 @@ function findClosest(values: readonly number[], target: number): number {
   let bestIndex = 0;
   let best = Infinity;
   for (let i = 0; i < values.length; i++) {
-    const distance = Math.abs(target - values[i]!);
+    const distance = Math.abs(target - values[i]);
     if (distance < best) {
       bestIndex = i;
       best = distance;
@@ -241,11 +241,11 @@ function rgbToAnsi256(color: RgbColorValue): number {
   const rIndex = findClosest(CUBE_VALUES, color.r);
   const gIndex = findClosest(CUBE_VALUES, color.g);
   const bIndex = findClosest(CUBE_VALUES, color.b);
-  const cube = { r: CUBE_VALUES[rIndex]!, g: CUBE_VALUES[gIndex]!, b: CUBE_VALUES[bIndex]! };
+  const cube = { r: CUBE_VALUES[rIndex], g: CUBE_VALUES[gIndex], b: CUBE_VALUES[bIndex] };
   const cubeIndex = 16 + 36 * rIndex + 6 * gIndex + bIndex;
   const gray = Math.round(0.299 * color.r + 0.587 * color.g + 0.114 * color.b);
   const grayIndex = findClosest(GRAY_VALUES, gray);
-  const grayValue = GRAY_VALUES[grayIndex]!;
+  const grayValue = GRAY_VALUES[grayIndex];
   const spread = Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b);
   const grayColor: RgbColorValue = { kind: "rgb", r: grayValue, g: grayValue, b: grayValue };
   const cubeColor: RgbColorValue = { kind: "rgb", r: cube.r, g: cube.g, b: cube.b };
@@ -330,7 +330,7 @@ export function styleTextWithAnsi(
 type Vec3 = [number, number, number];
 
 const multiply = (m: Vec3[], [x, y, z]: Vec3): Vec3 =>
-  m.map((row) => row[0]! * x + row[1]! * y + row[2]! * z) as Vec3;
+  m.map((row) => row[0] * x + row[1] * y + row[2] * z) as Vec3;
 
 const LINEAR_SRGB_TO_LMS: Vec3[] = [
   [0.4122214694707629, 0.5363325372617349, 0.0514459932675022],
@@ -393,7 +393,7 @@ function okhslToOklabLightness(x: number): number {
 }
 
 function lmsSlopes(a: number, b: number): Vec3 {
-  return [LAB_TO_LMS[0]!, LAB_TO_LMS[1]!, LAB_TO_LMS[2]!].map((row) => row[1]! * a + row[2]! * b) as Vec3;
+  return [LAB_TO_LMS[0], LAB_TO_LMS[1], LAB_TO_LMS[2]].map((row) => row[1] * a + row[2] * b) as Vec3;
 }
 
 function maxSaturation(a: number, b: number): number {
@@ -404,15 +404,15 @@ function maxSaturation(a: number, b: number): number {
       [[0.13110758, 1.81333971], [1.35733652, -0.00915799, -1.1513021, -0.50559606, 0.00692117]],
     ] as const;
   const picked = channel.findIndex(([[x, y]], index) => index === 2 || x * a + y * b > 1);
-  const [k0, k1, k2, k3, k4] = channel[picked]![1];
-  const weights = LMS_TO_LINEAR_SRGB[picked]!;
+  const [k0, k1, k2, k3, k4] = channel[picked][1];
+  const weights = LMS_TO_LINEAR_SRGB[picked];
   const saturation = k0 + k1 * a + k2 * b + k3 * a * a + k4 * a * b;
   const slopes = lmsSlopes(a, b);
   const base = slopes.map((k) => 1 + saturation * k);
-  const dot = (values: number[]) => values.reduce((sum, v, i) => sum + weights[i]! * v, 0);
+  const dot = (values: number[]) => values.reduce((sum, v, i) => sum + weights[i] * v, 0);
   const f = dot(base.map((v) => v ** 3));
-  const f1 = dot(base.map((v, i) => 3 * slopes[i]! * v ** 2));
-  const f2 = dot(base.map((v, i) => 6 * slopes[i]! ** 2 * v));
+  const f1 = dot(base.map((v, i) => 3 * slopes[i] * v ** 2));
+  const f2 = dot(base.map((v, i) => 6 * slopes[i] ** 2 * v));
   return saturation - (f * f1) / (f1 * f1 - 0.5 * f * f2);
 }
 
@@ -428,9 +428,9 @@ function maxChroma(a: number, b: number, lightness: number, [cuspL, cuspC]: [num
   const slopes = lmsSlopes(a, b);
   const lms = slopes.map((k) => lightness + t * k);
   const cubes = lms.map((v) => v ** 3);
-  const first = lms.map((v, i) => 3 * slopes[i]! * v ** 2);
-  const second = lms.map((v, i) => 6 * slopes[i]! ** 2 * v);
-  const dot = (row: Vec3, values: number[]) => row[0]! * values[0]! + row[1]! * values[1]! + row[2]! * values[2]!;
+  const first = lms.map((v, i) => 3 * slopes[i] * v ** 2);
+  const second = lms.map((v, i) => 6 * slopes[i] ** 2 * v);
+  const dot = (row: Vec3, values: number[]) => row[0] * values[0] + row[1] * values[1] + row[2] * values[2];
   const steps = LMS_TO_LINEAR_SRGB.map((row) => {
     const f = dot(row, cubes) - 1;
     const f1 = dot(row, first);

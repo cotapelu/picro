@@ -67,8 +67,8 @@ export function parseOscColorResponse(data: string): { target: OscColorTarget; r
   const match = data.match(OSC_COLOR_RESPONSE_PATTERN);
   if (!match) return undefined;
   const target: OscColorTarget =
-    match[1] === "10" ? "foreground" : match[1] === "11" ? "background" : Number.parseInt(match[2]!, 10);
-  return { target, rgb: parseOscColorValue(match[3]!) };
+    match[1] === "10" ? "foreground" : match[1] === "11" ? "background" : Number.parseInt(match[2], 10);
+  return { target, rgb: parseOscColorValue(match[3]) };
 }
 
 /** Đọc báo cáo chủ đề sáng/tối từ terminal. */
