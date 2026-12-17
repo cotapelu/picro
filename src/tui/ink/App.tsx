@@ -214,7 +214,12 @@ export const App: React.FC<AppProps> = ({
   const maxScroll = Math.max(0, totalLines - viewportHeight);
 
   const visibleTranscript = useMemo(() => {
-    const skip = followingEnd ? 0 : Math.min(scrollLines, maxScroll);
+    // Mô hình cuộn: scrollLines = số dòng đã cuộn LÊN tính từ đáy (0 = đang
+    // theo dõi cuối). sliceTranscript neo ở TOP nên skip = maxScroll - đã cuộn.
+    // (Bug cũ: followingEnd ? 0 : min(scrollLines, maxScroll) — follow-end bị
+    // neo ở TOP nên transcript dài hiện tin CỨ, tin mới nhất bị che.)
+    const scrolledUp = followingEnd ? 0 : Math.min(scrollLines, maxScroll);
+    const skip = Math.max(0, maxScroll - scrolledUp);
     const { items } = sliceTranscript(transcript, width, viewportHeight, skip);
     return items;
   }, [transcript, width, viewportHeight, followingEnd, scrollLines, maxScroll]);
@@ -252,6 +257,11 @@ export const App: React.FC<AppProps> = ({
   }, [search.query, searchableLines]);
   // Derived data: số kết quả tính TRỰC TIẾP (không state + useEffect).
   const searchCount = searchMatches.length;
+  // Ref song hành: handler useInput của Editor giữ closure CŨ (bằng chứng:
+  // onSearchSubmit từng chạy với count=0 đã stale → Enter không nhảy kết quả).
+  // Mọi state đọc trong handler phím phải đi qua ref.
+  const searchCountRef = useRef(0);
+  searchCountRef.current = searchCount;
 
   /**
    * Nhảy tới kết quả đang chọn: cuộn transcript tới dòng khớp.
@@ -264,9 +274,11 @@ export const App: React.FC<AppProps> = ({
     const row = match?.segments[0]?.row;
     if (row === undefined) return;
     // Đặt vị trí cuộn để dòng khớp nằm trong khung nhìn (cách mép trên 1/3).
-    const target = Math.max(0, row - Math.floor(viewportHeight / 3));
+    // scrollLines là "số dòng đã cuộn lên từ đáy" nên phải đảo chiều:
+    // đích tuyệt đối `target` (tính từ TOP) → scrollLines = maxScroll - target.
+    const target = Math.max(0, Math.min(maxScroll, row - Math.floor(viewportHeight / 3)));
     setFollowingEnd(false);
-    setScrollLines(Math.min(maxScroll, target));
+    setScrollLines(Math.max(0, maxScroll - target));
   }, [searchIndex, searchMatches, search.active, viewportHeight, maxScroll]);
 
   // Dính biên: không cuộn quá nội dung.
@@ -278,9 +290,12 @@ export const App: React.FC<AppProps> = ({
   useEffect(() => {
     controller.onMessage((_messages) => {
       refresh();
-      // Tin nhắn mới: giữ ở đáy nếu đang theo dõi.
-      setScrollLines(0);
-      setFollowingEnd(true);
+      // Tin nhắn mới: giữ ở đáy NẾU ĐANG theo dõi. (Bug cũ: ép follow-end vô
+      // điều kiện — người dùng cuộn lên đọc luôn bị nhảy về đáy mỗi có tin mới.)
+      setFollowingEnd((prev) => {
+        if (prev) setScrollLines(0);
+        return prev;
+      });
     });
     controller.onStatusChange((next) => setStatus(next));
     controller.onIndicator((next) => setIndicator(next));
@@ -519,7 +534,11 @@ export const App: React.FC<AppProps> = ({
               searchActive={search.active}
               onSearchChange={handleSearchChange}
               onSearchSubmit={() =>
-                setSearchIndex((i) => (i + 1 < searchCount ? i + 1 : i))
+                setSearchIndex((i) => {
+                  const count = searchCountRef.current;
+                  if (count === 0) return i;
+                  return i + 1 < count ? i + 1 : i;
+                })
               }
               onSearchCancel={() => setSearch({ query: "", active: false })}
               history={controller.getHistory()}

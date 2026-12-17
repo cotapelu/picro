@@ -227,3 +227,27 @@ Flow test khoá: Tab → "(1/2)" → "[no-tools]" → "[user]", t → "+thời g
 
 **Bài học**: 3 lần cùng một lỗi gốc (`matchesKey` với dữ liệu Ink). Lần sau phải GREP
 TOÀN REPO cho pattern, không grep quanh chỗ đang sửa.
+
+---
+
+## 10. Round 6 — transcript flows (3 bug thật, 1 trong số đó NẶNG)
+
+Flow test mới: `src/tui/ink/transcript-flows.test.tsx` (7 test, drive phím thật qua App):
+follow-end, cuộn lên/xuống, PageUp, không-nhảy-khi-đang-cuộn, tìm kiếm đầy đủ
+(mở/gõ/Enter-nhảy/Esc-đóng + trả phím về ô nhập), Ctrl+Y copy, transcript 120 tin.
+
+1. **Mô hình cuộn bị ĐẢO** (nặng): `skip = followingEnd ? 0 : min(scrollLines, maxScroll)`
+   nhưng `scrollLines` = số dòng đã cuộn LÊN từ đáy. Follow-end (skip=0) ⇒ neo ở TOP
+   ⇒ **transcript dài hiện tin CỨ, tin mới nhất bị che khỏi màn hình**. Sửa:
+   `skip = maxScroll - scrolledUp`; nhảy tìm kiếm cũng đảo toạ độ tương ứng.
+2. **onMessage ép follow-end vô điều kiện**: comment ghi "giữ ở đáy NẾU ĐANG theo dõi"
+   nhưng code set `followingEnd(true)` mỗi lần — người dùng cuộn lên đọc bị nhảy
+   về đáy mỗi có tin mới. Sửa: chỉ set khi ĐANG theo dõi.
+3. **Enter trong tìm kiếm không nhảy tới kết quả**: closure `onSearchSubmit` bị stale
+   (chạy với count=0) — LẦN THỨ BA cùng một lớp lỗi (closure stale trong handler
+   useInput của Ink). Sửa bằng ref (`searchCountRef`).
+
+**Quy tắc rút ra (ghi cho các round sau)**: trong codebase này, MỌI state được đọc
+bên trong handler `useInput`/callback phím PHẢI đi qua ref — state trực tiếp sẽ bị
+stale (đã tái hiện 3 lần: Editor history, search submit, và các selector). Ink
+không đảm bảo re-register handler như React thông thường.
