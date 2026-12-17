@@ -22,7 +22,7 @@ const DEFAULT_MAX_LINES = 10000;
 const OUTPUT_SLACK_BYTES = 4096;
 
 /** POSIX signal name → number, used to build the 128+signum exit convention. */
-const EXIT_SIGNAL_CODE: Record<string, number> = osConstants.signals as Record<string, number>;
+const EXIT_SIGNAL_CODE: Record<string, number> = osConstants.signals;
 
 /**
  * Options for bash execution

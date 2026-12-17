@@ -35,7 +35,7 @@ function downgradeUnsupportedImages(messages: Message[], model: Model): Message[
       return {
         ...msg,
         content: replaceImagesWithPlaceholder(msg.content, NON_VISION_USER_IMAGE_PLACEHOLDER),
-      } as any;
+      };
     }
 
     if (msg.role === "toolResult" && Array.isArray(msg.content)) {
@@ -44,7 +44,7 @@ function downgradeUnsupportedImages(messages: Message[], model: Model): Message[
       return {
         ...msg,
         content: replaceImagesWithPlaceholder(msg.content, NON_VISION_TOOL_IMAGE_PLACEHOLDER),
-      } as any;
+      };
     }
 
     return msg;
@@ -68,8 +68,8 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
     model = {
       id: '',
       name: '',
-      api: 'openai' as any,
-      provider: 'openai' as any,
+      api: 'openai',
+      provider: 'openai',
       baseUrl: '',
       reasoning: false,
       input: ['text'],
@@ -109,9 +109,9 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
             return isSameModel ? block : [];
           }
           // For same model: keep thinking blocks with signatures (needed for replay)
-          if (isSameModel && (block as any).thinkingSignature) return block;
+          if (isSameModel && block.thinkingSignature) return block;
           // Skip empty thinking blocks, convert others to plain text
-          const thinking = (block as any).thinking;
+          const thinking = block.thinking;
           if (!thinking || thinking.trim() === "") return [];
           if (isSameModel) return block;
           const maxPreview = 200;
@@ -121,7 +121,7 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
 
         if (block.type === "text") {
           if (isSameModel) return block;
-          return { type: "text" as const, text: (block as any).text };
+          return { type: "text" as const, text: block.text };
         }
 
         if (block.type === "toolCall") {
@@ -129,9 +129,9 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
           let normalizedToolCall: ToolCall = toolCall;
 
           // Remove thoughtSignature for cross-model
-          if (!isSameModel && (toolCall as any).thoughtSignature) {
+          if (!isSameModel && toolCall.thoughtSignature) {
             normalizedToolCall = { ...toolCall };
-            delete (normalizedToolCall as any).thoughtSignature;
+            delete normalizedToolCall.thoughtSignature;
           }
 
           // Normalize tool call ID
