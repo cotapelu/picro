@@ -286,7 +286,7 @@ export function getJpegDimensions(base64Data: string): ImageDimensions | null {
         offset++;
         continue;
       }
-      const marker = buffer[offset + 1]!;
+      const marker = buffer[offset + 1];
       if (marker >= 0xc0 && marker <= 0xc2) {
         return { heightPx: buffer.readUInt16BE(offset + 5), widthPx: buffer.readUInt16BE(offset + 7) };
       }
@@ -338,8 +338,8 @@ export function getWebpDimensions(base64Data: string): ImageDimensions | null {
     if (chunk === "VP8X") {
       if (buffer.length < 30) return null;
       return {
-        widthPx: (buffer[24]! | (buffer[25]! << 8) | (buffer[26]! << 16)) + 1,
-        heightPx: (buffer[27]! | (buffer[28]! << 8) | (buffer[29]! << 16)) + 1,
+        widthPx: (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16)) + 1,
+        heightPx: (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16)) + 1,
       };
     }
     return null;
