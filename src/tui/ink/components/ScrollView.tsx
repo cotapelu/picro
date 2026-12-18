@@ -1,140 +1,116 @@
-// ScrollView - virtual scrolling with follow-end, overscroll chain, and scrollbar
-// Port of pi-mono packages/tui/src/components/scroll-view.ts to Ink TSX
-// Không copy code trực tiếp.
+// ScrollView - simple viewport window with follow-end
+// Manages scroll state internally (uncontrolled). onScroll is a notification
+// callback only — it never feeds back into controlled props, so there is no
+// update-depth feedback loop with the parent.
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { Box, Text } from "ink";
 
-export type ScrollViewScrollbar = "hidden" | "auto" | "always";
+export type ScrollViewFollow = "none" | "end";
 
 export interface ScrollViewOptions {
   axis?: "vertical";
-  follow?: "none" | "end";
+  follow?: ScrollViewFollow;
   primary?: boolean;
   overscroll?: "chain" | "contain";
-  scrollbar?: ScrollViewScrollbar;
+  scrollbar?: "hidden" | "auto" | "always";
   scrollbarTrackStyle?: (text: string) => string;
   scrollbarThumbStyle?: (text: string) => string;
-  scrollbarHideDelayMs?: number;
 }
 
-export interface ScrollViewScrollToOptions {
-  /** Keep follow-end disabled even when the target is the current content end. */
-  disableFollow?: boolean;
-}
-
-interface ScrollViewState {
-  contentHeight: number;
-  viewportHeight: number;
-  scrollTop: number;
-  followingEnd: boolean;
-  followSuppressedAtEnd: boolean;
-}
-
-
-/**
- * ScrollView component that wraps a child component and provides:
- * - Vertical scrolling with follow-end behavior
- * - Overscroll chaining
- * - Scrollbar with auto/hidden/always modes
- * - Transient scrollbar that appears on activity
- */
 interface ScrollViewProps {
   children: React.ReactNode;
   options?: ScrollViewOptions;
   width?: number;
-  onRender?: () => void;
+  /** Initial follow mode ("end" = auto-scroll to bottom). */
+  initialFollow?: ScrollViewFollow;
+  /** Notification when scroll position or follow state changes. */
+  onScroll?: (scrollTop: number, followingEnd: boolean) => void;
 }
 
-export const ScrollView: React.FC<ScrollViewProps> = ({
-  children,
-  options = {},
-  width = 80,
-  onRender,
-}) => {
-  const followEnd = (options.follow ?? "none") === "end";
+const SCROLL_STATE_THROTTLE_MS = 50;
 
+export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
+  const { children, options = {}, width = 80, initialFollow, onScroll } = props;
+  const followFromOptions = (options.follow ?? "none") === "end";
+  const startFollow = initialFollow ? initialFollow === "end" : followFromOptions;
 
-  const scrollbar = options.scrollbar ?? "hidden";
-  const scrollbarTrackStyle = options.scrollbarTrackStyle ?? ((text: string) => `\x1b[90m${text}\x1b[39m`);
-  const scrollbarThumbStyle = options.scrollbarThumbStyle ?? ((text: string) => `\x1b[37m${text}\x1b[39m`);
-
-  // State for scroll tracking - NOW ACTUALLY UPDATED
-  const [state, setState] = useState<ScrollViewState>({
+  const [state, setState] = useState({
     contentHeight: 0,
     viewportHeight: 0,
-    scrollTop: 0,
-    followingEnd: followEnd,
-    followSuppressedAtEnd: false,
+    scrollTop: startFollow ? 0 : 0,
+    followingEnd: startFollow,
   });
 
-  const requestRenderRef = useRef<(() => void) | undefined>(onRender);
-  requestRenderRef.current = onRender;
-
-  // Ref to track content height via line count (Ink doesn't give pixel metrics)
   const contentLinesRef = useRef(0);
   const viewportLinesRef = useRef(0);
+  const lastMeasureTime = useRef(0);
 
-  // Update scroll state when content or viewport changes
   const updateScrollState = useCallback(() => {
     setState((prev) => {
       const contentHeight = contentLinesRef.current;
       const viewportHeight = viewportLinesRef.current;
       const maxScrollTop = Math.max(0, contentHeight - viewportHeight);
-      
+
       let scrollTop: number;
-      let followingEnd = prev.followingEnd;
-      
-      if (followEnd) {
+      let followingEnd: boolean;
+
+      if (prev.followingEnd) {
         // Follow end: always scroll to bottom when content grows
         scrollTop = maxScrollTop;
         followingEnd = true;
       } else {
-        // Clamp scrollTop to valid range
+        // Manual scroll: clamp to valid range, re-enable follow if at bottom
         scrollTop = Math.min(prev.scrollTop, maxScrollTop);
-        // Re-enable follow-end if user scrolls to bottom
-        if (scrollTop >= maxScrollTop) {
-          followingEnd = true;
-        }
+        followingEnd = scrollTop >= maxScrollTop;
       }
-      
-      return {
-        ...prev,
-        contentHeight,
-        viewportHeight,
-        scrollTop,
-        followingEnd,
-      };
-    });
-  }, [followEnd]);
 
-  // Measure content lines - called by Transcript via context or prop
+      return { contentHeight, viewportHeight, scrollTop, followingEnd };
+    });
+  }, []);
+
+  /** Throttled measureContent to prevent render storms during streaming. */
   const measureContent = useCallback((lines: number) => {
     contentLinesRef.current = lines;
+    const now = Date.now();
+    if (now - lastMeasureTime.current < SCROLL_STATE_THROTTLE_MS) return;
+    lastMeasureTime.current = now;
     updateScrollState();
   }, [updateScrollState]);
 
+  /** Throttled measureViewport to prevent render storms during streaming. */
   const measureViewport = useCallback((lines: number) => {
     viewportLinesRef.current = lines;
+    const now = Date.now();
+    if (now - lastMeasureTime.current < SCROLL_STATE_THROTTLE_MS) return;
+    lastMeasureTime.current = now;
     updateScrollState();
   }, [updateScrollState]);
 
-  const transientScrollbarVisibleRef = useRef(false);
+  const prevScrollTopRef = useRef(state.scrollTop);
+  const prevFollowingEndRef = useRef(state.followingEnd);
 
-  const getContentWidth = useCallback((w: number) => {
-    return scrollbar === "always" && w > 1 ? w - 1 : w;
-  }, [scrollbar]);
+  useEffect(() => {
+    if (
+      onScroll &&
+      (prevScrollTopRef.current !== state.scrollTop ||
+        prevFollowingEndRef.current !== state.followingEnd)
+    ) {
+      prevScrollTopRef.current = state.scrollTop;
+      prevFollowingEndRef.current = state.followingEnd;
+      onScroll(state.scrollTop, state.followingEnd);
+    }
+  }, [state.scrollTop, state.followingEnd, onScroll]);
 
-  const isScrollbarVisible = useMemo(() => {
-    if (scrollbar === "always") return state.viewportHeight > 0;
-    return scrollbar === "auto" && state.contentHeight > state.viewportHeight && transientScrollbarVisibleRef.current;
-  }, [scrollbar, state.contentHeight, state.viewportHeight]);
+  const scrollbar = options.scrollbar ?? "hidden";
+  const scrollbarTrackStyle = options.scrollbarTrackStyle ?? ((t: string) => `\x1b[90m${t}\x1b[39m`);
+  const scrollbarThumbStyle = options.scrollbarThumbStyle ?? ((t: string) => `\x1b[37m${t}\x1b[39m`);
 
-  const contentWidth = getContentWidth(width);
+  const isScrollbarVisible = scrollbar === "always" || (scrollbar === "auto" && state.contentHeight > state.viewportHeight);
+  const contentWidth = scrollbar === "always" && width > 1 ? width - 1 : width;
 
-  // Render scrollbar if needed
   const scrollbarElement = isScrollbarVisible && state.contentHeight > state.viewportHeight && state.viewportHeight > 0 ? (
-    <Scrollbar
+    <ScrollBarMemo
       trackStyle={scrollbarTrackStyle}
       thumbStyle={scrollbarThumbStyle}
       scrollTop={state.scrollTop}
@@ -144,14 +120,10 @@ export const ScrollView: React.FC<ScrollViewProps> = ({
     />
   ) : null;
 
-  // Provide measurement callbacks via context for children to report their line counts
-  const measureContext = useMemo(() => ({
-    measureContent,
-    measureViewport,
-  }), [measureContent, measureViewport]);
+  const contextValue = useMemo(() => ({ measureContent, measureViewport }), [measureContent, measureViewport]);
 
   return (
-    <ScrollViewContext.Provider value={measureContext}>
+    <ScrollViewContext.Provider value={contextValue}>
       <Box flexDirection="column" width={width}>
         <Box flexDirection="column" width={contentWidth}>
           {children}
@@ -160,57 +132,39 @@ export const ScrollView: React.FC<ScrollViewProps> = ({
       </Box>
     </ScrollViewContext.Provider>
   );
-};
+});
 
-/**
- * Scrollbar component - renders a vertical scrollbar
- */
-interface ScrollbarProps {
-  trackStyle: (text: string) => string;
-  thumbStyle: (text: string) => string;
+const Scrollbar: React.FC<{
+  trackStyle: (t: string) => string;
+  thumbStyle: (t: string) => string;
   scrollTop: number;
   viewportHeight: number;
   contentHeight: number;
   width: number;
-}
-
-const Scrollbar: React.FC<ScrollbarProps> = ({
-  trackStyle,
-  thumbStyle,
-  scrollTop,
-  viewportHeight,
-  contentHeight,
-  width,
-}) => {
+}> = ({ trackStyle, thumbStyle, scrollTop, viewportHeight, contentHeight, width }) => {
   if (contentHeight <= viewportHeight) return null;
 
   const maxScrollTop = contentHeight - viewportHeight;
   const thumbHeight = Math.max(1, Math.floor((viewportHeight / contentHeight) * viewportHeight));
-  const trackHeight = viewportHeight;
-  const thumbTop = maxScrollTop > 0 ? Math.floor((scrollTop / maxScrollTop) * (trackHeight - thumbHeight)) : 0;
+  const thumbTop = maxScrollTop > 0 ? Math.floor((scrollTop / maxScrollTop) * (viewportHeight - thumbHeight)) : 0;
 
   const lines = useMemo(() => {
     const result: string[] = [];
-    for (let i = 0; i < trackHeight; i++) {
-      if (i >= thumbTop && i < thumbTop + thumbHeight) {
-        result.push(thumbStyle("█"));
-      } else {
-        result.push(trackStyle("│"));
-      }
+    for (let i = 0; i < viewportHeight; i++) {
+      result.push(i >= thumbTop && i < thumbTop + thumbHeight ? thumbStyle("█") : trackStyle("│"));
     }
     return result;
-  }, [trackHeight, thumbTop, thumbHeight, trackStyle, thumbStyle]);
+  }, [viewportHeight, thumbTop, thumbHeight, trackStyle, thumbStyle]);
 
   return (
     <Box flexDirection="column" width={width}>
-      {lines.map((line, i) => (
-        <Text key={`sb-${i}`}>{line}</Text>
-      ))}
+      {lines.map((line, i) => <Text key={`sb-${i}`}>{line}</Text>)}
     </Box>
   );
 };
 
-/** Context for child components to report their rendered line counts */
+const ScrollBarMemo = React.memo(Scrollbar);
+
 export const ScrollViewContext = React.createContext<{
   measureContent: (lines: number) => void;
   measureViewport: (lines: number) => void;

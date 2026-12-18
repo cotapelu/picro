@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Pre-commit gate per ORDER.md §15 + AGENTS.md §2
+# Fast gate (lint + type-check). Full test+coverage runs in CI
+# because full suite ~100s — don't block local commit with heavy build.
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' | grep -v '^src/llm/scripts/' || true)
+if [ -n "$STAGED" ]; then
+  echo "[pre-commit] lint staged files..."
+  # shellcheck disable=SC2086
+  npx eslint $STAGED
+fi
+
+echo "[pre-commit] type-check..."
+npx tsc --noEmit
+
+echo "[pre-commit] OK"

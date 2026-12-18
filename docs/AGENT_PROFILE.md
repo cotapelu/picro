@@ -291,3 +291,12 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Lesson**: `durationMatch[1]` sau `if(durationMatch)` → `!` unnecessary; `this.runtime.settings` type already compatible → `as any` unnecessary; false positive trên single-file oxlint vs full lint.
 
 **TỔNG KẾT sau 27 vòng**: 2814 → 1980 errors (giảm 834 errors, ~70% reduction). Remaining: 2 skip errors trong interactive-controller.ts (lines 617, 2103).
+
+## Update (Iteration 42 - 2026-12-17)
+
+- **Framework evolution applied**: GOAL.md, AGENTS.md, AUTO-CONTINUE.md, docs/AGENT_METRICS.md, docs/AGENT_PROFILE.md, docs/EVOLUTION.md đã được sync đầy đủ theo Section 3 GOAL.md (7 file, không skip).
+- **Skill metadata**: 11/11 SKILL.md tại `.agents/skills/` đã đủ YAML frontmatter + Output Format + Khi nào dùng (100% consistency).
+- **Secrets scan**: 0 hardcoded secrets trong toàn bộ file .md.
+- **Type-check**: tsc --noEmit 0 errors; tests 5154/5154 pass; build pass.
+- **Strength**: Framework docs không còn stale — mỗi evolution round hiện chạm đủ 7 file (GOAL.md Section 3.2 checklist là gate).
+- **Residual**: Còn 2 skip errors lint trong interactive-controller.ts (lines 617, 2103); warning debt 1310 eslint warnings chưa có `--max-warnings` gate; branch coverage 71.36% (<80% threshold).

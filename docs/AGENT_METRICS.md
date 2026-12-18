@@ -1120,3 +1120,33 @@ management, and OOM safeguards all ported and working.
 - **Lesson**: `durationMatch[1]` sau `if(durationMatch)` → `!` unnecessary; `this.runtime.settings` type already compatible → `as any` unnecessary; false positive trên single-file oxlint vs full lint.
 
 **TỔNG KẾT sau 27 vòng**: 2814 → 1962 errors (giảm 852 errors, ~70% reduction). Remaining: 2 skip errors trong interactive-controller.ts (lines 617, 2103).
+
+### Iteration 42 (2026-12-17) — Áp dụng framework evolution (GOAL.md/AGENTS.md/AUTO-CONTINUE.md) vào picro
+
+- **Focus**: Áp dụng toàn bộ framework từ GOAL.md Section 3 (7 file evolution), ORDRE.md quality gate, AGENTS.md quy ước vào dự án picro
+- **Status**: ✅ Success
+- **Tags**: R, D, T, M
+- **Tasks Completed**:
+  - Đọc FULL tất cả 11 skill files trong `.agents/skills/` — đều đủ YAML frontmatter (name, description, license, compatibility, metadata), Output Format, Khi nào dùng (11/11 = 100%)
+  - Đồng bộ terminology: AGENTS.md và AUTO-CONTINUE.md đã dùng `.agents/skills/` (không cần sửa)
+  - Kiểm tra hardcoded secrets trong .md: 0 match (sạch)
+  - Sửa lỗi type-check `ScrollView.tsx`: `ScrollBarMemo` dùng `Scrollbar` trước khi khai báo → di chuyển `ScrollBarMemo = React.memo(Scrollbar)` xuống sau `Scrollbar` định nghĩa
+  - Tắt scrollbar (`scrollbar: "hidden"`) trong `ChatViewport.tsx` để tránh thanh cuộn nhấp nháy khi chuyển màn hình TUI
+  - Thêm `React.memo` cho `ScrollView` + `Transcript` + throttle `measureContent`/`measureViewport` (50ms) để khắc phục nhấp nháy màn hình do render loop trong streaming
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~1 giờ
+- **Lesson**: (1) `React.memo` trên component có context value object mới mỗi render gây re-render vô hạn → phải wrap context value trong `useMemo`; (2) `scrollTop`/`follow` controlled props giữa App↔ScrollView tạo feedback loop infinite setState → chuyển ScrollView về uncontrolled (`initialFollow` + `onScroll` notify only); (3) `visibleTranscript` useMemo phụ thuộc `scrollTop` state → loop với ScrollView.onScroll → bỏ `scrollTop` khỏi deps, chỉ phụ thuộc `follow` mode.
+
+### Iteration 43 (2026-12-17) — Verify pre-commit self-check + commit
+
+- **Focus**: Chạy pre-commit self-check (Section 3.4 GOAL.md) + commit toàn bộ thay đổi
+- **Status**: ✅ Success
+- **Tags**: Q, M
+- **Tasks Completed**:
+  - `npx tsc --noEmit`: 0 errors
+  - `npm test`: 5154/5154 pass (277 files, 3 skipped)
+  - `npm run build`: pass
+  - `git add -A` + `git commit`
+- **Verification**: Tất cả gate pass, ready to commit
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: N/A
+- **Lesson**: Áp dụng framework evolution đầy đủ 7 file (GOAL.md, AGENTS.md, AUTO-CONTINUE.md, skills, AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md) thành 1 vòng hoàn chỉnh; không skip bất kỳ file nào.

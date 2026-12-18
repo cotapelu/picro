@@ -43,6 +43,10 @@ export interface TranscriptProps {
   hiddenThinkingLabel?: string;
   /** Markdown transformers for rendering (mermaid, extensions). */
   markdownTransformers?: readonly MarkdownTransformer[];
+  /** Tổng số dòng của TOÀN BỘ transcript (để ScrollView tính maxScroll). Nếu không truyền, tính từ items. */
+  totalLines?: number;
+  /** Chiều cao viewport thực tế (số dòng hiển thị được) để ScrollView tính maxScroll. */
+  viewportHeight?: number;
 }
 
 /** Một tin nhắn thành mảng dòng (ước lượng cho việc cuộn theo dòng). */
@@ -234,25 +238,34 @@ const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpand
  * truyền skipLines; component này chỉ render các mục còn lại. Cách này giữ được
  * "cuộn theo dòng" mà không cần một bộ layout engine như pi-mono.
  */
-export const Transcript: React.FC<TranscriptProps> = ({
+/** Transcript: vùng hội thoại có cuộn theo dòng. */
+export const Transcript = React.memo(function TranscriptComponent({
   items,
   width = 80,
   toolsExpanded = false,
   hideThinkingBlock = false,
   hiddenThinkingLabel = "Thinking...",
   markdownTransformers = [],
-}) => {
+  totalLines: totalLinesProp,
+  viewportHeight: viewportHeightProp,
+}: TranscriptProps) {
   const scrollView = useContext(ScrollViewContext);
   
-  // Report total rendered lines to ScrollView for follow-end tracking
-  const totalLines = useMemo(() => 
+  // Report total lines to ScrollView for follow-end tracking.
+  // If totalLinesProp is provided (from App's full transcript), use that.
+  // Otherwise compute from items (for backward compat).
+  const totalLines = totalLinesProp ?? useMemo(() => 
     items.reduce((sum, item) => sum + itemToLines(item, width).length, 0),
     [items, width]
   );
   
+  // Report actual viewport height (number of displayable lines) for ScrollView's maxScroll calculation.
+  const visibleLines = viewportHeightProp ?? Math.floor((items.reduce((sum, item) => sum + itemToLines(item, width).length, 0) || 1));
+  
   useEffect(() => {
     scrollView?.measureContent(totalLines);
-  }, [scrollView, totalLines]);
+    scrollView?.measureViewport(visibleLines);
+  }, [scrollView, totalLines, visibleLines]);
   
   return (
     <Box flexDirection="column">
@@ -269,7 +282,7 @@ export const Transcript: React.FC<TranscriptProps> = ({
       ))}
     </Box>
   );
-};
+});
 
 /** Tổng số dòng hiển thị của transcript (dùng cho maxScroll). */
 export function transcriptLineCount(items: TranscriptItem[], width: number): number {

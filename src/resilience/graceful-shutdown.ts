@@ -1,0 +1,66 @@
+/**
+ * Graceful Shutdown
+ * ORDER.md §10: Graceful Shutdown (SIGTERM/SIGINT, drain, cleanup)
+ */
+
+import { withTimeout } from './timeout.js';
+
+export interface ShutdownHandler {
+  name: string;
+  handler: () => Promise<void>;
+  priority?: number; // higher = runs first
+  timeoutMs?: number; // default 10000
+}
+
+const shutdownHandlers: ShutdownHandler[] = [];
+let isShuttingDown = false;
+
+export function registerShutdownHandler(handler: ShutdownHandler): () => void {
+  shutdownHandlers.push(handler);
+  shutdownHandlers.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+  return () => {
+    const idx = shutdownHandlers.indexOf(handler);
+    if (idx >= 0) shutdownHandlers.splice(idx, 1);
+  };
+}
+
+export async function gracefulShutdown(signal: string): Promise<void> {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  console.error(`[SHUTDOWN] Received ${signal}, starting graceful shutdown...`);
+
+  const results = await Promise.allSettled(
+    shutdownHandlers.map(async (h) => {
+      const timeout = h.timeoutMs ?? 10000;
+      try {
+        await withTimeout(h.handler(), {
+          timeoutMs: timeout,
+          message: `Shutdown handler ${h.name} timeout`,
+        });
+        console.error(`[SHUTDOWN] Handler "${h.name}" completed`);
+      } catch (error) {
+        console.error(`[SHUTDOWN] Handler "${h.name}" failed:`, error);
+        throw error;
+      }
+    })
+  );
+
+  const failed = results.filter((r) => r.status === 'rejected').length;
+  if (failed > 0) {
+    console.error(`[SHUTDOWN] ${failed} handler(s) failed`);
+    process.exit(1);
+  }
+
+  console.error('[SHUTDOWN] Graceful shutdown complete');
+  process.exit(0);
+}
+
+export function setupGracefulShutdown(): void {
+  process.on('SIGTERM', () => {
+    void gracefulShutdown('SIGTERM');
+  });
+  process.on('SIGINT', () => {
+    void gracefulShutdown('SIGINT');
+  });
+}

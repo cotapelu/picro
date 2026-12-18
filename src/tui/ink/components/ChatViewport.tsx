@@ -6,11 +6,11 @@
 //     widget dưới, footer — tất cả shrink 1, editor minSize 3
 //   - Trong Ink: transcript chiếm flexGrow=1, dock là Box flexShrink=0
 //   - follow end + scrollbar cho transcript
-// Port sang Ink TSX, khon copy code truc iep.
+// Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import { Box, Box as InkBox } from "ink";
-import { ScrollView, type ScrollViewOptions } from "./ScrollView.js";
+import { ScrollView, type ScrollViewOptions, type ScrollViewFollow } from "./ScrollView.js";
 
 export interface ChatViewportProps {
   /** Vùng nội dung hội thoại (đã cuộn). */
@@ -27,6 +27,10 @@ export interface ChatViewportProps {
   width?: number;
   /** ScrollView options for transcript area */
   scrollViewOptions?: ScrollViewOptions;
+  /** Initial follow mode ("end" = auto-scroll to bottom). */
+  initialFollow?: ScrollViewFollow;
+  /** Callback when scroll position or follow state changes */
+  onScroll?: (scrollTop: number, followingEnd: boolean) => void;
 }
 
 /**
@@ -45,25 +49,28 @@ export const ChatViewport: React.FC<ChatViewportProps> = ({
   footer,
   width = 80,
   scrollViewOptions = {},
+  initialFollow,
+  onScroll,
 }) => {
-  const handleRender = useCallback(() => {
-    // This would be called when ScrollView needs a re-render
-  }, []);
-
   // Default ScrollView options matching pi-mono: follow=end, primary=true, overscroll=chain
-  const mergedOptions: ScrollViewOptions = {
+  const mergedOptions = useMemo<ScrollViewOptions>(() => ({
     follow: "end",
     primary: true,
     overscroll: "chain",
-    scrollbar: "auto",
+    scrollbar: "hidden",
     ...scrollViewOptions,
-  };
+  }), [scrollViewOptions]);
 
   return (
     <Box flexDirection="column">
       {/* Transcript: basis 0, grow 1, shrink 1, minSize 1 */}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
-        <ScrollView options={mergedOptions} onRender={handleRender} width={width}>
+        <ScrollView
+          options={mergedOptions}
+          initialFollow={initialFollow}
+          width={width}
+          onScroll={onScroll}
+        >
           {transcript}
         </ScrollView>
       </Box>

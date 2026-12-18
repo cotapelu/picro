@@ -1,7 +1,99 @@
 {
   "version": 1,
-  "phases": [],
-  "nextTaskId": 1,
-  "nextPhaseId": 1,
-  "updatedAt": "2026-12-17T10:07:52.230Z"
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "Áp dụng framework evolution vào dự án picro",
+      "tasks": [
+        {
+          "id": "task-1",
+          "content": "Kiểm tra trạng thái hiện tại: git status, type-check, tests",
+          "status": "in_progress"
+        },
+        {
+          "id": "task-2",
+          "content": "Đọc FULL tất cả skill files trong .agents/skills/",
+          "status": "pending"
+        },
+        {
+          "id": "task-3",
+          "content": "Đồng bộ terminology giữa AGENTS.md và .agents/skills/",
+          "status": "pending"
+        },
+        {
+          "id": "task-4",
+          "content": "Cập nhật AGENTS.md nếu cần",
+          "status": "pending"
+        },
+        {
+          "id": "task-5",
+          "content": "Cập nhật AUTO-CONTINUE.md nếu cần",
+          "status": "pending"
+        },
+        {
+          "id": "task-6",
+          "content": "Cập nhật YAML metadata frontmatter cho SKILL.md",
+          "status": "pending"
+        },
+        {
+          "id": "task-7",
+          "content": "Đảm bảo mọi SKILL.md có Output Format + Khi nào dùng",
+          "status": "pending"
+        },
+        {
+          "id": "task-8",
+          "content": "Thêm cross-reference table AGENTS.md Section 13.1",
+          "status": "pending"
+        },
+        {
+          "id": "task-9",
+          "content": "Tiến hóa skill files cũ/thiếu",
+          "status": "pending"
+        },
+        {
+          "id": "task-10",
+          "content": "Cập nhật docs/AGENT_METRICS.md",
+          "status": "pending"
+        },
+        {
+          "id": "task-11",
+          "content": "Cập nhật docs/AGENT_PROFILE.md",
+          "status": "pending"
+        },
+        {
+          "id": "task-12",
+          "content": "Cập nhật docs/EVOLUTION.md",
+          "status": "pending"
+        },
+        {
+          "id": "task-13",
+          "content": "Verify quality gate >= 90/100",
+          "status": "pending"
+        },
+        {
+          "id": "task-14",
+          "content": "Verify skills metadata consistency 100%",
+          "status": "pending"
+        },
+        {
+          "id": "task-15",
+          "content": "Check không có hardcoded secrets trong .md",
+          "status": "pending"
+        },
+        {
+          "id": "task-16",
+          "content": "Chạy pre-commit self-check: typecheck + test + build",
+          "status": "pending"
+        },
+        {
+          "id": "task-17",
+          "content": "Commit toàn bộ thay đổi",
+          "status": "pending"
+        }
+      ]
+    }
+  ],
+  "nextTaskId": 18,
+  "nextPhaseId": 2,
+  "updatedAt": "2026-12-18T10:19:36.859Z"
 }

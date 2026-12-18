@@ -27,7 +27,7 @@ function isControlString(data: string): boolean {
 function c1ToEscapes(text: string): string {
   let out = "";
   for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
+    const cp = ch.codePointAt(0) ?? 0;
     out += cp >= 0x80 && cp <= 0x9f ? ESC + String.fromCharCode(cp - 0x40) : ch;
   }
   return out;
@@ -54,7 +54,7 @@ function isCompleteCsi(data: string): "complete" | "incomplete" {
   if (!data.startsWith(`${ESC}[`)) return "complete";
   if (data.length < 3) return "incomplete";
   const payload = data.slice(2);
-  const last = payload[payload.length - 1]!;
+  const last = payload[payload.length - 1];
   const lastCode = last.charCodeAt(0);
   if (lastCode >= 0x40 && lastCode <= 0x7e) {
     if (payload.startsWith("<")) {
@@ -85,7 +85,7 @@ function parseUnmodifiedKittyPrintable(sequence: string): number | undefined {
   // Chỉ chấp nhận "unmodified": modifier 1 (không phím bổ trợ) hoặc lock mask 65/129.
   // Kitty báo caps/num lock trong bit 64/128.
   if (!Number.isFinite(modifier) || (modifier - 1) & ~(64 + 128)) return undefined;
-  const cp = Number.parseInt(match[1]!, 10);
+  const cp = Number.parseInt(match[1], 10);
   return cp >= 32 ? cp : undefined;
 }
 
@@ -131,7 +131,12 @@ function extractCompleteSequences(buffer: string): { sequences: string[]; remain
       // Consume one whole code point. Indexing by UTF-16 code unit split every
       // astral character (emoji, rare CJK) into two lone surrogates, which then
       // rendered as replacement characters.
-      const codePoint = remaining.codePointAt(0)!;
+      const codePoint = remaining.codePointAt(0);
+      if (codePoint === undefined) {
+        sequences.push(remaining[0]);
+        pos += 1;
+        continue;
+      }
       const char = String.fromCodePoint(codePoint);
       sequences.push(char);
       pos += char.length;

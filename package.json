@@ -26,7 +26,8 @@
     "test:coverage:single": "vp test run --coverage --reporter=json",
     "audit:jsx": "node scripts/check-jsx-string-children.cjs",
     "build:web": "node scripts/build-web.mjs",
-    "web": "npm run build:web && node dist/cli.js --web"
+    "web": "npm run build:web && node dist/cli.js --web",
+    "prepare": "husky install"
   },
   "keywords": [
     "picro",
@@ -56,6 +57,7 @@
     "glob": "^13.0.6",
     "globals": "^17.15.0",
     "highlight.js": "^11.11.1",
+    "husky": "^9.1.7",
     "ink-testing-library": "^4.0.0",
     "jsdom": "^29.1.1",
     "prettier": "^3.10.3",

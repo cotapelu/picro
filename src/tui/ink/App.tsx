@@ -159,10 +159,9 @@ export const App: React.FC<AppProps> = ({
   const [queue, setQueue] = useState<{ steering: string[]; followUp: string[] }>(() =>
     controller.getQueue ? controller.getQueue() : { steering: [], followUp: [] },
   );
-  const [followingEnd, setFollowingEnd] = useState(true);
   // Ref to track followingEnd without stale closure
   const followingEndRef = useRef(true);
-  useEffect(() => { followingEndRef.current = followingEnd; }, [followingEnd]);
+  useEffect(() => { followingEndRef.current = true; }, []);
   /** Nhánh git của thư mục làm việc (dòng 1 của footer). */
   const [gitBranch, setGitBranch] = useState<string | undefined>(undefined);
   /** Dữ liệu footer từ backend qua contract (git, extension, session, custom). */
@@ -205,6 +204,10 @@ export const App: React.FC<AppProps> = ({
     [rows, editorLines],
   );
 
+  /** Scroll state for transcript rendering (updated via onScroll from ScrollView). */
+  const [follow, setFollow] = useState<"none" | "end">("end");
+  const [scrollTop, setScrollTop] = useState(0);
+
   /** Đọc lại transcript + status từ controller. */
   const refresh = useCallback(() => {
     setTranscript(controller.getTranscript());
@@ -212,23 +215,40 @@ export const App: React.FC<AppProps> = ({
     if (controller.getQueue) setQueue(controller.getQueue());
   }, [controller]);
 
+  const handleChatViewportScroll = useCallback((newScrollTop: number, followingEnd: boolean) => {
+    setScrollTop(newScrollTop);
+    // follow KHÔNG được cập nhật ở đây để tránh feedback loop với ScrollView.
+    // follow chỉ thay đổi qua hành động rõ ràng: submit ("end"), scroll up ("none"), jump ("none").
+  }, []);
+
   // Total lines for scroll model (based on FULL transcript)
   const totalLines = useMemo(
     () => transcriptLineCount(transcript, width),
     [transcript, width],
   );
-  const maxScroll = Math.max(0, totalLines - viewportHeight);
 
+  // Max scrollTop: từ đầu (0) đến cuối (maxScroll)
+  const maxScroll = useMemo(
+    () => Math.max(0, totalLines - viewportHeight),
+    [totalLines, viewportHeight],
+  );
+
+  // Visible transcript: render cửa sổ theo follow mode.
+  // follow="end": tail buffer (ngăn DOM explosion khi streaming).
+  // follow="none": toàn bộ transcript (ScrollView tự windowing nội bộ).
+  // scrollTop KHÔNG được dùng ở đây để tránh feedback loop với ScrollView.onScroll.
+  const STREAM_BUFFER_LINES = 2000; // ~100 messages worth of lines
   const visibleTranscript = useMemo(() => {
-    // Mô hình cuộn: scrollLines = số dòng đã cuộn LÊN tính từ đáy (0 = đang
-    // theo dõi cuối). sliceTranscript neo ở TOP nên skip = maxScroll - đã cuộn.
-    // (Bug cũ: followingEnd ? 0 : min(scrollLines, maxScroll) — follow-end bị
-    // neo ở TOP nên transcript dài hiện tin CỨ, tin mới nhất bị che.)
-    const scrolledUp = followingEnd ? 0 : Math.min(scrollLines, maxScroll);
-    const skip = Math.max(0, maxScroll - scrolledUp);
-    const { items } = sliceTranscript(transcript, width, viewportHeight, skip);
-    return items;
-  }, [transcript, width, viewportHeight, followingEnd, scrollLines, maxScroll]);
+    if (follow === "end") {
+      // Auto-scroll bottom: render recent tail buffer
+      if (totalLines <= STREAM_BUFFER_LINES) return transcript;
+      const skip = Math.max(0, totalLines - STREAM_BUFFER_LINES);
+      const { items } = sliceTranscript(transcript, width, STREAM_BUFFER_LINES, skip);
+      return items;
+    }
+    // Manual scroll: render toàn bộ transcript (ScrollView tự cắt cửa sổ hiển thị)
+    return transcript;
+  }, [transcript, width, totalLines, follow]);
 
   /**
    * Các dòng văn bản thuần của transcript để tìm kiếm.
@@ -280,17 +300,11 @@ export const App: React.FC<AppProps> = ({
     const row = match?.segments[0]?.row;
     if (row === undefined) return;
     // Đặt vị trí cuộn để dòng khớp nằm trong khung nhìn (cách mép trên 1/3).
-    // scrollLines là "số dòng đã cuộn lên từ đáy" nên phải đảo chiều:
-    // đích tuyệt đối `target` (tính từ TOP) → scrollLines = maxScroll - target.
+    // scrollTop tính từ TOP, nên target = row - offset.
     const target = Math.max(0, Math.min(maxScroll, row - Math.floor(viewportHeight / 3)));
-    setFollowingEnd(false);
-    setScrollLines(Math.max(0, maxScroll - target));
+    setFollow("none");
+    setScrollTop(target);
   }, [searchIndex, searchMatches, search.active, viewportHeight, maxScroll]);
-
-  // Dính biên: không cuộn quá nội dung.
-  useEffect(() => {
-    if (scrollLines > maxScroll) setScrollLines(maxScroll);
-  }, [scrollLines, maxScroll]);
 
   // Đăng ký callback của controller (một lần).
   useEffect(() => {
@@ -305,7 +319,11 @@ export const App: React.FC<AppProps> = ({
         lastRefresh = now;
         refresh();
         if (followingEndRef.current) {
-          setScrollLines(0);
+          setFollow("end");
+          // Do NOT set scrollTop=0 here. When follow="end", ScrollView internally
+          // keeps scrollTop at maxScroll. Setting 0 would make visibleTranscript
+          // slice from TOP (showing "N dòng đã cuộn qua" placeholder).
+          // The handleChatViewportScroll callback will receive the actual scrollTop.
         }
       } else if (!refreshScheduled) {
         refreshScheduled = true;
@@ -373,11 +391,14 @@ export const App: React.FC<AppProps> = ({
   const handleScroll = useCallback(
     (direction: "up" | "down", page: boolean) => {
       const step = page ? Math.max(1, viewportHeight - PAGE_OVERLAP) : 1;
-      setFollowingEnd(false);
-      setScrollLines((prev) => {
-        const delta = direction === "up" ? step : -step;
+      setFollow("none");
+      setScrollTop((prev) => {
+        // scrollTop: 0 = top of content, maxScroll = bottom of content
+        // PageUp (direction="up"): move towards top = DECREASE scrollTop
+        // PageDown (direction="down"): move towards bottom = INCREASE scrollTop
+        const delta = direction === "up" ? -step : step;
         const next = Math.max(0, Math.min(maxScroll, prev + delta));
-        if (next === 0) setFollowingEnd(true);
+        if (next >= maxScroll) setFollow("end");
         return next;
       });
     },
@@ -386,8 +407,9 @@ export const App: React.FC<AppProps> = ({
   const handleSubmit = useCallback(
     (text: string) => {
       void controller.sendMessage(text);
-      setFollowingEnd(true);
-      setScrollLines(0);
+      setFollow("end");
+      // Do NOT set scrollTop=0 when follow="end". 
+      // ScrollView auto-scrolls to bottom; handleChatViewportScroll will sync actual position.
       setQueue({ steering: [], followUp: [] });
     },
     [controller],
@@ -533,8 +555,12 @@ export const App: React.FC<AppProps> = ({
             toolsExpanded={toolsExpanded}
             hideThinkingBlock={hideThinkingBlock}
             markdownTransformers={controller.getMarkdownTransformers?.() ?? []}
+            totalLines={totalLines}
+            viewportHeight={viewportHeight}
           />
         }
+        initialFollow="end"
+        onScroll={handleChatViewportScroll}
         pendingMessages={
           queue.steering.length > 0 || queue.followUp.length > 0 ? (
             <PendingQueue queue={queue} width={width} />
