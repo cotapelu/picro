@@ -528,5 +528,13 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 
 - **Done**: Tách `importSession` thành 4 helper private static (`parseSessionJson`, `decryptSessionData`, `validateAndBuildEntries`, `rebuildIndexes`) → giảm complexity từ 17 xuống ≤10 mỗi hàm. Thay magic number 32 bằng named constant `KEY_TARGET_LENGTH = 32` trong `_hashPassword`. Thay `any` bằng `unknown` + type narrowing.
 - **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; vp lint: lỗi complexity, max-lines-per-function, no-magic-numbers (32) đã biến mất.
-- **Remaining hotspots**: interactive-controller.ts (2 skip errors lines 617, 2103), session-manager.ts (~25 warnings: any/complexity/non-null/strict-boolean-expressions; file-level max-lines 881 > 300).
-- **Planned**: Tiếp tục giảm warning debt trong session-manager.ts: any/non-null warnings → strict types; file-level max-lines → tách class God Object.
+- **Remaining hotspots**: interactive-controller.ts (complexity errors: `subscribeToSession` 77, `refreshStatusFromSession` 30, `loadTranscriptFromSession` 18, `getTranscript` 18, `buildSettingRows` 11; file-level max-lines 2646 > 300), session-manager.ts (~25 warnings: any/complexity/non-null/strict-boolean-expressions; file-level max-lines 881 > 300).
+- **Planned**: Tiếp tục giảm warning debt: ưu tiên `any` ở public API, complexity >10 (extract helpers), max-lines-per-function >50, no-magic-numbers. Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
+## Update (Iteration 47 - 2026-12-17) — Giảm complexity updateToolMessage trong interactive-controller.ts
+
+- **Done**: Tách `updateToolMessage` thành 2 helper private (`buildToolSummary`, `applyToolResult`) → giảm complexity từ 18 xuống ≤10.
+- **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; vp lint: complexity error của `updateToolMessage` đã biến mất.
+- **Remaining hotspots**: interactive-controller.ts (complexity errors: `subscribeToSession` 77, `refreshStatusFromSession` 30, `loadTranscriptFromSession` 18, `getTranscript` 18, `buildSettingRows` 11; file-level max-lines 2646 > 300), session-manager.ts (~25 warnings).
+- **Planned**: Tiếp tục giảm complexity của `subscribeToSession` (77) — function lớn nhất, tách thành helper nhỏ.

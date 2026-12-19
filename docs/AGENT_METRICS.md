@@ -1205,3 +1205,15 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~25 phút
 - **Lesson**: Tách method lớn thành helper private static giữ nguyên hành vi nhưng giảm complexity đáng kể; mỗi helper <20 dòng, dễ test độc lập. File-level max-lines (881 > 300) vẫn còn — là God Object cần tách class, nợ chi tiết cho vòng sau.
 
+
+### Iteration 47 (2026-12-17) — Giảm complexity updateToolMessage trong interactive-controller.ts (ORDRE §4 #1 God Object, §3 complexity ≤10)
+
+- **Focus**: Giảm complexity của `updateToolMessage` (18 >10) trong `src/modes/interactive/interactive-controller.ts`.
+- **Status**: ✅ Success
+- **Tags**: R, Q
+- **Tasks Completed**:
+  - Tách `updateToolMessage` thành 2 helper private: `buildToolSummary` (dựng chuỗi tóm tắt) và `applyToolResult` (áp dụng kết quả vào `found.tool`).
+  - `updateToolMessage` giờ chỉ còn ~4 nhánh, complexity ≤10.
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; vp lint: complexity error của `updateToolMessage` đã biến mất.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
+- **Lesson**: Tách method lớn thành helper nhỏ giữ nguyên hành vi là cách nhanh nhất giảm complexity mà không thay đổi business logic. Các complexity errors còn lại trong file thuộc các function khác (`subscribeToSession` 77, `refreshStatusFromSession` 30, `getTranscript` 18, …) — nợ cho vòng sau.
