@@ -309,3 +309,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Type-check**: tsc --noEmit 0 errors; tests 5154/5154 pass; build pass.
 - **Strength**: Framework docs không còn stale — mỗi evolution round hiện chạm đủ 7 file (GOAL.md Section 3.2 checklist là gate).
 - **Residual**: Còn 2 skip errors lint trong interactive-controller.ts (lines 617, 2103); warning debt 1310 eslint warnings chưa có `--max-warnings` gate; branch coverage 71.36% (<80% threshold).
+
+## Update (Iteration 45 - 2026-12-17)
+
+- **Weakness resolved**: session-manager.ts không còn định nghĩa lại type đã có trong session-manager-types.ts (Shotgun Surgery #4). File giảm từ 900 → 821 dòng. type-assertion errors trong session-manager.ts đã xóa sạch; chỉ còn warning (no-sync, no-explicit-any) — không phải error nữa.
+- **Residual**: session-manager.ts complexity 17 on importSession (>10 ORDRE §3), magic number 32 trong _hashPassword (ORDRE §4 #3) — chưa xử lý trong vòng này.
+- **Tổng kết sau Iteration 45**: 2814 → ~1962 errors (giảm ~852, ~70% reduction). Remaining: interactive-controller.ts (2 skip errors), session-manager.ts (25 warnings: any/complexity/non-null, complexity 17 on importSession, magic number 32).

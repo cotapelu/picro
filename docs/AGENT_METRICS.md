@@ -1177,6 +1177,17 @@ management, and OOM safeguards all ported and working.
   - Rewrote `src/session/session-manager.ts` → chỉ chứa type definitions + SessionManager class; import values từ helpers, types từ types file; `export *` helpers để tests import trực tiếp.
   - Xóa `randomUUID` import khỏi session-manager.ts (đã nằm trong helpers).
 - **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; oxlint on 3 new files clean.
-- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
-- **Lesson**: Circular dependency giữa types và values cần tách ra module types riêng (ORDRE §6: Domain không phụ thuộc gì). Export * từ helpers vào session-manager giúp tests import trực tiếp mà không đổi import path.
+
+
+### Iteration 45 (2026-12-17) — Xóa type definitions trùng lặp trong session-manager.ts (ORDRE §4 #4 Shotgun Surgery)
+
+- **Focus**: Loại type definitions trùng lặp giữa session-manager.ts và session-manager-types.ts.
+- **Status**: ✅ Success
+- **Tags**: R, C, Q
+- **Tasks Completed**:
+  - Xóa 111 dòng type definitions trùng lặp (SessionEntryBase, SessionMessageEntry, ThinkingLevelChangeEntry, ModelChangeEntry, CompactionEntry, BranchSummaryEntry, CustomEntry, CustomMessageEntry, LabelEntry, UsageEntry, SessionInfoEntry, ContextEditEntry, SessionEntry, SessionTreeNode) từ session-manager.ts (dòng 57-167).
+  - Import các type từ session-manager-types.js; re-export toàn bộ để module khác (agent-session.ts, branch-summarization.ts, compaction.ts, session/index.ts) không bị broken.
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; vp lint: chỉ còn warning (no-sync, no-explicit-any) — không còn error type-assertion.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
+- **Lesson**: Session types đã có nơi định nghĩa đơn nhất (session-manager-types.ts); session-manager.ts chỉ cần re-export, không định nghĩa lại. File giảm từ 900 → 821 dòng, complexité methods ổn định 10 (importSession 17 complexity vẫn còn — nợ chi tiết).
 

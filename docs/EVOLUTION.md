@@ -517,3 +517,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Planned**: Tiếp tục giảm warning debt — ưu tiên `any` ở public API (`src/llm`, `src/tools`), complexity >10 (extract helpers), max-lines-per-function >50. Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
 
+## Update (Iteration 45 - 2026-12-17) — Xóa type definitions trùng lặp trong session-manager.ts
+
+- **Done**: Xóa 111 dòng type definitions trùng lặp trong session-manager.ts (dòng 57-167). Các type đã có nơi định nghĩa đơn nhất là session-manager-types.ts. session-manager.ts giờ import từ types file và re-export toàn bộ để module khác (agent-session.ts, branch-summarization.ts, compaction.ts, session/index.ts) không bị broken.
+- **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; vp lint: chỉ còn warning (no-sync, no-explicit-any) — không còn error type-assertion.
+- **Remaining hotspots**: interactive-controller.ts (2 skip errors lines 617, 2103), session-manager.ts (25 warnings: any/complexity/non-null, complexity 17 on importSession, magic number 32 in _hashPassword).
+- **Planned**: Tiếp tục giảm warning debt trong session-manager.ts: complexity 17 (importSession) → tách helper; magic number 32 → named constant; any/non-null warnings → strict types.
+
