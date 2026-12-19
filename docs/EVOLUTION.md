@@ -538,3 +538,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; vp lint: complexity error của `updateToolMessage` đã biến mất.
 - **Remaining hotspots**: interactive-controller.ts (complexity errors: `subscribeToSession` 77, `refreshStatusFromSession` 30, `loadTranscriptFromSession` 18, `getTranscript` 18, `buildSettingRows` 11; file-level max-lines 2646 > 300), session-manager.ts (~25 warnings).
 - **Planned**: Tiếp tục giảm complexity của `subscribeToSession` (77) — function lớn nhất, tách thành helper nhỏ.
+
+## Update (Iteration 48 - 2026-12-17) — Giảm complexity subscribeToSession trong interactive-controller.ts
+
+- **Done**: Thay switch-case 17 case trong `subscribeToSession` bằng dispatch map `SESSION_EVENT_HANDLERS` + tách 17 case thành 16 handler private (`handleAgentStart`, `handleAgentEnd`, …, `handleAutoRetryEnd`). Complexity giảm từ 77 xuống dưới 10. Sửa 3 unused-param `event` (`_event`).
+- **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; eslint: 0 errors (119 warnings).
+- **Remaining hotspots**: interactive-controller.ts (complexity errors: `refreshStatusFromSession` 30, `loadTranscriptFromSession` 18, `getTranscript` 18, `buildSettingRows` 11, `runCommand` 120, `sendMessage` 20, …; file-level max-lines 2643 > 300), session-manager.ts (~25 warnings).
+- **Planned**: Tiếp tục giảm complexity của `refreshStatusFromSession` (30) và `runCommand` (120) — hai function lớn nhất còn lại.

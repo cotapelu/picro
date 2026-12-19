@@ -1216,4 +1216,18 @@ management, and OOM safeguards all ported and working.
   - `updateToolMessage` giờ chỉ còn ~4 nhánh, complexity ≤10.
 - **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; vp lint: complexity error của `updateToolMessage` đã biến mất.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
-- **Lesson**: Tách method lớn thành helper nhỏ giữ nguyên hành vi là cách nhanh nhất giảm complexity mà không thay đổi business logic. Các complexity errors còn lại trong file thuộc các function khác (`subscribeToSession` 77, `refreshStatusFromSession` 30, `getTranscript` 18, …) — nợ cho vòng sau.
+- **Lesson**: Tách method lớn thành helper nhỏ giữ nguyên hành vi là cách nhanh nhất giảm complexity mà không thay đổi business logic. Các complexity errors còn lại trong file thuộc các function khác (`refreshStatusFromSession` 30, `getTranscript` 18, …) — nợ cho vòng sau.
+
+
+### Iteration 48 (2026-12-17) — Giảm complexity subscribeToSession trong interactive-controller.ts (ORDRE §3 complexity ≤10)
+
+- **Focus**: Giảm complexity của `subscribeToSession` (77 >10) bằng cách thay switch 17 case bằng dispatch map + tách từng case thành handler private riêng.
+- **Status**: ✅ Success
+- **Tags**: R, Q
+- **Tasks Completed**:
+  - Thay switch-case trong `subscribeToSession` bằng dispatch map `SESSION_EVENT_HANDLERS` → complexity giảm từ 77 xuống dưới 10, dòng từ ~200 xuống còn ~30.
+  - Tách 17 case thành 16 handler private (`handleAgentStart`, `handleAgentEnd`, …, `handleAutoRetryEnd`).
+  - Sửa 3 unused-param `event` (`_event`) trong handler không dùng tham số.
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; eslint: 0 errors (119 warnings, toàn bộ là warning không block).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Dispatch map thay switch-case lớn giúp giảm complexity dramatically và giữ method ngắn gọn. Các complexity errors còn lại (`refreshStatusFromSession` 30, `runCommand` 120, …) — nợ cho vòng sau.
