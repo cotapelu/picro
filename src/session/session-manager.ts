@@ -86,6 +86,9 @@ export type {
 // SessionManager Class
 // ============================================================================
 
+/** Độ dài mục tiêu của mảng khóa XOR (băm mật khẩu). */
+const KEY_TARGET_LENGTH = 32;
+
 export class SessionManager {
   private sessionId: string = "";
   private sessionFile: string | undefined;
@@ -491,65 +494,14 @@ export class SessionManager {
     json: string,
     password?: string
   ): SessionManager {
-    let wrapper: any;
-    try {
-      wrapper = JSON.parse(json);
-    } catch {
-      // Không phải một object JSON. Chỉ rẽ sang JSONL khi nội dung THỰC SỰ nhìn
-      // như file phiên (ít nhất một dòng parse được, dòng đầu là header session),
-      // nếu không vẫn ném 'Invalid JSON' để lỗi rõ ràng như trước.
-      const looksLikeJsonl = json
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .every((line) => line.startsWith("{") && line.endsWith("}"));
-      if (!looksLikeJsonl) {
-        throw new Error('Invalid JSON');
-      }
+    const wrapper = SessionManager.parseSessionJson(json);
+    if (wrapper === null) {
       return SessionManager.importFromJsonlText(cwd, sessionDir, json);
     }
-
-    let sessionData: any;
-    if (wrapper.encrypted || wrapper.v === 1) {
-      if (!password) {
-        throw new Error('Password required for encrypted session');
-      }
-      const decrypted = SessionManager._decrypt(wrapper.data, password);
-      try {
-        sessionData = JSON.parse(decrypted);
-      } catch (e) {
-        throw new Error('Failed to decrypt session: invalid password or corrupted data', { cause: e });
-      }
-    } else {
-      sessionData = wrapper;
-    }
-
-    // Validate schema: payload không có header ⇒ lỗi rõ ràng, không phải
-    // TypeError "Cannot read properties of undefined" từ vòng lặp bên dưới.
-    if (!sessionData || typeof sessionData !== "object" || !sessionData.header) {
-      throw new Error("Invalid session data: missing header");
-    }
-
-    const entries: FileEntry[] = [sessionData.header as SessionHeader];
-    entries.push(...(sessionData.entries || []));
-
-    // Rebuild indexes
-    const byId = new Map<string, SessionEntry>();
-    const labelsById = new Map<string, string>();
-    const labelTimestampsById = new Map<string, string>();
-    let leafId: string | null = null;
-
-    for (const entry of entries) {
-      if (entry.type === 'session') continue;
-      byId.set(entry.id, entry);
-      leafId = entry.id;
-      if (entry.type === 'label') {
-        if (entry.label) {
-          labelsById.set(entry.targetId, entry.label);
-          labelTimestampsById.set(entry.targetId, entry.timestamp);
-        }
-      }
-    }
+    const sessionData = SessionManager.decryptSessionData(wrapper, password);
+    const entries = SessionManager.validateAndBuildEntries(sessionData);
+    const { byId, labelsById, labelTimestampsById, leafId } =
+      SessionManager.rebuildIndexes(entries);
 
     const manager = new SessionManager(cwd, sessionDir, undefined, true);
     manager.fileEntries = entries;
@@ -557,18 +509,126 @@ export class SessionManager {
     manager.labelsById = labelsById;
     manager.labelTimestampsById = labelTimestampsById;
     manager.leafId = leafId;
-    // Set the session ID from the imported header
     const header = entries[0] as SessionHeader;
     manager.sessionId = header.id;
-    // Optionally, if we wanted a session file, we could derive from header, but not needed
 
     // Write to file if persist
     if (manager.persist && manager.sessionFile) {
-      const content = entries.map(e => JSON.stringify(e)).join('\n') + '\n';
+      const content = entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
       writeFileSync(manager.sessionFile, content);
     }
 
     return manager;
+  }
+
+  /**
+   * Parse JSON string. Trả về null nếu nội dung là JSONL (để importSession
+   * gọi importFromJsonlText). Ném lỗi nếu không phải JSON và không phải JSONL.
+   */
+  private static parseSessionJson(
+    json: string
+  ): Record<string, unknown> | null {
+    let wrapper: unknown;
+    try {
+      wrapper = JSON.parse(json);
+    } catch {
+      const looksLikeJsonl = json
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .every((line) => line.startsWith("{") && line.endsWith("}"));
+      if (!looksLikeJsonl) {
+        throw new Error("Invalid JSON");
+      }
+      return null;
+    }
+    if (
+      typeof wrapper !== "object" ||
+      wrapper === null ||
+      Array.isArray(wrapper)
+    ) {
+      throw new Error("Invalid JSON");
+    }
+    return wrapper as Record<string, unknown>;
+  }
+
+  /**
+   * Giải mã nếu session được mã hóa, ngược lại trả về wrapper nguyên bản.
+   */
+  private static decryptSessionData(
+    wrapper: Record<string, unknown>,
+    password?: string
+  ): Record<string, unknown> {
+    if (!(wrapper.encrypted || wrapper.v === 1)) {
+      return wrapper;
+    }
+    if (!password) {
+      throw new Error("Password required for encrypted session");
+    }
+    const decrypted = SessionManager._decrypt(wrapper.data as string, password);
+    try {
+      const parsed = JSON.parse(decrypted);
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed)
+      ) {
+        throw new Error("Failed to decrypt session: invalid password or corrupted data");
+      }
+      return parsed as Record<string, unknown>;
+    } catch (e) {
+      throw new Error(
+        "Failed to decrypt session: invalid password or corrupted data",
+        { cause: e }
+      );
+    }
+  }
+
+  /**
+   * Validate schema và build mảng entries. Header là bắt buộc.
+   */
+  private static validateAndBuildEntries(
+    sessionData: Record<string, unknown>
+  ): FileEntry[] {
+    if (
+      !sessionData ||
+      typeof sessionData !== "object" ||
+      !sessionData.header
+    ) {
+      throw new Error("Invalid session data: missing header");
+    }
+    const entries: FileEntry[] = [
+      sessionData.header as SessionHeader,
+    ];
+    entries.push(...((sessionData.entries as FileEntry[]) || []));
+    return entries;
+  }
+
+  /**
+   * Xây dựng indexes (byId, labelsById, labelTimestampsById, leafId) từ entries.
+   */
+  private static rebuildIndexes(entries: FileEntry[]): {
+    byId: Map<string, SessionEntry>;
+    labelsById: Map<string, string>;
+    labelTimestampsById: Map<string, string>;
+    leafId: string | null;
+  } {
+    const byId = new Map<string, SessionEntry>();
+    const labelsById = new Map<string, string>();
+    const labelTimestampsById = new Map<string, string>();
+    let leafId: string | null = null;
+
+    for (const entry of entries) {
+      if (entry.type === "session") continue;
+      byId.set(entry.id, entry);
+      leafId = entry.id;
+      if (entry.type === "label" && entry.label) {
+        labelsById.set(entry.targetId, entry.label);
+        labelTimestampsById.set(entry.targetId, entry.timestamp);
+      }
+    }
+
+    return { byId, labelsById, labelTimestampsById, leafId };
   }
 
   /**
@@ -625,10 +685,10 @@ export class SessionManager {
     }
     // Vòng lặp cũ dùng `key.slice(0, min(32-len, len))` — với key RỖNG (password
     // rỗng) `min(32,0)` là 0 nên không bao giờ đẩy thêm ký tự vào: treo vô hạn.
-    // Nhân bản cả mảng khóa cho tới khi đủ 32 ký tự.
+    // Nhân bản cả mảng khóa cho tới khi đủ KEY_TARGET_LENGTH ký tự.
     if (key.length === 0) key.push(0);
-    while (key.length < 32) {
-      key.push(...key.slice(0, Math.min(32 - key.length, key.length)));
+    while (key.length < KEY_TARGET_LENGTH) {
+      key.push(...key.slice(0, Math.min(KEY_TARGET_LENGTH - key.length, key.length)));
     }
     return key;
   }
