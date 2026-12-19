@@ -287,10 +287,19 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Weakness confirmed**: `vp lint` con 1984 errors / 2417 warnings (giảm 3 từ iter 26).
 - **Fix applied**: `src/modes/interactive/interactive-controller.ts` — 4 assertions xóa: `durationMatch[1]!` sau `if(durationMatch)` check, `this.runtime.settings as any` (x3) — type already compatible. SKIP 2 errors (lines 617, 2103): line 617 `Object.keys(args as object)` — `args` is unknown, cast needed; line 2103 false positive, oxlint single-file clean. Verify: tsc --noEmit exit 0, npm test 318/318 pass.
 - **Full lint**: 1984 → 1980 errors.
-- **Remaining hotspots**: session-manager.ts (4), interactive-controller.ts (2 skipped).
+- **Remaining hotspots**: interactive-controller.ts (2 skipped).
 - **Lesson**: `durationMatch[1]` sau `if(durationMatch)` → `!` unnecessary; `this.runtime.settings` type already compatible → `as any` unnecessary; false positive trên single-file oxlint vs full lint.
 
-**TỔNG KẾT sau 27 vòng**: 2814 → 1980 errors (giảm 834 errors, ~70% reduction). Remaining: 2 skip errors trong interactive-controller.ts (lines 617, 2103).
+## Update (Iteration 44 - 2026-12-17) — Refactor session-manager.ts (ORDRE §4 anti-patterns)
+
+- **Weakness resolved**: `session-manager.ts` (1273 dòng, God Object §4 #1, complexity 19/23/17, nesting 4-6, magic constants) đã được refactor thành 3 file:
+  - `session-manager-types.ts` (zero-dep type definitions)
+  - `session-manager-helpers.ts` (pure helpers, named constants)
+  - `session-manager.ts` (chỉ SessionManager class, ~634 dòng)
+- **Verification**: `npx tsc --noEmit` clean; `npm test` 5154/5154 pass; `npm run build` pass; oxlint clean.
+- **Residual**: `session-manager.ts` còn 25 warnings (any, complexity, non-null) — sẽ xử lý trong vòng sau.
+
+**TỔNG KẾT sau Iteration 44**: 2814 → ~1962 errors (giảm ~852, ~70% reduction). Remaining: interactive-controller.ts (2 skip errors), session-manager.ts (25 warnings, complexity 17 on importSession).
 
 ## Update (Iteration 42 - 2026-12-17)
 

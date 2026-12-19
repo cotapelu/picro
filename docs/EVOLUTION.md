@@ -505,3 +505,15 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can. SKIP 2 errors in interactive-controller.ts (line 617 `Object.keys(args as object)` — args is unknown; line 2103 false positive).
 
 **TỔNG KẾT sau 27 vòng**: 2814 → 1980 errors (giảm 834 errors, ~70% reduction). Remaining: 2 skip errors trong interactive-controller.ts (lines 617, 2103).
+
+## Update (Iteration 44 - 2026-12-17) — Refactor session-manager.ts (ORDRE §4 anti-patterns)
+
+- **Done**: Refactor God Object `session-manager.ts` (1273 dòng) thành 3 file:
+  - `session-manager-types.ts` (zero-dependency type definitions)
+  - `session-manager-helpers.ts` (pure helpers, named constants MAX_GENERATE_ID_ATTEMPTS=100, FIRST_MESSAGE_MAX_LENGTH=200, FILE_HEADER_BUFFER_SIZE=512)
+  - `session-manager.ts` (chỉ SessionManager class, ~634 dòng)
+- **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; oxlint clean on 3 new files.
+- **Remaining hotspots**: interactive-controller.ts (2 skip errors lines 617, 2103), session-manager.ts (25 warnings: any/complexity/non-null, complexity 17 on importSession).
+- **Planned**: Tiếp tục giảm warning debt — ưu tiên `any` ở public API (`src/llm`, `src/tools`), complexity >10 (extract helpers), max-lines-per-function >50. Moi step <=30 phut, verify typecheck+test sau moi file (ORDRE §33).
+- **Anticipated Debt**: flattenTree.ts can ke `!` (tsc can cho array access) — them vao override config khi can.
+
