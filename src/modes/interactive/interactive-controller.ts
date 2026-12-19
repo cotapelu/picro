@@ -345,6 +345,36 @@ export class InteractiveController {
    * the dead session: after any session switch the controller stopped receiving
    * message/agent events (streaming output froze, isProcessing stayed stuck).
    */
+  /** Map loại sự kiện session → handler xử lý (gộp cả hai naming convention). */
+  private static readonly SESSION_EVENT_HANDLERS: Record<string, (self: any, event: any) => void> = {
+    agent_start: (self, e) => self.handleAgentStart(e),
+    'agent:start': (self, e) => self.handleAgentStart(e),
+    agent_end: (self, e) => self.handleAgentEnd(e),
+    'agent:end': (self, e) => self.handleAgentEnd(e),
+    agent_settled: (self, e) => self.handleAgentSettled(e),
+    'agent:settled': (self, e) => self.handleAgentSettled(e),
+    message_start: (self, e) => self.handleMessageStart(e),
+    'message:start': (self, e) => self.handleMessageStart(e),
+    message_update: (self, e) => self.handleMessageUpdate(e),
+    'message:update': (self, e) => self.handleMessageUpdate(e),
+    message_end: (self, e) => self.handleMessageEnd(e),
+    'message:end': (self, e) => self.handleMessageEnd(e),
+    tool_execution_start: (self, e) => self.handleToolExecutionStart(e),
+    'tool:call:start': (self, e) => self.handleToolExecutionStart(e),
+    tool_execution_update: (self, e) => self.handleToolExecutionUpdate(e),
+    'tool:progress': (self, e) => self.handleToolExecutionUpdate(e),
+    tool_execution_end: (self, e) => self.handleToolExecutionEnd(e),
+    'tool:call:end': (self, e) => self.handleToolExecutionEnd(e),
+    'tool:error': (self, e) => self.handleToolError(e),
+    error: (self, e) => self.handleFatalError(e),
+    truncated_continue: (self, e) => self.handleTruncatedContinue(e),
+    compaction_start: (self, e) => self.handleCompactionStart(e),
+    compaction_end: (self, e) => self.handleCompactionEnd(e),
+    auto_retry_start: (self, e) => self.handleAutoRetryStart(e),
+    auto_retry_end: (self, e) => self.handleAutoRetryEnd(e),
+    // queue_update: không cần xử lý.
+  };
+
   private subscribeToSession(): (() => void) | undefined {
     const session = this.runtime.session as any;
     if (!session?.subscribe) return undefined;
@@ -357,200 +387,167 @@ export class InteractiveController {
       } catch {
         // Báo cáo trạng thái là best-effort, không được phá luồng chính.
       }
-      switch (event.type) {
-        // Agent lifecycle (accept both colon and underscore naming from different sources)
-        case 'agent_start':
-        case 'agent:start': {
-          this.setIsProcessing(true);
-          this.phase = 'working';
-          this.emitIndicator({ kind: 'working', message: 'Working' });
-          this.pendingToolIds.clear();
-          this.streamingId = undefined;
-          break;
-        }
-
-        case 'agent_end':
-        case 'agent:end': {
-          this.setIsProcessing(false);
-          this.phase = 'working';
-          this.emitIndicator({ kind: 'none' });
-          this.closeOrphanToolRows('agent run ended before the tool finished');
-          this.streamingId = undefined;
-          this.refreshStatusFromSession();
-          break;
-        }
-
-        case 'agent_settled':
-        case 'agent:settled': {
-          this.setIsProcessing(false);
-          this.phase = 'working';
-          this.emitIndicator({ kind: 'none' });
-          break;
-        }
-
-        // Message events (accept both naming conventions)
-        case 'message_start':
-        case 'message:start': {
-          this.setIsProcessing(true);
-          const role = event.message?.role;
-          if (role === 'user') {
-            this.addUserMessage(this.textOfMessage(event.message));
-          } else if (role === 'assistant') {
-            this.phase = 'working';
-            const id = this.addAssistantMessage('');
-            this.streamingId = id;
-          }
-          break;
-        }
-
-        case 'message_update':
-        case 'message:update': {
-          if (event.message?.role !== 'assistant') break;
-          this.setPhase(this.detectPhase(event.message?.content));
-          const id = this.streamingId;
-          const thinking = this.thinkingOfMessage(event.message);
-          if (thinking && id) this.attachThinking(id, thinking);
-          if (!id) break;
-          this.updateMessage(id, this.textOfMessage(event.message));
-          for (const content of event.message?.content ?? []) {
-            if (content?.type === 'toolCall' && content.id) {
-              this.ensureToolMessage(content.id, content.name, content.arguments);
-            }
-          }
-          break;
-        }
-
-        case 'message_end':
-        case 'message:end': {
-          this.setIsProcessing(false);
-          const role = event.message?.role;
-          if (role !== undefined && role !== 'assistant') break;
-          const text = this.textOfMessage(event.message);
-          const thinking = this.thinkingOfMessage(event.message);
-          if (this.streamingId) {
-            if (thinking) this.attachThinking(this.streamingId, thinking);
-            this.updateMessage(this.streamingId, text);
-          } else if (text.trim()) {
-            const id = this.addAssistantMessage(text);
-            if (thinking) this.attachThinking(id, thinking);
-          }
-          const stopReason = event.message?.stopReason;
-          if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
-            this.closeOrphanToolRows('model output was cut off before execution');
-          }
-          if (stopReason === 'error' && event.message?.errorMessage) {
-            this.addToast(event.message.errorMessage, 'error');
-          }
-          this.streamingId = undefined;
-          break;
-        }
-
-        // Tool execution events (map both tool:call:* and tool_execution_*)
-        case 'tool_execution_start':
-        case 'tool:call:start': {
-          this.setIsProcessing(true);
-          this.setPhase('working');
-          this.ensureToolMessage(event.toolCallId, event.toolName, event.arguments ?? event.args);
-          break;
-        }
-
-        case 'tool_execution_update':
-        case 'tool:progress': {
-          this.updateToolMessage(event.toolCallId, event.partialResult ?? event.partial);
-          break;
-        }
-
-        case 'tool_execution_end':
-        case 'tool:call:end': {
-          this.updateToolMessage(event.toolCallId, event.result, {
-            isError: event.isError,
-            durationMs: event.durationMs,
-          });
-          this.pendingToolIds.delete(event.toolCallId);
-          break;
-        }
-
-        // Tool error
-        case 'tool:error': {
-          this.updateToolMessage(event.toolCallId, { content: [{ type: 'text', text: event.errorMessage }] }, { isError: true });
-          this.pendingToolIds.delete(event.toolCallId);
-          break;
-        }
-
-        // Fatal agent error: stop the spinner, close orphan tool rows, and leave a
-        // permanent trace in the transcript — a toast alone vanishes after 3s and
-        // made silent stalls indistinguishable from "still working".
-        case 'error': {
-          const message = typeof event.message === 'string' ? event.message
-            : typeof event.error === 'string' ? event.error
-            : String(event.message ?? event.error ?? 'Lỗi không rõ');
-          this.setIsProcessing(false);
-          this.emitIndicator({ kind: 'none' });
-          this.closeOrphanToolRows('stream error / aborted');
-          if (message.trim()) {
-            this.addSystemMessage(`⚠ ${message}`);
-            this.addToast(message, 'error');
-          }
-          break;
-        }
-
-        case 'truncated_continue': {
-          // Model hit the output token limit mid-turn; the loop injected a
-          // continuation note and kept going. Tell the user instead of going silent.
-          this.addToast(
-            `Output bị cắt do giới hạn token — tự động tiếp tục (${event.continuation}/${event.max})…`,
-            'info',
-          );
-          break;
-        }
-
-        case 'compaction_start':
-          this.emitIndicator({ kind: 'compaction', reason: event.reason });
-          break;
-
-        case 'compaction_end':
-          this.emitIndicator({ kind: 'none' });
-          if (event.aborted) {
-            this.addToast(event.reason === 'manual' ? 'Đã hủy nén ngữ cảnh' : 'Tự động nén bị hủy', 'info');
-          } else if (event.errorMessage) {
-            this.addToast(event.errorMessage, 'error');
-          } else if (event.result) {
-            this.addToast(`Đã nén ngữ cảnh (${event.result.tokensBefore?.toLocaleString?.() ?? '?'} token)`, 'success');
-          }
-          // Sau khi nén, transcript bị thay thế: nạp lại từ session.
-          this.loadTranscriptFromSession();
-          break;
-
-        case 'auto_retry_start':
-          this.emitIndicator({
-            kind: 'retry',
-            attempt: event.attempt ?? 1,
-            maxAttempts: event.maxAttempts ?? 1,
-            delayMs: event.delayMs ?? 0,
-          });
-          break;
-
-        case 'auto_retry_end':
-          // Retry finished (success or not): back to normal working state.
-          this.emitIndicator({ kind: 'working', message: 'Working' });
-          if (event.success === false) {
-            this.addToast(`Thử lại thất bại sau ${event.attempt ?? 1} lần: ${event.finalError || 'Không rõ'}`, 'error');
-          }
-          break;
-
-        case 'queue_update':
-          // Tin nhắn đã xếp hàng chờ agent xử lý.
-          break;
-
-        // (merged into the single 'error' case above — duplicate case labels are
-        // unreachable in a switch)
-
-        default:
-          break;
-      }
+      const handler = InteractiveController.SESSION_EVENT_HANDLERS[event.type];
+      if (handler) handler(this, event);
     });
     (this as any)._unsub = unsub;
     return unsub;
+  }
+
+  /* ==================== Session event handlers ==================== */
+
+  private handleAgentStart(_event: any): void {
+    this.setIsProcessing(true);
+    this.phase = 'working';
+    this.emitIndicator({ kind: 'working', message: 'Working' });
+    this.pendingToolIds.clear();
+    this.streamingId = undefined;
+  }
+
+  private handleAgentEnd(_event: any): void {
+    this.setIsProcessing(false);
+    this.phase = 'working';
+    this.emitIndicator({ kind: 'none' });
+    this.closeOrphanToolRows('agent run ended before the tool finished');
+    this.streamingId = undefined;
+    this.refreshStatusFromSession();
+  }
+
+  private handleAgentSettled(_event: any): void {
+    this.setIsProcessing(false);
+    this.phase = 'working';
+    this.emitIndicator({ kind: 'none' });
+  }
+
+  private handleMessageStart(event: any): void {
+    this.setIsProcessing(true);
+    const role = event.message?.role;
+    if (role === 'user') {
+      this.addUserMessage(this.textOfMessage(event.message));
+    } else if (role === 'assistant') {
+      this.phase = 'working';
+      const id = this.addAssistantMessage('');
+      this.streamingId = id;
+    }
+  }
+
+  private handleMessageUpdate(event: any): void {
+    if (event.message?.role !== 'assistant') return;
+    this.setPhase(this.detectPhase(event.message?.content));
+    const id = this.streamingId;
+    const thinking = this.thinkingOfMessage(event.message);
+    if (thinking && id) this.attachThinking(id, thinking);
+    if (!id) return;
+    this.updateMessage(id, this.textOfMessage(event.message));
+    for (const content of event.message?.content ?? []) {
+      if (content?.type === 'toolCall' && content.id) {
+        this.ensureToolMessage(content.id, content.name, content.arguments);
+      }
+    }
+  }
+
+  private handleMessageEnd(event: any): void {
+    this.setIsProcessing(false);
+    const role = event.message?.role;
+    if (role !== undefined && role !== 'assistant') return;
+    const text = this.textOfMessage(event.message);
+    const thinking = this.thinkingOfMessage(event.message);
+    if (this.streamingId) {
+      if (thinking) this.attachThinking(this.streamingId, thinking);
+      this.updateMessage(this.streamingId, text);
+    } else if (text.trim()) {
+      const id = this.addAssistantMessage(text);
+      if (thinking) this.attachThinking(id, thinking);
+    }
+    const stopReason = event.message?.stopReason;
+    if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
+      this.closeOrphanToolRows('model output was cut off before execution');
+    }
+    if (stopReason === 'error' && event.message?.errorMessage) {
+      this.addToast(event.message.errorMessage, 'error');
+    }
+    this.streamingId = undefined;
+  }
+
+  private handleToolExecutionStart(event: any): void {
+    this.setIsProcessing(true);
+    this.setPhase('working');
+    this.ensureToolMessage(event.toolCallId, event.toolName, event.arguments ?? event.args);
+  }
+
+  private handleToolExecutionUpdate(event: any): void {
+    this.updateToolMessage(event.toolCallId, event.partialResult ?? event.partial);
+  }
+
+  private handleToolExecutionEnd(event: any): void {
+    this.updateToolMessage(event.toolCallId, event.result, {
+      isError: event.isError,
+      durationMs: event.durationMs,
+    });
+    this.pendingToolIds.delete(event.toolCallId);
+  }
+
+  private handleToolError(event: any): void {
+    this.updateToolMessage(
+      event.toolCallId,
+      { content: [{ type: 'text', text: event.errorMessage }] },
+      { isError: true },
+    );
+    this.pendingToolIds.delete(event.toolCallId);
+  }
+
+  private handleFatalError(event: any): void {
+    const message = typeof event.message === 'string' ? event.message
+      : typeof event.error === 'string' ? event.error
+      : String(event.message ?? event.error ?? 'Lỗi không rõ');
+    this.setIsProcessing(false);
+    this.emitIndicator({ kind: 'none' });
+    this.closeOrphanToolRows('stream error / aborted');
+    if (message.trim()) {
+      this.addSystemMessage(`⚠ ${message}`);
+      this.addToast(message, 'error');
+    }
+  }
+
+  private handleTruncatedContinue(event: any): void {
+    this.addToast(
+      `Output bị cắt do giới hạn token — tự động tiếp tục (${event.continuation}/${event.max})…`,
+      'info',
+    );
+  }
+
+  private handleCompactionStart(event: any): void {
+    this.emitIndicator({ kind: 'compaction', reason: event.reason });
+  }
+
+  private handleCompactionEnd(event: any): void {
+    this.emitIndicator({ kind: 'none' });
+    if (event.aborted) {
+      this.addToast(event.reason === 'manual' ? 'Đã hủy nén ngữ cảnh' : 'Tự động nén bị hủy', 'info');
+    } else if (event.errorMessage) {
+      this.addToast(event.errorMessage, 'error');
+    } else if (event.result) {
+      this.addToast(`Đã nén ngữ cảnh (${event.result.tokensBefore?.toLocaleString?.() ?? '?'} token)`, 'success');
+    }
+    // Sau khi nén, transcript bị thay thế: nạp lại từ session.
+    this.loadTranscriptFromSession();
+  }
+
+  private handleAutoRetryStart(event: any): void {
+    this.emitIndicator({
+      kind: 'retry',
+      attempt: event.attempt ?? 1,
+      maxAttempts: event.maxAttempts ?? 1,
+      delayMs: event.delayMs ?? 0,
+    });
+  }
+
+  private handleAutoRetryEnd(event: any): void {
+    // Retry finished (success or not): back to normal working state.
+    this.emitIndicator({ kind: 'working', message: 'Working' });
+    if (event.success === false) {
+      this.addToast(`Thử lại thất bại sau ${event.attempt ?? 1} lần: ${event.finalError || 'Không rõ'}`, 'error');
+    }
   }
 
   /** Gộp text từ một message (chuỗi hoặc mảng block). */
