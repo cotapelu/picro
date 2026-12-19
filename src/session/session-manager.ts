@@ -41,10 +41,24 @@ export * from "./session-manager-helpers.js";
 // ============================================================================
 
 import type {
-  FileEntry,
+  SessionEntry,
   SessionHeader,
   SessionInfo,
   SessionContext,
+  FileEntry,
+  SessionEntryBase,
+  SessionMessageEntry,
+  ThinkingLevelChangeEntry,
+  ModelChangeEntry,
+  CompactionEntry,
+  BranchSummaryEntry,
+  CustomEntry,
+  CustomMessageEntry,
+  LabelEntry,
+  UsageEntry,
+  SessionInfoEntry,
+  ContextEditEntry,
+  SessionTreeNode,
 } from "./session-manager-types.js";
 
 export type {
@@ -52,114 +66,21 @@ export type {
   FileEntry,
   SessionInfo,
   SessionContext,
+  SessionEntry,
+  SessionEntryBase,
+  SessionMessageEntry,
+  ThinkingLevelChangeEntry,
+  ModelChangeEntry,
+  CompactionEntry,
+  BranchSummaryEntry,
+  CustomEntry,
+  CustomMessageEntry,
+  LabelEntry,
+  UsageEntry,
+  SessionInfoEntry,
+  ContextEditEntry,
+  SessionTreeNode,
 };
-
-export interface SessionEntryBase {
-  type: string;
-  id: string;
-  parentId: string | null;
-  timestamp: string;
-}
-
-export interface SessionMessageEntry extends SessionEntryBase {
-  type: "message";
-  message: any; // AgentMessage
-}
-
-export interface ThinkingLevelChangeEntry extends SessionEntryBase {
-  type: "thinking_level_change";
-  thinkingLevel: string;
-}
-
-export interface ModelChangeEntry extends SessionEntryBase {
-  type: "model_change";
-  provider: string;
-  modelId: string;
-}
-
-export interface CompactionEntry<T = unknown> extends SessionEntryBase {
-  type: "compaction";
-  summary: string;
-  firstKeptEntryId: string;
-  tokensBefore: number;
-  details?: T;
-  fromHook?: boolean;
-}
-
-export interface BranchSummaryEntry<T = unknown> extends SessionEntryBase {
-  type: "branch_summary";
-  fromId: string;
-  summary: string;
-  details?: T;
-  fromHook?: boolean;
-}
-
-export interface CustomEntry<T = unknown> extends SessionEntryBase {
-  type: "custom";
-  customType: string;
-  data?: T;
-}
-
-export interface CustomMessageEntry<T = unknown> extends SessionEntryBase {
-  type: "custom_message";
-  customType: string;
-  content: string | any[];
-  details?: T;
-  display: boolean;
-}
-
-export interface LabelEntry extends SessionEntryBase {
-  type: "label";
-  targetId: string;
-  label: string | undefined;
-}
-
-export interface UsageEntry extends SessionEntryBase {
-  type: "usage";
-  kind: string;
-  provider: string;
-  model: string;
-  usage: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    totalTokens: number;
-    cost: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number };
-  };
-  note?: string;
-}
-
-export interface SessionInfoEntry extends SessionEntryBase {
-  type: "session_info";
-  name: string;
-}
-
-export interface ContextEditEntry extends SessionEntryBase {
-  type: "context_edit";
-  targetId: string;
-  replacement: { content: string | any[] } | null;
-}
-
-export type SessionEntry =
-  | SessionMessageEntry
-  | ThinkingLevelChangeEntry
-  | ModelChangeEntry
-  | CompactionEntry
-  | BranchSummaryEntry
-  | CustomEntry
-  | CustomMessageEntry
-  | LabelEntry
-  | SessionInfoEntry
-  | UsageEntry
-  | ContextEditEntry;
-
-export interface SessionTreeNode {
-  entry: SessionEntry;
-  children: SessionTreeNode[];
-  label?: string;
-  labelTimestamp?: string;
-}
 
 // ============================================================================
 // SessionManager Class
