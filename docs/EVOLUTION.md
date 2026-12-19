@@ -524,3 +524,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Remaining hotspots**: interactive-controller.ts (2 skip errors lines 617, 2103), session-manager.ts (25 warnings: any/complexity/non-null, complexity 17 on importSession, magic number 32 in _hashPassword).
 - **Planned**: Tiếp tục giảm warning debt trong session-manager.ts: complexity 17 (importSession) → tách helper; magic number 32 → named constant; any/non-null warnings → strict types.
 
+## Update (Iteration 46 - 2026-12-17) — Giảm complexity importSession + magic number 32 trong session-manager.ts
+
+- **Done**: Tách `importSession` thành 4 helper private static (`parseSessionJson`, `decryptSessionData`, `validateAndBuildEntries`, `rebuildIndexes`) → giảm complexity từ 17 xuống ≤10 mỗi hàm. Thay magic number 32 bằng named constant `KEY_TARGET_LENGTH = 32` trong `_hashPassword`. Thay `any` bằng `unknown` + type narrowing.
+- **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; vp lint: lỗi complexity, max-lines-per-function, no-magic-numbers (32) đã biến mất.
+- **Remaining hotspots**: interactive-controller.ts (2 skip errors lines 617, 2103), session-manager.ts (~25 warnings: any/complexity/non-null/strict-boolean-expressions; file-level max-lines 881 > 300).
+- **Planned**: Tiếp tục giảm warning debt trong session-manager.ts: any/non-null warnings → strict types; file-level max-lines → tách class God Object.

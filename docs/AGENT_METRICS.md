@@ -1191,3 +1191,17 @@ management, and OOM safeguards all ported and working.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
 - **Lesson**: Session types đã có nơi định nghĩa đơn nhất (session-manager-types.ts); session-manager.ts chỉ cần re-export, không định nghĩa lại. File giảm từ 900 → 821 dòng, complexité methods ổn định 10 (importSession 17 complexity vẫn còn — nợ chi tiết).
 
+
+### Iteration 46 (2026-12-17) — Giảm complexity importSession + magic number 32 trong session-manager.ts
+
+- **Focus**: Giảm complexity của `importSession` (17 >10) và magic number 32 trong `_hashPassword`.
+- **Status**: ✅ Success
+- **Tags**: R, Q, C
+- **Tasks Completed**:
+  - Tách `importSession` thành 4 helper private static: `parseSessionJson`, `decryptSessionData`, `validateAndBuildEntries`, `rebuildIndexes` → giảm complexity từ 17 xuống ≤10 mỗi hàm.
+  - Thay magic number 32 bằng named constant `KEY_TARGET_LENGTH = 32` trong `_hashPassword`.
+  - Thay `any` bằng `unknown` + type narrowing trong `parseSessionJson`, `decryptSessionData`, `validateAndBuildEntries`.
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; vp lint: lỗi complexity, max-lines-per-function, no-magic-numbers (32) đã biến mất; chỉ còn warning (no-sync, no-explicit-any, strict-boolean-expressions).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~25 phút
+- **Lesson**: Tách method lớn thành helper private static giữ nguyên hành vi nhưng giảm complexity đáng kể; mỗi helper <20 dòng, dễ test độc lập. File-level max-lines (881 > 300) vẫn còn — là God Object cần tách class, nợ chi tiết cho vòng sau.
+

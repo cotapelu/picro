@@ -313,5 +313,6 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 ## Update (Iteration 45 - 2026-12-17)
 
 - **Weakness resolved**: session-manager.ts không còn định nghĩa lại type đã có trong session-manager-types.ts (Shotgun Surgery #4). File giảm từ 900 → 821 dòng. type-assertion errors trong session-manager.ts đã xóa sạch; chỉ còn warning (no-sync, no-explicit-any) — không phải error nữa.
-- **Residual**: session-manager.ts complexity 17 on importSession (>10 ORDRE §3), magic number 32 trong _hashPassword (ORDRE §4 #3) — chưa xử lý trong vòng này.
-- **Tổng kết sau Iteration 45**: 2814 → ~1962 errors (giảm ~852, ~70% reduction). Remaining: interactive-controller.ts (2 skip errors), session-manager.ts (25 warnings: any/complexity/non-null, complexity 17 on importSession, magic number 32).
+- **Weakness resolved**: `importSession` complexity giảm từ 17 xuống ≤10 (tách thành 4 helper private static); magic number 32 trong `_hashPassword` thay bằng `KEY_TARGET_LENGTH = 32`.
+- **Residual**: session-manager.ts còn ~25 warnings (any, complexity, non-null, strict-boolean-expressions). File-level max-lines (881 > 300) vẫn còn — là God Object cần tách class, nợ chi tiết cho vòng sau.
+- **Tổng kết sau Iteration 46**: 2814 → ~1960 errors. Remaining: interactive-controller.ts (2 skip errors), session-manager.ts (warnings only, no errors).
