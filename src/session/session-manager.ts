@@ -1,49 +1,58 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * Session Manager - Quản lý conversation sessions
- * 
+ *
  * Học từ legacy mà KHÔNG copy code:
  * - Session entries với id/parentId cho tree structure
  * - JSONL file format
  * - Branching support
  * - Labels và bookmarks
+ *
+ * Pure helpers & I/O utilities extracted to session-manager-helpers.ts.
+ * This file contains only type definitions and the SessionManager class.
  */
 
-import { randomUUID } from "node:crypto";
 import {
   appendFileSync,
-  closeSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
-  readFileSync,
-  readSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { getAgentDir } from "../config.js";
+import {
+  CURRENT_SESSION_VERSION,
+  createSessionId,
+  generateId,
+  migrateToCurrentVersion,
+  parseSessionEntries,
+  loadEntriesFromFile,
+  readSessionVersionOnDisk,
+  findMostRecentSession,
+  getDefaultSessionDir,
+  buildSessionInfo,
+  buildSessionContext,
+} from "./session-manager-helpers.js";
+export * from "./session-manager-helpers.js";
 
 // ============================================================================
-// Constants
+// Types (re-exported for consumers)
 // ============================================================================
 
-export const CURRENT_SESSION_VERSION = 3;
+import type {
+  FileEntry,
+  SessionHeader,
+  SessionInfo,
+  SessionContext,
+} from "./session-manager-types.js";
 
-// ============================================================================
-// Types
-// ============================================================================
-
-export interface SessionHeader {
-  type: "session";
-  version?: number;
-  id: string;
-  timestamp: string;
-  cwd: string;
-  parentSession?: string;
-}
+export type {
+  SessionHeader,
+  FileEntry,
+  SessionInfo,
+  SessionContext,
+};
 
 export interface SessionEntryBase {
   type: string;
@@ -145,393 +154,11 @@ export type SessionEntry =
   | UsageEntry
   | ContextEditEntry;
 
-export type FileEntry = SessionHeader | SessionEntry;
-
 export interface SessionTreeNode {
   entry: SessionEntry;
   children: SessionTreeNode[];
   label?: string;
   labelTimestamp?: string;
-}
-
-export interface SessionContext {
-  messages: any[];
-  thinkingLevel: string;
-  model: { provider: string; modelId: string } | null;
-}
-
-export interface SessionInfo {
-  path: string;
-  id: string;
-  cwd: string;
-  name?: string;
-  parentSessionPath?: string;
-  created: Date;
-  modified: Date;
-  messageCount: number;
-  firstMessage: string;
-  allMessagesText: string;
-}
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-function createSessionId(): string {
-  return randomUUID();
-}
-
-function generateId(byId: { has(id: string): boolean }): string {
-  for (let i = 0; i < 100; i++) {
-    const id = randomUUID().slice(0, 8);
-    if (!byId.has(id)) return id;
-  }
-  return randomUUID();
-}
-
-function migrateV1ToV2(entries: FileEntry[]): void {
-  const ids = new Set<string>();
-  let prevId: string | null = null;
-
-  for (const entry of entries) {
-    if (entry.type === "session") {
-      (entry as any).version = 2;
-      continue;
-    }
-
-    (entry as any).id = generateId({ has: (id: string) => ids.has(id) });
-    (entry as any).parentId = prevId;
-    prevId = (entry as any).id;
-
-    if (entry.type === "compaction") {
-      const comp = entry as CompactionEntry & { firstKeptEntryIndex?: number };
-      if (typeof comp.firstKeptEntryIndex === "number") {
-        const targetEntry = entries[comp.firstKeptEntryIndex];
-        if (targetEntry && targetEntry.type !== "session") {
-          comp.firstKeptEntryId = (targetEntry as any).id;
-        }
-        delete (comp as any).firstKeptEntryIndex;
-      }
-    }
-  }
-}
-
-function migrateV2ToV3(entries: FileEntry[]): void {
-  for (const entry of entries) {
-    if (entry.type === "session") {
-      (entry as any).version = 3;
-      continue;
-    }
-
-    if (entry.type === "message") {
-      const msgEntry = entry as SessionMessageEntry & { message: any };
-      if (msgEntry.message && msgEntry.message.role === "hookMessage") {
-        msgEntry.message.role = "custom";
-      }
-    }
-  }
-}
-
-function migrateToCurrentVersion(entries: FileEntry[]): boolean {
-  const header = entries.find((e) => e.type === "session");
-  const version = header?.version ?? 1;
-
-  if (version >= CURRENT_SESSION_VERSION) return false;
-
-  if (version < 2) migrateV1ToV2(entries);
-  if (version < 3) migrateV2ToV3(entries);
-
-  return true;
-}
-
-export function parseSessionEntries(content: string): FileEntry[] {
-  const entries: FileEntry[] = [];
-  const lines = content.trim().split("\n");
-
-  for (const line of lines) {
-    if (!line.trim()) continue;
-    try {
-      const entry = JSON.parse(line) as FileEntry;
-      entries.push(entry);
-    } catch {
-      // Skip malformed lines
-    }
-  }
-
-  // Apply migrations if needed
-  migrateToCurrentVersion(entries);
-
-  return entries;
-}
-
-function loadEntriesFromFile(filePath: string): FileEntry[] {
-  if (!existsSync(filePath)) return [];
-
-  const content = readFileSync(filePath, "utf8");
-  return parseSessionEntries(content);
-}
-
-/**
- * Version của session header TRÊN ĐĨA (1 nếu thiếu hoặc không đọc được).
- * Cần thiết vì parseSessionEntries đã migrate IN-MEMORY — đọc version từ
- * entries sau khi parse luôn cho giá trị đã migrate.
- */
-function readSessionVersionOnDisk(filePath: string): number {
-  try {
-    const content = readFileSync(filePath, "utf8");
-    const firstLine = content.trim().split("\n")[0];
-    if (!firstLine) return 1;
-    const header = JSON.parse(firstLine) as { version?: number };
-    return typeof header.version === "number" ? header.version : 1;
-  } catch {
-    return 1;
-  }
-}
-
-function isValidSessionFile(filePath: string): boolean {
-  try {
-    const fd = openSync(filePath, "r");
-    const buffer = Buffer.alloc(512);
-    const bytesRead = readSync(fd, buffer, 0, 512, 0);
-    closeSync(fd);
-    const firstLine = buffer.toString("utf8", 0, bytesRead).split("\n")[0];
-    if (!firstLine) return false;
-    const header = JSON.parse(firstLine);
-    return header.type === "session" && typeof header.id === "string";
-  } catch {
-    return false;
-  }
-}
-
-export function findMostRecentSession(sessionDir: string): string | null {
-  try {
-    const files = readdirSync(sessionDir)
-      .filter((f) => f.endsWith(".jsonl"))
-      .map((f) => join(sessionDir, f))
-      .filter(isValidSessionFile)
-      .map((path) => ({ path, mtime: statSync(path).mtime }))
-      .sort((a, b) => b.mtime.getTime() - a.mtime.getTime());
-
-    return files[0]?.path || null;
-  } catch {
-    return null;
-  }
-}
-
-export function getDefaultSessionDir(cwd: string, agentDir: string): string {
-  const safePath = `--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
-  const sessionDir = join(agentDir, "sessions", safePath);
-  if (!existsSync(sessionDir)) {
-    mkdirSync(sessionDir, { recursive: true });
-  }
-  return sessionDir;
-}
-
-
-/**
- * Build SessionInfo from a session file.
- * Extracts metadata, name, first message, message count.
- */
-export async function buildSessionInfo(filePath: string): Promise<SessionInfo | null> {
-  try {
-    const content = await readFile(filePath, 'utf8');
-    const mtime = await stat(filePath);
-    const lines = content.trim().split('\n').filter(l => l.trim());
-    const entries: FileEntry[] = [];
-    for (const line of lines) {
-      try {
-        entries.push(JSON.parse(line) as FileEntry);
-      } catch {
-        // skip malformed
-      }
-    }
-    if (entries.length === 0) return null;
-
-    const header = entries.find(e => e.type === 'session');
-    if (!header) return null;
-
-    const info: SessionInfo = {
-      path: filePath,
-      id: header.id,
-      cwd: header.cwd,
-      parentSessionPath: header.parentSession,
-      created: new Date(header.timestamp),
-      modified: mtime.mtime,
-      messageCount: 0,
-      firstMessage: '',
-      allMessagesText: '',
-    };
-
-    // Look for SessionInfoEntry to get name
-    for (const entry of entries) {
-      if (entry.type === 'session_info') {
-        const si = entry;
-        if (si.name) {
-          info.name = si.name;
-          break; // use first name
-        }
-      }
-    }
-
-    // Extract message count and text
-    let first = true;
-    for (const entry of entries) {
-      if (entry.type === 'message') {
-        const msgEntry = entry;
-        info.messageCount++;
-        const msgText = JSON.stringify(msgEntry.message);
-        info.allMessagesText += msgText + '\n';
-        if (first) {
-          const content = msgEntry.message.content;
-          if (typeof content === 'string') {
-            info.firstMessage = content.substring(0, 200);
-          } else if (Array.isArray(content) && content.length > 0) {
-            // Try to extract text from first content item
-            const firstItem = content[0];
-            if (typeof firstItem === 'string') {
-              info.firstMessage = firstItem.substring(0, 200);
-            } else if (firstItem && typeof firstItem === 'object' && 'text' in firstItem) {
-              info.firstMessage = firstItem.text.substring(0, 200);
-            }
-          }
-          first = false;
-        }
-      }
-    }
-
-    return info;
-  } catch (err) {
-    return null;
-  }
-}
-
-// ============================================================================
-// Session Context Building
-// ============================================================================
-
-import { convertSessionMessagesToLlm } from './convert-to-llm.js';
-
-export function buildSessionContext(
-  entries: SessionEntry[],
-  leafId?: string | null,
-  byId?: Map<string, SessionEntry>
-): SessionContext {
-  if (!byId) {
-    byId = new Map<string, SessionEntry>();
-    for (const entry of entries) {
-      byId.set(entry.id, entry);
-    }
-  }
-
-  let leaf: SessionEntry | undefined;
-  if (leafId === null) {
-    return { messages: [], thinkingLevel: "off", model: null };
-  }
-  if (leafId) {
-    leaf = byId.get(leafId);
-  }
-  if (!leaf) {
-    leaf = entries[entries.length - 1];
-  }
-  if (!leaf) {
-    return { messages: [], thinkingLevel: "off", model: null };
-  }
-
-  // Walk from leaf to root
-  const path: SessionEntry[] = [];
-  let current: SessionEntry | undefined = leaf;
-  while (current) {
-    path.unshift(current);
-    current = current.parentId ? byId.get(current.parentId) : undefined;
-  }
-
-  let thinkingLevel = "off";
-  let model: { provider: string; modelId: string } | null = null;
-  let compaction: CompactionEntry | null = null;
-
-  for (const entry of path) {
-    if (entry.type === "thinking_level_change") {
-      thinkingLevel = entry.thinkingLevel;
-    } else if (entry.type === "model_change") {
-      model = {
-        provider: entry.provider,
-        modelId: entry.modelId,
-      };
-    } else if (entry.type === "message" && entry.message.role === "assistant") {
-      const msg = entry.message;
-      if (msg.provider && msg.model) {
-        model = { provider: msg.provider, modelId: msg.model };
-      }
-    } else if (entry.type === "compaction") {
-      compaction = entry;
-    }
-  }
-
-  const messages: any[] = [];
-  
-  // Helper to append non-compaction entries to messages
-  const appendMessage = (entry: SessionEntry) => {
-    if (entry.type === "message") {
-      messages.push(entry.message);
-    } else if (entry.type === "custom_message") {
-      const cme = entry;
-      messages.push({
-        role: "custom",
-        customType: cme.customType,
-        content: cme.content,
-        details: cme.details,
-        timestamp: cme.timestamp,
-      });
-    } else if (entry.type === "branch_summary") {
-      const bse = entry;
-      messages.push({
-        role: "branchSummary",
-        summary: bse.summary,
-        fromId: bse.fromId,
-        timestamp: bse.timestamp,
-      });
-    }
-    // Note: compaction entries are handled separately
-  };
-
-  if (compaction) {
-    // Emit compaction summary first
-    messages.push({
-      role: "compactionSummary",
-      summary: compaction.summary,
-      tokensBefore: compaction.tokensBefore,
-      timestamp: compaction.timestamp,
-    });
-
-    // Find compaction index in path
-    const compactionIdx = path.findIndex((e) => e.id === compaction.id);
-
-    // Emit kept messages before compaction (starting from firstKeptEntryId)
-    let foundFirstKept = false;
-    for (let i = 0; i < compactionIdx; i++) {
-      const entry = path[i];
-      if (entry.id === compaction.firstKeptEntryId) {
-        foundFirstKept = true;
-      }
-      if (foundFirstKept) {
-        appendMessage(entry);
-      }
-    }
-
-    // Emit messages after compaction
-    for (let i = compactionIdx + 1; i < path.length; i++) {
-      appendMessage(path[i]);
-    }
-  } else {
-    // No compaction - emit all messages in path order
-    for (const entry of path) {
-      appendMessage(entry);
-    }
-  }
-
-  // Convert session-specific messages to LLM-compatible format
-  const convertedMessages = convertSessionMessagesToLlm(messages);
-  return { messages: convertedMessages, thinkingLevel, model };
 }
 
 // ============================================================================

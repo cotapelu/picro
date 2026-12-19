@@ -1150,3 +1150,18 @@ management, and OOM safeguards all ported and working.
 - **Verification**: Tất cả gate pass, ready to commit
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: N/A
 - **Lesson**: Áp dụng framework evolution đầy đủ 7 file (GOAL.md, AGENTS.md, AUTO-CONTINUE.md, skills, AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md) thành 1 vòng hoàn chỉnh; không skip bất kỳ file nào.
+
+### Iteration 44 (2026-12-17) — Refactor session-manager.ts (ORDRE §4 anti-patterns)
+
+- **Focus**: Giảm God Object session-manager.ts (1273 dòng, vi phạm ORDRE §4 #1), complexity 19/23/17 (>10), nesting 4-6 (>3), magic constants, sync I/O blocking (ORDRE §4 #9).
+- **Status**: ✅ Success
+- **Tags**: R, T, Q
+- **Tasks Completed**:
+  - Tạo `src/session/session-manager-types.ts` (zero-dependency type definitions, breaks circular dependency between session-manager.ts and helpers).
+  - Tạo `src/session/session-manager-helpers.ts` (pure helpers: migrations, parsing, I/O utilities, buildSessionInfo, buildSessionContext; named constants MAX_GENERATE_ID_ATTEMPTS=100, FIRST_MESSAGE_MAX_LENGTH=200, FILE_HEADER_BUFFER_SIZE=512).
+  - Rewrote `src/session/session-manager.ts` → chỉ chứa type definitions + SessionManager class; import values từ helpers, types từ types file; `export *` helpers để tests import trực tiếp.
+  - Xóa `randomUUID` import khỏi session-manager.ts (đã nằm trong helpers).
+- **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
+- **Lesson**: Circular dependency giữa types và values cần tách ra module types riêng (ORDRE §6: Domain không phụ thuộc gì). Export * từ helpers vào session-manager giúp tests import trực tiếp mà không đổi import path.
+

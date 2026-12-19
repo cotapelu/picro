@@ -3,97 +3,54 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Áp dụng framework evolution vào dự án picro",
+      "name": "Refactor session-manager.ts",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Kiểm tra trạng thái hiện tại: git status, type-check, tests",
-          "status": "in_progress"
+          "content": "Phase 1: Extract pure helpers to session-manager-helpers.ts",
+          "status": "in_progress",
+          "details": "Move migrateV1ToV2, migrateV2ToV3, migrateToCurrentVersion, parseSessionEntries, loadEntriesFromFile, readSessionVersionOnDisk, isValidSessionFile, findMostRecentSession, getDefaultSessionDir, buildSessionInfo, buildSessionContext to new file"
         },
         {
           "id": "task-2",
-          "content": "Đọc FULL tất cả skill files trong .agents/skills/",
-          "status": "pending"
+          "content": "Phase 2: Split SessionManager into Core/Persistence/Queries classes",
+          "status": "pending",
+          "details": "Core: state + append; Persistence: file I/O; Queries: search/filter/tree"
         },
         {
           "id": "task-3",
-          "content": "Đồng bộ terminology giữa AGENTS.md và .agents/skills/",
-          "status": "pending"
+          "content": "Phase 3: Replace magic constants with named constants",
+          "status": "pending",
+          "details": "8, 3, 512, 200, 32 → named exports"
         },
         {
           "id": "task-4",
-          "content": "Cập nhật AGENTS.md nếu cần",
-          "status": "pending"
+          "content": "Phase 4: Replace sync I/O with async",
+          "status": "pending",
+          "details": "readFileSync/writeFileSync/appendFileSync → async versions"
         },
         {
           "id": "task-5",
-          "content": "Cập nhật AUTO-CONTINUE.md nếu cần",
-          "status": "pending"
+          "content": "Phase 5: Replace any types with concrete types",
+          "status": "pending",
+          "details": "SessionMessageEntry.message, etc."
         },
         {
           "id": "task-6",
-          "content": "Cập nhật YAML metadata frontmatter cho SKILL.md",
-          "status": "pending"
+          "content": "Verify: tsc --noEmit + npm test pass",
+          "status": "pending",
+          "details": "0 errors, all tests pass"
         },
         {
           "id": "task-7",
-          "content": "Đảm bảo mọi SKILL.md có Output Format + Khi nào dùng",
-          "status": "pending"
-        },
-        {
-          "id": "task-8",
-          "content": "Thêm cross-reference table AGENTS.md Section 13.1",
-          "status": "pending"
-        },
-        {
-          "id": "task-9",
-          "content": "Tiến hóa skill files cũ/thiếu",
-          "status": "pending"
-        },
-        {
-          "id": "task-10",
-          "content": "Cập nhật docs/AGENT_METRICS.md",
-          "status": "pending"
-        },
-        {
-          "id": "task-11",
-          "content": "Cập nhật docs/AGENT_PROFILE.md",
-          "status": "pending"
-        },
-        {
-          "id": "task-12",
-          "content": "Cập nhật docs/EVOLUTION.md",
-          "status": "pending"
-        },
-        {
-          "id": "task-13",
-          "content": "Verify quality gate >= 90/100",
-          "status": "pending"
-        },
-        {
-          "id": "task-14",
-          "content": "Verify skills metadata consistency 100%",
-          "status": "pending"
-        },
-        {
-          "id": "task-15",
-          "content": "Check không có hardcoded secrets trong .md",
-          "status": "pending"
-        },
-        {
-          "id": "task-16",
-          "content": "Chạy pre-commit self-check: typecheck + test + build",
-          "status": "pending"
-        },
-        {
-          "id": "task-17",
-          "content": "Commit toàn bộ thay đổi",
-          "status": "pending"
+          "content": "Commit (ORDRE §21.8)",
+          "status": "pending",
+          "details": "git add -A && git commit"
         }
       ]
     }
   ],
-  "nextTaskId": 18,
+  "nextTaskId": 8,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-18T10:19:36.859Z"
+  "updatedAt": "2026-12-19T00:08:43.333Z"
 }
