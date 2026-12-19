@@ -668,10 +668,34 @@ export class InteractiveController {
   ): void {
     const found = this.messages.find((m) => m.id === `tool-${toolCallId}`);
     if (!found) return;
-    const text = textOfToolResult(result);
     const isError = options?.isError ?? false;
-    // Giữ NGUYÊN struct: content chỉ là bản đọc nhanh cho fallback view cũ.
-    const summary = text ? `${isError ? '✗' : '✓'} ${truncateMiddle(text, 80)}` : formatToolCall(found.tool?.name ?? 'tool', found.tool?.args);
+    const text = textOfToolResult(result);
+    const summary = this.buildToolSummary(found, text, isError);
+    this.applyToolResult(found, text, isError, options);
+    if (found.content === summary) return;
+    found.content = summary;
+    this.emitMessages();
+  }
+
+  /** Dựng chuỗi tóm tắt hiển thị cho tool result (dùng cho view cũ). */
+  private buildToolSummary(
+    found: ChatMessage,
+    text: string,
+    isError: boolean,
+  ): string {
+    if (text) {
+      return `${isError ? '✗' : '✓'} ${truncateMiddle(text, 80)}`;
+    }
+    return formatToolCall(found.tool?.name ?? 'tool', found.tool?.args);
+  }
+
+  /** Áp dụng kết quả tool vào struct `found.tool`. */
+  private applyToolResult(
+    found: ChatMessage,
+    text: string,
+    isError: boolean,
+    options?: { isError?: boolean; durationMs?: number },
+  ): void {
     if (found.tool) {
       found.tool.output = text || found.tool.output || '';
       found.tool.isError = isError;
@@ -687,9 +711,6 @@ export class InteractiveController {
         partial: options === undefined,
       };
     }
-    if (found.content === summary) return;
-    found.content = summary;
-    this.emitMessages();
   }
 
   /** Phát trạng thái chỉ báo cho view. */
