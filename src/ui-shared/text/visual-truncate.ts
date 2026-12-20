@@ -64,7 +64,7 @@ export class VisualLinePreview {
       this.cachedExpanded !== expanded
     ) {
       const { text, maxVisualLines, keep, formatHint, expanded: isExpanded } = this.options;
-      if (isExpanded) {
+      if (isExpanded === true) {
         // Khi expanded: hiển thị toàn bộ text, không cắt
         const contentWidth = Math.max(1, width - 0); // paddingX = 0 trong VisualLinePreview
         const all = wrapTextWithAnsi(text.replace(/\t/g, "   "), contentWidth);

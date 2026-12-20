@@ -11,6 +11,9 @@ export interface FuzzyMatch {
   score: number;
 }
 
+/** Hệ số điểm theo vị trí của ký tự khớp. */
+const POSITION_SCORE_FACTOR = 0.1;
+
 function scorePositions(textLower: string, positions: readonly number[]): number {
   let score = 0;
   let lastIndex = -1;
@@ -25,7 +28,7 @@ function scorePositions(textLower: string, positions: readonly number[]): number
       if (lastIndex >= 0) score += (i - lastIndex - 1) * 2;
     }
     if (i === 0 || /[\s\-_./:]/.test(textLower[i - 1])) score -= 10;
-    score += i * 0.1;
+    score += i * POSITION_SCORE_FACTOR;
     lastIndex = i;
   }
   return score;
@@ -55,13 +58,7 @@ function matchQuery(query: string, textLower: string): FuzzyMatch {
   return { matches: true, score };
 }
 
-/** Khớp mờ hai chiều: chữ-số hoặc số-chữ. */
-export function fuzzyMatch(query: string, text: string): FuzzyMatch {
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
-  const primary = matchQuery(q, t);
-  if (primary.matches) return primary;
-
+function trySwappedQuery(q: string, t: string): FuzzyMatch | null {
   const alphaNum = /^(?<letters>[a-z]+)(?<digits>[0-9]+)$/.exec(q);
   const numAlpha = /^(?<digits>[0-9]+)(?<letters>[a-z]+)$/.exec(q);
   const swapped = alphaNum
@@ -69,11 +66,23 @@ export function fuzzyMatch(query: string, text: string): FuzzyMatch {
     : numAlpha
       ? `${numAlpha.groups?.letters ?? ""}${numAlpha.groups?.digits ?? ""}`
       : "";
-  if (!swapped) return primary;
+  if (!swapped) return null;
 
   const swappedMatch = matchQuery(swapped, t);
-  if (!swappedMatch.matches) return primary;
+  if (!swappedMatch.matches) return null;
   return { matches: true, score: swappedMatch.score + 5 };
+}
+
+/** Khớp mờ hai chiều: chữ-số hoặc số-chữ. */
+export function fuzzyMatch(query: string, text: string): FuzzyMatch {
+  const q = query.toLowerCase();
+  const t = text.toLowerCase();
+  const primary = matchQuery(q, t);
+  if (primary.matches) return primary;
+
+  const swapped = trySwappedQuery(q, t);
+  if (swapped) return swapped;
+  return primary;
 }
 
 /** Lọc và sắp xếp mục theo điểm khớp (tốt nhất trước). */

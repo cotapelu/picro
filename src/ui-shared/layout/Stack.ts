@@ -46,6 +46,62 @@ const clampSize = (size: number, entry: StackLayoutEntry): number => {
   return Math.max(min, Math.min(max, Math.max(0, Math.floor(size))));
 };
 
+type Candidate = { entry: StackLayoutEntry; index: number };
+
+function getCandidates(
+  entries: readonly StackLayoutEntry[],
+  sizes: number[],
+  mode: "grow" | "shrink",
+): Candidate[] {
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry, index }) =>
+      mode === "grow"
+        ? (entry.grow ?? 0) > 0 && (sizes[index] ?? 0) < (entry.maxSize ?? Number.MAX_SAFE_INTEGER)
+        : (entry.shrink ?? 1) > 0 && (sizes[index] ?? 0) > (entry.minSize ?? 0),
+    );
+}
+
+function getTotalWeight(
+  candidates: Candidate[],
+  mode: "grow" | "shrink",
+  sizes: number[],
+): number {
+  return candidates.reduce((sum, { entry, index }) => {
+    const weight =
+      mode === "grow"
+        ? entry.grow ?? 0
+        : (entry.shrink ?? 1) * Math.max(1, sizes[index] ?? 0);
+    return sum + weight;
+  }, 0);
+}
+
+function applyDelta(
+  sizes: number[],
+  candidates: Candidate[],
+  mode: "grow" | "shrink",
+  remaining: number,
+  totalWeight: number,
+): { remaining: number; moved: number } {
+  let moved = 0;
+  for (const { entry, index } of candidates) {
+    if (remaining <= 0) break;
+    const weight =
+      mode === "grow" ? entry.grow ?? 0 : (entry.shrink ?? 1) * Math.max(1, sizes[index] ?? 0);
+    const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
+    const capacity =
+      mode === "grow"
+        ? (entry.maxSize ?? Number.MAX_SAFE_INTEGER) - (sizes[index] ?? 0)
+        : (sizes[index] ?? 0) - (entry.minSize ?? 0);
+    const delta = Math.min(remaining, proposed, capacity);
+    if (delta <= 0) continue;
+    sizes[index] = (sizes[index] ?? 0) + (mode === "grow" ? delta : -delta);
+    remaining -= delta;
+    moved += delta;
+  }
+  return { remaining, moved };
+}
+
 /** Phân phối hoặc thu hẹp không gian giữa các dòng. */
 function distribute(
   sizes: number[],
@@ -55,35 +111,20 @@ function distribute(
 ): void {
   let remaining = amount;
   while (remaining > 0) {
-    const candidates = entries
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry, index }) =>
-        mode === "grow"
-          ? (entry.grow ?? 0) > 0 && (sizes[index] ?? 0) < (entry.maxSize ?? Number.MAX_SAFE_INTEGER)
-          : (entry.shrink ?? 1) > 0 && (sizes[index] ?? 0) > (entry.minSize ?? 0),
-      );
+    const candidates = getCandidates(entries, sizes, mode);
     if (candidates.length === 0) return;
 
-    const totalWeight = candidates.reduce((sum, { entry, index }) => {
-      const weight = mode === "grow" ? (entry.grow ?? 0) : (entry.shrink ?? 1) * Math.max(1, sizes[index] ?? 0);
-      return sum + weight;
-    }, 0);
+    const totalWeight = getTotalWeight(candidates, mode, sizes);
+    if (totalWeight <= 0) return;
 
-    let moved = 0;
-    for (const { entry, index } of candidates) {
-      if (remaining <= 0) break;
-      const weight = mode === "grow" ? (entry.grow ?? 0) : (entry.shrink ?? 1) * Math.max(1, sizes[index] ?? 0);
-      const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
-      const capacity =
-        mode === "grow"
-          ? (entry.maxSize ?? Number.MAX_SAFE_INTEGER) - (sizes[index] ?? 0)
-          : (sizes[index] ?? 0) - (entry.minSize ?? 0);
-      const delta = Math.min(remaining, proposed, capacity);
-      if (delta <= 0) continue;
-      sizes[index] = (sizes[index] ?? 0) + (mode === "grow" ? delta : -delta);
-      remaining -= delta;
-      moved += delta;
-    }
+    const { remaining: nextRemaining, moved } = applyDelta(
+      sizes,
+      candidates,
+      mode,
+      remaining,
+      totalWeight,
+    );
+    remaining = nextRemaining;
     if (moved === 0) return;
   }
 }
@@ -101,7 +142,7 @@ export interface StackEntry extends StackEntryOptions {
   component: unknown;
 }
 
-export type StackChild = unknown | StackEntry;
+export type StackChild = unknown;
 
 export interface StackOptions {
   gap?: number;

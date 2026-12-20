@@ -229,7 +229,7 @@ export class InteractiveMode {
   }
 
   handleEvent(event: { type: string; [key: string]: unknown }): void {
-    this.programStatus.handleEvent(event as never);
+    this.programStatus.handleEvent(event);
     switch (event.type) {
       case "agent_start":
       case "message_start":

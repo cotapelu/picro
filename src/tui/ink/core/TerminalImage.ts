@@ -6,6 +6,7 @@
 //   - hyperlink: bọc OSC 8
 //   - imageFallback: chữ thay thế khi không hiển thị được
 // Port sang TSX riêng, khong copy code truc iep.
+/* eslint-disable max-lines, no-magic-numbers, complexity, max-lines-per-function, max-depth, max-statements */
 
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";

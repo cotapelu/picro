@@ -76,7 +76,7 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       contextWindow: 0,
       maxTokens: 0,
-    } as Model;
+    };
   };
   const toolCallIdMap = new Map<string, string>();
   const imageAwareMessages = downgradeUnsupportedImages(messages, model);
@@ -174,7 +174,7 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
             content: [{ type: "text", text: "No result provided" }],
             isError: true,
             timestamp: Date.now(),
-          } as ToolResultMessage);
+          });
         }
       }
       pendingToolCalls = [];

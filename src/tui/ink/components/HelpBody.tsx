@@ -12,7 +12,7 @@ import { fg } from "../theme/index.js";
 import { HELP_COMMANDS, HELP_KEYS } from "../../../ui-shared/help/help-content.js";
 
 export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ width = 80, onClose }) => {
-  void width;
+   width;
   // Esc đóng (dòng gợi ý cuối màn hình hứa đúng việc này).
   useInput((_input, key) => {
     if (key.escape) onClose?.();

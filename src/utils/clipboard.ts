@@ -35,6 +35,7 @@ export async function readClipboardText(): Promise<string | undefined> {
 
   for (const { command, args } of readCommands()) {
     try {
+      // eslint-disable-next-line node/no-sync
       const text = execSync(`${command} ${args.join(" ")}`, {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
@@ -73,9 +74,11 @@ export async function writeClipboardText(text: string): Promise<boolean> {
 
   for (const { command, args, input } of commands) {
     try {
-      if (input) {
+      if (input === true) {
+        // eslint-disable-next-line node/no-sync, typescript/no-misused-spread
         execSync(command, { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: 2000, ...args });
       } else {
+        // eslint-disable-next-line node/no-sync
         execSync(`${command} ${args.join(" ")}`, { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: 2000 });
       }
       return true;

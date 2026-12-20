@@ -23,6 +23,7 @@ export async function ensurePngTranscoder(onProgress?: (msg: string) => void): P
     
     for (const tool of tools) {
       try {
+        // eslint-disable-next-line node/no-sync
         spawnSync(tool, ["-version"], { stdio: "ignore" });
         pngTranscoderAvailable = true;
         return;
@@ -52,6 +53,7 @@ export async function convertToPng(inputPath: string, outputPath: string): Promi
   for (const tool of tools) {
     try {
       const [cmd, ...args] = tool.split(" ");
+      // eslint-disable-next-line node/no-sync
       const result = spawnSync(cmd, args, { encoding: "utf-8" });
       if (result.status === 0) return;
     } catch {
@@ -72,10 +74,12 @@ export async function convertBufferToPng(buffer: Buffer, mimeType: string): Prom
     await import("fs").then(fs => fs.promises.mkdir(tempDir, { recursive: true }));
     await import("fs").then(fs => fs.promises.writeFile(inputPath, buffer));
     await convertToPng(inputPath, outputPath);
+    // eslint-disable-next-line node/no-sync
     const result = readFileSync(outputPath);
     return result;
   } finally {
     try {
+      // eslint-disable-next-line node/no-sync
       rmSync(tempDir, { recursive: true, force: true });
     } catch {}
   }

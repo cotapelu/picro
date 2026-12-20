@@ -8,6 +8,7 @@
 import React, { useMemo } from "react";
 import { Text } from "ink";
 import { fg } from "../theme/index.js";
+import { DEFAULT_TERMINAL_WIDTH, MIN_TRUNCATE_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface TruncatedTextWrapperProps {
   text: string;
@@ -21,6 +22,7 @@ export interface TruncatedTextWrapperProps {
 /** Cắt theo số cột hiển thị (không tính ANSI). */
 function truncate(text: string, maxWidth: number, ellipsis: string): string {
   if (maxWidth <= 0) return "";
+  // eslint-disable-next-line no-control-regex
   const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
   if (plain.length <= maxWidth) return text;
   if (maxWidth === 1) return text.slice(0, 1);
@@ -35,7 +37,7 @@ export const TruncatedTextWrapper: React.FC<TruncatedTextWrapperProps> = ({
   ellipsis = "...",
 }) => {
   const line = useMemo(() => {
-    const availableWidth = Math.max(1, (width ?? 80) - paddingX * 2);
+    const availableWidth = Math.max(1, (width ?? DEFAULT_TERMINAL_WIDTH) - paddingX * 2);
     let singleLine = text;
     const nl = text.indexOf("\n");
     if (nl !== -1) singleLine = text.slice(0, nl);
@@ -43,22 +45,25 @@ export const TruncatedTextWrapper: React.FC<TruncatedTextWrapperProps> = ({
     const left = " ".repeat(paddingX);
     const right = " ".repeat(paddingX);
     const withPadding = `${left}${cut}${right}`;
-    return width ? withPadding.padEnd(width, " ") : withPadding;
+    return width !== undefined && width !== null ? withPadding.padEnd(width, " ") : withPadding;
   }, [text, width, paddingX, ellipsis]);
+
+  const fullWidth = width ?? DEFAULT_TERMINAL_WIDTH;
+  const paddingLine = " ".repeat(Math.max(MIN_TRUNCATE_WIDTH, fullWidth));
 
   return (
     <Text>
       {Array.from({ length: paddingY }).map((_, i) => (
         <span key={`pt-${i}`}>
           {"\n"}
-          {" ".repeat(Math.max(1, width ?? 80))}
+          {paddingLine}
         </span>
       ))}
       {line}
       {Array.from({ length: paddingY }).map((_, i) => (
         <span key={`pb-${i}`}>
           {"\n"}
-          {" ".repeat(Math.max(1, width ?? 80))}
+          {paddingLine}
         </span>
       ))}
     </Text>

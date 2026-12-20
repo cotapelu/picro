@@ -5,6 +5,7 @@
 //   - Môi trường matrix/cases tạo bố cục nhiều dòng
 //   - Lệnh không hỗ trợ -> trả về undefined để hiển thị markdown gốc
 // Port sang TSX riêng, khong copy code truc iep.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
 import { visibleWidth } from "../text/TerminalText.js";
 

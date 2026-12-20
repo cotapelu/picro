@@ -1,6 +1,7 @@
 // ForkSelector (Web) — fork phiên tại tin nhắn. Chọn → bridge.fork (contract).
 import React, { useState } from "react";
 import type { HttpControllerBridge } from "../../http-controller-bridge.js";
+import { MAX_LINE_PREVIEW } from "../../../ui-shared/constants.js";
 
 export const ForkSelector: React.FC<{
   bridge: HttpControllerBridge;
@@ -21,7 +22,7 @@ export const ForkSelector: React.FC<{
           onDoubleClick={() => void bridge.fork?.(m.entryId)}
           onKeyDown={(e) => {
             if (e.key === "Escape") bridge.handleEscape();
-            if (e.key === "Enter" && selected) void bridge.fork?.(selected);
+            if (e.key === "Enter" && selected !== undefined && selected !== "") void bridge.fork?.(selected);
           }}
           style={{
             padding: "4px 8px",
@@ -30,11 +31,11 @@ export const ForkSelector: React.FC<{
             color: m.entryId === selected ? "#58a6ff" : "#c9d1d9",
           }}
         >
-          {m.text.slice(0, 80) || m.entryId}
+          {m.text.slice(0, MAX_LINE_PREVIEW) || m.entryId}
         </div>
       ))}
       <button
-        onClick={() => selected && void bridge.fork?.(selected)}
+        onClick={() => { if (selected !== undefined && selected !== "") void bridge.fork?.(selected); }}
         style={{ marginTop: 8, background: "#238636", color: "#fff", border: 0, borderRadius: 6, padding: "6px 14px", cursor: "pointer" }}
       >
         Fork

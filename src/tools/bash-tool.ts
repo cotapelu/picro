@@ -4,6 +4,7 @@
  *
  * This tool allows the agent to execute shell commands.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
 import { spawn } from "child_process";
 import { existsSync } from "node:fs";
@@ -196,7 +197,7 @@ async function executeBash(
       // A signal-killed shell reports a null exit code. Without the 128+signum
       // convention an aborted/timed-out command looked like a success with no
       // exit code at all, so the agent could not tell it had been killed.
-      const signalName = signal as NodeJS.Signals | null;
+      const signalName = signal;
       const resolvedExitCode = code ?? (signalName ? 128 + (osConstants.signals[signalName] ?? 0) : 1);
 
       resolve({

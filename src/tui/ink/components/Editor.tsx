@@ -7,8 +7,9 @@
 //   - Đánh dấu paste lớn thành [paste #N +X lines] và mở rộng khi gửi
 //   - Tự cuộn để con trỏ luôn trong khung nhìn
 // Port sang Ink TSX, khong copy code truc iep.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, max-nested-callbacks, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
-import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState, memo } from "react";
 import { Box, Text, useInput } from "ink";
 import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
@@ -17,7 +18,6 @@ import { findWordBackward, findWordForward } from "../../../ui-shared/fuzzy/Word
 import { visibleWidth, wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import { isWhitespaceChar } from "../../../ui-shared/fuzzy/TextPredicates.js";
 import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
-export { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
 import { decodePrintableKey } from "../core/Keys.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
@@ -266,7 +266,7 @@ function providerCommands(provider: AutocompleteProvider): SlashCommand[] | unde
   return Array.isArray(commands) ? commands : undefined;
 }
 
-export const Editor = React.forwardRef<EditorHandle, EditorProps>(
+const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
   (
     {
       value = "",
@@ -1614,4 +1614,9 @@ export const Editor = React.forwardRef<EditorHandle, EditorProps>(
   },
 );
 
-Editor.displayName = "Editor";
+EditorInner.displayName = "Editor";
+
+const EditorMemo = memo(EditorInner);
+export default EditorMemo;
+export { EditorInner, EditorMemo as Editor };
+

@@ -88,7 +88,7 @@ const secretPatterns = [
   { pattern: /(?:sk_live_|rk_live_|sk_test_|rk_test_)[a-zA-Z0-9]{24,}/gi, name: 'Stripe key' },
   { pattern: /(?:AKIA|A3T|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}/gi, name: 'AWS access key' },
   { pattern: /-----BEGIN (?:RSA|DSA|EC|OPENSSH) PRIVATE KEY-----/gi, name: 'Private key' },
-  { pattern: /(?:mongodb|postgres|mysql)://[^:]+:[^@]+@/gi, name: 'Database URL with credentials' },
+  { pattern: /(?:mongodb|postgres|mysql):\/\/[^:]+:[^@]+@/gi, name: 'Database URL with credentials' },
   { pattern: /(?:jwt|bearer)\s+[a-zA-Z0-9\-_.]{20,}/gi, name: 'JWT/Bearer token' },
 ];
 

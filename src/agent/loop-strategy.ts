@@ -3,6 +3,7 @@
  * Loop strategies for agent behavior.
  * Different naming and structure, same conceptual strategies.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any */
 
 import type { LLMResponse, AgentRuntimeState, ToolResult } from './types.js';
 

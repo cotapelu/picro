@@ -5,7 +5,7 @@
 //   - Dòng onboarding gợi ý cách dùng
 // Viet lai bang Ink TSX, khong copy code truc tiep.
 
-import React from "react";
+import React, { memo } from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
 
@@ -46,7 +46,7 @@ const KeyHintRow: React.FC<{ keys: string; text: string }> = ({ keys, text }) =>
   </Text>
 );
 
-export const Header: React.FC<HeaderProps> = ({
+const HeaderInner: React.FC<HeaderProps> = ({
   title = "picro",
   version,
   cwd,
@@ -72,3 +72,8 @@ export const Header: React.FC<HeaderProps> = ({
     </Box>
   );
 };
+
+const HeaderMemo = memo(HeaderInner);
+export default HeaderMemo;
+export { HeaderInner, HeaderMemo as Header };
+export type { HeaderProps };

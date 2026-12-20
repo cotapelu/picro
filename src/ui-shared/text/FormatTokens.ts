@@ -7,11 +7,16 @@
 //   >= 1e7      -> nguyên hàng triệu
 // Port sang Ink TSX, khong copy code truc tiep.
 
+const THOUSAND = 1000;
+const TEN_THOUSAND = 10000;
+const MILLION = 1000000;
+const TEN_MILLION = 10000000;
+
 export function formatTokens(count: number): string {
   if (!Number.isFinite(count) || count < 0) return "0";
-  if (count < 1000) return count.toString();
-  if (count < 10000) return `${(count / 1000).toFixed(1)}k`;
-  if (count < 1000000) return `${Math.round(count / 1000)}k`;
-  if (count < 10000000) return `${(count / 1000000).toFixed(1)}M`;
-  return `${Math.round(count / 1000000)}M`;
+  if (count < THOUSAND) return count.toString();
+  if (count < TEN_THOUSAND) return `${(count / THOUSAND).toFixed(1)}k`;
+  if (count < MILLION) return `${Math.round(count / THOUSAND)}k`;
+  if (count < TEN_MILLION) return `${(count / MILLION).toFixed(1)}M`;
+  return `${Math.round(count / MILLION)}M`;
 }

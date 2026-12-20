@@ -8,7 +8,7 @@
 //   - follow end + scrollbar cho transcript
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, memo } from "react";
 import { Box, Box as InkBox } from "ink";
 import { ScrollView, type ScrollViewOptions, type ScrollViewFollow } from "./ScrollView.js";
 
@@ -39,7 +39,7 @@ export interface ChatViewportProps {
  *   - Dock nhập liệu cố định ở đáy, co lại trước khi bị đẩy khỏi màn hình
  *   - Ô nhập liệu luôn giữ tối thiểu 3 dòng
  */
-export const ChatViewport: React.FC<ChatViewportProps> = ({
+const ChatViewportInner: React.FC<ChatViewportProps> = ({
   transcript,
   pendingMessages,
   status,
@@ -91,4 +91,6 @@ export const ChatViewport: React.FC<ChatViewportProps> = ({
   );
 };
 
-export default ChatViewport;
+const ChatViewportMemo = memo(ChatViewportInner);
+export default ChatViewportMemo;
+export { ChatViewportInner, ChatViewportMemo as ChatViewport };

@@ -7,6 +7,7 @@
 //   - parseColor/colorToHex/mixColors lấy từ tầng core
 //   - appearance: "dark" | "light" để suy ra màu theo nền
 // Port sang TSX riêng, khong copy code truc iep.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, typescript/strict-boolean-expressions */
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

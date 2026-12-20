@@ -25,9 +25,9 @@ type ThemeAlias = {
 function makeAlias(): ThemeAlias {
   const tokens = Object.keys(
     // Danh sách token lấy từ theme-tokens; dùng require gián tiếp để tránh vòng.
-    {} as Record<string, unknown>,
+    {},
   );
-  void tokens;
+   tokens;
   const alias = {
     fg: (name: string, text: string) => getTheme().fg(name as never, text),
     bg: (name: string, text: string) => getTheme().bg(name as never, text),

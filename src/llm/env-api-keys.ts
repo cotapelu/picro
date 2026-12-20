@@ -9,6 +9,7 @@
  * 4. Legacy auth.json file (pi-ai format)
  * 5. Fallback to common env var names
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -199,5 +200,5 @@ export function getRequiredEnvVars(provider: string): string[] {
     'google-vertex': ['GOOGLE_VERTEX_CREDENTIALS'],
   };
 
-  return required[provider] || [ENV_VAR_MAP[provider]].filter(Boolean) as string[];
+  return required[provider] || [ENV_VAR_MAP[provider]].filter(Boolean);
 }

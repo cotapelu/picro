@@ -5,6 +5,7 @@
 
 /** Số ký tự tối đa của phần tham số khi thu gọn. */
 const COLLAPSED_ARGS_CHARS = 100;
+const ELLIPSIS_LENGTH = 3;
 
 export interface ToolCallFormatTheme {
   fg(token: string, text: string): string;
@@ -50,7 +51,7 @@ export function formatToolCallWithArgs(
   const pairs = entries
     .map(([key, value]) => `${key}=${typeof value === "string" ? JSON.stringify(value) : (JSON.stringify(value) ?? String(value))}`)
     .join(" ");
-  const preview = pairs.length > COLLAPSED_ARGS_CHARS ? `${pairs.slice(0, COLLAPSED_ARGS_CHARS - 3)}...` : pairs;
+  const preview = pairs.length > COLLAPSED_ARGS_CHARS ? `${pairs.slice(0, COLLAPSED_ARGS_CHARS - ELLIPSIS_LENGTH)}...` : pairs;
   const styled = theme ? theme.fg("muted", preview) : preview;
   return `${header} ${styled}`;
 }

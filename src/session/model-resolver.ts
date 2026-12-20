@@ -149,7 +149,7 @@ export function parseModelPattern(
     if (result.model) {
       return {
         model: result.model,
-        thinkingLevel: suffix as any,
+        thinkingLevel: suffix,
         warning: result.warning,
       };
     }

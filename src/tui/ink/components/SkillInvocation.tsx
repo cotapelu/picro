@@ -12,6 +12,8 @@ import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 
+import { DEFAULT_TERMINAL_WIDTH_80, ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH } from "../../../ui-shared/constants.js";
+
 const EXPAND_HINT = "Ctrl+T để mở rộng";
 
 export interface ParsedSkillBlock {
@@ -37,7 +39,7 @@ export const SkillInvocation: React.FC<SkillInvocationProps> = ({
   expanded = false,
   messageId,
   timestamp,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   const [open] = useState(expanded);
@@ -56,7 +58,7 @@ export const SkillInvocation: React.FC<SkillInvocationProps> = ({
           <Text>{`${pad}${t.bg("customMessageBg", "")}`.trimEnd()}</Text>
           <MarkdownRenderer
             content={`**${skillBlock.name}**\n${skillBlock.content}`}
-            width={Math.max(20, width - outputPad * 2)}
+            width={Math.max(ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH, width - outputPad * 2)}
             transform={transform}
             paddingX={outputPad}
             color="customMessageText"

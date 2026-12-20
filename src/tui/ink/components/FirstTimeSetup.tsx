@@ -10,6 +10,7 @@ import React, { useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
+import { DEFAULT_TERMINAL_WIDTH_80 } from "../../../ui-shared/constants.js";
 
 const THEME_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "system", label: "System (theo màu terminal)" },
@@ -38,7 +39,7 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
   onThemePreview,
   onSubmit,
   onCancel,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   const [step, setStep] = useState<"theme" | "analytics">("theme");

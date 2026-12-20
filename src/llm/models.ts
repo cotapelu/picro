@@ -10,7 +10,7 @@ import type { Model, Usage, ModelCostTier, ModelPromptCache } from './types.js';
 import { validateAllModels } from './model-schema.js';
 
 // Run validation on module load
-const validationResult = validateAllModels(GENERATED_MODELS as any);
+const validationResult = validateAllModels(GENERATED_MODELS);
 if (!validationResult.valid) {
   console.warn('[llm/models] Model validation errors:');
   for (const err of validationResult.errors) {

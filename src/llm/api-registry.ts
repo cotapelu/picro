@@ -26,7 +26,7 @@ class ApiRegistry {
     const key = this.makeKey(model, apiKey);
 
     if (this.clients.has(key)) {
-      this.stats[key]!.lastUsed = Date.now();
+      this.stats[key].lastUsed = Date.now();
       return this.clients.get(key)!;
     }
 
@@ -95,7 +95,7 @@ class ApiRegistry {
       'huggingface': 'HF_TOKEN',
     };
     const envVar = envMap[model.provider];
-    return envVar ? (process.env[envVar] as string | undefined) : undefined;
+    return envVar ? (process.env[envVar]) : undefined;
   }
 }
 

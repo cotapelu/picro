@@ -63,7 +63,7 @@ export class ModelCatalog {
     };
 
     this.state = {
-      localModels: { ...GENERATED_MODELS } as Record<string, Record<string, Model>>,
+      localModels: { ...GENERATED_MODELS },
       remoteCatalogs: new Map(),
       isRefreshing: false,
     };
@@ -215,7 +215,7 @@ export class ModelCatalog {
         cost: model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: model.contextWindow ?? 0,
         maxTokens: model.maxTokens ?? 0,
-      } as any;
+      };
     }
     return models;
   }

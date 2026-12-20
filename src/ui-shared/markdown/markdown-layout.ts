@@ -15,6 +15,7 @@
 
 import { visibleWidth } from "../text/TerminalText.js";
 
+// eslint-disable-next-line no-control-regex
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
 /** Loại dòng markdown. */
@@ -31,23 +32,27 @@ const HR_RE = /^(-{3,}|\*{3,})$/;
  * phải escape. Nhận cả SGR (ESC[..m), OSC (ESC]..BEL/ST) và APC (ESC_..ST),
  * vì một dòng markdown đã tô màu có thể chứa hyperlink OSC 8.
  */
+function findSgrEnd(line: string, start: number): number {
+  for (let j = start; j < line.length; j++) {
+    const c = line[j];
+    if (c === "m" || c === "G" || c === "K" || c === "H" || c === "J") return j + 1 - start;
+  }
+  return -1;
+}
+
+function findOscOrApcEnd(line: string, start: number): number {
+  for (let j = start; j < line.length; j++) {
+    if (line[j] === "\x07") return j + 1 - start;
+    if (line[j] === "\x1b" && line[j + 1] === "\\") return j + 2 - start;
+  }
+  return -1;
+}
+
 function escapeLengthAt(line: string, pos: number): number {
   if (line[pos] !== "\x1b") return -1;
   const next = line[pos + 1];
-  if (next === "[") {
-    for (let j = pos + 2; j < line.length; j++) {
-      const c = line[j];
-      if (c === "m" || c === "G" || c === "K" || c === "H" || c === "J") return j + 1 - pos;
-    }
-    return -1;
-  }
-  if (next === "]" || next === "_") {
-    for (let j = pos + 2; j < line.length; j++) {
-      if (line[j] === "\x07") return j + 1 - pos;
-      if (line[j] === "\x1b" && line[j + 1] === "\\") return j + 2 - pos;
-    }
-    return -1;
-  }
+  if (next === "[") return findSgrEnd(line, pos + 2);
+  if (next === "]" || next === "_") return findOscOrApcEnd(line, pos + 2);
   return -1;
 }
 

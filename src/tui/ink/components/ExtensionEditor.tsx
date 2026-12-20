@@ -13,6 +13,61 @@ import { DynamicBorder } from "./DynamicBorder.js";
 import { Editor } from "./Editor.js";
 import { KeyHintText } from "./KeyHintText.js";
 import { editInExternalEditor } from "../core/ExternalEditor.js";
+import { DEFAULT_TERMINAL_WIDTH_80 } from "../../../ui-shared/constants.js";
+
+export interface ExtensionEditorProps {
+  title: string;
+  /** Nội dung khởi tạo. */
+  prefill?: string;
+  description?: string;
+  onSubmit: (value: string) => void;
+  width?: number;
+}
+
+function renderEditor(value: string, onChange: (text: string) => void, onSubmit: (text: string) => void, width: number) {
+  return (
+    <Editor
+      value={value}
+      onChange={onChange}
+      onSubmit={onSubmit}
+      width={width}
+    />
+  );
+}
+
+function renderStatusBlock(status: string) {
+  if (!status) return null;
+  return (
+    <>
+      <Text> </Text>
+      <Text>{status}</Text>
+    </>
+  );
+}
+
+function renderKeyHints() {
+  return (
+    <Box flexDirection="row">
+      <KeyHintText keys="Enter" description="gửi" />
+      <Text>  </Text>
+      <KeyHintText keys="Shift+Enter" description="xuống dòng" />
+      <Text>  </Text>
+      <KeyHintText keys="Esc" description="hủy" />
+      <Text>  </Text>
+      <KeyHintText keys="Ctrl+G" description="editor ngoài" />
+    </Box>
+  );
+}
+
+function renderDescription(description?: string, t?: ReturnType<typeof getTheme>) {
+  if (!description) return null;
+  return (
+    <>
+      <Text> </Text>
+      <Text>{t?.fg("text", description)}</Text>
+    </>
+  );
+}
 
 export interface ExtensionEditorProps {
   title: string;
@@ -28,7 +83,7 @@ export const ExtensionEditor: React.FC<ExtensionEditorProps> = ({
   prefill,
   description,
   onSubmit,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   const [value, setValue] = useState(prefill ?? "");
@@ -42,43 +97,16 @@ export const ExtensionEditor: React.FC<ExtensionEditorProps> = ({
     // Editor xử lý phần lớn phím; ta chỉ can thiệp qua callback riêng.
   });
 
-  const editor = (
-    <Editor
-      value={value}
-      onChange={setValue}
-      onSubmit={(text) => onSubmit(text)}
-      width={width}
-    />
-  );
-
   return (
     <Box flexDirection="column" width={width}>
       <DynamicBorder />
       <Text bold>{t.fg("accent", title)}</Text>
-      {description ? (
-        <>
-          <Text> </Text>
-          <Text>{t.fg("text", description)}</Text>
-        </>
-      ) : null}
+      {renderDescription(description, t)}
       <Text> </Text>
-      {editor}
-      {status ? (
-        <>
-          <Text> </Text>
-          <Text>{status}</Text>
-        </>
-      ) : null}
+      {renderEditor(value, setValue, onSubmit, width)}
+      {renderStatusBlock(status)}
       <Text> </Text>
-      <Box flexDirection="row">
-        <KeyHintText keys="Enter" description="gửi" />
-        <Text>  </Text>
-        <KeyHintText keys="Shift+Enter" description="xuống dòng" />
-        <Text>  </Text>
-        <KeyHintText keys="Esc" description="hủy" />
-        <Text>  </Text>
-        <KeyHintText keys="Ctrl+G" description="editor ngoài" />
-      </Box>
+      {renderKeyHints()}
       <Text> </Text>
       <DynamicBorder />
     </Box>

@@ -46,7 +46,7 @@ export class Bulkhead {
       this.queue.push({
         resolve: resolve as (value: unknown) => void,
         reject,
-        fn: fn as () => Promise<unknown>,
+        fn: fn,
       });
     });
   }

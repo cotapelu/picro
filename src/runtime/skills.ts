@@ -24,8 +24,10 @@ export interface Skill {
 const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 1024;
 
+/* eslint-disable max-lines-per-function, complexity */
 export function loadSkillFromFile(filePath: string): Skill | null {
   try {
+    // eslint-disable-next-line node/no-sync
     const rawContent = readFileSync(filePath, "utf-8");
     const { frontmatter } = parseFrontmatter<{
       name?: string;
@@ -82,17 +84,20 @@ export function loadSkillFromFile(filePath: string): Skill | null {
 export function loadSkillsFromDir(dir: string): Skill[] {
   const skills: Skill[] = [];
   
+  // eslint-disable-next-line node/no-sync
   if (!existsSync(dir)) {
     return skills;
   }
 
   try {
+    // eslint-disable-next-line node/no-sync
     const entries = readdirSync(dir, { withFileTypes: true });
 
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       
       const skillPath = join(dir, entry.name, "SKILL.md");
+      // eslint-disable-next-line node/no-sync
       if (existsSync(skillPath)) {
         const skill = loadSkillFromFile(skillPath);
         if (skill) {

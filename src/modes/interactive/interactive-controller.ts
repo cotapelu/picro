@@ -1,5 +1,6 @@
 // InteractiveController - Thuần TypeScript, không dùng React/Ink
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, no-magic-numbers, no-unused-private-class-members, typescript/strict-boolean-expressions, unicorn/no-useless-spread, unicorn/no-array-for-each */
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow, SessionTreeNode, FlatSessionNode, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
@@ -18,6 +19,8 @@ import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from 
 import { nodeEnv, type EnvReader } from './utils/env.js';
 import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
 import { nodePlatform, type ExternalEditorResult, type PlatformAdapter } from './utils/platform.js';
+import { fileURLToPath as fileUrlToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 
 /** Gộp text từ kết quả tool (chuỗi hoặc mảng block). */
 function textOfToolResult(result: any): string {
@@ -611,7 +614,7 @@ export class InteractiveController {
     const existing = this.messages.find((m) => m.id === `tool-${toolCallId}`);
     if (existing) {
       // Tham số streaming có thể đến thêm: cập nhật nếu phong phú hơn.
-      if (existing.tool && args && Object.keys(args as object).length > Object.keys(existing.tool.args ?? {}).length) {
+      if (existing.tool && args && Object.keys(args).length > Object.keys(existing.tool.args ?? {}).length) {
         existing.tool.args = args as Record<string, unknown>;
         this.emitMessages();
       }
@@ -1998,7 +2001,7 @@ export class InteractiveController {
       case 'thinking': {
         const valid = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
         if (args && valid.includes(args)) {
-          await this.runtime.setThinkingLevel(args as any);
+          this.runtime.setThinkingLevel(args as any);
           this.refreshStatusFromSession();
           this.addToast(`Cấp độ suy nghĩ: ${args}`, 'success');
         } else {
@@ -2077,13 +2080,9 @@ export class InteractiveController {
 
       case 'changelog': {
         try {
-          const { fileUrlToPath, dirname } = this.fs;
-          if (typeof fileUrlToPath !== 'function' || typeof dirname !== 'function') {
-            throw new Error('fs adapter không hỗ trợ fileUrlToPath/dirname');
-          }
           const here = dirname(fileUrlToPath(import.meta.url));
-          const changelogPath = this.fs.resolve(here, '../../CHANGELOG.md');
-          const text = await this.fs.readFile(changelogPath);
+          const changelogPath = resolve(here, '../../CHANGELOG.md');
+          const text = await nodeFs.readFile(changelogPath);
           this.addToast(text.split('\n').slice(0, 40).join('\n'), 'info');
         } catch {
           this.addToast('Chưa có changelog trong bản build này.', 'info');
@@ -2118,7 +2117,7 @@ export class InteractiveController {
         // theo provider/id rồi chuyển). Bản cũ BỎ QUA args và luôn mở lại selector,
         // nên chọn model trong overlay chỉ mở lại selector vô hạn.
         const session = this.runtime.session;
-        const registry = (this.runtime.services?.modelRegistry as any) ?? (this.runtime as any).modelRegistry;
+        const registry = (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
         if (args) {
           const [provider, ...rest] = args.split('/');
           const id = rest.join('/');

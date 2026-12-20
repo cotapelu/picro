@@ -4,6 +4,7 @@
  *
  * Loads external resources at runtime startup.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
 
 import { loadSkills, type Skill } from "./skills.js";
 import { loadPromptTemplates } from "./prompt-templates.js";

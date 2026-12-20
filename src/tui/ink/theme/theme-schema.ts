@@ -101,5 +101,5 @@ export function resolveColorValue(
   if (visited.has(value)) throw new Error(`Tham chiếu biến vòng lặp: ${value}`);
   if (!(value in vars)) throw new Error(`Không tìm thấy biến: ${value}`);
   visited.add(value);
-  return resolveColorValue(vars[value]!, vars, visited);
+  return resolveColorValue(vars[value], vars, visited);
 }

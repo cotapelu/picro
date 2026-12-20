@@ -50,7 +50,7 @@ export function getPathComparisonKey(path: string): string {
 /** Rút gọn đường dẫn home thành ~. */
 export function shortenHomePath(path: string): string {
   const home = process.env.HOME || process.env.USERPROFILE;
-  if (!home) return path;
+  if (home === undefined || home === null || home === "") return path;
   const resolvedPath = canonicalizePath(path);
   const resolvedHome = canonicalizePath(home);
   if (resolvedPath === resolvedHome) return "~";

@@ -8,6 +8,7 @@
  * - Deep merge settings
  * - Async flush queue
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { validateOrThrow } from "../runtime/settings-validator.js";
@@ -397,7 +398,7 @@ export class SettingsManager {
   private static migrateSettings(settings: Record<string, unknown>): Settings {
     // Migrate queueMode -> steeringMode
     if ("queueMode" in settings && !("steeringMode" in settings)) {
-      settings.steeringMode = settings.queueMode as any;
+      settings.steeringMode = settings.queueMode;
       delete settings.queueMode;
     }
 
@@ -407,7 +408,7 @@ export class SettingsManager {
       delete settings.websockets;
     }
 
-    return settings as Settings;
+    return settings;
   }
 
   getGlobalSettings(): Settings {

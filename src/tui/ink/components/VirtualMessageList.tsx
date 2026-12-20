@@ -10,6 +10,7 @@
 import React from "react";
 import { Box } from "ink";
 import { MessageList } from "./MessageList.js";
+import { DEFAULT_VIEWPORT_HEIGHT, DEFAULT_VIEWPORT_WIDTH } from "../../../ui-shared/constants.js";
 
 interface Message {
   id: string;
@@ -31,8 +32,8 @@ interface VirtualMessageListProps {
 
 export const VirtualMessageList: React.FC<VirtualMessageListProps> = ({
   messages,
-  viewportHeight = 20,
-  viewportWidth = 80,
+  viewportHeight = DEFAULT_VIEWPORT_HEIGHT,
+  viewportWidth = DEFAULT_VIEWPORT_WIDTH,
   scrollOffset = 0,
 }) => {
   const total = messages.length;

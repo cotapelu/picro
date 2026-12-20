@@ -9,7 +9,9 @@
  * nine columns too early on every render.
  */
 
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
+const ANSI_RE = /\x1b\[[0-9;]*m/g; // eslint-disable-line no-control-regex
+const STATUS_BAR_PADDING = 3;
+const DEFAULT_TERMINAL_WIDTH_80 = 80;
 
 /** Chiều rộng hiển thị (bỏ qua escape màu). */
 export function visibleTextWidth(text: string): number {
@@ -25,18 +27,26 @@ function escapeLengthAt(text: string, pos: number): number {
   if (text[pos] !== "\x1b") return -1;
   const next = text[pos + 1];
   if (next === "[") {
-    for (let j = pos + 2; j < text.length; j++) {
-      const c = text[j];
-      if (c === "m" || c === "G" || c === "K" || c === "H" || c === "J") return j + 1 - pos;
-    }
-    return -1;
+    return findSgrEnd(text, pos);
   }
   if (next === "]" || next === "_") {
-    for (let j = pos + 2; j < text.length; j++) {
-      if (text[j] === "\x07") return j + 1 - pos;
-      if (text[j] === "\x1b" && text[j + 1] === "\\") return j + 2 - pos;
-    }
-    return -1;
+    return findOscApcEnd(text, pos);
+  }
+  return -1;
+}
+
+function findSgrEnd(text: string, pos: number): number {
+  for (let j = pos + 2; j < text.length; j++) {
+    const c = text[j];
+    if (c === "m" || c === "G" || c === "K" || c === "H" || c === "J") return j + 1 - pos;
+  }
+  return -1;
+}
+
+function findOscApcEnd(text: string, pos: number): number {
+  for (let j = pos + 2; j < text.length; j++) {
+    if (text[j] === "\x07") return j + 1 - pos;
+    if (text[j] === "\x1b" && text[j + 1] === "\\") return j + 2 - pos;
   }
   return -1;
 }
@@ -86,16 +96,33 @@ export interface StatusBarLine {
   gap: number;
 }
 
+function computeLeftWidth(left: string): number {
+  return visibleTextWidth(left);
+}
+
+function computeAvailableWidth(total: number, leftWidth: number): number {
+  return Math.max(0, total - leftWidth - STATUS_BAR_PADDING);
+}
+
+function buildRightText(rightParts: string[]): string {
+  return rightParts.join(" · ");
+}
+
+function computeGap(total: number, leftWidth: number, rightWidth: number): number {
+  return Math.max(2, total - leftWidth - rightWidth);
+}
+
 /**
  * Ghép hai nửa thành một dòng: cột phải được cắt theo phần còn lại của dòng,
  * khoảng trống lấp đầy. Một cột dự phòng ở cuối tránh tràn khi terminal co.
  */
 export function composeStatusBarLine({ left, rightParts, columns }: StatusBarLineParts): StatusBarLine {
-  const total = columns > 0 ? columns : 80;
-  const leftWidth = visibleTextWidth(left);
-  const available = Math.max(0, total - leftWidth - 3);
-  const right = truncateVisual(rightParts.join(" · "), available);
+  const total = columns > 0 ? columns : DEFAULT_TERMINAL_WIDTH_80;
+  const leftWidth = computeLeftWidth(left);
+  const available = computeAvailableWidth(total, leftWidth);
+  const rightText = buildRightText(rightParts);
+  const right = truncateVisual(rightText, available);
   const rightWidth = visibleTextWidth(right);
-  const gap = Math.max(2, total - leftWidth - rightWidth);
+  const gap = computeGap(total, leftWidth, rightWidth);
   return { left, right, gap };
 }

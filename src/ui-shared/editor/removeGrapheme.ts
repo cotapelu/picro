@@ -6,6 +6,7 @@ export function toGraphemes(text: string): string[] {
     const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
     return [...seg.segment(text)].map((s) => s.segment);
   }
+  // eslint-disable-next-line typescript/no-misused-spread
   return [...text];
 }
 

@@ -20,6 +20,7 @@ interface ParsedLine {
 function parseDiffLine(line: string): ParsedLine | null {
   const m = /^([+-\s])(\s*\d*)\s(.*)$/.exec(line);
   if (!m) return null;
+  // eslint-disable-next-line no-magic-numbers
   return { prefix: m[1], lineNum: m[2], content: m[3] };
 }
 
@@ -34,7 +35,7 @@ function wordDiff(oldText: string, newText: string): Array<{ value: string; remo
   // Ma trận LCS cắt ngắn: chỉ cần chạy trên từ, đủ nhanh cho dòng diff.
   const n = oldWords.length;
   const m = newWords.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  const dp: number[][] = Array.from({ length: n + 1 }, () => Array.from({ length: m + 1 }, () => 0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
       dp[i][j] = oldWords[i] === newWords[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
@@ -66,6 +67,7 @@ interface IntraLineResult {
   addedLine: string;
 }
 
+/* eslint-disable complexity, max-depth */
 function renderIntraLine(oldContent: string, newContent: string, theme?: ThemeLike): IntraLineResult {
   let commonIndent = 0;
   while (

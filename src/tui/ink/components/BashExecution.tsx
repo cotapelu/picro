@@ -5,16 +5,19 @@
 //   - Đang chạy: spinner + thời gian; xong: exit code; lỗi: gợi ý khắc phục
 // Port sang Ink TSX.
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, memo } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
+import type { ThemeColor } from "../theme/theme-tokens.js";
 import { StatusIndicator } from "./StatusIndicator.js";
 import { VisualLinePreview } from "../../../ui-shared/text/visual-truncate.js";
 import { useElapsedMs } from "./use-elapsed-ms.js";
-
-const PREVIEW_LINES = 20;
-const MAX_LINES = 2000;
-const MAX_BYTES = 51200;
+import {
+  BASH_EXECUTION_DEFAULT_WIDTH,
+  BASH_EXECUTION_PREVIEW_LINES,
+  BASH_EXECUTION_MAX_LINES,
+  BASH_EXECUTION_MAX_BYTES,
+} from "../../../ui-shared/constants.js";
 
 export interface TruncationResult {
   truncated: boolean;
@@ -41,17 +44,143 @@ export interface BashExecutionProps {
 /** Cắt đuôi đầu ra theo giới hạn dòng và byte. */
 function truncateTail(text: string): { content: string; truncated: boolean } {
   const lines = text.split("\n");
-  if (lines.length <= MAX_LINES && Buffer.byteLength(text) <= MAX_BYTES) return { content: text, truncated: false };
-  const kept = lines.slice(-MAX_LINES);
+  if (lines.length <= BASH_EXECUTION_MAX_LINES && Buffer.byteLength(text) <= BASH_EXECUTION_MAX_BYTES) {
+    return { content: text, truncated: false };
+  }
+  const kept = lines.slice(-BASH_EXECUTION_MAX_LINES);
   let content = kept.join("\n");
-  while (Buffer.byteLength(content) > MAX_BYTES && kept.length > 1) {
+  while (Buffer.byteLength(content) > BASH_EXECUTION_MAX_BYTES && kept.length > 1) {
     kept.shift();
     content = kept.join("\n");
   }
   return { content, truncated: true };
 }
 
-export const BashExecution: React.FC<BashExecutionProps> = ({
+function computeView(outputLines: string[], theme: ReturnType<typeof getTheme>) {
+  const full = outputLines.join("\n");
+  const { content, truncated: ctxTruncated } = truncateTail(full);
+  const available = content ? content.split("\n") : [];
+  const preview = available.slice(-BASH_EXECUTION_PREVIEW_LINES);
+  const hidden = available.length - preview.length;
+  const previewText = `${preview.map((line) => theme.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`; // eslint-disable-line no-control-regex
+  return { available, preview, previewText, hidden, ctxTruncated };
+}
+
+function getStatus(running: boolean, cancelled: boolean, exitCode: number | undefined): "cancelled" | "running" | "error" | "complete" {
+  if (cancelled) return "cancelled";
+  if (running) return "running";
+  if (exitCode !== undefined && exitCode !== 0) return "error";
+  return "complete";
+}
+
+function getIconAndColor(status: "cancelled" | "running" | "error" | "complete"): { icon: string; color: ThemeColor } {
+  switch (status) {
+    case "running":
+      return { icon: "⠋", color: "warning" };
+    case "cancelled":
+      return { icon: "○", color: "muted" };
+    case "error":
+      return { icon: "✗", color: "error" };
+    default:
+      return { icon: "✓", color: "success" };
+  }
+}
+
+function buildPreview(theme: ReturnType<typeof getTheme>, expanded: boolean) {
+  return new VisualLinePreview({
+    text: "",
+    maxVisualLines: BASH_EXECUTION_PREVIEW_LINES,
+    keep: "end",
+    formatHint: (hidden) => theme.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
+    expanded,
+  });
+}
+
+interface HeaderProps {
+  command: string;
+  excludeFromContext: boolean;
+  outputPad: number;
+  status: "cancelled" | "running" | "error" | "complete";
+  theme: ReturnType<typeof getTheme>;
+}
+
+function Header({ command, excludeFromContext, outputPad, status, theme }: HeaderProps) {
+  const pad = " ".repeat(outputPad);
+  const commandColor = excludeFromContext ? "dim" : "bashMode";
+  const { icon, color } = getIconAndColor(status);
+  return <Text>{`${pad}${theme.fg(color, icon)} ${theme.fg(commandColor, theme.bold(`$ ${command}`))}`}</Text>;
+}
+
+interface OutputLinesProps {
+  lines: string[];
+  outputPad: number;
+  theme: ReturnType<typeof getTheme>;
+}
+
+function OutputLines({ lines, outputPad, theme }: OutputLinesProps) {
+  return (
+    <>
+      {lines.map((line, i) => (
+        <Text key={`out-${i}`}>{`${" ".repeat(outputPad + 2)}${theme.fg("muted", line)}`}</Text>
+      ))}
+    </>
+  );
+}
+
+interface SpinnerProps {
+  elapsedMs: number;
+  outputPad: number;
+}
+
+function Spinner({ elapsedMs, outputPad }: SpinnerProps) {
+  return (
+    <Box flexDirection="row" paddingLeft={outputPad + 2}>
+      <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / 1000).toFixed(1)}s`} />
+    </Box>
+  );
+}
+
+interface StatusMessageProps {
+  status: "cancelled" | "running" | "error" | "complete";
+  view: { hidden: number; ctxTruncated: boolean };
+  exitCode: number | undefined;
+  truncated: TruncationResult | undefined;
+  fullOutputPath: string | undefined;
+  expanded: boolean;
+  outputPad: number;
+  theme: ReturnType<typeof getTheme>;
+}
+
+function StatusMessage({ status, view, exitCode, truncated, fullOutputPath, expanded, outputPad, theme }: StatusMessageProps) {
+  const pad = " ".repeat(outputPad);
+  if (status === "cancelled") return <Text>{`${pad}  ${theme.fg("warning", "○ Đã hủy")}`}</Text>;
+  if (status === "error") return <Text>{`${pad}  ${theme.fg("error", `✗ Lệnh thất bại (exit ${exitCode}) — xem output phía trên để biết nguyên nhân`)}`}</Text>;
+  if (status === "complete") return <Text>{`${pad}  ${theme.fg("dim", "✓ xong")}`}</Text>;
+  if (status === "running") return null;
+  return renderHiddenAndTruncated({ view, expanded, outputPad, theme, truncated, fullOutputPath });
+}
+
+function renderHiddenAndTruncated({
+  view,
+  expanded,
+  outputPad,
+  theme,
+  truncated,
+  fullOutputPath,
+}: Omit<StatusMessageProps, "status" | "exitCode">) {
+  const pad = " ".repeat(outputPad);
+  const parts: React.ReactNode[] = [];
+  if (view.hidden > 0) {
+    parts.push(<Text key="hidden">{`${pad}  ${theme.fg("muted", expanded ? "(Ctrl+T để thu gọn)" : `… (+${view.hidden} dòng, Ctrl+T để mở rộng)`)}`}</Text>);
+  }
+  const isTruncated = (truncated?.truncated ?? false) || view.ctxTruncated;
+  if (isTruncated && fullOutputPath !== undefined && fullOutputPath !== "") {
+    parts.push(<Text key="truncated">{`${pad}  ${theme.fg("warning", `Đầu ra bị cắt. Toàn bộ: ${fullOutputPath}`)}`}</Text>);
+  }
+  return <> {parts} </>;
+}
+
+const BashExecutionInner: React.FC<BashExecutionProps> = ({
   command,
   excludeFromContext = false,
   outputPad = 1,
@@ -62,48 +191,18 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
   truncated,
   output,
   fullOutputPath,
-  width = 80,
+  width = BASH_EXECUTION_DEFAULT_WIDTH,
 }) => {
   const t = getTheme();
   const [previewRendered, setPreviewRendered] = useState<string[]>([]);
   const elapsedMs = useElapsedMs(running);
-  // excludeFromContext: dim toàn dòng lệnh (pi-mono dùng dim cho `!!`).
-  const commandColor = excludeFromContext ? "dim" : "bashMode";
-  const pad = " ".repeat(outputPad);
 
-  // Derived data: tách dòng TRỰC TIẾP khi render (useMemo thay useState + useEffect).
   const outputLines = useMemo(() => (output === undefined ? [] : output.split("\n")), [output]);
+  const view = useMemo(() => computeView(outputLines, t), [outputLines, t]);
+  const status = getStatus(running, cancelled, exitCode);
+  const preview = useMemo(() => buildPreview(t, expanded), [t, expanded]);
+  const previewText = view.previewText;
 
-  const view = useMemo(() => {
-    const full = outputLines.join("\n");
-    const { content, truncated: ctxTruncated } = truncateTail(full);
-    const available = content ? content.split("\n") : [];
-    const preview = available.slice(-PREVIEW_LINES);
-    const hidden = available.length - preview.length;
-    return { available, preview, hidden, ctxTruncated };
-  }, [outputLines]);
-
-  const status: "cancelled" | "running" | "error" | "complete" = cancelled
-    ? "cancelled"
-    : running
-      ? "running"
-      : exitCode !== undefined && exitCode !== 0
-        ? "error"
-        : "complete";
-
-  const previewText = `${view.preview.map((line) => t.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`;
-  const preview = useMemo(
-    () =>
-      new VisualLinePreview({
-        text: "",
-        maxVisualLines: PREVIEW_LINES,
-        keep: "end",
-        formatHint: (hidden) => t.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
-        expanded,
-      }),
-    [t, expanded],
-  );
-  // Đẩy text vào preview qua effect (không đẩy trong render để tránh side effect React).
   useEffect(() => {
     preview.setText(previewText);
     preview.invalidate();
@@ -111,38 +210,12 @@ export const BashExecution: React.FC<BashExecutionProps> = ({
   }, [previewText, width, expanded, preview]);
 
   const outputLinesToShow = expanded ? view.available : previewRendered;
-  const icon = status === "running" ? "⠋" : status === "cancelled" ? "○" : status === "error" ? "✗" : "✓";
-  const iconColor = status === "running" ? "warning" : status === "cancelled" ? "muted" : status === "error" ? "error" : "success";
-
   return (
     <Box flexDirection="column">
-      {/* Header: trạng thái + lệnh */}
-      <Text>{`${pad}${t.fg(iconColor as never, icon)} ${t.fg(commandColor as never, t.bold(`$ ${command}`))}`}</Text>
-      {/* Đầu ra */}
-      {outputLinesToShow.map((line, i) => (
-        <Text key={`out-${i}`}>{`${pad}  ${t.fg("muted", line)}`}</Text>
-      ))}
-      {/* Dòng trạng thái / gợi ý */}
-      {status === "running" ? (
-        <Box flexDirection="row" paddingLeft={outputPad + 2}>
-          <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / 1000).toFixed(1)}s`} />
-        </Box>
-      ) : null}
-      {status !== "running" ? (
-        <>
-          {view.hidden > 0 ? (
-            <Text>{`${pad}  ${t.fg("muted", expanded ? "(Ctrl+T để thu gọn)" : `… (+${view.hidden} dòng, Ctrl+T để mở rộng)`)}`}</Text>
-          ) : null}
-          {status === "cancelled" ? <Text>{`${pad}  ${t.fg("warning", "○ Đã hủy")}`}</Text> : null}
-          {status === "error" ? (
-            <Text>{`${pad}  ${t.fg("error", `✗ Lệnh thất bại (exit ${exitCode}) — xem output phía trên để biết nguyên nhân`)}`}</Text>
-          ) : null}
-          {status === "complete" ? <Text>{`${pad}  ${t.fg("dim", "✓ xong")}`}</Text> : null}
-          {(truncated?.truncated || view.ctxTruncated) && fullOutputPath ? (
-            <Text>{`${pad}  ${t.fg("warning", `Đầu ra bị cắt. Toàn bộ: ${fullOutputPath}`)}`}</Text>
-          ) : null}
-        </>
-      ) : null}
+      <Header command={command} excludeFromContext={excludeFromContext} outputPad={outputPad} status={status} theme={t} />
+      <OutputLines lines={outputLinesToShow} outputPad={outputPad} theme={t} />
+      {status === "running" ? <Spinner elapsedMs={elapsedMs} outputPad={outputPad} /> : null}
+      <StatusMessage status={status} view={view} exitCode={exitCode} truncated={truncated} fullOutputPath={fullOutputPath} expanded={expanded} outputPad={outputPad} theme={t} />
     </Box>
   );
 };
@@ -160,3 +233,7 @@ export function createBashExecutionHandle(
     },
   };
 }
+
+const BashExecutionMemo = memo(BashExecutionInner);
+export default BashExecutionMemo;
+export { BashExecutionInner, BashExecutionMemo as BashExecution };

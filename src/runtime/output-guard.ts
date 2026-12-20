@@ -238,7 +238,7 @@ export function safeReadFile(
     }
 
     const content = readFileSync(filePath, encoding);
-    const validation = validateOutput(content as string, { maxSize });
+    const validation = validateOutput(content, { maxSize });
 
     return {
       content: validation.sanitized,

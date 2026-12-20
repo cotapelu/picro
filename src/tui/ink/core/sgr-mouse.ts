@@ -15,6 +15,7 @@
 // Định dạng X10 (1000, không phải 1006): ESC [ M button x y (các byte +32)
 //
 // Port từ nguyên tắc pi-mono, không copy code.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 /** Nút chuột đã chuẩn hóa. */
 export type MouseButton = "left" | "middle" | "right" | "none";

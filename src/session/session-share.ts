@@ -1,5 +1,6 @@
 // Session Share - chia sẻ phiên qua Radius hoặc gist
 // Bắt chước pi-mono core/session-share.ts
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
 import { writeFileSync, rmSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";

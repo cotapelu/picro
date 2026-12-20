@@ -11,6 +11,7 @@ import React, { useEffect, useState } from "react";
 import { Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { truncateToWidth } from "../core/index.js";
+import { STATUS_INDICATOR_WIDTH_40 } from "../../../ui-shared/constants.js";
 
 export type StatusIndicatorKind = "working" | "reasoning" | "retry" | "compaction" | "branchSummary";
 
@@ -65,7 +66,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
 
   if (embedded) {
     // Dùng trong viền editor: cắt theo chiều rộng khả dụng.
-    return <Text>{truncateToWidth(line, 40, "")}</Text>;
+    return <Text>{truncateToWidth(line, STATUS_INDICATOR_WIDTH_40, "")}</Text>;
   }
   return <Text>{line}</Text>;
 };

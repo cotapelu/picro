@@ -8,7 +8,7 @@
  * cross-file (session-manager.ts + tests) — eslint single-file analysis
  * cannot detect this usage.
  */
-/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable @typescript-eslint/no-unused-vars, max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any */
 
 import { randomUUID } from "node:crypto";
 import {

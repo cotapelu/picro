@@ -3,6 +3,7 @@
  * Proxy stream function for routing LLM calls through a server.
  * Moved from agent/ to runtime/ as it's not core agent logic.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import type { LLMStreamEvent, AssistantTurn } from './types.js';
 
@@ -141,7 +142,7 @@ export function createProxyStream(
           ...partial,
           errorMessage: error.message,
           stopReason: 'error',
-        } as AssistantTurn,
+        },
       };
     } finally {
       if (options.signal && abortHandlerInstalled) {

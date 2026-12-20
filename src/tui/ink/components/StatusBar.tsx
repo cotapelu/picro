@@ -3,7 +3,7 @@
 //   Dòng dưới : thống kê token/cache/context bên trái, (provider) model • mức suy nghĩ bên phải
 // Viết lại bằng TSX riêng, không copy code.
 
-import React from "react";
+import React, { memo } from "react";
 import { Box, Text, useWindowSize } from "ink";
 import * as nodePath from "node:path";
 import { formatTokens } from "../../../ui-shared/text/FormatTokens.js";
@@ -48,7 +48,7 @@ interface StatusBarProps {
   availableProviderCount?: number;
 }
 
-export const StatusBar: React.FC<StatusBarProps> = ({
+const StatusBarInner: React.FC<StatusBarProps> = ({
   model,
   tokens,
   contextPercent,
@@ -145,4 +145,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   );
 };
 
-export default StatusBar;
+const StatusBarMemo = memo(StatusBarInner);
+export default StatusBarMemo;
+export { StatusBarInner, StatusBarMemo as StatusBar };
+

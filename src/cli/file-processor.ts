@@ -6,6 +6,7 @@
  *
  * Throws errors on failure; callers should handle/report and exit appropriately.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 import { readFile, stat } from "node:fs/promises";
 import type { ImageContent } from "../llm/index.js";

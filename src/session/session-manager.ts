@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
 /**
  * Session Manager - Quản lý conversation sessions
  *

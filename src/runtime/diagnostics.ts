@@ -111,7 +111,7 @@ export function getNetworkInterfaces(): NetworkInterfaceInfo[] {
           interface: iface,
           address: addr.address,
           netmask: addr.netmask,
-          family: addr.family as 'IPv4' | 'IPv6',
+          family: addr.family,
           mac: addr.mac,
           internal: addr.internal,
         });

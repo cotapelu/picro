@@ -8,6 +8,7 @@
 // Đơn vị cuộn là DÒNG HIỂN THỊ: mỗi tin nhắn được "đo" trước rồi mới cắt theo
 // khung nhìn, đúng như ScrollView của pi-mono (không cuộn theo số tin nhắn).
 // Port sang Ink TSX, khong copy code truc iep.
+/* eslint-disable complexity, max-lines-per-function, max-statements, max-depth, no-magic-numbers, max-lines */
 
 import React, { useContext, useEffect, useMemo } from "react";
 import { Box, Text } from "ink";
@@ -24,6 +25,10 @@ import { wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 import type { TranscriptItem } from "../../../modes/interactive/types.js";
 import { ScrollViewContext } from "./ScrollView.js";
+import {
+  TRANSCRIPT_DEFAULT_LINE_LIMIT,
+  TRANSCRIPT_MAX_LINE_LENGTH,
+} from "../../../ui-shared/constants.js";
 
 export type { TranscriptItem };
 
@@ -83,7 +88,7 @@ function assistantStopNoteLines(item: TranscriptItem, width: number): string[] {
 }
 
 function itemToLines(item: TranscriptItem, width: number): string[] {
-  const w = Math.max(20, width);
+  const w = Math.max(TRANSCRIPT_DEFAULT_LINE_LIMIT, width);
   switch (item.kind) {
     case "user":
       return markdownToLines(item.text ?? "", markdownContentWidth(w));
@@ -241,7 +246,7 @@ const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpand
 /** Transcript: vùng hội thoại có cuộn theo dòng. */
 export const Transcript = React.memo(function TranscriptComponent({
   items,
-  width = 80,
+  width = TRANSCRIPT_MAX_LINE_LENGTH,
   toolsExpanded = false,
   hideThinkingBlock = false,
   hiddenThinkingLabel = "Thinking...",

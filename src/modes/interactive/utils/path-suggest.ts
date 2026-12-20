@@ -17,66 +17,108 @@ export interface PathSuggestionItem {
   label: string;
 }
 
+const ROOT_PATH = "/";
+const HOME_PREFIX = "~";
+const HOME_PATH_PREFIX = "~/";
+const CURRENT_DIR = ".";
+const CURRENT_DIR_SLASH = "./";
+const PARENT_DIR_SLASH = "../";
+const SLASH = "/";
+
+function isRootLikePath(prefix: string): boolean {
+  return prefix === "" ||
+    prefix === CURRENT_DIR_SLASH ||
+    prefix === PARENT_DIR_SLASH ||
+    prefix === HOME_PREFIX ||
+    prefix === HOME_PATH_PREFIX ||
+    prefix === ROOT_PATH;
+}
+
 function expandHome(path: string): string {
-  if (path.startsWith("~/")) {
+  if (path.startsWith(HOME_PATH_PREFIX)) {
     const expanded = join(homedir(), path.slice(2));
-    return path.endsWith("/") && !expanded.endsWith("/") ? `${expanded}/` : expanded;
+    return path.endsWith(SLASH) && !expanded.endsWith(SLASH) ? `${expanded}${SLASH}` : expanded;
   }
-  if (path === "~") return homedir();
+  if (path === HOME_PREFIX) return homedir();
   return path;
+}
+
+function resolveSearchDir(prefix: string, baseDir: string, isRootLike: boolean): string {
+  if (isRootLike) {
+    return prefix.startsWith(HOME_PREFIX) || prefix === ROOT_PATH ? expandHome(prefix) : join(baseDir, prefix);
+  }
+  if (prefix.endsWith(SLASH)) {
+    return prefix.startsWith(HOME_PREFIX) || prefix.startsWith(ROOT_PATH) ? expandHome(prefix) : join(baseDir, prefix);
+  }
+  const dir = dirname(expandHome(prefix));
+  return dir.startsWith(ROOT_PATH) ? dir : join(baseDir, dir);
+}
+
+function resolveSearchPrefix(prefix: string, isRootLike: boolean, isTrailingSlash: boolean): string {
+  if (isRootLike || isTrailingSlash) return "";
+  return basename(expandHome(prefix));
+}
+
+function resolveDisplayPath(displayPrefix: string, entryName: string, isTrailingSlash: boolean, hasSlash: boolean): string {
+  if (isTrailingSlash) return `${displayPrefix}${entryName}`;
+  if (hasSlash) {
+    const d = dirname(displayPrefix);
+    let rel = d === CURRENT_DIR ? entryName : join(d, entryName);
+    if (displayPrefix.startsWith(CURRENT_DIR_SLASH) && !rel.startsWith(CURRENT_DIR_SLASH)) rel = `${CURRENT_DIR_SLASH}${rel}`;
+    return rel;
+  }
+  return entryName;
+}
+
+function checkSymlinkDir(searchDir: string, entryName: string): boolean {
+  try {
+    return statSync(join(searchDir, entryName)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function buildSuggestionEntry(entryName: string, isDir: boolean, rel: string): PathSuggestionItem {
+  return {
+    value: isDir ? `${rel}/` : rel,
+    label: entryName + (isDir ? "/" : ""),
+  };
+}
+
+function sortSuggestions(suggestions: PathSuggestionItem[]): PathSuggestionItem[] {
+  return suggestions.sort((a, b) => {
+    const aDir = a.label.endsWith("/");
+    const bDir = b.label.endsWith("/");
+    if (aDir !== bDir) return aDir ? -1 : 1;
+    return a.label.localeCompare(b.label);
+  });
 }
 
 /** Gợi ý file trong thư mục theo tiền tố (node fs). */
 export function nodePathSuggestions(baseDir: string, prefix: string): PathSuggestionItem[] {
   try {
-    let searchDir: string;
-    let searchPrefix: string;
     const displayPrefix = prefix;
+    const isRootLike = isRootLikePath(prefix);
+    const isTrailingSlash = prefix.endsWith(SLASH);
+    const hasSlash = prefix.includes(SLASH);
 
-    if (prefix === "" || prefix === "./" || prefix === "../" || prefix === "~" || prefix === "~/" || prefix === "/") {
-      searchDir = prefix.startsWith("~") || prefix === "/" ? expandHome(prefix) : join(baseDir, prefix);
-      searchPrefix = "";
-    } else if (prefix.endsWith("/")) {
-      searchDir = prefix.startsWith("~") || prefix.startsWith("/") ? expandHome(prefix) : join(baseDir, prefix);
-      searchPrefix = "";
-    } else {
-      const dir = dirname(expandHome(prefix));
-      const file = basename(expandHome(prefix));
-      searchDir = dir.startsWith("/") ? dir : join(baseDir, dir);
-      searchPrefix = file;
-    }
+    const searchDir = resolveSearchDir(prefix, baseDir, isRootLike);
+    const searchPrefix = resolveSearchPrefix(prefix, isRootLike, isTrailingSlash);
 
     const entries = readdirSync(searchDir, { withFileTypes: true });
     const suggestions: PathSuggestionItem[] = [];
+
     for (const entry of entries) {
       if (searchPrefix && !entry.name.toLowerCase().startsWith(searchPrefix.toLowerCase())) continue;
       let isDir = entry.isDirectory();
       if (!isDir && entry.isSymbolicLink()) {
-        try {
-          isDir = statSync(join(searchDir, entry.name)).isDirectory();
-        } catch {
-          // Symlink hỏng: coi như file.
-        }
+        isDir = checkSymlinkDir(searchDir, entry.name);
       }
-      let rel: string;
-      if (displayPrefix.endsWith("/")) rel = `${displayPrefix}${entry.name}`;
-      else if (displayPrefix.includes("/")) {
-        const d = dirname(displayPrefix);
-        rel = d === "." ? entry.name : join(d, entry.name);
-        if (displayPrefix.startsWith("./") && !rel.startsWith("./")) rel = `./${rel}`;
-      } else rel = entry.name;
-      suggestions.push({
-        value: isDir ? `${rel}/` : rel,
-        label: entry.name + (isDir ? "/" : ""),
-      });
+      const rel = resolveDisplayPath(displayPrefix, entry.name, isTrailingSlash, hasSlash);
+      suggestions.push(buildSuggestionEntry(entry.name, isDir, rel));
     }
-    suggestions.sort((a, b) => {
-      const aDir = a.label.endsWith("/");
-      const bDir = b.label.endsWith("/");
-      if (aDir !== bDir) return aDir ? -1 : 1;
-      return a.label.localeCompare(b.label);
-    });
-    return suggestions;
+
+    return sortSuggestions(suggestions);
   } catch {
     return [];
   }

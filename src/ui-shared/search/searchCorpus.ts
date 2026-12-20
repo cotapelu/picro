@@ -57,7 +57,7 @@ function mergeSegment(
   endCol: number,
 ): void {
   const previous = segments[segments.length - 1];
-  if (previous && previous.row === row && startCol <= previous.endCol) {
+  if (previous !== undefined && previous.row === row && startCol <= previous.endCol) {
     previous.endCol = Math.max(previous.endCol, endCol);
   } else {
     segments.push({ row, startCol, endCol });

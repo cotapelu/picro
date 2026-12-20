@@ -7,7 +7,7 @@
 //   - Đây là component DUY NHẤT nhận useInput (Ink chỉ cho một component nhận phím)
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useRef, useState, memo } from "react";
 import { Box } from "ink";
 import { Editor, type EditorHandle, type AppAction as EditorAppAction } from "./Editor.js";
 import { CombinedAutocompleteProvider, type SlashCommand } from "../core/Autocomplete.js";
@@ -55,7 +55,7 @@ export interface MessageInputProps {
   getCwd?: () => string;
 }
 
-export const MessageInput = React.forwardRef<EditorHandle, MessageInputProps>(
+const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
   (
     {
       onSubmit,
@@ -232,4 +232,7 @@ const MessageEditor = React.forwardRef<
 
 MessageEditor.displayName = "MessageEditor";
 
-MessageInput.displayName = "MessageInput";
+const MessageInputMemo = memo(MessageInputInner);
+export default MessageInputMemo;
+export { MessageInputInner, MessageInputMemo as MessageInput };
+

@@ -6,23 +6,28 @@
 //   - Phạm vi: tất cả / chỉ scoped models
 //   - Làm mới danh mục mô hình
 //   - Đặt làm mặc định (Ctrl+S)
-// Port sang Ink TSX, khong copy code truc iep.
+// Port sang Ink TSX, không copy code trực tiếp.
 
-import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import React, { useState } from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { selectWindow } from "../../../ui-shared/window/select-window.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
-// // import { getModelSearchText } from "../../../modes/interactive/model-search.js";
+import {
+  MODEL_SELECTOR_DEFAULT_WIDTH,
+  MODEL_SELECTOR_MAX_VISIBLE,
+  MODEL_SELECTOR_TITLE_PADDING,
+} from "../../../ui-shared/constants.js";
+
 const getModelSearchText = (item: { id: string; provider: string; name?: string }) => `${item.id} ${item.provider} ${item.name ?? ""}`;
 
 export interface ModelItem {
   id: string;
   provider: string;
   name?: string;
-  model?: any; // Full model object for refresh
+  model?: unknown;
 }
 
 export interface ScopedModelItem {
@@ -54,9 +59,141 @@ export interface ModelSelectorProps {
 
 type ModelScope = "all" | "scoped";
 
-const MAX_VISIBLE = 10;
+function mapScopedModels(scopedModels: ScopedModelItem[]): ModelItem[] {
+  return scopedModels.map((s): ModelItem => ({
+    provider: s.provider,
+    id: s.id,
+    name: s.name,
+    model: s as unknown,
+  }));
+}
 
-export const ModelSelector: React.FC<ModelSelectorProps> = ({
+function sortModelsByCurrent(items: ModelItem[], currentModel: string | undefined): ModelItem[] {
+  const sorted = [...items];
+  sorted.sort((a, b) => {
+    const aIsCurrent = a.id === currentModel;
+    const bIsCurrent = b.id === currentModel;
+    if (aIsCurrent && !bIsCurrent) return -1;
+    if (!aIsCurrent && bIsCurrent) return 1;
+    return a.provider.localeCompare(b.provider);
+  });
+  return sorted;
+}
+
+function filterModels(
+  items: ModelItem[],
+  query: string,
+  currentModel: string | undefined,
+): ModelItem[] {
+  if (!query.trim()) return items;
+  return fuzzyFilter(items, query, (item) => {
+    const defaultText = item.id === currentModel ? " default" : "";
+    return `${getModelSearchText({ id: item.id, provider: item.provider, name: item.name })}${defaultText}`;
+  });
+}
+
+function buildScopeHint(scope: ModelScope, fg: (token: string, text: string) => string) {
+  const scopeText = scope === "all" ? fg("muted", "all") : fg("accent", "scoped");
+  const otherScopeText = scope === "all" ? fg("accent", "scoped") : fg("muted", "all");
+  return `Tab để chuyển: ${scopeText} | ${otherScopeText}`;
+}
+
+function buildFooterHints(
+  onSelectAsDefault: ModelSelectorProps["onSelectAsDefault"],
+  onRefresh: ModelSelectorProps["onRefresh"],
+): string[] {
+  const hints = ["Enter để chọn"];
+  if (onSelectAsDefault) hints.push("Ctrl+S đặt mặc định");
+  if (onRefresh) hints.push("Ctrl+R làm mới");
+  hints.push("Tab đổi phạm vi");
+  hints.push("Esc để hủy");
+  return hints;
+}
+
+function computeModelList(
+  models: ModelItem[],
+  scopedModels: ScopedModelItem[],
+  currentModel: string | undefined,
+  scope: ModelScope,
+  query: string,
+) {
+  const allModels = models;
+  const scopedModelItems = mapScopedModels(scopedModels);
+  const sortedModels = sortModelsByCurrent(allModels, currentModel);
+  const sortedScopedModels = sortModelsByCurrent(scopedModelItems, currentModel);
+
+  const source = scope === "scoped" ? sortedScopedModels : sortedModels;
+  const filtered = filterModels(source, query, currentModel);
+
+  const list = filtered;
+  const window = selectWindow(0, list.length, MODEL_SELECTOR_MAX_VISIBLE);
+  const clamped = window.clamped;
+  const { start, end } = window;
+  const visible = list.slice(start, end);
+  const active = list[clamped];
+
+  return { list, clamped, start, end, visible, active };
+}
+
+function useModelSelectorInnerLogic({
+  models,
+  currentModel,
+  onSelectAsDefault,
+  scopedModels = [],
+  onRefresh,
+  refreshing = false,
+}: Pick<ModelSelectorInnerProps, "models" | "currentModel" | "onSelectAsDefault" | "scopedModels" | "onRefresh" | "refreshing">) {
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<ModelScope>(scopedModels.length > 0 ? "scoped" : "all");
+  const [, setSelected] = useState(0);
+
+  const { list, clamped, start, end, visible, active } = computeModelList(
+    models,
+    scopedModels,
+    currentModel,
+    scope,
+    query,
+  );
+
+  const handleRefresh = () => {
+    if (!onRefresh || refreshing) return;
+    onRefresh();
+  };
+  const scopeHint = buildScopeHint(scope, fg);
+  const footerHints = buildFooterHints(onSelectAsDefault, onRefresh);
+
+  return {
+    query,
+    setQuery,
+    setSelected,
+    setScope,
+    list,
+    clamped,
+    start,
+    end,
+    visible,
+    active,
+    handleRefresh: () => { if (!onRefresh || refreshing) return; onRefresh(); },
+    scopeHint: buildScopeHint(scope, fg),
+    footerHints: buildFooterHints(onSelectAsDefault, onRefresh),
+  };
+}
+
+interface ModelSelectorInnerProps {
+  models: ModelItem[];
+  currentModel?: string;
+  onSelect: (model: ModelItem) => void;
+  onCancel: () => void;
+  onSelectAsDefault?: (model: ModelItem) => void;
+  scopedModels?: ScopedModelItem[];
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  refreshError?: string;
+  refreshSuccess?: string;
+  width?: number;
+}
+
+const ModelSelectorInner: React.FC<ModelSelectorInnerProps> = ({
   models,
   currentModel,
   onSelect,
@@ -67,79 +204,36 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   refreshing = false,
   refreshError,
   refreshSuccess,
-  width = 80,
+  width = MODEL_SELECTOR_DEFAULT_WIDTH,
 }) => {
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
-  const [scope, setScope] = useState<ModelScope>(scopedModels.length > 0 ? "scoped" : "all");
-
-  const allModels = models;
-  const scopedModelItems = scopedModels.map((s) => ({
-    provider: s.provider,
-    id: s.id,
-    name: s.name,
-    model: s as any,
-  }));
-
-  const sortModels = useCallback((items: ModelItem[]): ModelItem[] => {
-    const sorted = [...items];
-    sorted.sort((a, b) => {
-      const aIsCurrent = a.id === currentModel;
-      const bIsCurrent = b.id === currentModel;
-      if (aIsCurrent && !bIsCurrent) return -1;
-      if (!aIsCurrent && bIsCurrent) return 1;
-      return a.provider.localeCompare(b.provider);
-    });
-    return sorted;
-  }, [currentModel]);
-
-  const filtered = useMemo(() => {
-    const source = scope === "scoped" ? scopedModelItems : allModels;
-    const sortedSource = sortModels(source);
-
-    if (!query.trim()) return sortedSource;
-
-    return fuzzyFilter(sortedSource, query, (item) => {
-      const defaultText = item.id === currentModel ? " default" : "";
-      return `${getModelSearchText({ id: item.id, provider: item.provider, name: item.name })}${defaultText}`;
-    });
-  }, [scope, allModels, scopedModelItems, query, sortModels]);
-
-  const list = filtered;
-  const window = selectWindow(selected, list.length, MAX_VISIBLE);
-  const clamped = window.clamped;
-
-  const refreshAbortControllerRef = useRef(new AbortController());
-
-  useEffect(() => {
-    if (clamped >= 0 && clamped !== selected) setSelected(clamped);
-  }, [clamped, selected]);
-
-  const handleRefresh = useCallback(async () => {
-    if (!onRefresh || refreshing) return;
-    refreshAbortControllerRef.current.abort();
-    refreshAbortControllerRef.current = new AbortController();
-    
-    // Refresh logic would be handled by parent
-    onRefresh();
-  }, [onRefresh, refreshing]);
-
-  const { start, end } = window;
-  const visible = list.slice(start, end);
-  const active = list[clamped];
-
-  const scopeText = scope === "all" ? fg("muted", "all") : fg("accent", "scoped");
-  const otherScopeText = scope === "all" ? fg("accent", "scoped") : fg("muted", "all");
-  const scopeHint = `Tab để chuyển: ${scopeText} | ${otherScopeText}`;
+  const {
+    query,
+    setQuery,
+    setSelected,
+    setScope,
+    list,
+    clamped,
+    start,
+    end,
+    visible,
+    active,
+    scopeHint,
+    footerHints,
+  } = useModelSelectorInnerLogic({
+    models,
+    currentModel,
+    onSelectAsDefault,
+    scopedModels,
+    onRefresh,
+    refreshing,
+  });
 
   return (
     <Box flexDirection="column" width={width}>
       <DynamicBorder width={width} />
-      <Box flexDirection="row">
-        <Text bold>{fg("accent", "Chọn mô hình")}</Text>
-        <Text>{" ".repeat(Math.max(1, width - 20))}</Text>
-        <Text>{fg("muted", scopeHint)}</Text>
-      </Box>
+      <Text bold>{fg("accent", "Chọn mô hình")}</Text>
+      <Text>{" ".repeat(Math.max(1, width - MODEL_SELECTOR_TITLE_PADDING))}</Text>
+      <Text>{fg("muted", scopeHint)}</Text>
       <Text> </Text>
       <TextInput
         value={query}
@@ -147,27 +241,26 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         onChange={setQuery}
         onSubmit={() => {
           const model = list[clamped];
-          if (model) onSelect(model);
+          if (model !== undefined) onSelect(model);
         }}
         onEscape={onCancel}
         onKey={(_input, isUp, isDown) => {
-          if (isUp) {
-            setSelected((i) => (i <= 0 ? Math.max(0, list.length - 1) : i - 1));
-          }
-          if (isDown) {
-            setSelected((i) => (i >= list.length - 1 ? 0 : i + 1));
-          }
+          if (isUp) setSelected((i: number) => (i <= 0 ? Math.max(0, list.length - 1) : i - 1));
+          if (isDown) setSelected((i: number) => (i >= list.length - 1 ? 0 : i + 1));
         }}
         onTab={() => {
           if (scopedModels.length > 0) {
             setScope((prev: ModelScope) => (prev === "all" ? "scoped" : "all"));
           }
         }}
-        onCtrlR={handleRefresh}
+        onCtrlR={() => {
+          if (!onRefresh || refreshing) return;
+          onRefresh();
+        }}
         onCtrlS={() => {
           if (onSelectAsDefault) {
             const model = list[clamped];
-            if (model) onSelectAsDefault(model);
+            if (model !== undefined) onSelectAsDefault(model);
           }
         }}
         interactive={true}
@@ -179,7 +272,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         const isCurrent = model.id === currentModel;
         const mark = isCurrent ? fg("success", "✓ ") : "  ";
         const cursor = isSelected ? fg("accent", "→ ") : "  ";
-        const label = `${model.id}${model.name ? ` (${model.name})` : ""}`;
+        const label = `${model.id}${model.name !== undefined && model.name !== "" ? ` (${model.name})` : ""}`;
         const badge = fg("dim", ` [${model.provider}]`);
         const defaultBadge = isCurrent ? fg("muted", " (default)") : "";
         return (
@@ -189,29 +282,41 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         );
       })}
       {list.length === 0 ? <Text>{fg("muted", "  Không có mô hình")}</Text> : null}
-      {start > 0 || end < list.length ? (
-        <Text>{fg("dim", `  (${clamped + 1}/${list.length})`)}</Text>
-      ) : null}
-      {active ? (
+      {(start > 0 || end < list.length) ? <Text>{fg("dim", `  (${clamped + 1}/${list.length})`)}</Text> : null}
+      {active !== undefined ? (
         <>
           <Text> </Text>
           <Text>{fg("muted", `  ${active.name ?? active.id}`)}</Text>
         </>
       ) : null}
-      {refreshing && <Text>{fg("muted", "  Đang làm mới danh mục mô hình…")}</Text>}
-      {refreshError && <Text>{fg("error", `  Lỗi: ${refreshError}`)}</Text>}
-      {refreshSuccess && <Text>{fg("success", `  Đã làm mới danh mục mô hình.`)}</Text>}
+      {(
+        <>
+          {refreshing === true && <Text>{fg("muted", "  Đang làm mới danh mục mô hình…")}</Text>}
+          {refreshError !== undefined && refreshError !== "" && <Text>{fg("error", `  Lỗi: ${refreshError}`)}</Text>}
+          {refreshSuccess !== undefined && refreshSuccess !== "" && <Text>{fg("success", `  Đã làm mới danh mục mô hình.`)}</Text>}
+        </>
+      )}
       <Text> </Text>
-      <Text>
-        {fg("dim", "  Enter để chọn")}
-        {onSelectAsDefault ? fg("dim", " · Ctrl+S đặt mặc định") : ""}
-        {onRefresh ? fg("dim", " · Ctrl+R làm mới") : ""}
-        {fg("dim", " · Tab đổi phạm vi")}
-        {fg("dim", " · Esc để hủy")}
-      </Text>
+      {footerHints.map((h, i) => (i === 0 ? h : ` · ${h}`)).join("")}
       <DynamicBorder width={width} />
     </Box>
   );
 };
+
+interface ModelSelectorInnerProps {
+  models: ModelItem[];
+  currentModel?: string;
+  onSelect: (model: ModelItem) => void;
+  onCancel: () => void;
+  onSelectAsDefault?: (model: ModelItem) => void;
+  scopedModels?: ScopedModelItem[];
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  refreshError?: string;
+  refreshSuccess?: string;
+  width?: number;
+}
+
+export const ModelSelector: React.FC<ModelSelectorProps> = (props) => <ModelSelectorInner {...props} />;
 
 export default ModelSelector;

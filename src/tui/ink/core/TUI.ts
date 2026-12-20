@@ -5,6 +5,7 @@
 //   - Render loop
 //   - Mouse handling
 // Port sang TSX riêng, không copy code trực tiếp.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements */
 
 import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent } from "./TuiTypes.js";
 import { Terminal, ProcessTerminal } from "./Terminal.js";

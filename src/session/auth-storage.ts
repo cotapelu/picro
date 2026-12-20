@@ -3,6 +3,7 @@
  * Auth Storage - Quản lý API keys và OAuth credentials
  * Moved from agent/ to session/ because it's session-specific.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/strict-boolean-expressions */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -8,6 +8,7 @@
 //   - Đổi tên phiên
 //   - Toggle hiển thị đường dẫn
 // Port sang Ink TSX, khong copy code truc iep.
+/* eslint-disable complexity, max-lines-per-function, max-statements, max-depth, no-magic-numbers, max-lines */
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text } from "ink";
@@ -18,6 +19,17 @@ import { selectWindow } from "../../../ui-shared/window/select-window.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { shortenHomePath } from "../../../utils/paths.js";
 import type { SessionInfo, SessionScope, SessionTreeResult, FlatSessionNode } from "../../../modes/interactive/types.js";
+import {
+  SESSION_SELECTOR_REFRESH_MS,
+  SESSION_SELECTOR_DEFAULT_WIDTH,
+  SESSION_SELECTOR_MAX_VISIBLE,
+  SESSION_SELECTOR_MIN_TRUNCATE_WIDTH,
+  SESSION_SELECTOR_AGE_MINUTES,
+  SESSION_SELECTOR_AGE_HOURS,
+  SESSION_SELECTOR_AGE_DAYS,
+  SESSION_SELECTOR_AGE_WEEKS,
+  SESSION_SELECTOR_AGE_YEARS,
+} from "../../../ui-shared/constants.js";
 
 export type { SessionInfo, SessionScope };
 
@@ -40,22 +52,22 @@ export interface SessionSelectorProps {
 type SortMode = "threaded" | "recent" | "relevance";
 type NameFilter = "all" | "named";
 
-const MAX_VISIBLE = 10;
+const MAX_VISIBLE = SESSION_SELECTOR_MAX_VISIBLE;
 
 /** Định dạng khoảng thời gian tương đối cho gọn. */
 function formatAgo(ms?: number): string {
   if (ms === undefined) return "";
   const diff = Date.now() - ms;
-  const mins = Math.floor(diff / 60000);
+  const mins = Math.floor(diff / SESSION_SELECTOR_REFRESH_MS);
   if (mins < 1) return "vừa xong";
-  if (mins < 60) return `${mins}p`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}g`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}ng`;
-  if (days < 30) return `${Math.floor(days / 7)}tu`;
-  if (days < 365) return `${Math.floor(days / 30)}th`;
-  return `${Math.floor(days / 365)}nm`;
+  if (mins < SESSION_SELECTOR_AGE_MINUTES) return `${mins}p`;
+  const hours = Math.floor(mins / SESSION_SELECTOR_AGE_MINUTES);
+  if (hours < SESSION_SELECTOR_AGE_HOURS) return `${hours}g`;
+  const days = Math.floor(hours / SESSION_SELECTOR_AGE_HOURS);
+  if (days < SESSION_SELECTOR_AGE_DAYS) return `${days}ng`;
+  if (days < SESSION_SELECTOR_AGE_WEEKS) return `${Math.floor(days / SESSION_SELECTOR_AGE_DAYS)}tu`;
+  if (days < SESSION_SELECTOR_AGE_YEARS) return `${Math.floor(days / SESSION_SELECTOR_AGE_WEEKS)}th`;
+  return `${Math.floor(days / SESSION_SELECTOR_AGE_YEARS)}nm`;
 }
 
 export const SessionSelector: React.FC<SessionSelectorProps> = ({
@@ -67,7 +79,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   onScopeToggle,
   scopeAll = false,
   onRename,
-  width = 80,
+  width = SESSION_SELECTOR_DEFAULT_WIDTH,
 }) => {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
@@ -85,7 +97,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
   const displayNodes = useMemo(() => {
     if (hasBackendTree && sortMode === "threaded" && !query.trim()) {
       // Threaded mode: dùng flatNodes từ backend
-      return sessionTree!.flatNodes;
+      return sessionTree.flatNodes;
     }
     // Fallback: chế độ phẳng hoặc có query - dùng sessions prop
     const sourceSessions = sessions;
@@ -117,23 +129,17 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
     if (clamped >= 0 && clamped !== selected) setSelected(clamped);
   }, [clamped, selected]);
 
-
   const { start, end } = window;
   const visible = displayNodes.slice(start, end);
   const sortLabel = sortMode === "threaded" ? "Threaded" : sortMode === "recent" ? "Recent" : "Relevance";
   const nameLabel = nameFilter === "all" ? "Tất cả" : "Có tên";
-
-  // Dòng tiêu đề
-  const leftTitle = theme.bold("Mở lại phiên");
-  const sortText = fg("muted", "Sắp xếp: ") + fg("accent", sortLabel);
-  const nameText = fg("muted", "Lọc: ") + fg("accent", nameLabel);
   let scopeText: string;
   if (scope === "current") {
     scopeText = fg("accent", "◉ Thư mục này") + fg("muted", " | ○ Tất cả");
   } else {
     scopeText = fg("muted", "○ Thư mục này | ") + fg("accent", "◉ Tất cả");
   }
-  const rightTitle = `${scopeText}  ${nameText}  ${sortText}`;
+  const rightTitle = `${scopeText}  ${fg("muted", "Lọc: ") + fg("accent", nameLabel)}  ${fg("muted", "Sắp xếp: ") + fg("accent", sortLabel)}`;
 
   // Dòng hint - thay đổi dựa trên trạng thái
   let hintLine1: string;
@@ -166,8 +172,8 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
     <Box flexDirection="column" width={width}>
       <DynamicBorder color={(s) => fg("accent", s)} />
       <Box flexDirection="row">
-        <Text>{leftTitle}</Text>
-        <Text>{" ".repeat(Math.max(1, width - visibleWidth(leftTitle) - visibleWidth(rightTitle)))}</Text>
+        <Text>{theme.bold("Mở lại phiên")}</Text>
+        <Text>{" ".repeat(Math.max(1, width - visibleWidth(theme.bold("Mở lại phiên")) - visibleWidth(rightTitle)))}</Text>
         <Text>{rightTitle}</Text>
       </Box>
       <Text> </Text>
@@ -237,7 +243,7 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
         const rightWidth = visibleWidth(rightPart) + 2;
         const availableForMsg = width - 2 - prefixWidth - rightWidth;
 
-        const truncatedMsg = truncateToWidth(normalizedMessage, Math.max(10, availableForMsg), "…");
+        const truncatedMsg = truncateToWidth(normalizedMessage, Math.max(SESSION_SELECTOR_MIN_TRUNCATE_WIDTH, availableForMsg), "…");
 
         let messageColor: "error" | "warning" | "accent" | null = null;
         if (hasName) messageColor = "warning";

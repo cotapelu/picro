@@ -23,13 +23,13 @@ const TICK_MS = 120;
 const colorOf = (type: ToastLike["type"]): ((text: string) => string) => {
   switch (type) {
     case "error":
-      return theme.brightRed as unknown as (text: string) => string;
+      return theme.brightRed as (text: string) => string;
     case "success":
-      return theme.brightGreen as unknown as (text: string) => string;
+      return theme.brightGreen as (text: string) => string;
     case "warning":
-      return theme.brightYellow as unknown as (text: string) => string;
+      return theme.brightYellow as (text: string) => string;
     default:
-      return theme.brightCyan as unknown as (text: string) => string;
+      return theme.brightCyan as (text: string) => string;
   }
 };
 

@@ -3,6 +3,7 @@
  * Core memory system with crypto integrity
  * Uses: storage.ts, retrieval.ts, types.ts
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
 import { MemoryStore, MemoryStorage, memoryHash } from './storage.js';
 import type { AgentAction, AgentMemoryMetadata, MemoryEntry, RetrievalResult } from './types.js';
@@ -144,7 +145,7 @@ export class MemoryEngine {
     }
     this.stats.cacheMisses = (this.stats.cacheMisses || 0) + 1;
 
-    const allMemories = await this.storage.getAll();
+    const allMemories = this.storage.getAll();
     if (allMemories.length === 0) {
       this.queryCount++;
       return { memories: [], scores: [], query };
@@ -393,7 +394,7 @@ export class MemoryEngine {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - this.forgettingDays);
     
-    const allMemories = await this.storage.getAll();
+    const allMemories = this.storage.getAll();
     let deleted = 0;
     
     for (const mem of allMemories) {

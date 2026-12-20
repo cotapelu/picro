@@ -49,7 +49,7 @@ export const Box: React.FC<BoxProps> = ({
   paddingX = 1,
   paddingY = 0,
   width,
-  background = theme.bgBlack as unknown as (text: string) => string,
+  background = theme.bgBlack as (text: string) => string,
 }) => {
   const total = width ?? 80;
   Math.max(1, total - paddingX * 2)

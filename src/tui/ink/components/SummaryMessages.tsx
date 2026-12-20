@@ -11,6 +11,7 @@ import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
+import { DEFAULT_TERMINAL_WIDTH_80, ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH } from "../../../ui-shared/constants.js";
 
 const EXPAND_HINT = "Ctrl+T để mở rộng";
 
@@ -31,7 +32,7 @@ export const CompactionSummary: React.FC<CompactionSummaryProps> = ({
   markdownTransformers = [],
   messageId,
   timestamp,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   const [expanded] = useState(false);
@@ -50,7 +51,7 @@ export const CompactionSummary: React.FC<CompactionSummaryProps> = ({
       {expanded ? (
         <MarkdownRenderer
           content={`**Nén từ ${tokens} token**\n${summary}`}
-          width={Math.max(20, width - outputPad * 2)}
+          width={Math.max(ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH, width - outputPad * 2)}
           transform={transform}
           paddingX={outputPad}
           color="customMessageText"
@@ -78,7 +79,7 @@ export const BranchSummary: React.FC<BranchSummaryProps> = ({
   markdownTransformers = [],
   messageId,
   timestamp,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   const [expanded] = useState(false);
@@ -96,7 +97,7 @@ export const BranchSummary: React.FC<BranchSummaryProps> = ({
       {expanded ? (
         <MarkdownRenderer
           content={`**Tóm tắt nhánh**\n${summary}`}
-          width={Math.max(20, width - outputPad * 2)}
+          width={Math.max(ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH, width - outputPad * 2)}
           transform={transform}
           paddingX={outputPad}
           color="customMessageText"

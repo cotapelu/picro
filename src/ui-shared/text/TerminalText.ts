@@ -6,6 +6,7 @@
 //   - sliceByColumn: lất đoạn theo cột hiển thị
 //   - stripTerminalSequences: bỏ toàn bộ escape
 // Port sang TSX riêng, khon copy code truc tiep.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 

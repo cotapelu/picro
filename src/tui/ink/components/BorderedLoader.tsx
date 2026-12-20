@@ -10,6 +10,7 @@ import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { CancellableLoader } from "./CancellableLoader.js";
+import { DEFAULT_TERMINAL_WIDTH_80 } from "../../../ui-shared/constants.js";
 
 export interface BorderedLoaderProps {
   message: string;
@@ -26,7 +27,7 @@ export const BorderedLoader: React.FC<BorderedLoaderProps> = ({
   cancellable = true,
   onAbort,
   frames,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   useRef(new AbortController())

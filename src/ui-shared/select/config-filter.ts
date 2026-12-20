@@ -41,9 +41,7 @@ export function filterConfigEntries(
   const matching = new Set<ResourceItem>();
   for (const group of groups) {
     for (const subgroup of group.subgroups) {
-      for (const item of subgroup.items) {
-        if (itemMatchesQuery(item, trimmed)) matching.add(item);
-      }
+      addMatchingItems(subgroup, trimmed, matching);
     }
   }
 
@@ -51,7 +49,7 @@ export function filterConfigEntries(
   const matchingSubgroups = new Set<ResourceSubgroup>();
   for (const group of groups) {
     for (const subgroup of group.subgroups) {
-      if (subgroup.items.some((item) => matching.has(item))) {
+      if (hasMatchingItem(subgroup, matching)) {
         matchingSubgroups.add(subgroup);
         matchingGroups.add(group);
       }
@@ -63,4 +61,23 @@ export function filterConfigEntries(
     if (entry.type === 'subgroup') return matchingSubgroups.has(entry.subgroup);
     return matching.has(entry.item);
   });
+}
+
+/** Thu thập các item khớp query từ một subgroup vào set matching. */
+function addMatchingItems(
+  subgroup: ResourceSubgroup,
+  query: string,
+  matching: Set<ResourceItem>,
+): void {
+  for (const item of subgroup.items) {
+    if (itemMatchesQuery(item, query)) matching.add(item);
+  }
+}
+
+/** Kiểm tra subgroup có ít nhất một item đang trong set matching. */
+function hasMatchingItem(
+  subgroup: ResourceSubgroup,
+  matching: Set<ResourceItem>,
+): boolean {
+  return subgroup.items.some((item) => matching.has(item));
 }

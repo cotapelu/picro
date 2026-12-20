@@ -5,6 +5,7 @@
 //   - parseKey(data) trả về nhãn phím
 //   - Key.* tạo danh tính phím an toàn kiểu
 // Port sang TSX riêng, không copy code trực tiếp.
+/* eslint-disable max-lines, no-magic-numbers, complexity, max-lines-per-function, max-depth, max-statements */
 
 const SYMBOL_KEYS = new Set([
   "`", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/",

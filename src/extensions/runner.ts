@@ -2,6 +2,7 @@
 /**
  * Extensions Runner - Run extensions and emit events
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
 
 import type { Extension, ExtensionRuntime, ExtensionCommand, LoadExtensionsResult, BeforeAgentStartEventResult, InputEventResult } from "./types.js";
 

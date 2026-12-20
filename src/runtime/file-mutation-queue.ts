@@ -74,7 +74,7 @@ export class FileMutationQueue {
       for (const handler of set) {
         try {
           if (error !== undefined) {
-            (handler as MutationErrorListener)(mutation!, error);
+            (handler)(mutation!, error);
           } else if (mutation) {
             (handler as MutationListener)(mutation);
           }

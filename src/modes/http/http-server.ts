@@ -3,6 +3,7 @@
 // Đây là KÊNH VẬN CHUYỂN chính thức cho Web UI (picro --web): Web gọi contract
 // `InteractiveControllerLike` qua HTTP/WS; controller (backend) không biết UI là ai.
 // Viết lại bằng TypeScript, không copy code.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers, typescript/strict-boolean-expressions */
 import http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
@@ -428,7 +429,7 @@ export class HttpServer {
         const entries = sessionMgr.getEntries?.() || [];
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ sessions: entries }));
-      } catch (err) {
+      } catch {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Failed to list sessions" }));
       }

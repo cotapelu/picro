@@ -11,6 +11,7 @@ import { fg } from "../theme/index.js";
 import { SelectList, type SelectItem } from "./SelectList.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.jsx";
+import { DEFAULT_TERMINAL_WIDTH_80 } from "../../../ui-shared/constants.js";
 
 export interface SelectSubmenuProps {
   title: string;
@@ -34,7 +35,7 @@ export const SelectSubmenu: React.FC<SelectSubmenuProps> = ({
   onCancel,
   onHighlight,
   searchable = false,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const [query, setQuery] = useState("");
 
@@ -104,10 +105,10 @@ export const SteppedSubmenu: React.FC<SteppedSubmenuProps> = ({
   onCancel,
   initialContext,
   loop = false,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const [stepIndex, setStepIndex] = useState(0);
-  const [context, setContext] = useState<Record<string, string>>({ ...(initialContext ?? {}) });
+  const [context, setContext] = useState<Record<string, string>>({ ...initialContext });
 
   const step = steps[stepIndex];
   if (!step) {

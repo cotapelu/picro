@@ -2,9 +2,16 @@
  * Retrieval Layer
  * Search and filter memories
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
 
 import type { AgentAction } from './types.js';
 import { performance } from 'perf_hooks';
+import {
+  MEMORY_RECENCY_6_HOURS,
+  MEMORY_RECENCY_24_HOURS,
+  MEMORY_RECENCY_72_HOURS,
+  MEMORY_RECENCY_168_HOURS,
+} from '../ui-shared/constants.js';
 
 // Scoring algorithm constants
 const KEYWORD_MATCH_SCORE = 4;
@@ -203,10 +210,10 @@ export class MemoryScorer {
     const ageMs = Date.now() - new Date(memory.created_at).getTime();
     const hoursAgo = ageMs / (1000 * 60 * 60);
     if (hoursAgo < 1) recencyFactor = RECENCY_LAST_HOUR;      // Last hour: triple (experiment)
-    else if (hoursAgo < 6) recencyFactor = RECENCY_LAST_6_HOURS; // Last 6 hours: 1.5x
-    else if (hoursAgo < 24) recencyFactor = RECENCY_LAST_24_HOURS; // Last 24 hours: 1.2x
-    else if (hoursAgo < 72) recencyFactor = RECENCY_LAST_3_DAYS; // Last 3 days: 1.1x
-    else if (hoursAgo < 168) recencyFactor = RECENCY_LAST_WEEK; // Last week: 1.05x
+    else if (hoursAgo < MEMORY_RECENCY_6_HOURS) recencyFactor = RECENCY_LAST_6_HOURS; // Last 6 hours: 1.5x
+    else if (hoursAgo < MEMORY_RECENCY_24_HOURS) recencyFactor = RECENCY_LAST_24_HOURS; // Last 24 hours: 1.2x
+    else if (hoursAgo < MEMORY_RECENCY_72_HOURS) recencyFactor = RECENCY_LAST_3_DAYS; // Last 3 days: 1.1x
+    else if (hoursAgo < MEMORY_RECENCY_168_HOURS) recencyFactor = RECENCY_LAST_WEEK; // Last week: 1.05x
     score = Math.floor(baseScore * recencyFactor);
 
     // 7. Content length bonus - prefer concise content

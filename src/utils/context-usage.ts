@@ -24,8 +24,8 @@ export function computeContextUsage(
   tokens: number | undefined | null,
   contextWindow: number | undefined | null,
 ): ContextUsage | undefined {
-  if (!tokens || tokens <= 0) return undefined;
-  if (!contextWindow || contextWindow <= 0) return undefined;
+  if (tokens == null || tokens <= 0) return undefined;
+  if (contextWindow == null || contextWindow <= 0) return undefined;
   return { tokens, contextWindow, percent: (tokens / contextWindow) * 100 };
 }
 

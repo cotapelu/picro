@@ -43,7 +43,7 @@ export function buildBugReportBundle(
     diagnostics,
     summary,
     sessionJsonl: options.includeSession
-      ? serializeSessionBranch(session.sessionManager as any, (parentId, timestamp) =>
+      ? serializeSessionBranch(session.sessionManager, (parentId, timestamp) =>
           createShareTrailingEntries(session, parentId, timestamp),
         )
       : undefined,

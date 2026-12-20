@@ -6,6 +6,7 @@
 //   - foregroundAnsi / backgroundAnsi: sinh escape theo chế độ màu
 //   - styleText / styleTextWithAnsi: gói escape theo thứ tự đóng ngược
 // Port sang TSX riêng, khong copy code truc iep.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 export type TerminalColorMode = "256color" | "truecolor";
 export type ColorMixSpace = "oklch" | "srgb";

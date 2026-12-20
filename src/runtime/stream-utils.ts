@@ -52,7 +52,7 @@ export function mergeToolCalls(
     map.set(tc.id, {
       ...existing,
       ...tc,
-      arguments: { ...(existing.arguments || {}), ...(tc.arguments || {}) },
+      arguments: { ...existing.arguments, ...tc.arguments },
     });
   }
   return map;

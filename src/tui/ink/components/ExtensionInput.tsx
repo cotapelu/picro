@@ -3,7 +3,7 @@
 //   - Viền động hai đầu, tiêu đề, mô tả, ô nhập, gợi ý phím
 //   - Hỗ trợ đếm ngược tự hủy
 //   - Phím xác nhận/hủy từ bàn phím
-// Port sang Ink TSX, khong copy code truc tiep.
+// Port sang Ink TSX, không copy code truc tiep.
 
 import React, { useState } from "react";
 import { Box, Text } from "ink";
@@ -12,6 +12,7 @@ import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { CountdownTimer } from "./CountdownTimer.js";
 import { KeyHintText } from "./KeyHintText.jsx";
+import { DEFAULT_TERMINAL_WIDTH_80 } from "../../../ui-shared/constants.js";
 
 export interface ExtensionInputProps {
   title: string;
@@ -33,7 +34,7 @@ export const ExtensionInput: React.FC<ExtensionInputProps> = ({
   timeout,
   onSubmit,
   onCancel,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const [value, setValue] = useState(initialValue ?? "");
 

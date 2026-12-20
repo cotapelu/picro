@@ -2,6 +2,45 @@
 import React, { useState } from "react";
 import type { HttpControllerBridge } from "../../http-controller-bridge.js";
 
+interface TreeNode {
+  id?: string;
+  entryId?: string;
+  text?: string;
+  label?: string;
+  content?: string;
+  children?: unknown[];
+  branches?: unknown[];
+}
+
+const isTreeNode = (node: unknown): node is TreeNode =>
+  node !== null && typeof node === "object";
+
+const getNodeId = (node: TreeNode): string => String(node.id ?? node.entryId ?? "");
+
+const getNodeText = (node: TreeNode, fallbackId: string): string =>
+  String(node.text ?? node.label ?? node.content ?? fallbackId);
+
+const getNodeChildren = (node: TreeNode): unknown[] => node.children ?? node.branches ?? [];
+
+const walkTree = (
+  node: unknown,
+  depth: number,
+  flat: Array<{ id: string; text: string }>,
+): void => {
+  if (!isTreeNode(node)) return;
+  const id = getNodeId(node);
+  if (id === "") return;
+  const text = getNodeText(node, id);
+  flat.push({ id, text: `${"  ".repeat(depth)}${text}`.trimStart() });
+  for (const child of getNodeChildren(node)) walkTree(child, depth + 1, flat);
+};
+
+const flattenTree = (tree: unknown[]): Array<{ id: string; text: string }> => {
+  const flat: Array<{ id: string; text: string }> = [];
+  for (const root of tree) walkTree(root, 0, flat);
+  return flat;
+};
+
 export const TreeSelector: React.FC<{
   bridge: HttpControllerBridge;
   tree: unknown[];
@@ -9,15 +48,7 @@ export const TreeSelector: React.FC<{
 }> = ({ bridge, tree, currentLeafId }) => {
   const [query, setQuery] = useState("");
   const rows = React.useMemo(() => {
-    const flat: Array<{ id: string; text: string }> = [];
-    const walk = (node: any, depth = 0): void => {
-      if (!node || typeof node !== "object") return;
-      const id = String(node.id ?? node.entryId ?? "");
-      const text = String(node.text ?? node.label ?? node.content ?? id);
-      if (id) flat.push({ id, text: `${"  ".repeat(depth)}${text}`.trimStart() });
-      for (const child of node.children ?? node.branches ?? []) walk(child, depth + 1);
-    };
-    for (const root of tree) walk(root);
+    const flat = flattenTree(tree);
     const q = query.trim().toLowerCase();
     return q ? flat.filter((r) => r.text.toLowerCase().includes(q)) : flat;
   }, [tree, query]);

@@ -37,10 +37,52 @@ export interface CreateMermaidTransformerOptions {
 /** Bọc một dòng trong code span, chọn fence dài đủ. */
 function codeSpan(line: string): string {
   const content = line || "\u00a0";
-  const longestRun = Math.max(0, ...Array.from(content.matchAll(/`+/g), (m) => m[0]!.length));
+  const longestRun = Math.max(0, ...Array.from(content.matchAll(/`+/g), (m) => m[0].length));
   const fence = "`".repeat(longestRun + 1);
   const padding = content.startsWith("`") || content.endsWith("`") ? " " : "";
   return `${fence}${padding}${content}${padding}${fence}`;
+}
+
+function isMermaidBlock(firstLine: string): boolean {
+  return firstLine.trim().split(/\s+/)[0]?.toLowerCase() === "mermaid";
+}
+
+function extractSource(block: string): string {
+  const firstLine = block.split("\n", 1)[0] ?? "";
+  return block.slice(firstLine.length).replace(/^\n/, "");
+}
+
+function renderMermaidBlock(
+  block: string,
+  context: { isStreaming: boolean; availableWidth: number },
+  options: { renderer: NonNullable<CreateMermaidTransformerOptions["renderer"]> },
+): string {
+  const firstLine = block.split("\n", 1)[0] ?? "";
+  if (!isMermaidBlock(firstLine)) {
+    return `\`\`\`${block}\`\`\``;
+  }
+  const source = extractSource(block);
+  const art = options.renderer!.render(source);
+  if (!art || art.width > context.availableWidth) {
+    return `\`\`\`${block}\`\`\``;
+  }
+  if (!context.isStreaming && art.warnings.length > 0) {
+    const suffix = art.warnings.length > 1 ? ` (+${art.warnings.length - 1} more)` : "";
+    const warning = `Sơ đồ không render: ${art.warnings[0]}${suffix}`;
+    return `\`\`\`${block}\`\`\`\n${codeSpan(warning)}  \n`;
+  }
+  const lines = art.plain;
+  return `${lines.map(codeSpan).join("  \n")}\n`;
+}
+
+function processNonMermaidBlock(block: string, out: string[]): void {
+  out.push("```", block, "```");
+}
+
+function processMermaidBlock(block: string, context: { isStreaming: boolean; availableWidth: number }, options: { renderer: NonNullable<CreateMermaidTransformerOptions["renderer"]> }, out: string[]): void {
+  if (!context.isStreaming && block.trim() === "") return;
+  const result = renderMermaidBlock(block, context, options);
+  out.push(result);
 }
 
 /** Tạo transformer thay khối mermaid bằng sơ đồ. */
@@ -54,15 +96,6 @@ export function createMermaidMarkdownTransformer(options: CreateMermaidTransform
     if (context.isStreaming && mode !== "streaming") return markdown;
     if (!options.renderer) return markdown;
 
-    // Tách khối mã mermaid ở cấp cao cùng.
-    //
-    // split(/```/) yields [before, inside1, between1, inside2, between2, ...]:
-    // even indices are outside any fence, odd indices are fence content. The old
-    // code toggled a boolean and re-emitted only the OPENING fence of a
-    // non-mermaid block, so that block's closing fence was never written and
-    // everything after it rendered as code (the mermaid diagram also swallowed
-    // the following separator). Parity makes the structure explicit, and every
-    // consumed fence is re-emitted.
     const blocks = markdown.split(/```/);
     const out: string[] = [];
     blocks.forEach((block, index) => {
@@ -71,26 +104,17 @@ export function createMermaidMarkdownTransformer(options: CreateMermaidTransform
         out.push(block);
         return;
       }
-      const firstLine = block.split("\n", 1)[0] ?? "";
-      const isMermaid = firstLine.trim().split(/\s+/)[0]?.toLowerCase() === "mermaid";
-      if (!isMermaid) {
-        out.push("```", block, "```");
+      if (!options.renderer) {
+        processNonMermaidBlock(block, out);
         return;
       }
-      const source = block.slice(firstLine.length).replace(/^\n/, "");
-      const art = options.renderer!.render(source);
-      if (!art || art.width > context.availableWidth) {
-        out.push("```", block, "```");
-        return;
+      const mermaidContext = { isStreaming: context.isStreaming, availableWidth: context.availableWidth };
+      const renderOptions = { renderer: options.renderer };
+      if (index % 2 === 1) {
+        processMermaidBlock(block, mermaidContext, renderOptions, out);
+      } else {
+        processNonMermaidBlock(block, out);
       }
-      if (!context.isStreaming && art.warnings.length > 0) {
-        const suffix = art.warnings.length > 1 ? ` (+${art.warnings.length - 1} more)` : "";
-        const warning = `Sơ đồ không render: ${art.warnings[0]}${suffix}`;
-        out.push("```", block, "```", "\n", codeSpan(warning), "  \n");
-        return;
-      }
-      const lines = art.plain;
-      out.push(`${lines.map(codeSpan).join("  \n")}\n`);
     });
     return out.join("");
   };

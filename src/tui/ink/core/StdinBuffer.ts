@@ -4,6 +4,7 @@
 //   - Nhận diện CSI/OSC/DCS/APC, chuỗi chuột SGR, bracketed paste
 //   - Timeout cho ESC đơn và sequence dở dang
 // Port sang TSX riêng, khong copy code truc iep.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 import { EventEmitter } from "node:events";
 

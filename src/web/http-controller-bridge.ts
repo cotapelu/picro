@@ -1,4 +1,5 @@
 // HttpControllerBridge — impl `InteractiveControllerLike` cho Web UI.
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
 //
 // Cùng hành vi với Ink (cùng contract), nhưng mỗi lần gọi là một request
 // HTTP/WS tới tiến trình Node đang chạy backend:

@@ -48,7 +48,7 @@ export function extractText(content: unknown): string {
   if (!Array.isArray(content)) return "";
   let out = "";
   for (const block of content) {
-    if (block && typeof block === "object" && "type" in block && (block as { type: string }).type === "text") {
+    if (block !== undefined && block !== null && typeof block === "object" && "type" in block && (block as { type: string }).type === "text") {
       out += (block as { text?: string }).text ?? "";
     }
   }
@@ -72,6 +72,7 @@ export function findVisibleParent(
 }
 
 /** Gộp cây thành danh sách phẳng, ưu tiên nhánh chứa lá hoạt động lên trước. */
+/* eslint-disable complexity, max-lines-per-function, max-depth */
 export function flattenTree(roots: SessionTreeNode[], leafId: string | null): FlatNode[] {
   const result: FlatNode[] = [];
   const toolCalls = new Map<string, ToolCallInfo>();
@@ -91,9 +92,9 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
       for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]);
     }
     for (let i = all.length - 1; i >= 0; i--) {
-      const node = all[i]!;
+      const node = all[i];
       let has = leafId !== null && node.entry.id === leafId;
-      for (const child of node.children) if (containsActive.get(child)) has = true;
+      for (const child of node.children) if (containsActive.get(child) === true) has = true;
       containsActive.set(node, has);
     }
   }
@@ -109,7 +110,7 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
 
     if (entry.type === "message" && entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
       for (const block of entry.message.content as unknown[]) {
-        if (block && typeof block === "object" && (block as { type?: string }).type === "toolCall") {
+        if (block !== undefined && block !== null && typeof block === "object" && (block as { type?: string }).type === "toolCall") {
           const tc = block as { id?: string; name?: string; arguments?: Record<string, unknown> };
           if (tc.id) toolCalls.set(tc.id, { name: tc.name ?? "tool", arguments: tc.arguments ?? {} });
         }

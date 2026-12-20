@@ -21,7 +21,7 @@ export function formatCwdForFooter(
   home: string | undefined,
   path: FormatCwdPathOps,
 ): string {
-  if (!home) return cwd;
+  if (home === undefined || home === null || home === "") return cwd;
 
   const resolvedCwd = path.resolve(cwd);
   const resolvedHome = path.resolve(home);

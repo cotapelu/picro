@@ -21,6 +21,7 @@ export function getProviderBrandStyle(providerId: string): ProviderBrandStyle | 
 const RADIUS_COLORS: readonly Color[] = ["#4d9abf", "#83ccd2", "#f1be57", "#f09082"].map((hex) => parseColor(hex));
 const CHARS_PER_COLOR = 4;
 const CHARS_PER_SECOND = 10;
+const SMOOTHSTEP_COEFFICIENT = 3;
 
 /** Tô chữ với bốn màu logo Radius chảy trái sang phải. */
 export function radiusShimmer(text: string, elapsedMs: number, theme?: ThemeLike): string {
@@ -35,7 +36,7 @@ export function radiusShimmer(text: string, elapsedMs: number, theme?: ThemeLike
     const band = Math.floor(position / CHARS_PER_COLOR);
     const amount = position / CHARS_PER_COLOR - band;
     // Smoothstep giữ mỗi dải màu nhận diện được nhưng vẫn hòa vào dải sau.
-    const smooth = amount * amount * (3 - 2 * amount);
+    const smooth = amount * amount * (SMOOTHSTEP_COEFFICIENT - 2 * amount);
     const from = RADIUS_COLORS[band];
     const to = RADIUS_COLORS[(band + 1) % RADIUS_COLORS.length];
     result += foregroundAnsi(mixColors(from, to, smooth, "srgb"), mode) + char;

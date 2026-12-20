@@ -32,7 +32,7 @@ export function formatAuthStatus(provider: AuthSelectorProvider, theme?: ThemeLi
     return `${t.fg("muted", " • ")}${t.fg("warning", label)}`;
   }
   const source = provider.status.source;
-  if (!source || source === "OAuth" || source === "stored credential") {
+  if (source === undefined || source === null || source === "" || source === "OAuth" || source === "stored credential") {
     return t.fg("success", " ✓ đã cấu hình");
   }
   const isEnv = /^[A-Z][A-Z0-9_]*(?:, [A-Z][A-Z0-9_]*)*$/.test(source);

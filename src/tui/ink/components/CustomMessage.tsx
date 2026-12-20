@@ -10,6 +10,7 @@ import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
+import { DEFAULT_TERMINAL_WIDTH_80, ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface CustomMessageInput<_T = unknown> {
   customType: string;
@@ -45,7 +46,7 @@ export const CustomMessage: React.FC<CustomMessageProps> = ({
   expanded = false,
   messageId,
   timestamp,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH_80,
 }) => {
   const t = getTheme();
   const transform = useMemo(
@@ -74,7 +75,7 @@ export const CustomMessage: React.FC<CustomMessageProps> = ({
       ) : (
         <MarkdownRenderer
           content={textOf(message.content)}
-          width={Math.max(20, width - outputPad * 2)}
+          width={Math.max(ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH, width - outputPad * 2)}
           transform={transform}
           paddingX={outputPad}
           color="customMessageText"

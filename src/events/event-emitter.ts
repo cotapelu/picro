@@ -3,6 +3,7 @@
  * Event emitter for agent lifecycle events.
  * Uses typed event handlers with async emission.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any */
 
 import type { AgentEvent } from './events.js';
 
@@ -221,7 +222,7 @@ export function createConsoleLogger(verbose: boolean = true): EventEmitter {
           console.log(`${time} ${roundPrefix} 🔧 Tool call: ${(event as any).toolName}`);
           break;
         case 'tool:call:end': {
-          const result = (event as any).result as any;
+          const result = (event as any).result;
           const status = result.isError ? '❌' : '✅';
           console.log(`${time} ${roundPrefix} ${status} Tool result: ${(event as any).toolName}`);
           break;

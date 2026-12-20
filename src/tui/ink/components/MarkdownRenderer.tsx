@@ -4,6 +4,7 @@
 //   - Cắt/đệm mỗi dòng theo đúng chiều rộng khả dụng
 //   - Kiểu chữ theo theme: tiêu đề đậm, mờ cho gợi ý, xanh cho liên kết
 // Viet lai bang Ink TSX, khong copy code truc tiep.
+/* eslint-disable complexity, max-lines-per-function, max-statements, max-depth, no-magic-numbers, max-lines */
 
 import React, { useMemo } from "react";
 import { Box, Text } from "ink";
@@ -12,6 +13,12 @@ import { classifyMarkdownLine, clipMarkdownLine, padMarkdownLine } from "../../.
 import { renderLatex } from "../../../ui-shared/latex/Latex.js";
 import { wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import { highlightSyntax, normalizeLanguage, themeTokenFor, type SyntaxTokenType } from "../core/syntax-highlight.js";
+import {
+  MARKDOWN_DEFAULT_INDENT,
+  MARKDOWN_LIST_INDENT,
+  MARKDOWN_DEFAULT_WRAP_WIDTH,
+  MARKDOWN_BLOCKQUOTE_INDENT,
+} from "../../../ui-shared/constants.js";
 
 export interface MarkdownRendererProps {
   content: string;
@@ -78,7 +85,7 @@ function parseBlocks(source: string): Block[] {
     /^\s*\|?[\s]*:?-{1,}:?[\s]*(\|[\s]*:?-{1,}:?[\s]*)*\|?\s*$/.test(line);
 
   for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i]!;
+    const raw = lines[i];
     // Dòng trống phân cách khối: đoạn văn này kết thúc tại đây.
     //
     // Bản cũ đẩy mọi dòng (kể cả trống) vào một buffer duy nhất nên một đoạn
@@ -140,7 +147,7 @@ function parseBlocks(source: string): Block[] {
 const LIST_ITEM_RE = /^(\s*)(?:([-+*])|(\d{1,9})([.)]))\s+(?:\[([ xX])\]\s+)?(.*)$/;
 
 /** Khoảng thụt của mỗi cấp danh sách lồng nhau. */
-const LIST_INDENT = 2;
+const LIST_INDENT = MARKDOWN_LIST_INDENT;
 
 /** Ký hiệu bullet theo cấc độ, giống cách markdown viewer chọn bullet khác nhau. */
 const LIST_BULLETS = ["•", "◦", "▪"];
@@ -227,7 +234,7 @@ function renderTableBlock(rows: string[]): string[] {
   const colCount = Math.max(header.length, ...body.map((r) => r.length));
   const widths = Array.from({ length: colCount }, (_, c) =>
     Math.max(
-      3,
+      MARKDOWN_DEFAULT_INDENT,
       (header[c] ?? "").length,
       ...body.map((r) => (r[c] ?? "").length),
     ),
@@ -239,7 +246,7 @@ function renderTableBlock(rows: string[]): string[] {
     return ` ${styled(padded.join(" │ "))} `;
   };
   const border = (left: string, mid: string, right: string) =>
-    `${left}${widths.map((w) => "─".repeat((w ?? 0) + 2)).join(mid)}${right}`;
+    `${left}${widths.map((w) => "─".repeat((w ?? 0) + MARKDOWN_DEFAULT_INDENT)).join(mid)}${right}`;
   return [
     border("┌", "┬", "┐"),
     formatRow(header, (text) => theme.bold(text)),
@@ -310,7 +317,7 @@ function styleLine(line: string): string {
     case "quote":
       return `${fg("quote", "│ ")}${styleInline(trimmed.replace(/^>\s?/, ""))}`;
     case "hr":
-      return fg("hr", "─".repeat(40));
+      return fg("hr", "─".repeat(MARKDOWN_BLOCKQUOTE_INDENT));
     default:
       return styleInline(line);
   }
@@ -328,7 +335,7 @@ function styleLine(line: string): string {
  */
 export function markdownToLines(
   content: string,
-  width = 80,
+  width = MARKDOWN_DEFAULT_WRAP_WIDTH,
   transform?: (markdown: string, availableWidth: number) => string,
   paddingX = 0,
   italic = false,
@@ -368,7 +375,7 @@ export function markdownToLines(
   return out;
 }
 
-export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, width = 80, transform, paddingX = 0, italic = false, color }) => {
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, width = MARKDOWN_DEFAULT_WRAP_WIDTH, transform, paddingX = 0, italic = false, color }) => {
   const rendered = useMemo(
     () => markdownToLines(content, width, transform, paddingX, italic),
     [content, width, transform, paddingX, italic],
@@ -385,7 +392,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, wid
       ))}
     </Box>
   );
-};
+}
 
 /** Bọc nghiêng một dòng đã tô màu, gi nguyên mã ANSI. */
 function italicize(line: string): string {

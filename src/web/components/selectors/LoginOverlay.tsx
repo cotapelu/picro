@@ -4,6 +4,69 @@
 import React, { useState } from "react";
 import type { HttpControllerBridge } from "../../http-controller-bridge.js";
 
+const ProviderRow = ({ p, selected, hasKey, onSelect, onRemove }: {
+  p: { id: string; name: string; hasKey: boolean };
+  selected: string | undefined;
+  hasKey: boolean;
+  onSelect: (id: string) => void;
+  onRemove: (id: string) => void;
+}) => {
+  return (
+    <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}>
+      <span
+        role="button"
+        tabIndex={0}
+        data-testid="web-login-provider"
+        onClick={() => onSelect(p.id)}
+        style={{ flex: 1, cursor: "pointer", color: selected === p.id ? "#58a6ff" : "#c9d1d9" }}
+      >
+        {p.name} <span style={{ color: hasKey ? "#3fb950" : "#8b949e" }}>({p.id})</span>
+        {hasKey ? " ✓ đã có key" : ""}
+      </span>
+      {hasKey ? (
+        <button
+          data-testid="web-login-remove"
+          onClick={() => onRemove(p.id)}
+          style={{ background: "transparent", color: "#f85149", border: "1px solid #f85149", borderRadius: 4, padding: "1px 8px", cursor: "pointer" }}
+        >
+          Xoá
+        </button>
+      ) : null}
+    </div>
+  );
+};
+
+const KeyInput = ({ selected, key, busy, onChange, onKeyDown, onSave }: {
+  selected: string | undefined;
+  key: string;
+  busy: boolean;
+  onChange: (v: string) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  onSave: () => void;
+}) => {
+  return (
+    <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+      <input
+        autoFocus
+        type="password"
+        value={key}
+        placeholder={`API key cho ${selected}…`}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
+        style={{ flex: 1, background: "#0d1117", color: "#c9d1d9", border: "1px solid #30363d", borderRadius: 6, padding: 6 }}
+      />
+      <button
+        data-testid="web-login-save"
+        disabled={busy || key.trim().length === 0}
+        onClick={onSave}
+        style={{ background: "#238636", color: "#fff", border: 0, borderRadius: 6, padding: "0 14px", cursor: "pointer" }}
+      >
+        Lưu
+      </button>
+    </div>
+  );
+};
+
 export const LoginOverlay: React.FC<{
   bridge: HttpControllerBridge;
   mode?: string;
@@ -34,52 +97,27 @@ export const LoginOverlay: React.FC<{
       </div>
 
       {providers.map((p) => (
-        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}>
-          <span
-            role="button"
-            tabIndex={0}
-            data-testid="web-login-provider"
-            onClick={() => setSelected(p.id)}
-            style={{ flex: 1, cursor: "pointer", color: selected === p.id ? "#58a6ff" : "#c9d1d9" }}
-          >
-            {p.name} <span style={{ color: p.hasKey ? "#3fb950" : "#8b949e" }}>({p.id})</span>
-            {p.hasKey ? " ✓ đã có key" : ""}
-          </span>
-          {p.hasKey ? (
-            <button
-              data-testid="web-login-remove"
-              onClick={() => void bridge.removeApiKey(p.id)}
-              style={{ background: "transparent", color: "#f85149", border: "1px solid #f85149", borderRadius: 4, padding: "1px 8px", cursor: "pointer" }}
-            >
-              Xoá
-            </button>
-          ) : null}
-        </div>
+        <ProviderRow
+          p={p}
+          selected={selected}
+          hasKey={p.hasKey}
+          onSelect={setSelected}
+          onRemove={(id) => void bridge.removeApiKey(id)}
+        />
       ))}
 
       {selected ? (
-        <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
-          <input
-            autoFocus
-            type="password"
-            value={key}
-            placeholder={`API key cho ${selected}…`}
-            onChange={(e) => setKey(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void save(selected);
-              if (e.key === "Escape") setSelected(undefined);
-            }}
-            style={{ flex: 1, background: "#0d1117", color: "#c9d1d9", border: "1px solid #30363d", borderRadius: 6, padding: 6 }}
-          />
-          <button
-            data-testid="web-login-save"
-            disabled={busy || key.trim().length === 0}
-            onClick={() => void save(selected)}
-            style={{ background: "#238636", color: "#fff", border: 0, borderRadius: 6, padding: "0 14px", cursor: "pointer" }}
-          >
-            Lưu
-          </button>
-        </div>
+        <KeyInput
+          selected={selected}
+          key={key}
+          busy={busy}
+          onChange={setKey}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save(selected);
+            if (e.key === "Escape") setSelected(undefined);
+          }}
+          onSave={() => void save(selected)}
+        />
       ) : null}
     </div>
   );

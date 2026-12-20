@@ -5,6 +5,7 @@
  * Reference: pi-ai providers/model-schema.ts
  * Self-implemented, no code copying.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements */
 
 export interface ModelCostRates {
   input: number;

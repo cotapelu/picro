@@ -7,6 +7,7 @@
 import React from "react";
 import { Text } from "ink";
 import { theme } from "../theme/index.js";
+import { DEFAULT_TERMINAL_WIDTH_80 } from "../../../ui-shared/constants.js";
 
 export interface DynamicBorderProps {
   /** Hàm tô màu cho đường kẻ. */
@@ -15,8 +16,8 @@ export interface DynamicBorderProps {
   width?: number;
 }
 
-const defaultColor = theme.fgBorder as unknown as (text: string) => string;
+const defaultColor = theme.fgBorder as (text: string) => string;
 
-export const DynamicBorder: React.FC<DynamicBorderProps> = ({ color = defaultColor, width = 80 }) => {
+export const DynamicBorder: React.FC<DynamicBorderProps> = ({ color = defaultColor, width = DEFAULT_TERMINAL_WIDTH_80 }) => {
   return <Text>{color("─".repeat(Math.max(1, width)))}</Text>;
 };

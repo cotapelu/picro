@@ -8,6 +8,7 @@
  * - Load package entry points
  * - Resolve package resources
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';

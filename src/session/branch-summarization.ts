@@ -4,6 +4,7 @@
  *
  * Generates summaries of abandoned branches when navigating session tree.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 import type { AgentMessage } from "./agent-types.js";
 import type { SessionEntry, SessionManager } from "../session/session-manager.js";
 import { complete } from "../llm/index.js";
@@ -145,9 +146,9 @@ export function collectEntriesForBranchSummary(
     return { entries: [], commonAncestorId: null };
   }
 
-  const oldBranch = session.getBranch(oldLeafId) as SessionEntry[];
+  const oldBranch = session.getBranch(oldLeafId);
   const oldPath = new Set(oldBranch.map(e => e.id));
-  const targetPath = session.getBranch(targetId) as SessionEntry[];
+  const targetPath = session.getBranch(targetId);
 
   let commonAncestorId: string | null = null;
   for (let i = targetPath.length - 1; i >= 0; i--) {

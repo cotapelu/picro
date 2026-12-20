@@ -74,7 +74,7 @@ export function buildCorpus(lines: readonly string[]): Corpus {
       ctx = processUnicodeLine(line, ctx, appendSeparator);
     }
   }
-  return { text: chunks.join(""), spans };
+  return { text: ctx.chunks.join(""), spans: ctx.spans };
 }
 
 /** Xử lý dòng chỉ chứa ký tự ASCII in được. */
@@ -85,29 +85,49 @@ function processAsciiLine(
 ): AppendContext {
   let index = 0;
   while (index < line.length) {
-    if (line.charCodeAt(index) === 0x20) {
-      if (ctx.textLength > 0) ctx.pendingSeparator = true;
-      ctx.column += 1;
+    if (isSpaceAt(line, index)) {
+      ctx = handleSpace(ctx);
       index += 1;
       continue;
     }
-    let end = index + 1;
-    while (end < line.length && line.charCodeAt(end) !== 0x20) end++;
-    appendSeparator(ctx);
-    const text = line.slice(index, end);
-    ctx.chunks.push(text);
-    ctx.spans.push({
-      textStart: ctx.textLength,
-      textEnd: ctx.textLength + text.length,
-      row: ctx.row,
-      startCol: ctx.column,
-      endCol: ctx.column + text.length,
-      linearColumns: true,
-    });
-    ctx.textLength += text.length;
-    ctx.column += text.length;
-    index = end;
+    const { nextIndex, word } = extractWord(line, index);
+    ctx = addWord(ctx, word, appendSeparator);
+    index = nextIndex;
   }
+  return ctx;
+}
+
+function isSpaceAt(line: string, index: number): boolean {
+  return line.charCodeAt(index) === SPACE_CHAR;
+}
+
+function handleSpace(ctx: AppendContext): AppendContext {
+  if (ctx.textLength > 0) ctx.pendingSeparator = true;
+  ctx.column += 1;
+  return ctx;
+}
+
+const SPACE_CHAR = 0x20;
+
+function extractWord(line: string, index: number): { nextIndex: number; word: string } {
+  let end = index + 1;
+  while (end < line.length && line.charCodeAt(end) !== SPACE_CHAR) end++;
+  return { nextIndex: end, word: line.slice(index, end) };
+}
+
+function addWord(ctx: AppendContext, text: string, appendSeparator: (c: AppendContext) => void): AppendContext {
+  appendSeparator(ctx);
+  ctx.chunks.push(text);
+  ctx.spans.push({
+    textStart: ctx.textLength,
+    textEnd: ctx.textLength + text.length,
+    row: ctx.row,
+    startCol: ctx.column,
+    endCol: ctx.column + text.length,
+    linearColumns: true,
+  });
+  ctx.textLength += text.length;
+  ctx.column += text.length;
   return ctx;
 }
 
@@ -120,9 +140,8 @@ function processUnicodeLine(
   for (const grapheme of graphemeSegmenter.segment(line)) {
     const text = grapheme.segment;
     const width = visibleWidth(text);
-    if (/^\s+$/u.test(text)) {
-      if (ctx.textLength > 0) ctx.pendingSeparator = true;
-      ctx.column += width;
+    if (isWhitespace(text)) {
+      ctx = handleWhitespace(ctx, width);
       continue;
     }
     appendSeparator(ctx);
@@ -138,5 +157,15 @@ function processUnicodeLine(
     ctx.textLength += text.length;
     ctx.column += width;
   }
+  return ctx;
+}
+
+function isWhitespace(text: string): boolean {
+  return /^\s+$/u.test(text);
+}
+
+function handleWhitespace(ctx: AppendContext, width: number): AppendContext {
+  if (ctx.textLength > 0) ctx.pendingSeparator = true;
+  ctx.column += width;
   return ctx;
 }

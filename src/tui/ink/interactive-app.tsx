@@ -142,7 +142,7 @@ function startFallbackRepl(props: InteractiveAppProps): void {
 
   rl.on("close", () => {
     console.log("\nTạm biệt!");
-    void controller.dispose?.();
+     controller.dispose?.();
     process.exit(0);
   });
 }

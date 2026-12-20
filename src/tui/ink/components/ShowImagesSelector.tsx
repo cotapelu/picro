@@ -8,6 +8,7 @@ import React from "react";
 import { Box } from "ink";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { SelectList } from "./SelectList.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface ShowImagesSelectorProps {
   currentValue: boolean;
@@ -20,7 +21,7 @@ export const ShowImagesSelector: React.FC<ShowImagesSelectorProps> = ({
   currentValue,
   onSelect,
   onCancel,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH,
 }) => {
   const items = [
     { value: "yes", label: "Có", description: "Hiện ảnh trực tiếp trong terminal" },

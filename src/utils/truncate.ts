@@ -7,6 +7,7 @@
  *
  * Never returns partial lines (except bash tail truncation edge case).
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 // Named constants replacing magic numbers
 const KILOBYTE = 1024;

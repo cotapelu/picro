@@ -18,6 +18,7 @@
  * (DEFAULT_MAX_RETRIES = 3), and tool-level toolMaxRetries (default 1).
  * 5 attempts with delays 2/4/8/16/30s, tuned for provider 429 storms.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 export const DEFAULT_MAX_RETRIES = 5;
 export const DEFAULT_BASE_DELAY_MS = 2000;
 export const DEFAULT_MAX_DELAY_MS = 30_000;

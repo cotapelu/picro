@@ -94,7 +94,7 @@ export class DefaultModelRegistry implements ModelRegistry {
     // Allow per-model headers override
     const modelKey = this._getKey(model.provider, model.id);
     const extraHeaders = this.customHeaders.get(modelKey);
-    const headers = extraHeaders ? { ...(modelHeaders ?? {}), ...extraHeaders } : modelHeaders;
+    const headers = extraHeaders ? { ...modelHeaders, ...extraHeaders } : modelHeaders;
 
     return { ok: true, apiKey, headers };
   }

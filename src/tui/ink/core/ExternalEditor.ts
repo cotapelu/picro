@@ -36,7 +36,7 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
     process.stdout.write(`Mở editor ngoài: ${options.command}\nPicro sẽ tiếp tục khi editor đóng.\n`);
 
     const exit = await new Promise<number | NodeJS.Signals | null>((resolve) => {
-      const child = spawn(editor!, [...editorArgs, filePath], {
+      const child = spawn(editor, [...editorArgs, filePath], {
         stdio: "inherit",
         shell: process.platform === "win32",
       });

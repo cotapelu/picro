@@ -18,7 +18,7 @@ export interface KeyHintTextProps {
 }
 
 function capitalize(text: string): string {
-  return text.length === 0 ? text : text[0]!.toUpperCase() + text.slice(1);
+  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1);
 }
 
 export const KeyHintText: React.FC<KeyHintTextProps> = ({ keys, description, capitalize: cap = false }) => {

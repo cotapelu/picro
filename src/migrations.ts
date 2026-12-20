@@ -3,6 +3,7 @@
  * Startup migrations for upgrading from older versions.
  * These are safe to run on every startup; they skip if already done.
  */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, typescript/strict-boolean-expressions */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

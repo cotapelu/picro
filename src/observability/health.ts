@@ -64,7 +64,7 @@ async function runCheck(check: HealthCheck): Promise<HealthCheckResult> {
     return { ...result, timestamp: new Date().toISOString(), durationMs: Date.now() - start };
   } catch (error) {
     return {
-      status: 'unhealthy',
+      status: 'unhealthy' as HealthStatus,
       message: error instanceof Error ? error.message : 'Unknown error',
       timestamp: new Date().toISOString(),
       durationMs: Date.now() - start,
@@ -105,7 +105,7 @@ export async function runAllChecks(): Promise<HealthReport> {
       // Should not happen because we catch inside, but guard anyway
       const name = 'unknown';
       const result: HealthCheckResult = {
-        status: 'unhealthy',
+        status: 'unhealthy' as HealthStatus,
         message: item.reason instanceof Error ? item.reason.message : String(item.reason),
         timestamp,
         durationMs: 0,

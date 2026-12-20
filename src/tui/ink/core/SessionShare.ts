@@ -87,7 +87,7 @@ export function serializeSessionBranch(session: ShareableSession): string {
   const lines: string[] = [];
   const timestamp = new Date().toISOString();
   for (const entry of entries) {
-    lines.push(JSON.stringify(entry as object));
+    lines.push(JSON.stringify(entry));
   }
   // The trailing entry must hang off the id that is actually present in the
   // file: the last serialised entry, falling back to the session leaf.

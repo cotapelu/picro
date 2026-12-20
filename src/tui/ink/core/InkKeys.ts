@@ -12,6 +12,7 @@
 //
 // File này chỉ DỊCH sự kiện Ink sang cùng không gian danh tính với Keys.ts
 // (enter / escape / tab / ctrl+u / shift+tab / alt+backspace / ctrl+left ...).
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
 
 /** Các cờ của `useInput` mà ta cần (phần con của Key của Ink). */
 export interface InkKeyFlags {

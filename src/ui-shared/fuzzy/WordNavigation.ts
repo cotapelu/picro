@@ -8,66 +8,99 @@ import { isWhitespaceChar, PUNCTUATION_REGEX } from "./TextPredicates.js";
 
 const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 
-export function findWordBackward(text: string, cursor: number): number {
-  if (cursor <= 0) return 0;
-  // Clamp như findWordForward: cursor vượt text.length bị kéo về text.length,
-  // không trả giá trị lạc rang ngoài chuỗi.
-  const from = Math.min(cursor, text.length);
+type WordSegment = { segment: string; isWordLike?: boolean };
 
-  const before = text.slice(0, from);
-  const segments = [...wordSegmenter.segment(before)];
-  let newCursor = from;
-
+function skipWhitespaceBackward(
+  segments: WordSegment[],
+  newCursor: number,
+): { segments: WordSegment[]; newCursor: number } {
   while (
     segments.length > 0 &&
     isWhitespaceChar(segments[segments.length - 1]?.segment ?? "")
   ) {
     newCursor -= segments.pop()?.segment.length ?? 0;
   }
-  if (segments.length === 0) return newCursor;
+  return { segments, newCursor };
+}
 
-  const last = segments[segments.length - 1];
-  if (last.isWordLike) {
-    const matches = [...last.segment.matchAll(new RegExp(PUNCTUATION_REGEX, "g"))];
-    if (matches.length <= 0) {
-      newCursor -= last.segment.length;
-    } else {
-      const lastMatch = matches[matches.length - 1];
-      newCursor -= last.segment.length - (lastMatch.index + lastMatch[0].length);
-    }
-  } else {
-    while (
-      segments.length > 0 &&
-      !segments[segments.length - 1]?.isWordLike &&
-      !isWhitespaceChar(segments[segments.length - 1]?.segment ?? "")
-    ) {
-      newCursor -= segments.pop()?.segment.length ?? 0;
-    }
+function handleWordLikeBackward(
+  last: WordSegment,
+  newCursor: number,
+): number {
+  const matches = [...last.segment.matchAll(new RegExp(PUNCTUATION_REGEX, "g"))];
+  if (matches.length <= 0) {
+    return newCursor - last.segment.length;
+  }
+  const lastMatch = matches[matches.length - 1];
+  return newCursor - (last.segment.length - (lastMatch.index + lastMatch[0].length));
+}
+
+function skipNonWordLikeBackward(
+  segments: WordSegment[],
+  newCursor: number,
+): number {
+  while (
+    segments.length > 0 &&
+    segments[segments.length - 1]?.isWordLike !== true &&
+    !isWhitespaceChar(segments[segments.length - 1]?.segment ?? "")
+  ) {
+    newCursor -= segments.pop()?.segment.length ?? 0;
   }
   return newCursor;
+}
+
+export function findWordBackward(text: string, cursor: number): number {
+  if (cursor <= 0) return 0;
+  const from = Math.min(cursor, text.length);
+
+  const before = text.slice(0, from);
+  const segments: WordSegment[] = [...wordSegmenter.segment(before)];
+  let newCursor = from;
+
+  const { segments: remaining, newCursor: afterSkip } = skipWhitespaceBackward(segments, newCursor);
+  newCursor = afterSkip;
+  if (remaining.length === 0) return newCursor;
+
+  const last = remaining[remaining.length - 1];
+  if (!last) return newCursor;
+  if (last.isWordLike === true) {
+    return handleWordLikeBackward(last, newCursor);
+  }
+  return skipNonWordLikeBackward(remaining, newCursor);
+}
+
+function skipWhitespaceForward(
+  iterator: Iterator<WordSegment>,
+  newCursor: number,
+): { newCursor: number; next: IteratorResult<WordSegment> } {
+  let next: IteratorResult<WordSegment> = iterator.next();
+  while (!next.done && isWhitespaceChar(next.value.segment)) {
+    newCursor += next.value.segment.length;
+    next = iterator.next();
+  }
+  return { newCursor, next };
 }
 
 export function findWordForward(text: string, cursor: number): number {
   if (cursor >= text.length) return text.length;
 
   const after = text.slice(cursor);
-  const iterator = wordSegmenter.segment(after)[Symbol.iterator]();
-  let next = iterator.next();
+  const iterator = wordSegmenter.segment(after)[Symbol.iterator]() as Iterator<WordSegment>;
   let newCursor = cursor;
 
-  while (!next.done && isWhitespaceChar(next.value.segment)) {
-    newCursor += next.value.segment.length;
-    next = iterator.next();
-  }
-  if (next.done) return newCursor;
+  const { newCursor: afterSkip, next } = skipWhitespaceForward(iterator, newCursor);
+  newCursor = afterSkip;
+  if (next.done === true) return newCursor;
 
-  if (next.value.isWordLike) {
+  if (next.value.isWordLike === true) {
     newCursor += new RegExp(PUNCTUATION_REGEX).exec(next.value.segment)?.index ?? next.value.segment.length;
-  } else {
-    while (!next.done && !next.value.isWordLike && !isWhitespaceChar(next.value.segment)) {
-      newCursor += next.value.segment.length;
-      next = iterator.next();
-    }
+    return newCursor;
+  }
+
+  let current: IteratorResult<WordSegment> = next;
+  while (current.done !== true && current.value.isWordLike !== true && !isWhitespaceChar(current.value.segment)) {
+    newCursor += current.value.segment.length;
+    current = iterator.next();
   }
   return newCursor;
 }
