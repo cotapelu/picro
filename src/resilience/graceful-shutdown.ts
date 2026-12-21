@@ -12,6 +12,8 @@ export interface ShutdownHandler {
   timeoutMs?: number; // default 10000
 }
 
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = 10000;
+
 const shutdownHandlers: ShutdownHandler[] = [];
 let isShuttingDown = false;
 
@@ -32,7 +34,7 @@ export async function gracefulShutdown(signal: string): Promise<void> {
 
   const results = await Promise.allSettled(
     shutdownHandlers.map(async (h) => {
-      const timeout = h.timeoutMs ?? 10000;
+      const timeout = h.timeoutMs ?? DEFAULT_SHUTDOWN_TIMEOUT_MS;
       try {
         await withTimeout(h.handler(), {
           timeoutMs: timeout,

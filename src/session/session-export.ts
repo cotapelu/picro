@@ -4,6 +4,8 @@
 import { writeFileSync } from "fs";
 import { randomUUID } from "crypto";
 
+const SHARE_ID_LENGTH = 8;
+
 interface SessionManagerSubset {
   getEntries(): any[];
   getHeader?(): any;
@@ -34,7 +36,7 @@ export function createShareTrailingEntries(
     {
       type: "custom",
       customType: "pi.share",
-      id: randomUUID().slice(0, 8),
+      id: randomUUID().slice(0, SHARE_ID_LENGTH),
       parentId,
       timestamp,
       data: {

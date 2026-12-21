@@ -6,6 +6,8 @@ import { Box, Text } from "ink";
 import { formatContextPercent, formatTokensUsage } from "../../../utils/context-usage.js";
 import type { AgentSessionRuntimeInterface } from "../../../runtime/index.js";
 
+const STATUS_UPDATE_INTERVAL_MS = 2000;
+
 interface FooterProps {
   runtime?: AgentSessionRuntimeInterface;
 }
@@ -55,7 +57,7 @@ export const Footer: React.FC<FooterProps> = ({ runtime }) => {
       }
     };
     update();
-    const interval = setInterval(update, 2000);
+    const interval = setInterval(update, STATUS_UPDATE_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [runtime]);
 

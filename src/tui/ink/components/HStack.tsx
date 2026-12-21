@@ -4,6 +4,9 @@
 //   - align: start | center | end theo chiều dọc
 // Port sang Ink TSX, khong copy code truc tiep.
 
+const ESCAPE_CODE = 0x1b;
+const DEFAULT_STACK_WIDTH = 80;
+
 import React from "react";
 import { Box as InkBox, Text } from "ink";
 
@@ -46,7 +49,7 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
   let i = 0;
   while (i < line.length) {
     const code = line.charCodeAt(i);
-    if (code === 0x1b) {
+    if (code === ESCAPE_CODE) {
       // Nuốt escape (SGR/OSC/APC) — không tốn cột.
       let j = i + 1;
       const next = line[j];
@@ -79,7 +82,7 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
 
 export const HStack: React.FC<HStackProps> = ({
   entries,
-  width = 80,
+  width = DEFAULT_STACK_WIDTH,
   gap = 0,
   align = "center",
 }) => {

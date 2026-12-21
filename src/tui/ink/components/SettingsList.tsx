@@ -6,6 +6,9 @@
 //   - Cửa sổ cuộn cân trên mục chọn, chỉ báo (i/n)
 // Port sang Ink TSX, khon copy code truc iep.
 
+const DEFAULT_SETTINGS_WIDTH = 80;
+const MAX_LABEL_WIDTH = 36;
+
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
@@ -69,7 +72,7 @@ export const SettingsList: React.FC<SettingsListProps> = ({
   onChange,
   onCancel,
   enableSearch = false,
-  width = 80,
+  width = DEFAULT_SETTINGS_WIDTH,
 }) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [search, setSearch] = useState("");
@@ -77,7 +80,7 @@ export const SettingsList: React.FC<SettingsListProps> = ({
   const kb = getKeybindings();
 
   const maxLabelWidth = useMemo(
-    () => Math.min(36, Math.max(...items.map((i) => i.label.length), 1)),
+    () => Math.min(MAX_LABEL_WIDTH, Math.max(...items.map((i) => i.label.length), 1)),
     [items],
   );
 

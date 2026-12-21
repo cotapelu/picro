@@ -6,6 +6,8 @@
  * Self-implemented, no code copying.
  */
 
+const HTTP_STATUS_NOT_MODIFIED = 304;
+
 import { MODELS as GENERATED_MODELS } from './models.generated.js';
 import type { Model } from './types.js';
 
@@ -45,8 +47,15 @@ interface CatalogState {
   isRefreshing: boolean;
 }
 
-const DEFAULT_REFRESH_INTERVAL = 24 * 60 * 60 * 1000; // 24h
+// Time constants (ms)
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+
+const DEFAULT_REFRESH_INTERVAL = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND; // 24h
 const DEFAULT_CONCURRENCY = 3;
+const FETCH_TIMEOUT_MS = 30000;
 
 export class ModelCatalog {
   private state: CatalogState;
@@ -141,9 +150,9 @@ export class ModelCatalog {
         headers['If-Modified-Since'] = existing.lastModified;
       }
 
-      const response = await fetch(catalogUrl, { headers, signal: AbortSignal.timeout(30000) });
+      const response = await fetch(catalogUrl, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       
-      if (response.status === 304) {
+      if (response.status === HTTP_STATUS_NOT_MODIFIED) {
         // Not modified, update fetchedAt
         if (existing) {
           existing.fetchedAt = Date.now();

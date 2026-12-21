@@ -22,6 +22,9 @@ function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3);
 }
 
+/** Approx base64 image token cost — conservative over-estimate to truncate early. */
+const IMAGE_APPROX_TOKEN_COST = 85;
+
 /**
  * Estimate tokens for a single message
  */
@@ -35,7 +38,7 @@ function estimateMessageTokens(msg: Message): number {
       if (b.type === 'text') {
         tokens += estimateTokens(b.text);
       } else if (b.type === 'image') {
-        tokens += 85; // Approx base64 image token cost
+        tokens += IMAGE_APPROX_TOKEN_COST; // Approx base64 image token cost
       } else if (b.type === 'thinking') {
         tokens += estimateTokens(b.thinking);
       } else if (b.type === 'toolCall') {

@@ -8,6 +8,8 @@
 //   - follow end + scrollbar cho transcript
 // Port sang Ink TSX, khong copy code truc iep.
 
+const DEFAULT_VIEWPORT_WIDTH = 80;
+
 import React, { useMemo, memo } from "react";
 import { Box, Box as InkBox } from "ink";
 import { ScrollView, type ScrollViewOptions, type ScrollViewFollow } from "./ScrollView.js";
@@ -47,7 +49,7 @@ const ChatViewportInner: React.FC<ChatViewportProps> = ({
   editor,
   widgetsBelow,
   footer,
-  width = 80,
+  width = DEFAULT_VIEWPORT_WIDTH,
   scrollViewOptions = {},
   initialFollow,
   onScroll,

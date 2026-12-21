@@ -43,7 +43,7 @@ export function searchableText(node: SessionTreeNode): string {
 }
 
 function toStringValue(value: unknown): string {
-  return typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
+  return typeof value === "string" ? value : value === null || value === undefined ? "" : JSON.stringify(value);
 }
 
 function formatToolCall(name: string, args: Record<string, unknown>): string {

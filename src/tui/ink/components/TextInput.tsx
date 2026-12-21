@@ -8,6 +8,9 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useCallback, useRef, useState } from "react";
+
+const DEFAULT_WIDTH = 80;
+const MIN_PRINTABLE_CHAR_CODE = 32;
 import { Box, Text, useInput, type Key } from "ink";
 import { splitInputTokens, controlCharToKey } from "../core/input-chunk.js";
 import { theme, fg } from "../theme/index.js";
@@ -76,7 +79,7 @@ export const TextInput: React.FC<TextInputProps> = ({
 }) => {
   const [text, setText] = useState(value);
   const [cursor, setCursor] = useState(text.length);
-  const viewportWidth = width ?? 80;
+  const viewportWidth = width ?? DEFAULT_WIDTH;
   const ref = useRef({ text, cursor });
   const killRing = useRef(new KillRing());
   const undoStack = useRef(new UndoStack<{ value: string; cursor: number }>());
@@ -131,7 +134,7 @@ export const TextInput: React.FC<TextInputProps> = ({
     // (ví dụ ký tự in được thuần không có modifier). Xử lý ngay ở đây.
     if (keyId === undefined) {
       const printable = decodePrintableKey(input) ??
-        (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= 32 ? input : undefined);
+        (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE ? input : undefined);
       if (printable !== undefined) insertAtCursor(printable);
       return;
     }
@@ -311,7 +314,7 @@ export const TextInput: React.FC<TextInputProps> = ({
     // keyId có thể là ký tự đơn (vd 'g') khi Ink map được, hoặc undefined khi không map được.
     // decodePrintableKey chỉ xử lý CSI-u sequences, nên cần fallback cho keyId là ký tự thường.
     let printable = decodePrintableKey(input);
-    if (printable === undefined && keyId !== undefined && keyId.length === 1 && keyId.charCodeAt(0) >= 32) {
+    if (printable === undefined && keyId !== undefined && keyId.length === 1 && keyId.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE) {
       printable = keyId;
     }
     if (printable !== undefined) {

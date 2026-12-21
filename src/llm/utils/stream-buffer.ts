@@ -4,6 +4,17 @@
  * Reduces UI re-renders by coalescing rapid chunks
  */
 
+// Default buffer configuration values
+const DEFAULT_MIN_CHUNK_SIZE = 8;
+const DEFAULT_MAX_DELAY_MS = 50;
+const DEFAULT_ACCUMULATION_MS = 16;
+const DEFAULT_MIN_BUFFER_COUNT = 3;
+const DEFAULT_AVG_LATENCY_MS = 50;
+const FAST_LATENCY_THRESHOLD_MS = 20;
+const SLOW_LATENCY_THRESHOLD_MS = 100;
+const FAST_THRESHOLD_DELTA = 4;
+const SLOW_THRESHOLD_MULTIPLIER = 2;
+
 export interface BufferConfig {
   /** Target chunk size in characters before flush */
   minChunkSize?: number;
@@ -32,16 +43,16 @@ export class StreamBuffer {
   private lastFlush: number = Date.now();
   private config: Required<BufferConfig>;
   private flushTimeout: ReturnType<typeof setTimeout> | null = null;
-  private avgLatency: number = 50;
+  private avgLatency: number = DEFAULT_AVG_LATENCY_MS;
   private chunkCount: number = 0;
   private totalLatency: number = 0;
 
   constructor(config: BufferConfig = {}) {
     this.config = {
-      minChunkSize: config.minChunkSize ?? 8,
-      maxDelay: config.maxDelay ?? 50,
-      accumulationMs: config.accumulationMs ?? 16,
-      minBufferCount: config.minBufferCount ?? 3,
+      minChunkSize: config.minChunkSize ?? DEFAULT_MIN_CHUNK_SIZE,
+      maxDelay: config.maxDelay ?? DEFAULT_MAX_DELAY_MS,
+      accumulationMs: config.accumulationMs ?? DEFAULT_ACCUMULATION_MS,
+      minBufferCount: config.minBufferCount ?? DEFAULT_MIN_BUFFER_COUNT,
       adaptive: config.adaptive ?? true,
     };
   }
@@ -124,7 +135,7 @@ export class StreamBuffer {
   reset(): void {
     this.buffer = '';
     this.chunks = [];
-    this.avgLatency = 50;
+    this.avgLatency = DEFAULT_AVG_LATENCY_MS;
     this.chunkCount = 0;
     this.totalLatency = 0;
     this.lastFlush = Date.now();
@@ -139,8 +150,8 @@ export class StreamBuffer {
 
     // Reduce threshold for fast providers (low latency)
     // Increase threshold for slow providers to batch more
-    if (this.avgLatency < 20) return Math.max(4, this.config.minChunkSize - 4);
-    if (this.avgLatency > 100) return this.config.minChunkSize * 2;
+    if (this.avgLatency < FAST_LATENCY_THRESHOLD_MS) return Math.max(FAST_THRESHOLD_DELTA, this.config.minChunkSize - FAST_THRESHOLD_DELTA);
+    if (this.avgLatency > SLOW_LATENCY_THRESHOLD_MS) return this.config.minChunkSize * SLOW_THRESHOLD_MULTIPLIER;
     return this.config.minChunkSize;
   }
 

@@ -5,6 +5,8 @@
 //   - Không in gì khi không có con
 // Port sang Ink TSX, khong copy code truc iep.
 
+const DEFAULT_BOX_WIDTH = 80;
+
 import React, { useMemo } from "react";
 import { Box as InkBox, Text } from "ink";
 import { theme } from "../theme/index.js";
@@ -51,7 +53,7 @@ export const Box: React.FC<BoxProps> = ({
   width,
   background = theme.bgBlack as (text: string) => string,
 }) => {
-  const total = width ?? 80;
+  const total = width ?? DEFAULT_BOX_WIDTH;
   Math.max(1, total - paddingX * 2)
   const left = " ".repeat(paddingX);
   const blank = " ".repeat(total);

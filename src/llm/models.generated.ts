@@ -1895,42 +1895,6 @@ export const MODELS = {
 			contextWindow: 1000000,
 			maxTokens: 128000
 		} satisfies Model<"openai-completions">,
-		"anthropic/claude-mythos-5": {
-			id: "anthropic/claude-mythos-5",
-			name: "Anthropic: Claude Mythos 5",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
-			contextWindow: 1000000,
-			maxTokens: 128000
-		} satisfies Model<"openai-completions">,
-		"anthropic/claude-mythos-5.1": {
-			id: "anthropic/claude-mythos-5.1",
-			name: "Anthropic: Claude Mythos 5.1",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
-			contextWindow: 1000000,
-			maxTokens: 128000
-		} satisfies Model<"openai-completions">,
-		"anthropic/claude-mythos-5.2": {
-			id: "anthropic/claude-mythos-5.2",
-			name: "Anthropic: Claude Mythos 5.2",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
-			contextWindow: 1000000,
-			maxTokens: 128000
-		} satisfies Model<"openai-completions">,
 		"anthropic/claude-opus-4.1": {
 			id: "anthropic/claude-opus-4.1",
 			name: "Claude Opus 4.1 (latest)",
@@ -2425,7 +2389,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"deepseek/deepseek-v4.1-flash-1214": {
 			id: "deepseek/deepseek-v4.1-flash-1214",
-			name: "DeepSeek: DeepSeek V4.1 Flash 1214 (new)",
+			name: "DeepSeek: DeepSeek V4.1 Flash 1214",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -3286,30 +3250,6 @@ export const MODELS = {
 			cost: { input: 0.8, output: 3.1, cacheRead: 0.05, cacheWrite: 0 },
 			contextWindow: 1000000,
 			maxTokens: 524288
-		} satisfies Model<"openai-completions">,
-		"mistralai/codestral": {
-			id: "mistralai/codestral",
-			name: "Mistral: Mistral Codestral",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: false,
-			input: ["text"],
-			cost: { input: 0.3, output: 0.9, cacheRead: 0.03, cacheWrite: 0 },
-			contextWindow: 128000,
-			maxTokens: 4000
-		} satisfies Model<"openai-completions">,
-		"mistralai/codestral-2508": {
-			id: "mistralai/codestral-2508",
-			name: "Codestral 25.08",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: false,
-			input: ["text"],
-			cost: { input: 0.3, output: 0.9, cacheRead: 0.03, cacheWrite: 0 },
-			contextWindow: 256000,
-			maxTokens: 204800
 		} satisfies Model<"openai-completions">,
 		"mistralai/ministral-14b": {
 			id: "mistralai/ministral-14b",
@@ -6227,6 +6167,18 @@ export const MODELS = {
 			contextWindow: 1000000,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
+		"z-ai/glm-5.3:tee": {
+			id: "z-ai/glm-5.3:tee",
+			name: "Z.ai: GLM 5.3 (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 1.8, output: 5.75, cacheRead: 0.45, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 131072
+		} satisfies Model<"openai-completions">,
 		"z-ai/glm-5.4": {
 			id: "z-ai/glm-5.4",
 			name: "Z.ai: GLM 5.4",
@@ -6560,6 +6512,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 943718
+		} satisfies Model<"openai-completions">,
+		"~z-ai/glm-latest:tee": {
+			id: "~z-ai/glm-latest:tee",
+			name: "Z.ai: GLM Latest (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 1.8, output: 5.75, cacheRead: 0.45, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 943718
 		} satisfies Model<"openai-completions">,

@@ -11,12 +11,19 @@
  * Simple string hash (djb2 variant)
  * Fast, good enough for caching
  */
+
+const DJB2_INITIAL_HASH = 5381;
+const DJB2_MULTIPLIER = 33;
+const HEX_RADIX = 16;
+const HASH_HEX_PAD_LENGTH = 8;
+const BYTE_HEX_PAD_LENGTH = 2;
+
 export function simpleHash(content: string): string {
-  let hash = 5381;
+  let hash = DJB2_INITIAL_HASH;
   for (let i = 0; i < content.length; i++) {
-    hash = ((hash << 5) + hash) + content.charCodeAt(i); // hash * 33 + c
+    hash = ((hash << DJB2_MULTIPLIER) - hash) + content.charCodeAt(i); // hash * 33 + c
   }
-  return (hash >>> 0).toString(16).padStart(8, '0'); // Unsigned 32-bit hex
+  return (hash >>> 0).toString(HEX_RADIX).padStart(HASH_HEX_PAD_LENGTH, '0'); // Unsigned 32-bit hex
 }
 
 /**
@@ -28,7 +35,7 @@ export async function sha256(content: string): Promise<string> {
   const data = encoder.encode(content);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  return hashArray.map(b => b.toString(HEX_RADIX).padStart(BYTE_HEX_PAD_LENGTH, '0')).join('');
 }
 
 /**

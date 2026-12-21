@@ -14,9 +14,11 @@
  * multi-line value to its block-scalar marker.
  */
 
+const UTF8_BOM = 0xfeff;
+
 /** Drop a leading UTF-8 BOM so the opening fence is recognised. */
 export function stripBom(content: string): string {
-  return content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
+  return content.charCodeAt(0) === UTF8_BOM ? content.slice(1) : content;
 }
 
 /** CRLF/CR (Windows editors) must not hide the "---" fences. */

@@ -14,6 +14,12 @@
 
 import { randomUUID } from 'node:crypto';
 
+// Time constants (ms)
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
+
 export interface IdempotencyRecord {
   key: string;
   operationId: string;
@@ -44,9 +50,9 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
   private lock = new Map<string, Promise<void>>(); // per-key mutex for setIfAbsent
 
   // 24 hours in ms
-  private static readonly DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
+  private static readonly DEFAULT_TTL_MS = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
   // 1 hour in ms
-  private static readonly CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+  private static readonly CLEANUP_INTERVAL_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
 
   constructor(private ttlMs: number = InMemoryIdempotencyStore.DEFAULT_TTL_MS) { // eslint-disable-line no-unused-private-class-members
     // Start periodic cleanup
@@ -203,7 +209,7 @@ export async function withIdempotency<T>(
   const {
     store,
     // 24 hours in ms
-    ttlMs = 24 * 60 * 60 * 1000,
+    ttlMs = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND,
     keyGenerator = generateIdempotencyKey,
     requireKey = true,
   } = options;

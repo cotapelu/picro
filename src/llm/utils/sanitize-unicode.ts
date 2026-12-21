@@ -3,6 +3,13 @@
  * bằng ký tự thay thế Unicode (U+FFFD).
  * Các ký tự BMP (như emoji) có cặp surrogate hợp lệ sẽ được giữ lại.
  */
+
+// UTF-16 surrogate ranges
+const HIGH_SURROGATE_LOW = 0xD800;
+const HIGH_SURROGATE_HIGH = 0xDBFF;
+const LOW_SURROGATE_LOW = 0xDC00;
+const LOW_SURROGATE_HIGH = 0xDFFF;
+
 export function sanitizeSurrogates(input: string): string {
   if (typeof input !== 'string') return '';
 
@@ -13,11 +20,11 @@ export function sanitizeSurrogates(input: string): string {
     const charCode = input.charCodeAt(i);
 
     // High surrogate (U+D800 đến U+DBFF)
-    if (charCode >= 0xD800 && charCode <= 0xDBFF) {
+    if (charCode >= HIGH_SURROGATE_LOW && charCode <= HIGH_SURROGATE_HIGH) {
       // Kiểm tra ký tự tiếp theo có phải low surrogate không
       if (i + 1 < input.length) {
         const nextCode = input.charCodeAt(i + 1);
-        if (nextCode >= 0xDC00 && nextCode <= 0xDFFF) {
+        if (nextCode >= LOW_SURROGATE_LOW && nextCode <= LOW_SURROGATE_HIGH) {
           // Cặp hợp lệ: giữ cả hai ký tự
           output.push(input[i], input[i + 1]);
           i += 2;
@@ -29,7 +36,7 @@ export function sanitizeSurrogates(input: string): string {
       i += 1;
     } 
     // Low surrogate (U+DC00 đến U+DFFF)
-    else if (charCode >= 0xDC00 && charCode <= 0xDFFF) {
+    else if (charCode >= LOW_SURROGATE_LOW && charCode <= LOW_SURROGATE_HIGH) {
       // Low surrogate không cặp: thay thế bằng U+FFFD
       output.push('\uFFFD');
       i += 1;

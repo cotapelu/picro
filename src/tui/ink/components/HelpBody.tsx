@@ -11,7 +11,10 @@ import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { HELP_COMMANDS, HELP_KEYS } from "../../../ui-shared/help/help-content.js";
 
-export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ width: _width = 80, onClose }) => {
+const DEFAULT_HELP_WIDTH = 80;
+const COMMAND_PAD_END = 24;
+
+export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ width: _width = DEFAULT_HELP_WIDTH, onClose }) => {
   // Esc đóng (dòng gợi ý cuối màn hình hứa đúng việc này).
   useInput((_input, key) => {
     if (key.escape) onClose?.();
@@ -22,7 +25,7 @@ export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ w
       <Text> </Text>
       {HELP_COMMANDS.map((entry) => (
         <Text key={entry.command}>
-          {fg("dim", entry.command.padEnd(24, " "))}
+          {fg("dim", entry.command.padEnd(COMMAND_PAD_END, " "))}
           {fg("muted", entry.description)}
         </Text>
       ))}
@@ -30,7 +33,7 @@ export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ w
       <Text bold>{fg("accent", "Phím tắt")}</Text>
       {HELP_KEYS.map((entry) => (
         <Text key={entry.command}>
-          {fg("dim", entry.command.padEnd(24, " "))}
+          {fg("dim", entry.command.padEnd(COMMAND_PAD_END, " "))}
           {fg("muted", entry.description)}
         </Text>
       ))}

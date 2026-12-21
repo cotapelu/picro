@@ -6,6 +6,8 @@ import type { HttpControllerBridge } from "../http-controller-bridge.js";
 import type { TranscriptItem } from "../../modes/interactive/controller-bridge.js";
 import { markdownToReact } from "../../ui-shared/markdown/markdown-html.js";
 
+const MAX_TRANSCRIPT_LENGTH = 4000;
+
 const box: React.CSSProperties = {
   border: "1px solid #30363d",
   borderRadius: 6,
@@ -24,7 +26,7 @@ function toolText(item: TranscriptItem): string {
       if (block.text) parts.push(block.text);
     }
   }
-  return parts.join("\n").slice(0, 4000);
+  return parts.join("\n").slice(0, MAX_TRANSCRIPT_LENGTH);
 }
 
 function renderItem(item: TranscriptItem): React.ReactNode {

@@ -3,6 +3,10 @@
 //   Dòng dưới : thống kê token/cache/context bên trái, (provider) model • mức suy nghĩ bên phải
 // Viết lại bằng TSX riêng, không copy code.
 
+const DEFAULT_COLUMNS = 80;
+const CRITICAL_PCT = 90;
+const WARNING_PCT = 70;
+
 import React, { memo } from "react";
 import { Box, Text, useWindowSize } from "ink";
 import * as nodePath from "node:path";
@@ -62,7 +66,7 @@ const StatusBarInner: React.FC<StatusBarProps> = ({
   experimentalFeatures = false,
 }) => {
   const { columns } = useWindowSize();
-  const width = columns || 80;
+  const width = columns || DEFAULT_COLUMNS;
 
   // --- Dòng trên: pwd (~) + nhánh git -------------------------------------
   const home = process.env.HOME || process.env.USERPROFILE;
@@ -99,9 +103,9 @@ const StatusBarInner: React.FC<StatusBarProps> = ({
   if (pctText) {
     const pctValue = Number.parseFloat(pctText.replace("%", ""));
     const colored = Number.isFinite(pctValue) && pctText.endsWith("%")
-      ? pctValue > 90
+      ? pctValue > CRITICAL_PCT
         ? fg("error", pctText)
-        : pctValue > 70
+        : pctValue > WARNING_PCT
           ? fg("warning", pctText)
           : pctText
       : pctText;

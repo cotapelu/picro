@@ -20,8 +20,16 @@ export type InputToken =
   | { kind: 'control'; ch: string }
   | { kind: 'escape'; data: string };
 
+const CONTROL_CP_LOW = 0x20;
+const CONTROL_CP_DEL = 0x7f;
+const C1_CONTROL_LOW = 0x80;
+const C1_CONTROL_HIGH = 0x9f;
+const UNICODE_BMP_MAX = 0xffff;
+const CTRL_LETTER_MAX = 26;
+const CTRL_BASE_OFFSET = 96;
+
 const isControlCodePoint = (cp: number): boolean =>
-  cp < 0x20 || cp === 0x7f || (cp >= 0x80 && cp <= 0x9f);
+  cp < CONTROL_CP_LOW || cp === CONTROL_CP_DEL || (cp >= C1_CONTROL_LOW && cp <= C1_CONTROL_HIGH);
 
 /** Tách chunk thô thành chuỗi token (giữ nguyên thứ tự). */
 export function splitInputTokens(input: string): InputToken[] {
@@ -43,7 +51,7 @@ export function splitInputTokens(input: string): InputToken[] {
       return tokens;
     }
     const cp = input.codePointAt(i)!;
-    const width = cp > 0xffff ? 2 : 1;
+    const width = cp > UNICODE_BMP_MAX ? 2 : 1;
     if (isControlCodePoint(cp)) {
       flush();
       tokens.push({ kind: 'control', ch: String.fromCodePoint(cp) });
@@ -92,8 +100,8 @@ export function controlCharToKey(ch: string): SyntheticKeyEvent {
       return { input: ch, key: { tab: true } };
     default: {
       const code = ch.codePointAt(0)!;
-      if (code >= 1 && code <= 26) {
-        return { input: String.fromCharCode(code + 96), key: { ctrl: true } };
+      if (code >= 1 && code <= CTRL_LETTER_MAX) {
+        return { input: String.fromCharCode(code + CTRL_BASE_OFFSET), key: { ctrl: true } };
       }
       return { input: ch, key: {} };
     }

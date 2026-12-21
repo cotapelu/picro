@@ -31,18 +31,22 @@ export const AltScreenFlash: React.FC<AltScreenFlashProps> = ({ width = DEFAULT_
   const nextId = useRef(0);
   const timers = useRef<Set<NodeJS.Timeout>>(new Set());
 
+  const removeEntry = useCallback((id: number) => {
+    setEntries((prev) => prev.filter((entry) => entry.id !== id));
+    requestRenderBus.publish();
+  }, []);
+
   const flash = useCallback((...args: unknown[]) => {
     const first = args[0];
-    const message = first == null ? '' : typeof first === 'string' ? first : JSON.stringify(first);
+    const message = first === null || first === undefined ? '' : typeof first === 'string' ? first : JSON.stringify(first);
     const durationMs = typeof args[1] === "number" ? Math.min(args[1], FLASH_DURATION_MS_500) : DEFAULT_DURATION_MS;
     const id = nextId.current++;
     setEntries((prev) => [...prev, { id, message }]);
     const timer = setTimeout(() => {
-      setEntries((prev) => prev.filter((entry) => entry.id !== id));
-      requestRenderBus.publish();
+      removeEntry(id);
     }, Math.max(0, durationMs));
     timers.current.add(timer);
-  }, []);
+  }, [removeEntry]);
 
   useEffect(() => {
     const token = requestRenderBus.subscribe(flash);

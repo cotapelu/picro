@@ -9,6 +9,8 @@ import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { isPrintableText } from "../core/input-chunk.js";
 
+const DEFAULT_LOGIN_PANEL_WIDTH = 80;
+
 export interface LoginPanelProps {
   providers: Array<{ id: string; name: string; hasKey: boolean }>;
   mode?: string;
@@ -24,7 +26,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
   onSetKey,
   onRemoveKey,
   onCancel,
-  width = 80,
+  width = DEFAULT_LOGIN_PANEL_WIDTH,
 }) => {
   const [selected, setSelected] = useState(0);
   const [keyMode, setKeyMode] = useState<string | null>(null);

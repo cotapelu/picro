@@ -9,6 +9,8 @@ import { MODELS as GENERATED_MODELS } from './models.generated.js';
 import type { Model, Usage, ModelCostTier, ModelPromptCache } from './types.js';
 import { validateAllModels } from './model-schema.js';
 
+const MICRO = 1_000_000;
+
 // Run validation on module load
 const validationResult = validateAllModels(GENERATED_MODELS);
 if (!validationResult.valid) {
@@ -125,10 +127,10 @@ export function calculateCost(model: Model, usage: Usage): void {
     }
   }
 
-  const inputCost = (inputRate / 1_000_000) * usage.input;
-  const outputCost = (outputRate / 1_000_000) * usage.output;
-  const cacheReadCost = (cacheReadRate / 1_000_000) * usage.cacheRead;
-  const cacheWriteCost = (cacheWriteRate / 1_000_000) * usage.cacheWrite;
+  const inputCost = (inputRate / MICRO) * usage.input;
+  const outputCost = (outputRate / MICRO) * usage.output;
+  const cacheReadCost = (cacheReadRate / MICRO) * usage.cacheRead;
+  const cacheWriteCost = (cacheWriteRate / MICRO) * usage.cacheWrite;
 
   usage.cost = {
     input: inputCost,

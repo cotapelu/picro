@@ -8,6 +8,8 @@
 // AuthUrl.tsx (tiện ích sao chép vẫn còn, đã tách riêng).
 // Port sang Ink TSX, khon copy code truc iep.
 
+const DEFAULT_LOGIN_WIDTH = 80;
+
 import React, { useCallback, useState } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
@@ -37,7 +39,7 @@ export const LoginDialog: React.FC<LoginDialogProps> = ({
   title,
   onComplete,
   onSubmitInput,
-  width = 80,
+  width = DEFAULT_LOGIN_WIDTH,
 }) => {
   const t = getTheme();
   const [lines] = useState<string[]>([]);

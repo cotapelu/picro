@@ -10,6 +10,8 @@
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
+const MAX_PORT_NUMBER = 65535;
+
 export interface Args {
   provider?: string;
   model?: string;
@@ -120,7 +122,7 @@ export function parseArgs(args: string[]): Args {
       const port = Number.parseInt(args[++i], 10);
       // 0 = cổng tự do (listen(0) → OS chọn cổng trống) — trước đây bị từ chối
       // và thay bằng 3000, người dùng không thể xin cổng ngẫu nhiên.
-      if (Number.isInteger(port) && port >= 0 && port <= 65535) {
+      if (Number.isInteger(port) && port >= 0 && port <= MAX_PORT_NUMBER) {
         result.port = port;
       } else {
         // parseInt("abc") is NaN and reach the server as listen(NaN); an

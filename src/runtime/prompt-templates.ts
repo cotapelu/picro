@@ -20,6 +20,7 @@ import { parseFrontmatter } from "./frontmatter.js";
 // ============================================================================
 
 const CONFIG_DIR_NAME = ".pi";
+const DEFAULT_DESCRIPTION_LENGTH = 60;
 
 // ============================================================================
 // Types
@@ -170,8 +171,8 @@ function loadTemplateFromFile(
     if (!description) {
       const firstLine = body.split("\n").find((line) => line.trim());
       if (firstLine) {
-        description = firstLine.slice(0, 60);
-        if (firstLine.length > 60) description += "...";
+        description = firstLine.slice(0, DEFAULT_DESCRIPTION_LENGTH);
+        if (firstLine.length > DEFAULT_DESCRIPTION_LENGTH) description += "...";
       }
     }
 

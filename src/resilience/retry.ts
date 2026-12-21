@@ -3,6 +3,12 @@
  * ORDER.md §10: Retry (exp backoff + jitter, max 3-5 per policy)
  */
 
+// Default retry constants
+const DEFAULT_MAX_ATTEMPTS = 3;
+const DEFAULT_BASE_DELAY_MS = 100;
+const DEFAULT_MAX_DELAY_MS = 5000;
+const JITTER_FACTOR = 0.3;
+
 export interface RetryOptions {
   maxAttempts?: number; // default 3
   baseDelayMs?: number; // default 100
@@ -29,7 +35,7 @@ function calculateDelay(
   jitter: boolean
 ): number {
   const delay = Math.min(baseDelayMs * 2 ** (attempt - 1), maxDelayMs);
-  const jitterAmount = jitter ? Math.random() * delay * 0.3 : 0;
+  const jitterAmount = jitter ? Math.random() * delay * JITTER_FACTOR : 0;
   return delay + jitterAmount;
 }
 
@@ -71,9 +77,9 @@ export async function withRetry<T>(
   options: RetryOptions = {}
 ): Promise<T> {
   const {
-    maxAttempts = 3,
-    baseDelayMs = 100,
-    maxDelayMs = 5000,
+    maxAttempts = DEFAULT_MAX_ATTEMPTS,
+    baseDelayMs = DEFAULT_BASE_DELAY_MS,
+    maxDelayMs = DEFAULT_MAX_DELAY_MS,
     jitter = true,
     retryableErrors = [],
     onRetry,

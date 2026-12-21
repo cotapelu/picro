@@ -8,6 +8,8 @@
 //     để phần trình bày chỉ dùng theme có sẵn không phải trả phí 17MB
 // Port sang TSX riêng, khon copy code truc iep.
 
+const MAX_COLOR_VALUE = 255;
+
 import { THEME_TOKENS, type ThemeColorValue, type ThemeToken } from "./theme-tokens.js";
 
 export interface ThemeJsonInput {
@@ -35,7 +37,7 @@ const REQUIRED_TOKENS = (Object.keys(THEME_TOKENS) as ThemeToken[]).filter(
 
 /** Kiểm tra một giá trị màu có dạng hợp lệ không. */
 function isValidColorValue(value: unknown): boolean {
-  if (typeof value === "number") return Number.isInteger(value) && value >= 0 && value <= 255;
+  if (typeof value === "number") return Number.isInteger(value) && value >= 0 && value <= MAX_COLOR_VALUE;
   if (typeof value !== "string") return false;
   if (value === "") return true;
   if (/^#[0-9a-f]{3}$|^#[0-9a-f]{6}$/i.test(value)) return true;

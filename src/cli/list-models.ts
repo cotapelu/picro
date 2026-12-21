@@ -7,14 +7,17 @@
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "../session/model-registry.js";
 
+const ONE_THOUSAND = 1_000;
+const ONE_MILLION = 1_000_000;
+
 /** Format a number as human-readable (e.g., 200000 -> "200K", 1M -> "1M") */
 function formatTokenCount(count: number): string {
-  if (count >= 1_000_000) {
-    const millions = count / 1_000_000;
+  if (count >= ONE_MILLION) {
+    const millions = count / ONE_MILLION;
     return millions % 1 === 0 ? `${millions}M` : `${millions.toFixed(1)}M`;
   }
-  if (count >= 1_000) {
-    const thousands = count / 1_000;
+  if (count >= ONE_THOUSAND) {
+    const thousands = count / ONE_THOUSAND;
     return thousands % 1 === 0 ? `${thousands}K` : `${thousands.toFixed(1)}K`;
   }
   return count.toString();

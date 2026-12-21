@@ -8,6 +8,8 @@
  * - File mutation queue
  */
 
+const MAX_PREVIEW_LENGTH = 50;
+
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -55,7 +57,7 @@ export async function editTool(
     const index = normalizedContent.indexOf(normalizedOldText);
     
     if (index === -1) {
-      throw new Error(`Could not find text to replace: ${edit.oldText.substring(0, 50)}...`);
+      throw new Error(`Could not find text to replace: ${edit.oldText.substring(0, MAX_PREVIEW_LENGTH)}...`);
     }
     
     normalizedContent = normalizedContent.slice(0, index) + edit.newText + normalizedContent.slice(index + normalizedOldText.length);

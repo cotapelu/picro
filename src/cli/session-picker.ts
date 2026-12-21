@@ -11,6 +11,9 @@ import type { SessionInfo } from "../session/session-manager.js";
 export type SessionsLoader = (onProgress?: (info: any) => void) => Promise<SessionInfo[]>;
 
 /** Show CLI session selector and return selected session path or null if cancelled */
+
+const MAX_DISPLAY_NAME_LENGTH = 50;
+
 export async function selectSession(
   sessionsLoader: SessionsLoader
 ): Promise<string | null> {
@@ -24,7 +27,7 @@ export async function selectSession(
   // Display sessions as a numbered list
   console.log("\nAvailable sessions:");
   sessions.forEach((session, index) => {
-    const displayName = session.name || session.firstMessage?.substring(0, 50) || session.id;
+    const displayName = session.name || session.firstMessage?.substring(0, MAX_DISPLAY_NAME_LENGTH) || session.id;
     console.log(`  ${index + 1}) ${displayName} (${session.cwd})`);
   });
   console.log("  0) Cancel\n");

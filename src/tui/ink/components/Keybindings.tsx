@@ -4,6 +4,8 @@
 //   - Hiển thị trên một dòng, cắt theo chiều rộng khung nhìn
 // Viet lai bang Ink TSX, khong copy code truc iep.
 
+const DEFAULT_KEYBINDINGS_WIDTH = 80;
+
 import React from "react";
 import { Box, Text, useWindowSize } from "ink";
 import { fg } from "../theme/index.js";
@@ -42,7 +44,7 @@ export const Keybindings: React.FC<KeybindingsProps> = ({ show = true }) => {
 
   return (
     <Box flexShrink={0}>
-      <Text>{clipToWidth(line, columns || 80)}</Text>
+      <Text>{clipToWidth(line, columns || DEFAULT_KEYBINDINGS_WIDTH)}</Text>
     </Box>
   );
 };

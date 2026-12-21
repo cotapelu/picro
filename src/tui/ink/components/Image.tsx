@@ -8,6 +8,9 @@
 //   - Cache kết xuất theo chiều rộng; invalidate xóa cache
 // Port sang Ink TSX, khon copy code truc iep.
 
+const DEFAULT_MAX_WIDTH_CELLS = 60;
+const IMAGE_FALLBACK_WIDTH = 80;
+
 import React, { useMemo } from "react";
 import { Text } from "ink";
 import { theme } from "../theme/index.js";
@@ -39,7 +42,7 @@ export const Image: React.FC<ImageProps> = ({
   base64Data,
   mimeType,
   filename,
-  maxWidthCells = 60,
+  maxWidthCells = DEFAULT_MAX_WIDTH_CELLS,
 }) => {
   const dimensions: ImageDimensions | null = useMemo(
     () => getImageDimensions(base64Data, mimeType),
@@ -77,7 +80,7 @@ export const Image: React.FC<ImageProps> = ({
 
   if (!content) {
     const fallback = imageFallback(mimeType, dimensions ?? undefined, filename);
-    return <Text>{truncateToWidthCompat(theme.muted(fallback), 80)}</Text>;
+    return <Text>{truncateToWidthCompat(theme.muted(fallback), IMAGE_FALLBACK_WIDTH)}</Text>;
   }
 
   // Layout is protocol-specific (see image-layout.ts): Kitty puts the escape on

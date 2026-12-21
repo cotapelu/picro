@@ -3,6 +3,8 @@
 // nội dung do từng loại modal tự cung cấp, có phím tắt đóng.
 // Viet lai bang Ink TSX, khong copy code truc tiep.
 
+const DEFAULT_MODAL_WIDTH = 80;
+
 import React from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
@@ -158,7 +160,7 @@ const renderModalBody = (modal: ModalProps["modal"]): React.ReactNode => {
   }
 };
 
-export const Modal: React.FC<ModalProps> = ({ modal, width = 80 }) => {
+export const Modal: React.FC<ModalProps> = ({ modal, width = DEFAULT_MODAL_WIDTH }) => {
   if (modal.type === "none") return null;
 
   return (

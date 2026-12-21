@@ -11,6 +11,18 @@ import React from "react";
 
 const URL_SCHEME = /^(https?:\/\/|\/|#|mailto:)/i;
 
+// Inline markdown slice offsets
+const BOLD_START_OFFSET = 2;
+const BOLD_END_OFFSET = 2;
+const ITALIC_START_OFFSET = 1;
+const ITALIC_END_OFFSET = 1;
+const CODE_START_OFFSET = 1;
+const CODE_END_OFFSET = 1;
+
+// Heading font size constants
+const HEADING_BASE_SIZE = 1.4;
+const HEADING_SIZE_STEP = 0.12;
+
 /** Chia dòng inline thành React nodes (bold/italic/code/link), escape text. */
 function inline(text: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
@@ -30,9 +42,9 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
         </code>,
       );
     } else if (tok.startsWith("**")) {
-      nodes.push(<strong key={key}>{tok.slice(2, -2)}</strong>);
+      nodes.push(<strong key={key}>{tok.slice(BOLD_START_OFFSET, -BOLD_END_OFFSET)}</strong>);
     } else if (tok.startsWith("*")) {
-      nodes.push(<em key={key}>{tok.slice(1, -1)}</em>);
+      nodes.push(<em key={key}>{tok.slice(ITALIC_START_OFFSET, -ITALIC_END_OFFSET)}</em>);
     } else {
       const linkMatch = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(tok);
       if (linkMatch && URL_SCHEME.test(linkMatch[2])) {
@@ -92,7 +104,7 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
     const heading = /^(#{1,4})\s+(.*)$/.exec(line);
     if (heading) {
       const level = heading[1].length;
-      const size = 1.4 - level * 0.12;
+      const size = HEADING_BASE_SIZE - level * HEADING_SIZE_STEP;
       out.push(
         <div key={`h${key++}`} style={{ fontSize: `${size}em`, fontWeight: 600, margin: "10px 0 4px" }}>
           {inline(heading[2], `h${key}`)}
