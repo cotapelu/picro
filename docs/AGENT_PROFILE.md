@@ -10,11 +10,29 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 
 ## Weaknesses / Fragile Areas
 
+- **Lint debt**: 420 errors remaining after config hardening (commit f39ce34). Nhóm lớn nhất: `no-magic-numbers` (141), `no-console` (131), `max-lines-per-function` (60), `no-control-regex` (38), `complexity` (31), `max-statements` (10), `eqeqeq` (4), `TS4114` (4). Xem `docs/TODO.md` cho danh sách chi tiết.
+- **Type strictness vs practicality**: `noUnusedLocals`/`noUnusedParameters` đã tắt trong `tsconfig.json` để giữ code không dùng cho tương lai (đặt tên `_xxx` nếu cần). ESLint `no-unused-vars` vẫn bật nhưng cho phép prefix `_`.
 - **Interface-Implementation Drift**: Mostly resolved — AgentSessionRuntime now delegates directly to AgentSession, removing interface drift. Still requires vigilance when adding new methods.
 - **Partial Implementations**: Print and RPC modes fully implemented. Ink TUI mode validated with core slash commands. Coverage gaps remain in edge cases for alternate modes.
 - **Circular Dependencies**: The `AgentSessionRuntime` and `AgentSession` relationship requires careful handling to avoid import cycles.
 - **Type Strictness vs Practicality**: Interfaces sometimes expose internal fields unnecessarily or omit optional parameters, leading to friction.
 - **Build Process**: Build pipeline working correctly (tsc + esbuild TUI bundling).
+
+## Config Reference (2026-12-15)
+
+| Config | Key | Value |
+|--------|-----|-------|
+| `tsconfig.json` | `noUnusedLocals` | `false` |
+| `tsconfig.json` | `noUnusedParameters` | `false` |
+| `tsconfig.json` | `typecheck` script | `tsrs --noEmit` |
+| `vite.config.ts` | `lint.plugins` | `[]` (native oxlint only) |
+| `vite.config.ts` | `lint.rules.no-magic-numbers` | `['error', { ignore: [-1,0,1,2,3,4,5,10,100,1000,1024], ignoreArrayIndexes: true }]` |
+| `vite.config.ts` | `lint.rules.complexity` | `['error', 15]` |
+| `vite.config.ts` | `lint.rules.max-lines` | `['error', 500]` |
+| `vite.config.ts` | `lint.rules.max-nested-callbacks` | `['error', 3]` |
+| `vite.config.ts` | `lint.rules.max-statements` | backend 30 / frontend 50 |
+| `vite.config.ts` | `lint.rules.no-unused-vars` | `['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]` |
+| `vite.config.ts` | `lint.ignorePatterns` | thêm `'src/**/*.generated.ts'` |
 
 ## Task Patterns That Usually Fail
 
@@ -28,6 +46,7 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - Keep interfaces aligned with actual class signatures; include optional parameters where needed.
 - Validate all modes (text, json, rpc, tui) in integration tests.
 - Consider splitting large interfaces into smaller, role-specific ones.
+- Prioritize fixing `no-magic-numbers` and `no-console` in `docs/TODO.md` before God Object refactor.
 
 
 ## Update (Iteration 8 - 2025-07-05)
