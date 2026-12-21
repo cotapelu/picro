@@ -68,7 +68,7 @@ export function createProxyStream(
       stopReason: 'stop',
     };
 
-    let abortHandlerInstalled = false;
+    let onAbort: (() => void) | undefined;
 
     try {
       const response = await fetch(`${options.proxyUrl}/api/stream`, {
@@ -103,11 +103,11 @@ export function createProxyStream(
       let buffer = '';
 
       // Setup abort
+      onAbort = () => {
+        reader.cancel('Aborted').catch(() => {});
+      };
       if (options.signal) {
-        options.signal.addEventListener('abort', () => {
-          reader.cancel('Aborted').catch(() => {});
-        });
-        abortHandlerInstalled = true;
+        options.signal.addEventListener('abort', onAbort);
       }
 
       while (true) {
@@ -145,8 +145,8 @@ export function createProxyStream(
         },
       };
     } finally {
-      if (options.signal && abortHandlerInstalled) {
-        options.signal.removeEventListener('abort', () => {});
+      if (options.signal && onAbort) {
+        options.signal.removeEventListener('abort', onAbort);
       }
     }
   };

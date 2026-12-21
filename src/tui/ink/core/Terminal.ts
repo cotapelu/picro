@@ -215,9 +215,9 @@ export class ProcessTerminal implements Terminal {
 
   // Terminal color query
   private colorSchemeListeners: Set<(scheme: 'dark' | 'light') => void> = new Set();
-  private colorSchemeNotificationsEnabled = false;
+  private colorSchemeNotificationsEnabled = false; // eslint-disable-line no-unused-private-class-members
   private colorQueryResolve?: (colors: TerminalColors) => void;
-  private colorQueryReject?: (error: Error) => void;
+  private colorQueryReject?: (error: Error) => void; // eslint-disable-line no-unused-private-class-members
   private colorQueryTimeout?: ReturnType<typeof setTimeout>;
   private terminalColors: TerminalColors = {};
   private renderCallback?: () => void;

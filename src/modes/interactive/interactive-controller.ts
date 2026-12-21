@@ -1109,7 +1109,7 @@ export class InteractiveController {
       try {
         const value = fn?.();
         if (value === undefined || value === null || value === '') return String(fallback);
-        return String(value);
+        return typeof value === 'string' ? value : JSON.stringify(value);
       } catch {
         return String(fallback);
       }

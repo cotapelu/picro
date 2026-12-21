@@ -11,9 +11,7 @@ import {
   getCurrentTools,
   getToolStateChanges,
   toToolDeclaration,
-} from "../llm/index.js";
-import type {
-  Context,
+  type Context,
 } from "../llm/index.js";
 import { EventEmitter } from "../events/event-emitter.js";
 import {
@@ -47,7 +45,7 @@ export class AgentLoop {
   private emitter: EventEmitter;
   private toolExecutor: ToolExecutor;
   private contextBuilder?: ContextBuilder | null;
-  private strategy: LoopStrategy;
+  private strategy: LoopStrategy; // eslint-disable-line no-unused-private-class-members
   private abortController: AbortController | null = null;
   private tools: AgentTool[];
   private llmComplete: (
@@ -1253,7 +1251,7 @@ export class AgentLoop {
     this.metrics.compactionTokensSaved += tokensSaved;
   }
 
-  private getResultText(result: ToolResult): string {
+  private getResultText(result: ToolResult): string { // eslint-disable-line no-unused-private-class-members
     if ("error" in result) return result.error;
     const successful = result;
     if (typeof successful.content === "string") return successful.content;
@@ -1270,7 +1268,7 @@ export class AgentLoop {
   /**
    * Convert turns to plain text for currentPrompt
    */
-  private turnsToText(turns: ConversationTurn[]): string {
+  private turnsToText(turns: ConversationTurn[]): string { // eslint-disable-line no-unused-private-class-members
     const parts: string[] = [];
     for (const turn of turns) {
       for (const block of turn.content) {

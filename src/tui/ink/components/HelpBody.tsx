@@ -11,8 +11,7 @@ import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { HELP_COMMANDS, HELP_KEYS } from "../../../ui-shared/help/help-content.js";
 
-export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ width = 80, onClose }) => {
-   width;
+export const HelpBody: React.FC<{ width?: number; onClose?: () => void }> = ({ width: _width = 80, onClose }) => {
   // Esc đóng (dòng gợi ý cuối màn hình hứa đúng việc này).
   useInput((_input, key) => {
     if (key.escape) onClose?.();

@@ -25,7 +25,6 @@ export * from "../../../ui-shared/window/select-window.js";
 export * from "./ExternalEditor.js";
 export * from "./ModelCatalogRefresh.js";
 export * from "./ProgramStatusReporter.js";
-export * from "./SessionShare.js";
 export * from "./EditorComponent.js";
 export * from "./Autocomplete.js";
 export * from "./TuiTypes.js";

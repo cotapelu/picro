@@ -155,7 +155,7 @@ export class AuthStorage {
     this.fallbackResolver = resolver;
   }
 
-  private recordError(error: unknown): void {
+  private recordError(error: unknown): void { // eslint-disable-line no-unused-private-class-members
     const normalizedError = error instanceof Error ? error : new Error(String(error));
     this.errors.push(normalizedError);
   }

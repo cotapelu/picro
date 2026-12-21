@@ -13,8 +13,24 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "lib": ["ES2022", "dom"]
+    "lib": ["ES2022", "dom"],
+
+    // Bật hết strict type-checking options cho typecheck nghiêm ngặt.
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noImplicitOverride": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["node_modules", "dist", "src/llm/scripts/**/*", "**/*.test.ts"]
+  "exclude": ["node_modules", "dist", "src/llm/scripts/**/*", "**/*.test.ts", "**/*.test.tsx"]
 }

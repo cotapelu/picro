@@ -18,7 +18,6 @@ import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import { clipToWidth } from "../../../ui-shared/select/clipToWidth.js";
 import { flattenTree } from "../../../ui-shared/select/flattenTree.js";
-import { isMultiRoot } from "../../../ui-shared/select/isMultiRoot.js";
 import {
   DEFAULT_TERMINAL_WIDTH,
   DEFAULT_TERMINAL_HEIGHT,
@@ -26,17 +25,13 @@ import {
 import { isPrintableText } from "../core/input-chunk.js";
 import {
   FilterMode,
-  searchableText,
-  entryLabel,
   statusLabels,
   computeFoldableIds,
   filterVisibleNodes,
   buildToolCallsMap,
   getSelectedIndex,
   computeVisibleRows,
-  formatLabelTime,
   copyTextOf,
-  isActivePath,
   buildTreeRow,
 } from "./TreeSelectorHelpers.js";
 
@@ -54,7 +49,7 @@ export interface TreeSelectorProps {
 }
 
 function useTreeState(props: TreeSelectorProps) {
-  const { tree, currentLeafId, initialSelectedId, initialFilterMode = "default", width = DEFAULT_TERMINAL_WIDTH } = props;
+  const { tree, currentLeafId, initialSelectedId, initialFilterMode = "default", width: _width = DEFAULT_TERMINAL_WIDTH } = props;
   const t = getTheme();
   const allFlat = useMemo(() => flattenTree(tree, currentLeafId), [tree, currentLeafId]);
   const toolCalls = useMemo(() => buildToolCallsMap(allFlat), [allFlat]);
@@ -143,17 +138,17 @@ function handleNavigation(
   onCancel: () => void,
   onSelect: (entryId: string) => void,
   query: string,
-  foldableIds: Set<string>,
-  folded: Set<string>,
-  setFilterMode: (mode: FilterMode) => void,
-  filterMode: FilterMode,
-  setShowTime: (v: boolean) => void,
-  onLabelChange: TreeSelectorProps["onLabelChange"],
-  onCopy: TreeSelectorProps["onCopy"],
-  setLabelInput: (v: { id: string; value: string } | null) => void,
+  _foldableIds: Set<string>,
+  _folded: Set<string>,
+  _setFilterMode: (mode: FilterMode) => void,
+  _filterMode: FilterMode,
+  _setShowTime: (v: boolean) => void,
+  _onLabelChange: TreeSelectorProps["onLabelChange"],
+  _onCopy: TreeSelectorProps["onCopy"],
+  _setLabelInput: (v: { id: string; value: string } | null) => void,
 ): boolean {
   const keyId = inkKeyId(data, key);
-  const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+  const _hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
 
   if (key.escape) {
     if (query) {

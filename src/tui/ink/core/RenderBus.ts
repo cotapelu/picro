@@ -26,7 +26,7 @@ export const requestRenderBus = {
 
   /** Phát tín hiệu render cho mọi người nghe. */
   publish(): void {
-    for (const entry of [...listeners]) {
+    for (const entry of listeners) {
       try {
         entry.fn();
       } catch {

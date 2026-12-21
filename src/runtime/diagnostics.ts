@@ -246,7 +246,7 @@ export function generateDiagnosticReport(): string {
   lines.push('');
 
   lines.push('--- Environment ---');
-  Object.entries(diag.environment).forEach(([k, v]) => lines.push(`${k}: ${v}`));
+  Object.entries(diag.environment).forEach(([k, v]) => lines.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`));
   lines.push('');
 
   lines.push('--- System ---');

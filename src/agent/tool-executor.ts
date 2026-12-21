@@ -589,7 +589,7 @@ export class ToolExecutor {
     try {
       return JSON.stringify(result);
     } catch {
-      return String(result);
+      return '';
     }
   }
 

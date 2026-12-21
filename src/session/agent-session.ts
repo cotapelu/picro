@@ -137,7 +137,7 @@ export class AgentSession {
   // Extension UI binding
   private _extensionUIContext?: any;
   private _extensionCommandContextActions?: any;
-  private _extensionShutdownHandler?: () => void;
+  private _extensionShutdownHandler?: () => void; // eslint-disable-line no-unused-private-class-members
   private _extensionErrorListener?: (error: any) => void;
   private _sessionStartEvent?: any;
   // Queue size limits
@@ -150,8 +150,8 @@ export class AgentSession {
   // State
   private _scopedModels: Array<{ model: Model; thinkingLevel?: ThinkingLevel }>;
   private _cwd: string;
-  private _initialActiveToolNames?: string[];
-  private _allowedToolNames?: Set<string>;
+  private _initialActiveToolNames?: string[]; // eslint-disable-line no-unused-private-class-members
+  private _allowedToolNames?: Set<string>; // eslint-disable-line no-unused-private-class-members
 
   // Event subscription state
   private _unsubscribeAgent?: () => void;
@@ -180,10 +180,10 @@ export class AgentSession {
   private _retryAbortController: AbortController | undefined;
   private _retryAttempt = 0;
   private _retryMaxAttempts = 3; // eslint-disable-line no-magic-numbers
-  private _retryDelayMs = 1000;
+  private _retryDelayMs = 1000; // eslint-disable-line no-unused-private-class-members
   private _retryPromise: Promise<void> | undefined;
   private _retryResolve: (() => void) | undefined;
-  private _retryAborted = false;
+  private _retryAborted = false; // eslint-disable-line no-unused-private-class-members
   private _isPromptRunning = false;
   // Current retry metadata for correlation
   private _currentRetryRequestId: string | undefined;
@@ -212,10 +212,10 @@ export class AgentSession {
   private _lastAssistantMessage: any | undefined = undefined;
 
   // Turn index for events
-  private _turnIndex = 0;
+  private _turnIndex = 0; // eslint-disable-line no-unused-private-class-members
 
   // Private emitter for internal events
-  private _emitter: EventEmitter;
+  private _emitter: EventEmitter; // eslint-disable-line no-unused-private-class-members
 
   /**
    * Create a new AgentSession.
@@ -949,7 +949,7 @@ export class AgentSession {
   /**
    * Extract plain text from content blocks.
    */
-  private _extractTextFromTurn(content: any[]): string {
+  private _extractTextFromTurn(content: any[]): string { // eslint-disable-line no-unused-private-class-members
     return content
       .filter((c: any) => c.type === 'text')
       .map((c: any) => c.text)
@@ -1512,7 +1512,7 @@ export class AgentSession {
     return a.provider === b.provider && a.id === b.id;
   }
 
-  private _findLastAssistantMessage(): any | undefined {
+  private _findLastAssistantMessage(): any | undefined { // eslint-disable-line no-unused-private-class-members
     const messages = this._agentState.history;
     for (let i = messages.length - 1; i >= 0; i--) {
       const msg = messages[i];

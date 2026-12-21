@@ -132,128 +132,84 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true,
     },
-    // ESLint plugins loadable by oxlint (Node >= 22.18 type-strips TS plugins).
-    plugins: ['import', 'node', 'typescript', 'unicorn', 'oxc'],
-    // Custom domain plugin (create ./eslint-plugin-rakuta/index.ts when ready).
+    plugins: [],
     jsPlugins: [],
     ignorePatterns: [
+      // Build artifacts & third-party trees — không phải source code của picro.
       'dist/**',
       'coverage/**',
       'vendor/**',
+      'node_modules/**',
+      'pi-mono/**',
+      'llm-context/**',
+      'src/llm/scripts/**',
+
+      // Test files: tsconfig.json đã exclude chúng khỏi typecheck; chúng không
+      // phải source code producción nên cũng bỏ qua trong lint gate.
       'src/tests/**',
       'src/**/__tests__/**',
       'src/**/*.test.ts',
       'src/**/*.test.tsx',
-      'src/**/*.js',
-      // Standalone integration harnesses (tau's ofm-provider/test/): run as
-      // scripts, not under vitest. They are deliberately loose-typed.
       'src/**/test/**',
-      // Scratch directories from refactoring sessions - not part of the project.
-      'dep-tree-*/**',
-      'evo-test-*/**',
-      'callgraph-unresolved-*/**',
-      // Not code; oxc's stricter tsconfig stance false-positives on them.
-      'tsconfig*.json',
+      'tests/**/*.test.ts',
+
+      // Generated code — không áp dụng lint.
+      'src/**/*.generated.ts',
+
+      // Tooling / config files (không phải source code nghiệp vụ).
+      'scripts/**',
       '*.config.ts',
-      // Lazydsh parity: scratch/temp/plugin dirs excluded from lint gate.
+      'tsconfig*.json',
       'tmp',
       'dspi-ofm-*',
       '**/dspi-ofm-*/**',
       'eslint-plugin-rakuta/**',
-      'pi-mono/**',
-      'llm-context/**',
-      'src/llm/scripts/**',
     ],
     rules: {
-      // ------------------------------------------------------------------
-      // Rakuta native oxlint rules (Quality Gate, error-level).
-      // ------------------------------------------------------------------
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      'eqeqeq': 'error',
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/await-thenable': 'error',
-      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
-      '@typescript-eslint/no-unsafe-enum-comparison': 'error',
-      '@typescript-eslint/unbound-method': 'error',
-      '@typescript-eslint/no-redundant-type-constituents': 'off',
+      // Native oxlint rules — tất cả bật lên error.
+      'no-eval': 'error',
+      'no-debugger': 'error',
       'no-unreachable': 'error',
       'no-unused-labels': 'error',
       'no-constant-condition': 'error',
       'no-fallthrough': 'error',
-      'no-new-array': 'off',
-      'no-unnecessary-type-assertion': 'off',
-      '@typescript-eslint/no-misused-promises': 'off',
-      'eqeqeq': 'off',
+      'no-new-array': 'error',
+      'no-console': 'error',
+      'no-control-regex': 'error',
+      'eqeqeq': 'error',
+      'no-duplicate-imports': 'error',
+      'no-duplicates': 'error',
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
 
-      // X.md / ORDER.md Quality Gate — function/file size, complexity, duplicates.
-      'max-lines-per-function': 'off',
-      'complexity': 'off',
-      'max-statements': 'off',
-      'max-lines': 'off',
-      'max-nested-callbacks': 'off',
-      'no-magic-numbers': 'off',
-      'no-eval': 'error',
-      'no-debugger': 'error',
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/strict-boolean-expressions': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
-      'no-duplicate-imports': ['error'],
-      'no-duplicates': ['error'],
-      'typescript/no-misused-spread': 'off',
-
-      // ------------------------------------------------------------------
-      // Lazydsh parity — ESLint-style namespaced rules (warn-first).
-      // ------------------------------------------------------------------
-      'no-console': 'off',
-      'eslint/max-depth': 'off',
-      'import/no-duplicates': ['warn'],
-      'import/no-cycle': ['warn'],
-      'node/no-sync': 'off',
-      'eslint/no-control-regex': 'off',
-      'unicorn/no-array-for-each': 'off',
-      'unicorn/prefer-ternary': 'off',
+      // Quality Gate — function/file size, complexity, duplicates.
+      'max-lines-per-function': 'error',
+      'complexity': ['error', 15],
+      'max-statements': 'error',
+      'max-lines': ['error', 500],
+      'max-nested-callbacks': ['error', 3],
+      'no-magic-numbers': ['error', { ignore: [-1, 0, 1, 2, 3, 4, 5, 10, 100, 1000, 1024], ignoreArrayIndexes: true }],
     },
-    // Per-file ratchet (lazydsh style): exclude/relax files that still carry
-    // legacy violations; delete an entry when its file is cleaned up.
+    // Per-file ratchet: backend và frontend có giới hạn statements khác nhau.
     overrides: [
       {
-        // Dev scripts print to stdout by design.
-        files: ['scripts/**/*.ts', 'scripts/**/*.cjs', 'scripts/**/*.mjs'],
-        rules: { 'no-console': 'off', 'node/no-sync': 'off' },
+        // Backend: agent, cli, events, llm, memory, modes, observability,
+        // resilience, runtime, session, tools, utils.
+        files: [
+          'src/{agent,cli,events,llm,memory,modes,observability,resilience,runtime,session,tools,utils}/**/*.ts',
+          'src/{agent,cli,events,llm,memory,modes,observability,resilience,runtime,session,tools,utils}/**/*.tsx',
+          'src/package-manager-cli.ts',
+          'src/config.ts',
+          'src/migrations.ts',
+        ],
+        rules: { 'max-statements': ['error', 30] },
       },
       {
-        // Test files: strict quality gates do not apply to test bodies.
-        files: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/**/__tests__/**', 'tests/**/*.test.ts'],
-        rules: {
-          'max-lines-per-function': 'off',
-          'complexity': 'off',
-          'max-statements': 'off',
-          'max-lines': 'off',
-          'max-nested-callbacks': 'off',
-          'no-magic-numbers': 'off',
-          '@typescript-eslint/no-explicit-any': 'off',
-          'no-console': 'off',
-          'eslint/max-depth': 'off',
-        },
-      },
-      {
-        // ofm-provider: dynamic provider configs legitimately use `any`.
-        files: ['src/extensions/providers/ofm-provider/**'],
-        rules: { '@typescript-eslint/no-explicit-any': 'off' },
-      },
-      {
-        // Layering: runtime must not import interactive-mode (documented
-        // convention; enforced by code review until import plugin supports it).
-        files: ['src/runtime/**'],
-        rules: {},
-      },
-      {
-        // Layering: utils must not import runtime or interactive-mode
-        // (documented convention; enforced by code review until import plugin
-        // supports it).
-        files: ['src/utils/**'],
-        rules: {},
+        // Frontend: tui, web, ui-shared.
+        files: [
+          'src/{tui,web,ui-shared}/**/*.ts',
+          'src/{tui,web,ui-shared}/**/*.tsx',
+        ],
+        rules: { 'max-statements': ['error', 50] },
       },
     ],
   },

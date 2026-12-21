@@ -8,7 +8,7 @@
 //   - follow end + scrollbar cho transcript
 // Port sang Ink TSX, khong copy code truc iep.
 
-import React, { useCallback, useMemo, memo } from "react";
+import React, { useMemo, memo } from "react";
 import { Box, Box as InkBox } from "ink";
 import { ScrollView, type ScrollViewOptions, type ScrollViewFollow } from "./ScrollView.js";
 

@@ -32,7 +32,8 @@ export const AltScreenFlash: React.FC<AltScreenFlashProps> = ({ width = DEFAULT_
   const timers = useRef<Set<NodeJS.Timeout>>(new Set());
 
   const flash = useCallback((...args: unknown[]) => {
-    const message = String(args[0] ?? "");
+    const first = args[0];
+    const message = first == null ? '' : typeof first === 'string' ? first : JSON.stringify(first);
     const durationMs = typeof args[1] === "number" ? Math.min(args[1], FLASH_DURATION_MS_500) : DEFAULT_DURATION_MS;
     const id = nextId.current++;
     setEntries((prev) => [...prev, { id, message }]);

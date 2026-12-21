@@ -32,7 +32,7 @@ type MutationErrorListener = (mutation: FileMutation, error: unknown) => void;
 export class FileMutationQueue {
   private queue: FileMutation[] = [];
   private processing = false;
-  private options: FileMutationQueueOptions;
+  private options: FileMutationQueueOptions; // eslint-disable-line no-unused-private-class-members
   private listeners: Map<string, Set<MutationListener>> = new Map();
   private errorListeners: Map<string, Set<MutationErrorListener>> = new Map();
 

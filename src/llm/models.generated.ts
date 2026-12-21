@@ -2695,7 +2695,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 5.4, output: 27, cacheRead: 0.27, cacheWrite: 0 },
+			cost: { input: 6, output: 30, cacheRead: 0.3, cacheWrite: 0 },
 			contextWindow: 1000000,
 			maxTokens: 1000000
 		} satisfies Model<"openai-completions">,
@@ -3608,8 +3608,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 0 },
-			contextWindow: 770000,
-			maxTokens: 770000
+			contextWindow: 1048576,
+			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,
 		"moonshotai/kimi-k3.1-pro-highspeed": {
 			id: "moonshotai/kimi-k3.1-pro-highspeed",
@@ -5227,7 +5227,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.375, output: 2.25, cacheRead: 0.105, cacheWrite: 0 },
+			cost: { input: 0.375, output: 2.25, cacheRead: 0.108, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
@@ -5323,7 +5323,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.075, output: 1.56, cacheRead: 0.0204, cacheWrite: 0 },
+			cost: { input: 0.04, output: 1.25, cacheRead: 0.01632, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
@@ -5635,7 +5635,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.05, output: 0.25, cacheRead: 0.005, cacheWrite: 0 },
 			contextWindow: 4194304,
 			maxTokens: 4194304
 		} satisfies Model<"openai-completions">,
@@ -5733,6 +5733,18 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.3, output: 1, cacheRead: 0.03, cacheWrite: 0 },
 			contextWindow: 1048576,
+			maxTokens: 262144
+		} satisfies Model<"openai-completions">,
+		"thinkingmachines/inkling-2-small:tee": {
+			id: "thinkingmachines/inkling-2-small:tee",
+			name: "Thinking Machines: Inkling 2 Small (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.3, output: 1, cacheRead: 0.03, cacheWrite: 0 },
+			contextWindow: 524288,
 			maxTokens: 262144
 		} satisfies Model<"openai-completions">,
 		"thinkingmachines/inkling-small": {
@@ -6428,8 +6440,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 0 },
-			contextWindow: 770000,
-			maxTokens: 693000
+			contextWindow: 1048576,
+			maxTokens: 943718
 		} satisfies Model<"openai-completions">,
 		"~openai/gpt-astra-latest": {
 			id: "~openai/gpt-astra-latest",

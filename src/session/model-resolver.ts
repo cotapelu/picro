@@ -128,8 +128,7 @@ function isValidThinkingLevel(level: string): boolean {
 
 export function parseModelPattern(
   pattern: string,
-  models: ModelEntry[],
-  options?: { allowInvalidThinkingLevelFallback?: boolean }
+  models: ModelEntry[]
 ): ParsedModelResult {
   const exactMatch = tryMatchModel(pattern, models);
   if (exactMatch) {
@@ -145,7 +144,7 @@ export function parseModelPattern(
   const suffix = pattern.substring(lastColonIndex + 1);
 
   if (isValidThinkingLevel(suffix)) {
-    const result = parseModelPattern(prefix, models, options);
+    const result = parseModelPattern(prefix, models);
     if (result.model) {
       return {
         model: result.model,

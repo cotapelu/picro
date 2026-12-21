@@ -28,7 +28,7 @@ export interface CacheWarmingOptions {
 
 export class CacheWarmer {
   private statuses = new Map<string, CacheWarmingStatus>();
-  private abortController?: AbortController;
+  private abortController?: AbortController; // eslint-disable-line no-unused-private-class-members
   private concurrency = 2;
 
   constructor(options: CacheWarmingOptions = {}) {

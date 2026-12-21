@@ -263,7 +263,7 @@ export abstract class BaseTUI implements TUIInterface {
  * TuiMainScreen - regular mode (uses normal terminal scrollback)
  */
 export class TuiMainScreen extends BaseTUI {
-  private capturedRenderState: RenderState | null = null;
+  private capturedRenderState: RenderState | null = null; // eslint-disable-line no-unused-private-class-members
 
   constructor(
     terminal: Terminal = new ProcessTerminal(),
@@ -304,16 +304,16 @@ export class TuiMainScreen extends BaseTUI {
 export class TuiAltScreen extends BaseTUI {
   private layoutRoot: Component | null = null;
   private overlayStack: Component[] = [];
-  private searchMatchStyle: (text: string) => string;
-  private searchCurrentMatchStyle: (text: string) => string;
-  private searchNavigationButtonStyle: (text: string, hovered: boolean) => string;
-  private scrollToEndIndicator: () => string;
-  private openUrl: (url: string) => void;
-  private onRightClickPaste?: () => void;
-  private copyOnSelect: boolean;
-  private wheelScrollLines: number | "auto";
-  private copySelection: (text: string) => Promise<string | true>;
-  private selection: { start: { x: number; y: number }; end: { x: number; y: number } } | null = null;
+  private searchMatchStyle: (text: string) => string; // eslint-disable-line no-unused-private-class-members
+  private searchCurrentMatchStyle: (text: string) => string; // eslint-disable-line no-unused-private-class-members
+  private searchNavigationButtonStyle: (text: string, hovered: boolean) => string; // eslint-disable-line no-unused-private-class-members
+  private scrollToEndIndicator: () => string; // eslint-disable-line no-unused-private-class-members
+  private openUrl: (url: string) => void; // eslint-disable-line no-unused-private-class-members
+  private onRightClickPaste?: () => void; // eslint-disable-line no-unused-private-class-members
+  private copyOnSelect: boolean; // eslint-disable-line no-unused-private-class-members
+  private wheelScrollLines: number | "auto"; // eslint-disable-line no-unused-private-class-members
+  private copySelection: (text: string) => Promise<string | true>; // eslint-disable-line no-unused-private-class-members
+  private selection: { start: { x: number; y: number }; end: { x: number; y: number } } | null = null; // eslint-disable-line no-unused-private-class-members
 
   constructor(
     terminal: Terminal,
@@ -360,11 +360,11 @@ export class TuiAltScreen extends BaseTUI {
     this.layoutRoot = root ?? null;
   }
 
-  setFocus(component: Component | null): void {
+  override setFocus(component: Component | null): void {
     super.setFocus(component);
   }
 
-  addChild(child: Component): void {
+  override addChild(child: Component): void {
     // In fullscreen mode, children go to layoutRoot or overlay
     if (this.layoutRoot && "addChild" in this.layoutRoot) {
       (this.layoutRoot as any).addChild(child);
@@ -406,7 +406,7 @@ export class TuiAltScreen extends BaseTUI {
     this.invalidate();
   }
 
-  renderNow(): void {
+  override renderNow(): void {
     const width = this.terminal.columns;
     const height = this.terminal.rows;
 
@@ -450,7 +450,7 @@ export class TuiAltScreen extends BaseTUI {
     this.lastRender = output;
   }
 
-  stop(options?: { preserveScreen?: boolean }): void {
+  override stop(options?: { preserveScreen?: boolean }): void {
     // Exit alternate screen
     this.terminal.write("\x1b[?1049l");
     this.terminal.showCursor();

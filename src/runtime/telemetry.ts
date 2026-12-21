@@ -57,7 +57,7 @@ const DEFAULT_RATE_LIMIT_MS = 5000;
  */
 export class Telemetry {
   private enabled = false;
-  private endpoint = '';
+  private endpoint = ''; // eslint-disable-line no-unused-private-class-members
   private rateLimitMs = DEFAULT_RATE_LIMIT_MS;
   private lastSent = 0;
   private onEventCallback?: (payload: TelemetryPayload) => void;

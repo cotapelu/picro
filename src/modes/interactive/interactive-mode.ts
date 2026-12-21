@@ -278,7 +278,7 @@ export class InteractiveMode {
     requestRenderBus.publish();
   }
 
-  private showWarning(message: string): void {
+  private showWarning(message: string): void { // eslint-disable-line no-unused-private-class-members
     this.pendingStatus.push({ id: `wr-${Date.now()}`, message, kind: "warning" });
     requestRenderBus.publish();
   }

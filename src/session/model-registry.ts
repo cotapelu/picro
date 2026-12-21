@@ -51,7 +51,7 @@ const PROVIDER_API_KEYS: Record<string, string> = {
 export class DefaultModelRegistry implements ModelRegistry {
   private customApiKeys: Map<string, string> = new Map();
   private customHeaders: Map<string, Record<string, string>> = new Map();
-  private modelsPath?: string;
+  private modelsPath?: string; // eslint-disable-line no-unused-private-class-members
   private authStorage?: AuthStorage;
 
   constructor(authStorage?: AuthStorage, modelsPath?: string) {

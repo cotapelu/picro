@@ -236,4 +236,3 @@ function themeFromJson(json: ThemeJsonInput): Theme {
 }
 
 export { SYSTEM_THEME_NAME };
- resolveThemeSetting;

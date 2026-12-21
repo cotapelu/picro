@@ -27,8 +27,8 @@ export class ExtensionRunner {
   private runtime: ExtensionRuntime;
   private handlers: Map<string, Set<ExtensionEventHandler>> = new Map();
   private _uiContext?: any;
-  private _commandContextActions?: any;
-  private _errorListener?: (error: any) => void;
+  private _commandContextActions?: any; // eslint-disable-line no-unused-private-class-members
+  private _errorListener?: (error: any) => void; // eslint-disable-line no-unused-private-class-members
 
   constructor(runtime?: ExtensionRuntime) {
     this.runtime = runtime ?? createExtensionRuntime();

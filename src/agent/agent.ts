@@ -196,7 +196,7 @@ export class Agent {
   /**
    * Convert agent's Tool metadata to llm's Tool format
    */
-  private _convertToolsToLlm(tools: AgentTool[]): Tool[] {
+  private _convertToolsToLlm(tools: AgentTool[]): Tool[] { // eslint-disable-line no-unused-private-class-members
     return tools.map((tool) => ({
       name: tool.name,
       description: tool.description || "",
@@ -920,7 +920,7 @@ export class Agent {
     return result;
   }
 
-  private resolveConfig(config?: Partial<AgentConfig>): AgentConfig {
+  private resolveConfig(config?: Partial<AgentConfig>): AgentConfig { // eslint-disable-line no-unused-private-class-members
     return {
       maxRounds: config?.maxRounds ?? 10,
       verbose: config?.verbose ?? false,

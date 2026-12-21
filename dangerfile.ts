@@ -12,7 +12,6 @@ import { danger, warn, fail, message } from 'danger';
 const MAX_PR_LINES = 500;
 const MAX_FILE_LINES = 300;
 const MAX_FUNCTION_LINES = 50;
-const MIN_COVERAGE = 80;
 
 // ============================================
 // HELPERS
