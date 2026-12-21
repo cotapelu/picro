@@ -4,7 +4,7 @@
 import { ModelItemInput } from "./ScopedModelsSelector.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { getDistinctModelName } from "../core/ModelSearch.js";
-import { PRINTABLE_CHAR_MIN } from "../../../ui-shared/constants.js";
+import { isPrintableText } from "../core/input-chunk.js";
 
 /** null = tất cả; mảng = danh sách tường minh. */
 export type EnabledIds = string[] | null;
@@ -155,7 +155,7 @@ export function handleBackspace(setQuery: (updater: string | ((prev: string) => 
 }
 
 export function handlePrintableChar(data: string, key: { ctrl?: boolean }, setQuery: (updater: string | ((prev: string) => string)) => void): void {
-  if (data.length === 1 && !key.ctrl && data.charCodeAt(0) >= PRINTABLE_CHAR_MIN) setQuery((prev: string) => prev + data);
+  if (!key.ctrl && isPrintableText(data)) setQuery((prev: string) => prev + data);
 }
 
 export function getEnabledCount(enabled: EnabledIds, allIds: string[], byId: Map<string, ModelItemInput>): number {

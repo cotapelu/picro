@@ -16,6 +16,7 @@ import { SelectList, type SelectItem } from "./SelectList.js";
 import { TextInput } from "./TextInput.js";
 import { nextCycleValue } from "../../../ui-shared/settings/settings-cycle.js";
 import { selectWindow } from "../../../ui-shared/window/select-window.js";
+import { isPrintableText } from "../core/input-chunk.js";
 
 export interface SettingItem {
   /** Định danh cài đặt. */
@@ -133,7 +134,7 @@ export const SettingsList: React.FC<SettingsListProps> = ({
       }
       return;
     }
-    if (enableSearch && data.length >= 1 && !key.ctrl && data.charCodeAt(0) >= 32) {
+    if (enableSearch && !key.ctrl && isPrintableText(data)) {
       setSearch(search + data);
     }
     if (enableSearch && key.backspace) {

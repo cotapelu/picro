@@ -116,6 +116,7 @@ function computeModelList(
   currentModel: string | undefined,
   scope: ModelScope,
   query: string,
+  selected: number,
 ) {
   const allModels = models;
   const scopedModelItems = mapScopedModels(scopedModels);
@@ -126,7 +127,7 @@ function computeModelList(
   const filtered = filterModels(source, query, currentModel);
 
   const list = filtered;
-  const window = selectWindow(0, list.length, MODEL_SELECTOR_MAX_VISIBLE);
+  const window = selectWindow(selected, list.length, MODEL_SELECTOR_MAX_VISIBLE);
   const clamped = window.clamped;
   const { start, end } = window;
   const visible = list.slice(start, end);
@@ -145,7 +146,7 @@ function useModelSelectorInnerLogic({
 }: Pick<ModelSelectorInnerProps, "models" | "currentModel" | "onSelectAsDefault" | "scopedModels" | "onRefresh" | "refreshing">) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<ModelScope>(scopedModels.length > 0 ? "scoped" : "all");
-  const [, setSelected] = useState(0);
+  const [selected, setSelected] = useState(0);
 
   const { list, clamped, start, end, visible, active } = computeModelList(
     models,
@@ -153,12 +154,9 @@ function useModelSelectorInnerLogic({
     currentModel,
     scope,
     query,
+    selected,
   );
 
-  const handleRefresh = () => {
-    if (!onRefresh || refreshing) return;
-    onRefresh();
-  };
   const scopeHint = buildScopeHint(scope, fg);
   const footerHints = buildFooterHints(onSelectAsDefault, onRefresh);
 
@@ -174,8 +172,8 @@ function useModelSelectorInnerLogic({
     visible,
     active,
     handleRefresh: () => { if (!onRefresh || refreshing) return; onRefresh(); },
-    scopeHint: buildScopeHint(scope, fg),
-    footerHints: buildFooterHints(onSelectAsDefault, onRefresh),
+    scopeHint,
+    footerHints,
   };
 }
 
@@ -297,25 +295,12 @@ const ModelSelectorInner: React.FC<ModelSelectorInnerProps> = ({
         </>
       )}
       <Text> </Text>
-      {footerHints.map((h, i) => (i === 0 ? h : ` · ${h}`)).join("")}
+      <Text>{footerHints.map((h, i) => (i === 0 ? h : ` · ${h}`)).join("")}</Text>
       <DynamicBorder width={width} />
     </Box>
   );
 };
 
-interface ModelSelectorInnerProps {
-  models: ModelItem[];
-  currentModel?: string;
-  onSelect: (model: ModelItem) => void;
-  onCancel: () => void;
-  onSelectAsDefault?: (model: ModelItem) => void;
-  scopedModels?: ScopedModelItem[];
-  onRefresh?: () => void;
-  refreshing?: boolean;
-  refreshError?: string;
-  refreshSuccess?: string;
-  width?: number;
-}
 
 export const ModelSelector: React.FC<ModelSelectorProps> = (props) => <ModelSelectorInner {...props} />;
 

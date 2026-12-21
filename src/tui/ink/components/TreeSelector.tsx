@@ -22,8 +22,8 @@ import { isMultiRoot } from "../../../ui-shared/select/isMultiRoot.js";
 import {
   DEFAULT_TERMINAL_WIDTH,
   DEFAULT_TERMINAL_HEIGHT,
-  PRINTABLE_CHAR_MIN,
 } from "../../../ui-shared/constants.js";
+import { isPrintableText } from "../core/input-chunk.js";
 import {
   FilterMode,
   searchableText,
@@ -122,7 +122,7 @@ function handleLabelInput(
     setLabelInput({ ...labelInput, value: labelInput.value.slice(0, -1) });
     return true;
   }
-  if (data.length === 1 && data.charCodeAt(0) >= PRINTABLE_CHAR_MIN) {
+  if (isPrintableText(data)) {
     setLabelInput({ ...labelInput, value: labelInput.value + data });
     return true;
   }
@@ -263,7 +263,7 @@ function handleTextInput(
     setQuery((q) => q.slice(0, -1));
     return true;
   }
-  if (data.length === 1 && data.charCodeAt(0) >= PRINTABLE_CHAR_MIN) {
+  if (isPrintableText(data)) {
     setQuery((q) => q + data);
     return true;
   }

@@ -4,7 +4,6 @@ import {
   CONFIG_PAGE_JUMP,
   CONFIG_PATH_TRUNCATE_THRESHOLD,
   CONFIG_PATH_TRUNCATE_KEEP,
-  PRINTABLE_CHAR_MIN,
 } from "../../../ui-shared/constants.js";
 
 import type {
@@ -15,6 +14,7 @@ import type {
 } from "../../../ui-shared/select/config-types.js";
 
 import { matchesKey } from "../core/Keys.js";
+import { isPrintableText } from "../core/input-chunk.js";
 
 export const TYPE_LABELS: Record<string, string> = {
   extensions: "Extension",
@@ -60,7 +60,7 @@ export const truncatePath = (path: string): string =>
   path.length > CONFIG_PATH_TRUNCATE_THRESHOLD ? `…${path.slice(-CONFIG_PATH_TRUNCATE_KEEP)}` : path;
 
 export const isPrintableChar = (data: string, key: { ctrl?: boolean; meta?: boolean }): boolean =>
-  data.length === 1 && key.ctrl !== true && key.meta !== true && data.charCodeAt(0) >= PRINTABLE_CHAR_MIN;
+  key.ctrl !== true && key.meta !== true && isPrintableText(data);
 
 // ============================================================================
 // Input handlers (pure functions)

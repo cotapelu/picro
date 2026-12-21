@@ -41,6 +41,10 @@ export type {
 // Provider APIs  
 export { stream, complete } from './providers/openai-compatible.js';
 
+// Transcript tool-state helpers
+export { getCurrentTools, getToolStateChanges, toToolDeclaration, declarationsEqual } from './transcript.js';
+export type { ToolStateMessage, ToolReference, ToolStateChanges } from './transcript.js';
+
 // Utilities
 export { transformMessages, transformAssistantMessages } from './transform-messages.js';
 export { estimateContextTokens, truncateContext, smartTruncate } from './overflow.js';

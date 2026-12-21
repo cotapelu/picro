@@ -7,6 +7,7 @@ import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
+import { isPrintableText } from "../core/input-chunk.js";
 
 export interface LoginPanelProps {
   providers: Array<{ id: string; name: string; hasKey: boolean }>;
@@ -46,7 +47,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
         setKey((prev) => prev.slice(0, -1));
         return;
       }
-      if (input && input.length === 1 && input.charCodeAt(0) >= 32) {
+      if (input && !keyEvent.ctrl && isPrintableText(input)) {
         setKey((prev) => prev + input);
       }
       return;

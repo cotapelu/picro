@@ -13,6 +13,7 @@ import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { formatAuthType, formatAuthStatus, type AuthType, type AuthSelectorProvider } from "../../../ui-shared/select/auth-format.js";
+import { isPrintableText } from "../core/input-chunk.js";
 export { formatAuthType, formatAuthStatus } from "../../../ui-shared/select/auth-format.js";
 export type { AuthType, AuthSelectorProvider } from "../../../ui-shared/select/auth-format.js";
 
@@ -56,7 +57,7 @@ export const OAuthSelector: React.FC<{
     if (key.upArrow) setSelected((i) => (i <= 0 ? filtered.length - 1 : i - 1));
     if (key.downArrow) setSelected((i) => (i >= filtered.length - 1 ? 0 : i + 1));
     if (key.backspace) setQuery((q) => q.slice(0, -1));
-    if (data.length === 1 && !key.ctrl && data.charCodeAt(0) >= 32) setQuery((q) => q + data);
+    if (!key.ctrl && isPrintableText(data)) setQuery((q) => q + data);
   });
 
   const title = mode === "login" ? "Chọn nhà cung cấp để cấu hình:" : "Chọn nhà cung cấp để đăng xuất:";

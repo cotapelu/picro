@@ -11,7 +11,7 @@ import {
   getCurrentTools,
   getToolStateChanges,
   toToolDeclaration,
-} from "@earendil-works/pi-ai";
+} from "../llm/index.js";
 import type {
   Context,
 } from "../llm/index.js";

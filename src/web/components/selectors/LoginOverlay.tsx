@@ -36,9 +36,9 @@ const ProviderRow = ({ p, selected, hasKey, onSelect, onRemove }: {
   );
 };
 
-const KeyInput = ({ selected, key, busy, onChange, onKeyDown, onSave }: {
+const KeyInput = ({ selected, apiKey, busy, onChange, onKeyDown, onSave }: {
   selected: string | undefined;
-  key: string;
+  apiKey: string;
   busy: boolean;
   onChange: (v: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
@@ -49,7 +49,7 @@ const KeyInput = ({ selected, key, busy, onChange, onKeyDown, onSave }: {
       <input
         autoFocus
         type="password"
-        value={key}
+        value={apiKey}
         placeholder={`API key cho ${selected}…`}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
@@ -57,7 +57,7 @@ const KeyInput = ({ selected, key, busy, onChange, onKeyDown, onSave }: {
       />
       <button
         data-testid="web-login-save"
-        disabled={busy || key.trim().length === 0}
+        disabled={busy || apiKey.trim().length === 0}
         onClick={onSave}
         style={{ background: "#238636", color: "#fff", border: 0, borderRadius: 6, padding: "0 14px", cursor: "pointer" }}
       >
@@ -109,7 +109,7 @@ export const LoginOverlay: React.FC<{
       {selected ? (
         <KeyInput
           selected={selected}
-          key={key}
+          apiKey={key}
           busy={busy}
           onChange={setKey}
           onKeyDown={(e) => {

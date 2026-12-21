@@ -130,7 +130,7 @@ export const MARKDOWN_CODE_FENCE_LENGTH = 3;
 /** MarkdownRenderer default indent */
 export const MARKDOWN_DEFAULT_INDENT = 4;
 /** MarkdownRenderer list indent */
-export const MARKDOWN_LIST_INDENT = 6;
+export const MARKDOWN_LIST_INDENT = 2;
 /** MarkdownRenderer max table cell width */
 export const MARKDOWN_MAX_TABLE_CELL_WIDTH = 40;
 /** MarkdownRenderer default wrap width */

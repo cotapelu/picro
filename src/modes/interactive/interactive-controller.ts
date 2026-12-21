@@ -19,8 +19,6 @@ import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from 
 import { nodeEnv, type EnvReader } from './utils/env.js';
 import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
 import { nodePlatform, type ExternalEditorResult, type PlatformAdapter } from './utils/platform.js';
-import { fileURLToPath as fileUrlToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
 
 /** Gộp text từ kết quả tool (chuỗi hoặc mảng block). */
 function textOfToolResult(result: any): string {
@@ -2080,9 +2078,11 @@ export class InteractiveController {
 
       case 'changelog': {
         try {
-          const here = dirname(fileUrlToPath(import.meta.url));
-          const changelogPath = resolve(here, '../../CHANGELOG.md');
-          const text = await nodeFs.readFile(changelogPath);
+          const fs = this.fs;
+          if (!fs.dirname || !fs.fileUrlToPath) throw new Error('fs adapter lacks dirname/fileUrlToPath');
+          const here = fs.dirname(fs.fileUrlToPath(import.meta.url));
+          const changelogPath = fs.resolve(here, '../../CHANGELOG.md');
+          const text = await fs.readFile(changelogPath);
           this.addToast(text.split('\n').slice(0, 40).join('\n'), 'info');
         } catch {
           this.addToast('Chưa có changelog trong bản build này.', 'info');

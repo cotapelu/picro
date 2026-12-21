@@ -51,8 +51,14 @@ function findOscOrApcEnd(line: string, start: number): number {
 function escapeLengthAt(line: string, pos: number): number {
   if (line[pos] !== "\x1b") return -1;
   const next = line[pos + 1];
-  if (next === "[") return findSgrEnd(line, pos + 2);
-  if (next === "]" || next === "_") return findOscOrApcEnd(line, pos + 2);
+  if (next === "[") {
+    const len = findSgrEnd(line, pos + 2);
+    return len > 0 ? len + 2 : -1;
+  }
+  if (next === "]" || next === "_") {
+    const len = findOscOrApcEnd(line, pos + 2);
+    return len > 0 ? len + 2 : -1;
+  }
   return -1;
 }
 

@@ -19,6 +19,7 @@ import { visibleWidth, wrapTextWithAnsi } from "../../../ui-shared/text/Terminal
 import { isWhitespaceChar } from "../../../ui-shared/fuzzy/TextPredicates.js";
 import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
 import { decodePrintableKey } from "../core/Keys.js";
+import { isPrintableText, splitInputTokens } from "../core/input-chunk.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import type {
@@ -1200,7 +1201,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
         onSearchChange?.(next);
         return;
       }
-      if (data.length >= 1 && !key.ctrl && !key.meta && data.charCodeAt(0) >= 32) {
+      if (!key.ctrl && !key.meta && isPrintableText(data)) {
         const next = searchQueryRef.current + data;
         searchQueryRef.current = next;
         onSearchChange?.(next);
@@ -1341,7 +1342,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
         jumpMode.current = null;
         return;
       }
-      const printable = decodePrintableKey(data) ?? (data.charCodeAt(0) >= 32 ? data : undefined);
+      const printable = decodePrintableKey(data) ?? (isPrintableText(data) ? data : undefined);
       if (printable !== undefined) {
         const direction = jumpMode.current;
         jumpMode.current = null;
@@ -1529,9 +1530,14 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       return;
     }
 
-    // Ký tự in được
-    if (data.length >= 1 && !key.ctrl && !key.meta && data.charCodeAt(0) >= 32) {
-      insertCharacter(data);
+    // Ký tự in được: chèn cả chunk nhiều code unit (IME/Unikey commit nhiều
+    // code unit trong một chunk, gõ nhanh). Tách control chars khỏi text để
+    // không chèn ký tự điều khiển thô vào văn bản; backspace trong chunk được xử lý đúng.
+    if (!key.ctrl && !key.meta && data.length > 0) {
+      for (const token of splitInputTokens(data)) {
+        if (token.kind === 'text') insertCharacter(token.text);
+        else if (token.kind === 'control' && (token.ch === '\x7f' || token.ch === '\x08')) handleBackspace();
+      }
     }
   });
 

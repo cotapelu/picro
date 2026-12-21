@@ -8,7 +8,8 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useCallback, useRef, useState } from "react";
-import { Box, Text, useInput } from "ink";
+import { Box, Text, useInput, type Key } from "ink";
+import { splitInputTokens, controlCharToKey } from "../core/input-chunk.js";
 import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
 import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
@@ -119,11 +120,9 @@ export const TextInput: React.FC<TextInputProps> = ({
 
   const kb = getKeybindings();
 
-  // Chỉ xử lý phím khi cha ủy quyền (interactive) — App bảo đản chỉ một ô
-  // nhập tương tác mount tại một thời điểm (overlay XOR editor).
-  useInput((input, key) => {
-    if (!interactive || disabled) return;
-
+  // Toàn bộ logic xử lý một "phím đơn" (hoặc một chunk ESC sequence).
+  // Tách ra để chunk nhiều ký tự (IME, gõ nhanh) tái sử dụng nhánh xử lý phím.
+  const handleInput = (input: string, key: Key) => {
     // Dịch sự kiện Ink thành DANH TÍNH phím (giống Keys.ts), rồi mới so khớp.
     // Ink không giao byte thô: Ctrl+C -> ("c", key.ctrl), Esc -> ("", key.escape).
     const keyId = inkKeyId(input, key);
@@ -319,6 +318,29 @@ export const TextInput: React.FC<TextInputProps> = ({
       insertAtCursor(printable);
       return;
     }
+  };
+
+  // Chỉ xử lý phím khi cha ủy quyền (interactive) — App bảo đản chỉ một ô
+  // nhập tương tác mount tại một thời điểm (overlay XOR editor).
+  useInput((input, key) => {
+    if (!interactive || disabled) return;
+
+    // Ink giao NGUYÊN chunk thô cho useInput: gõ nhanh / IME (Unikey Telex)
+    // có thể nhét nhiều code unit trong một chunk (vd "ệ" = e + ◌̣ + ◌̂).
+    // Tách thành từng token và xử lý riêng — không tách thì chữ biến mất
+    // (bug ô nhập liệu: gõ không hiện, không lọc được danh sách).
+    if (input.length > 1 && !input.includes("\x1b") && !(key && (key.ctrl || key.meta))) {
+      for (const token of splitInputTokens(input)) {
+        if (token.kind === "text") {
+          insertAtCursor(token.text);
+        } else if (token.kind === "control") {
+          const syn = controlCharToKey(token.ch);
+          handleInput(syn.input, syn.key as Key);
+        }
+      }
+      return;
+    }
+    handleInput(input, key);
   });
 
   // Cửa sổ cuộn ngang: chiều rộng khả dụng = width trừ đi prompt. Bản cũ

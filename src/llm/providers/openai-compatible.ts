@@ -251,7 +251,7 @@ export function buildParams(
     params.headers = params.headers || {};
     for (const [key, value] of Object.entries(routing)) {
       if (value !== undefined) {
-        params.headers[`x-openrouter-${key.replace(/_/g, '-')}`] = JSON.stringify(value);
+        params.headers[`x-openrouter-${key.replace(/_/g, '-')}`] = typeof value === 'string' ? value : JSON.stringify(value);
       }
     }
   }
