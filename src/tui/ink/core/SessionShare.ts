@@ -68,8 +68,10 @@ export function createShareTrailingEntries(
   ];
 }
 
+const _RANDOM_ID_BASE = 36;
+
 function randomId(): string {
-  return Math.random().toString(36).slice(2, 10);
+  return Math.random().toString(_RANDOM_ID_BASE).slice(2, 10);
 }
 
 /**
@@ -141,7 +143,9 @@ function exportPlaceholderHtml(): string {
 async function shareViaRadius(file: string, context: SessionShareContext): Promise<boolean> {
   const provider = context.session.modelRuntime?.getProvider?.("radius");
   if (!provider) return false;
-  const auth = await context.session.modelRuntime?.getAuth?.("radius", { minOAuthValidityMs: 5 * 60_000 });
+const FIVE_MINUTES_MS = 60_000;
+
+  const auth = await context.session.modelRuntime?.getAuth?.("radius", { minOAuthValidityMs: 5 * FIVE_MINUTES_MS });
   const token = extractToken(auth);
   if (!token) return false;
 

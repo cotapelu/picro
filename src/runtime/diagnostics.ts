@@ -274,8 +274,7 @@ export function generateDiagnosticReport(): string {
   lines.push(`Heap Used: ${diag.memory.heapUsedMB}MB / ${diag.memory.heapTotalMB}MB`);
   lines.push('');
 
-  lines.push('--- Uptime ---');
-  lines.push(`Up: ${(diag.performance.upTimeMS / 1000).toFixed(1)}s`);
+  lines.push(`--- Uptime ---\nUp: ${(diag.performance.upTimeMS / 1000).toFixed(1)}s`);
   lines.push('');
 
   return lines.join('\n');

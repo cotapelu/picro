@@ -112,6 +112,177 @@ const SUPPORTED = new Set([
 ]);
 
 /**
+ * Tokenizer helper functions for syntax highlighting.
+ * Each function takes explicit parameters (no closures) so they can be
+ * unit-tested individually.
+ */
+
+function syntaxPush(
+  tokens: SyntaxToken[],
+  type: SyntaxTokenType,
+  value: string,
+): void {
+  if (!value) return;
+  const last = tokens[tokens.length - 1];
+  if (last && last.type === type) last.value += value;
+  else tokens.push({ type, value });
+}
+
+function scanComment(
+  code: string,
+  i: number,
+  n: number,
+  lang: string,
+  tokens: SyntaxToken[],
+): { advance: number; done: boolean } {
+  const c = code[i];
+  if (c === "/" && code[i + 1] === "/") {
+    syntaxPush(tokens, "comment", code.slice(i));
+    return { advance: n, done: true };
+  }
+  if (c === "#" && (lang === "python" || lang === "bash" || lang === "yaml" || lang === "ruby")) {
+    syntaxPush(tokens, "comment", code.slice(i));
+    return { advance: n, done: true };
+  }
+  if (c === "-" && code[i + 1] === "-" && lang === "sql") {
+    syntaxPush(tokens, "comment", code.slice(i));
+    return { advance: n, done: true };
+  }
+  if (c === "/" && code[i + 1] === "*") {
+    const end = code.indexOf("*/", i + 2);
+    const stop = end === -1 ? n : end + 2;
+    syntaxPush(tokens, "comment", code.slice(i, stop));
+    return { advance: stop - i, done: false };
+  }
+  return { advance: 0, done: false };
+}
+
+function scanString(
+  code: string,
+  i: number,
+  n: number,
+  tokens: SyntaxToken[],
+): { advance: number } {
+  const quote = code[i];
+  let j = i + 1;
+  while (j < n) {
+    if (code[j] === "\\") { j += 2; continue; }
+    if (code[j] === quote) { j++; break; }
+    j++;
+  }
+  syntaxPush(tokens, "string", code.slice(i, j));
+  return { advance: j - i };
+}
+
+function scanNumber(
+  code: string,
+  i: number,
+  n: number,
+  tokens: SyntaxToken[],
+): { advance: number } {
+  let j = i;
+  while (j < n && /[0-9a-fA-FxXoObB._]/.test(code[j])) j++;
+  syntaxPush(tokens, "number", code.slice(i, j));
+  return { advance: j - i };
+}
+
+function scanIdentifier(
+  code: string,
+  i: number,
+  n: number,
+  lang: string,
+  keywords: Set<string>,
+  COMMON_TYPES: Set<string>,
+  tokens: SyntaxToken[],
+): { advance: number } {
+  let j = i;
+  while (j < n && /[A-Za-z0-9_$]/.test(code[j])) j++;
+  const word = code.slice(i, j);
+  const nextCh = code[j];
+
+  if (keywords.has(word)) {
+    syntaxPush(tokens, "keyword", word);
+  } else if (COMMON_TYPES.has(word) || /^[A-Z][A-Za-z0-9]*$/.test(word)) {
+    syntaxPush(tokens, "type", word);
+  } else if (nextCh === "(") {
+    syntaxPush(tokens, "function", word);
+  } else if (nextCh === ":" && lang !== "bash") {
+    syntaxPush(tokens, "variable", word);
+  } else {
+    syntaxPush(tokens, "variable", word);
+  }
+  return { advance: j - i };
+}
+
+function scanOperator(
+  code: string,
+  i: number,
+  tokens: SyntaxToken[],
+): { advance: number } {
+  syntaxPush(tokens, "operator", code[i]);
+  return { advance: 1 };
+}
+
+function scanPunctuation(
+  code: string,
+  i: number,
+  tokens: SyntaxToken[],
+): { advance: number } {
+  syntaxPush(tokens, "punctuation", code[i]);
+  return { advance: 1 };
+}
+
+function tokenizeCode(
+  code: string,
+  lang: string,
+  keywords: Set<string>,
+  COMMON_TYPES: Set<string>,
+): SyntaxToken[] {
+  const tokens: SyntaxToken[] = [];
+  let i = 0;
+  const n = code.length;
+
+  while (i < n) {
+    const result = scanComment(code, i, n, lang, tokens);
+    if (result.done) {
+      i += result.advance;
+      break;
+    }
+    if (result.advance > 0) {
+      i += result.advance;
+      continue;
+    }
+
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") {
+      i += scanString(code, i, n, tokens).advance;
+      continue;
+    }
+    if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
+      i += scanNumber(code, i, n, tokens).advance;
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      i += scanIdentifier(code, i, n, lang, keywords, COMMON_TYPES, tokens).advance;
+      continue;
+    }
+    if (/[+\-*/%=<>!&|^~?]/.test(c)) {
+      i += scanOperator(code, i, tokens).advance;
+      continue;
+    }
+    if (/[(){}[\].,;:]/.test(c)) {
+      i += scanPunctuation(code, i, tokens).advance;
+      continue;
+    }
+
+    syntaxPush(tokens, "plain", c);
+    i++;
+  }
+
+  return tokens;
+}
+
+/**
  * Tokenize một dòng mã. Đây là tokenizer NHẸ (không phải parser đầy đủ): đủ để tô
  * màu comment / string / number / keyword trong phạm vi một dòng. Chuỗi nhiều
  * dòng (template literal, docstring) không được theo dõi — chấp nhận được vì
@@ -120,110 +291,7 @@ const SUPPORTED = new Set([
 export function highlightSyntax(code: string, language: string): SyntaxHighlightResult {
   const lang = normalizeLanguage(language);
   const keywords = lang === "python" ? PY_KEYWORDS : lang === "bash" ? SH_KEYWORDS : C_KEYWORDS;
-
-  const tokens: SyntaxToken[] = [];
-  let i = 0;
-  const n = code.length;
-
-  const push = (type: SyntaxTokenType, value: string) => {
-    if (!value) return;
-    const last = tokens[tokens.length - 1];
-    if (last && last.type === type) last.value += value;
-    else tokens.push({ type, value });
-  };
-
-  const isIdentStart = (c: string) => /[A-Za-z_$]/.test(c);
-  const isIdentPart = (c: string) => /[A-Za-z0-9_$]/.test(c);
-
-  while (i < n) {
-    const c = code[i];
-
-    // Comment dòng: // (C họ), # (python/bash/yaml), -- (sql)
-    const commentStart =
-      (c === "/" && code[i + 1] === "/") ||
-      (c === "#" && (lang === "python" || lang === "bash" || lang === "yaml" || lang === "ruby")) ||
-      (c === "-" && code[i + 1] === "-" && lang === "sql");
-    if (commentStart) {
-      const rest = code.slice(i);
-      tokens.push({ type: "comment", value: rest });
-      break;
-    }
-
-    // Comment khối: /* ... */ (một dòng)
-    if (c === "/" && code[i + 1] === "*") {
-      const end = code.indexOf("*/", i + 2);
-      const stop = end === -1 ? n : end + 2;
-      push("comment", code.slice(i, stop));
-      i = stop;
-      continue;
-    }
-
-    // Chuỗi: ', ", `
-    if (c === '"' || c === "'" || c === "`") {
-      const quote = c;
-      let j = i + 1;
-      while (j < n) {
-        if (code[j] === "\\") { j += 2; continue; }
-        if (code[j] === quote) { j++; break; }
-        j++;
-      }
-      push("string", code.slice(i, j));
-      i = j;
-      continue;
-    }
-
-    // Số
-    if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
-      let j = i;
-      while (j < n && /[0-9a-fA-FxXoObB._]/.test(code[j])) j++;
-      push("number", code.slice(i, j));
-      i = j;
-      continue;
-    }
-
-    // Định danh / từ khóa
-    if (isIdentStart(c)) {
-      let j = i;
-      while (j < n && isIdentPart(code[j])) j++;
-      const word = code.slice(i, j);
-      const nextCh = code[j];
-
-      if (keywords.has(word)) {
-        push("keyword", word);
-      } else if (COMMON_TYPES.has(word) || /^[A-Z][A-Za-z0-9]*$/.test(word)) {
-        // PascalCase hoặc kiểu phổ biến -> coi là type
-        push("type", word);
-      } else if (nextCh === "(") {
-        push("function", word);
-      } else if (nextCh === ":" && lang !== "bash") {
-        // key: value (json/yaml) -> biến
-        push("variable", word);
-      } else {
-        push("variable", word);
-      }
-      i = j;
-      continue;
-    }
-
-    // Toán tử (`:` để riêng làm dấu câu vì dùng cho nhãn/khối lệnh)
-    if (/[+\-*/%=<>!&|^~?]/.test(c)) {
-      push("operator", c);
-      i++;
-      continue;
-    }
-
-    // Dấu câu
-    if (/[(){}[\].,;:]/.test(c)) {
-      push("punctuation", c);
-      i++;
-      continue;
-    }
-
-    // Khoảng trắng và các ký tự khác
-    push("plain", c);
-    i++;
-  }
-
+  const tokens = tokenizeCode(code, lang, keywords, COMMON_TYPES);
   return { tokens, language: lang };
 }
 

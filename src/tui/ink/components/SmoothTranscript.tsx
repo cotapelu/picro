@@ -5,13 +5,14 @@
 //   - Component reuse (React.memo trên mỗi row)
 //   - Ink render batch trong một frame (synchronized output equivalent)
 
-import React, { useCallback, useContext, useEffect, useMemo, useRef } from "react";
-import { Box, Text } from "ink";
+import React, { useContext, useEffect, useMemo, useRef } from "react";
+import { Box } from "ink";
 import { useSmoothTranscript } from "./useSmoothTranscript.js";
 import { SmoothTranscriptRow } from "./SmoothTranscriptRow.js";
 import { transcriptLineCount, type TranscriptItem } from "./Transcript.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
 import { ScrollViewContext } from "./ScrollView.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 interface SmoothTranscriptProps {
   /** Toàn bộ transcript items từ controller (full list). */
@@ -36,62 +37,44 @@ interface SmoothTranscriptProps {
  * - Chỉ re-render row khi nội dung item đó thực sự thay đổi
  * - Khi không streaming: render ngay (IDLE_DEBOUNCE_MS = 0)
  */
-export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
-  items,
-  width = 80,
-  toolsExpanded = false,
-  hideThinkingBlock = false,
-  hiddenThinkingLabel = "Thinking...",
-  markdownTransformers = [],
-  totalLines: totalLinesProp,
-  viewportHeight: viewportHeightProp,
-  streaming = false,
-  onItemsChange,
-}: SmoothTranscriptProps) {
-  const scrollView = useContext(ScrollViewContext);
-  const isFirstRenderRef = useRef(true);
+function isStreamingActive(
+  streaming: boolean,
+  lastItem: TranscriptItem | undefined,
+): boolean {
+  return streaming || (lastItem?.kind === "assistant" && lastItem.stopReason === undefined && lastItem.text !== undefined);
+}
 
-  // Phát hiện streaming: assistant message chưa có stopReason
-  const lastItem = items[items.length - 1];
-  const isCurrentlyStreaming =
-    streaming || (lastItem?.kind === "assistant" && lastItem.stopReason === undefined && lastItem.text !== undefined);
+function getItemKey(item: TranscriptItem, index: number): string {
+  return item.id ?? `row-${index}`;
+}
 
-  const { stableItems, flush, forceRender } = useSmoothTranscript({
-    items,
-    width,
-    streaming: isCurrentlyStreaming,
-    onItemsChange: (merged) => {
-      onItemsChange?.(merged);
-    },
-  });
+function areEqual(prev: SmoothTranscriptProps, next: SmoothTranscriptProps): boolean {
+  if (prev.width !== next.width) return false;
+  if (prev.toolsExpanded !== next.toolsExpanded) return false;
+  if (prev.hideThinkingBlock !== next.hideThinkingBlock) return false;
+  if (prev.hiddenThinkingLabel !== next.hiddenThinkingLabel) return false;
+  if (prev.streaming !== next.streaming) return false;
+  if (prev.items.length !== next.items.length) return false;
+  for (let i = 0; i < prev.items.length; i++) {
+    const a = prev.items[i];
+    const b = next.items[i];
+    if (a.id !== b.id) return false;
+    if (a.kind !== b.kind) return false;
+    if (a.text !== b.text) return false;
+    if (a.thinking !== b.thinking) return false;
+    if (a.stopReason !== b.stopReason) return false;
+  }
+  return true;
+}
 
-  // Lần đầu render: flush ngay để hiển thị items ban đầu (không debounce)
-  useEffect(() => {
-    if (isFirstRenderRef.current) {
-      isFirstRenderRef.current = false;
-      flush();
-    }
-  }, [flush]);
-
-  // Report total lines & viewport to ScrollView
-  const totalLines = useMemo(() => {
-    return totalLinesProp ?? transcriptLineCount(stableItems, width);
-  }, [totalLinesProp, stableItems, width]);
-
-  const visibleLines = useMemo(() => {
-    return viewportHeightProp ?? Math.max(1, totalLines);
-  }, [viewportHeightProp, totalLines]);
-
-  useEffect(() => {
-    scrollView?.measureContent(totalLines);
-    scrollView?.measureViewport(visibleLines);
-  }, [scrollView, totalLines, visibleLines]);
-
-  // Tạo stable key cho mỗi item (dùng id nếu có, fallback index)
-  const getItemKey = useCallback((item: TranscriptItem, index: number): string => {
-    return item.id ?? `row-${index}`;
-  }, []);
-
+function renderRows(
+  stableItems: TranscriptItem[],
+  width: number,
+  toolsExpanded: boolean,
+  hideThinkingBlock: boolean,
+  hiddenThinkingLabel: string,
+  markdownTransformers: readonly MarkdownTransformer[],
+): React.ReactNode {
   return (
     <Box flexDirection="column">
       {stableItems.map((item, index) => (
@@ -107,25 +90,90 @@ export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
       ))}
     </Box>
   );
-}, (prev, next) => {
-  // Chỉ re-render SmoothTranscript khi props thực sự thay đổi
-  if (prev.width !== next.width) return false;
-  if (prev.toolsExpanded !== next.toolsExpanded) return false;
-  if (prev.hideThinkingBlock !== next.hideThinkingBlock) return false;
-  if (prev.hiddenThinkingLabel !== next.hiddenThinkingLabel) return false;
-  if (prev.streaming !== next.streaming) return false;
-  // So sánh items ngắn gọn (id + nội dung chính)
-  if (prev.items.length !== next.items.length) return false;
-  for (let i = 0; i < prev.items.length; i++) {
-    const a = prev.items[i];
-    const b = next.items[i];
-    if (a.id !== b.id) return false;
-    if (a.kind !== b.kind) return false;
-    if (a.text !== b.text) return false;
-    if (a.thinking !== b.thinking) return false;
-    if (a.stopReason !== b.stopReason) return false;
-  }
-  return true;
-});
+}
+
+function flushOnFirstRender(isFirstRenderRef: React.MutableRefObject<boolean>, flush: () => void): void {
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      flush();
+    }
+  }, [flush]);
+}
+
+function measureScrollView(
+  scrollView: React.ContextType<typeof ScrollViewContext> | undefined,
+  totalLines: number,
+  visibleLines: number,
+): void {
+  useEffect(() => {
+    scrollView?.measureContent(totalLines);
+    scrollView?.measureViewport(visibleLines);
+  }, [scrollView, totalLines, visibleLines]);
+}
+
+function createSmoothTranscript(
+  items: TranscriptItem[],
+  width: number,
+  streaming: boolean,
+  onItemsChange: ((merged: TranscriptItem[]) => void) | undefined,
+): { stableItems: TranscriptItem[]; flush: () => void; forceRender: () => void } {
+  const isCurrentlyStreaming = isStreamingActive(streaming, items[items.length - 1]);
+  return useSmoothTranscript({
+    items,
+    width,
+    streaming: isCurrentlyStreaming,
+    onItemsChange: (merged) => {
+      onItemsChange?.(merged);
+    },
+  });
+}
+
+export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
+  items,
+  width = DEFAULT_TERMINAL_WIDTH,
+  toolsExpanded = false,
+  hideThinkingBlock = false,
+  hiddenThinkingLabel = "Thinking...",
+  markdownTransformers = [],
+  totalLines: totalLinesProp,
+  viewportHeight: viewportHeightProp,
+  streaming = false,
+  onItemsChange,
+}: SmoothTranscriptProps) {
+  const scrollView = useContext(ScrollViewContext);
+  const isFirstRenderRef = useRef(true);
+
+  const { stableItems, flush, forceRender: _forceRender } = createSmoothTranscript(
+    items,
+    width,
+    streaming,
+    onItemsChange,
+  );
+
+  flushOnFirstRender(isFirstRenderRef, flush);
+
+  // Report total lines & viewport to ScrollView
+  const totalLines = useMemo(() => {
+    return totalLinesProp ?? transcriptLineCount(stableItems, width);
+  }, [totalLinesProp, stableItems, width]);
+
+  const visibleLines = useMemo(() => {
+    return viewportHeightProp ?? Math.max(1, totalLines);
+  }, [viewportHeightProp, totalLines]);
+
+  measureScrollView(scrollView, totalLines, visibleLines);
+
+  // Tạo stable key cho mỗi item (dùng id nếu có, fallback index)
+
+  return renderRows(
+    stableItems,
+    width,
+    toolsExpanded,
+    hideThinkingBlock,
+    hiddenThinkingLabel,
+    markdownTransformers,
+  );
+}, areEqual);
 
 export default SmoothTranscript;

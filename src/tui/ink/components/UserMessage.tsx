@@ -12,6 +12,9 @@ import React, { useMemo } from "react";
 import { Box } from "ink";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
+
+const DEFAULT_CONTENT_MIN_WIDTH = 20;
 
 export interface UserMessageProps {
   text: string;
@@ -28,7 +31,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
   markdownTransformers = [],
   messageId,
   timestamp,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH,
 }) => {
   const transform = useMemo(
     () => createMarkdownTransform("user", () => false, markdownTransformers, messageId, timestamp),
@@ -38,7 +41,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
     <Box flexDirection="column">
       <MarkdownRenderer
         content={text}
-        width={Math.max(20, width - outputPad * 2)}
+        width={Math.max(DEFAULT_CONTENT_MIN_WIDTH, width - outputPad * 2)}
         transform={transform}
         paddingX={outputPad}
         color="userMessageText"

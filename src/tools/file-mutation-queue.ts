@@ -8,6 +8,8 @@
  * - Rollback on failure (restore original state)
  */
 
+const PREVIEW_MAX_CHARS = 50;
+
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { resolve, relative } from "node:path";
 
@@ -64,7 +66,7 @@ export class FileMutationQueue {
     if (index === -1 && mutation.oldText.length > 0) {
       throw new Error(
         `Could not find text to replace in ${mutation.path}: ` +
-        `${mutation.oldText.substring(0, 50)}...`
+        `${mutation.oldText.substring(0, PREVIEW_MAX_CHARS)}...`
       );
     }
 

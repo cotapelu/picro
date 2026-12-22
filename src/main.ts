@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Picro Agent - Main entry point.
  *

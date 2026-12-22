@@ -1,10 +1,16 @@
 // ScrollView - virtual scrolling với follow mode
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui scroll-view.ts:
 //   - Virtual rendering: chỉ render visible lines
 //   - follow: "end" | "start" | "none"
 //   - overscroll: "chain" | "hidden" | "clamp"
 //   - Scrollbar: auto/always/hidden
 // Port sang TSX riêng, không copy code trực tiếp.
+
+const SCROLL_PAGE_UP = -5;
+const SCROLL_PAGE_DOWN = 5;
+const WHEEL_SCROLL_UP = -3;
+const WHEEL_SCROLL_DOWN = 3;
 
 import { Component, ScrollViewOptions, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
 
@@ -160,9 +166,9 @@ export class ScrollView implements Component {
     } else if (data === "\x1b[6~") { // PageDown
       this.scrollBy(this.viewportHeight);
     } else if (data === "\x1b[1;5A") { // Ctrl+Up
-      this.scrollBy(-5);
+      this.scrollBy(SCROLL_PAGE_UP);
     } else if (data === "\x1b[1;5B") { // Ctrl+Down
-      this.scrollBy(5);
+      this.scrollBy(SCROLL_PAGE_DOWN);
     } else if (data === "\x1b[1;2A") { // Shift+Up
       this.scrollBy(-1);
     } else if (data === "\x1b[1;2B") { // Shift+Down
@@ -208,7 +214,7 @@ export class ScrollView implements Component {
 
     // Wheel scroll
     if (event.type === "wheel") {
-      const delta = event.button === "wheel-up" ? -3 : 3;
+      const delta = event.button === "wheel-up" ? WHEEL_SCROLL_UP : WHEEL_SCROLL_DOWN;
       this.scrollBy(delta);
       return { handled: true };
     }

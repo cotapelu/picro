@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * FollowUpManager: Centralizes follow-up message collection logic.
  * Extracted from AgentLoop to reduce duplication and improve clarity.

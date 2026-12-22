@@ -5,7 +5,6 @@
 //   - Không tạo component mới mỗi frame khi stream
 
 import React, { memo, useMemo } from "react";
-import { Box, Text } from "ink";
 import { TranscriptRow } from "./Transcript.js";
 import type { TranscriptItem } from "../../../modes/interactive/types.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
@@ -24,29 +23,23 @@ interface SmoothTranscriptRowProps {
  * Đây là chỗ then chốt chống nháy khi streaming.
  */
 function areEqual(prev: SmoothTranscriptRowProps, next: SmoothTranscriptRowProps): boolean {
-  if (prev.width !== next.width) return false;
-  if (prev.toolsExpanded !== next.toolsExpanded) return false;
-  if (prev.hideThinkingBlock !== next.hideThinkingBlock) return false;
-  if (prev.hiddenThinkingLabel !== next.hiddenThinkingLabel) return false;
-  // So sánh nội dung item (không so sánh object tham chiếu)
+  const propFields: (keyof SmoothTranscriptRowProps)[] = [
+    "width", "toolsExpanded", "hideThinkingBlock", "hiddenThinkingLabel",
+  ];
+  for (const field of propFields) {
+    if (prev[field] !== next[field]) return false;
+  }
+
   const a = prev.item;
   const b = next.item;
-  if (a.kind !== b.kind) return false;
-  if (a.text !== b.text) return false;
-  if (a.thinking !== b.thinking) return false;
-  if (a.summary !== b.summary) return false;
-  if (a.label !== b.label) return false;
-  if (a.stopReason !== b.stopReason) return false;
-  if (a.errorMessage !== b.errorMessage) return false;
-  if (a.toolName !== b.toolName) return false;
-  if (a.command !== b.command) return false;
-  if (a.output !== b.output) return false;
-  if (a.running !== b.running) return false;
-  if (a.exitCode !== b.exitCode) return false;
-  if (a.cancelled !== b.cancelled) return false;
-  if (a.toolPartial !== b.toolPartial) return false;
-  if (a.toolExpanded !== b.toolExpanded) return false;
-  if (a.excludeFromContext !== b.excludeFromContext) return false;
+  const itemFields: (keyof TranscriptItem)[] = [
+    "kind", "text", "thinking", "summary", "label", "stopReason",
+    "errorMessage", "toolName", "command", "output", "running",
+    "exitCode", "cancelled", "toolPartial", "toolExpanded", "excludeFromContext",
+  ];
+  for (const field of itemFields) {
+    if (a[field] !== b[field]) return false;
+  }
   return JSON.stringify(a.toolResult ?? null) === JSON.stringify(b.toolResult ?? null);
 }
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * AgentSessionRuntime - Owns the current AgentSession plus its cwd-bound services
  *

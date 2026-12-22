@@ -8,6 +8,8 @@
  * - Optional dropping of low-priority events when buffer full
  */
 
+const NS_PER_MS = 1e6;
+
 import type { AgentEvent } from './events.js';
 
 type EventHandler = (event: AgentEvent) => Promise<void> | void;
@@ -217,7 +219,7 @@ export class PrioritizedEventEmitter {
   getEventMetrics(): Map<string, { count: number; avgDurationMs: number }> {
     const result = new Map<string, { count: number; avgDurationMs: number }>();
     for (const [type, data] of this.eventMetrics) {
-      const avgMs = data.count > 0 ? Number(data.totalDurationNs) / data.count / 1e6 : 0;
+      const avgMs = data.count > 0 ? Number(data.totalDurationNs) / data.count / NS_PER_MS : 0;
       result.set(type, { count: data.count, avgDurationMs: avgMs });
     }
     return result;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * CLI Args - Full argument parsing
  * 
@@ -59,6 +60,231 @@ export function isValidThinkingLevel(level: string): level is ThinkingLevel {
   return VALID_THINKING_LEVELS.includes(level as ThinkingLevel);
 }
 
+function handleBooleanFlag(arg: string, result: Args): boolean {
+  const boolFlags: Record<string, string> = {
+    "--help": "help", "-h": "help",
+    "--version": "version", "-v": "version",
+    "--continue": "continue", "-c": "continue",
+    "--resume": "resume", "-r": "resume",
+    "--no-session": "noSession",
+    "--no-tools": "noTools", "-nt": "noTools",
+    "--no-builtin-tools": "noBuiltinTools", "-nbt": "noBuiltinTools",
+    "--web": "mode",
+    "--no-skills": "noSkills", "-ns": "noSkills",
+    "--no-prompt-templates": "noPromptTemplates", "-np": "noPromptTemplates",
+    "--no-themes": "noThemes",
+    "--no-context-files": "noContextFiles", "-nc": "noContextFiles",
+    "--verbose": "verbose",
+    "--offline": "offline",
+  };
+  const key = boolFlags[arg];
+  if (!key) return false;
+  if (key === "mode") {
+    result.mode = "web";
+  } else {
+    (result as unknown as Record<string, unknown>)[key] = true;
+  }
+  return true;
+}
+
+function handleValueFlag(arg: string, args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  const valFlags: Record<string, string> = {
+    "--provider": "provider",
+    "--model": "model",
+    "--api-key": "apiKey",
+    "--system-prompt": "systemPrompt",
+    "--session": "session",
+    "--fork": "fork",
+    "--session-dir": "sessionDir",
+    "--host": "host",
+    "--export": "export",
+  };
+  const key = valFlags[arg];
+  if (key && i + 1 < args.length) {
+    (result as unknown as Record<string, unknown>)[key] = args[++i];
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleListFlag(arg: string, args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  const listFlags: Record<string, string> = {
+    "--append-system-prompt": "appendSystemPrompt",
+    "--skills": "skills",
+    "--skill": "skills",
+    "--prompt-template": "promptTemplates",
+    "--theme": "themes",
+  };
+  const key = listFlags[arg];
+  if (key && i + 1 < args.length) {
+    const arr = (result as unknown as Record<string, unknown>)[key] as string[] ?? [];
+    arr.push(args[++i]);
+    (result as unknown as Record<string, unknown>)[key] = arr;
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleModelsFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if (argIs("--models", args, i) && i + 1 < args.length) {
+    const modelsValue = args[++i];
+    const modelsArray = modelsValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+    result.models = result.models ?? [];
+    result.models.push(...modelsArray);
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function argIs(expected: string, args: string[], i: number): boolean {
+  return args[i] === expected;
+}
+
+function handleToolsFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if ((argIs("--tools", args, i) || argIs("-t", args, i)) && i + 1 < args.length) {
+    result.tools = args[++i]
+      .split(",")
+      .map((s) => s.trim())
+      .filter((name) => name.length > 0);
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleThinkingFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if (argIs("--thinking", args, i) && i + 1 < args.length) {
+    const level = args[++i];
+    if (isValidThinkingLevel(level)) {
+      result.thinking = level;
+    } else {
+      result.diagnostics.push({ type: "warning", message: `Invalid thinking level: ${level}. Valid levels: ${VALID_THINKING_LEVELS.join(', ')}` });
+    }
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handlePortFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if (argIs("--port", args, i) && i + 1 < args.length) {
+    const port = Number.parseInt(args[++i], 10);
+    if (Number.isInteger(port) && port >= 0 && port <= MAX_PORT_NUMBER) {
+      result.port = port;
+    } else {
+      result.diagnostics.push({ type: "warning", message: `Invalid port: ${args[i]}. Using 3000.` });
+      result.port = 3000;
+    }
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleModeFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if (argIs("--mode", args, i) && i + 1 < args.length) {
+    const mode = args[++i];
+    if (mode === "tty" || mode === "http" || mode === "rpc" || mode === "web") {
+      result.mode = mode;
+    } else {
+      result.diagnostics.push({ type: "warning", message: `Invalid mode: ${mode}. Valid values: tty, http, rpc, web` });
+    }
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleExtensionFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if ((argIs("--extension", args, i) || argIs("-e", args, i)) && i + 1 < args.length) {
+    result.extensions = result.extensions ?? [];
+    result.extensions.push(args[++i]);
+    return { i, handled: true };
+  }
+  if (argIs("--extension", args, i) || argIs("-e", args, i)) {
+    result.diagnostics.push({ type: "error", message: "--extension requires a value" });
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleListModelsFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  if (argIs("--list-models", args, i)) {
+    if (i + 1 < args.length && !args[i + 1].startsWith("-") && !args[i + 1].startsWith("@")) {
+      result.listModels = args[++i];
+    } else {
+      result.listModels = true;
+    }
+    return { i, handled: true };
+  }
+  return null;
+}
+
+function handleSpecialFlag(arg: string, args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+  const r = handleModelsFlag(args, i, result);
+  if (r) return r;
+  const r2 = handleToolsFlag(args, i, result);
+  if (r2) return r2;
+  const r3 = handleThinkingFlag(args, i, result);
+  if (r3) return r3;
+  const r4 = handlePortFlag(args, i, result);
+  if (r4) return r4;
+  const r5 = handleModeFlag(args, i, result);
+  if (r5) return r5;
+  const r6 = handleExtensionFlag(args, i, result);
+  if (r6) return r6;
+  const r7 = handleListModelsFlag(args, i, result);
+  if (r7) return r7;
+  return null;
+}
+
+function processSingleArg(
+  args: string[],
+  i: number,
+  result: Args,
+): { i: number; handled: boolean } {
+  const arg = args[i];
+
+  if (handleBooleanFlag(arg, result)) return { i, handled: true };
+  const r1 = handleValueFlag(arg, args, i, result);
+  if (r1 !== null) return r1;
+  const r2 = handleListFlag(arg, args, i, result);
+  if (r2 !== null) return r2;
+  const r3 = handleSpecialFlag(arg, args, i, result);
+  if (r3 !== null) return r3;
+
+  if (arg.startsWith("@")) {
+    result.fileArgs.push(arg.slice(1));
+    return { i, handled: true };
+  }
+  if (arg.startsWith("--")) {
+    handleLongFlag(arg, args, i, result);
+    return { i, handled: true };
+  }
+  if (arg.startsWith("-") && !arg.startsWith("--")) {
+    result.diagnostics.push({ type: "error", message: `Unknown option: ${arg}` });
+    return { i, handled: true };
+  }
+  if (arg.includes('.')) {
+    result.fileArgs.push(arg);
+  } else {
+    result.messages.push(arg);
+  }
+  return { i, handled: true };
+}
+
+function handleLongFlag(arg: string, args: string[], i: number, result: Args): void {
+  const eqIndex = arg.indexOf("=");
+  if (eqIndex !== -1) {
+    result.unknownFlags.set(arg.slice(0, eqIndex), arg.slice(eqIndex + 1));
+  } else {
+    const flagName = arg;
+    const next = args[i + 1];
+    if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
+      result.unknownFlags.set(flagName, next);
+      i++;
+    } else {
+      result.unknownFlags.set(flagName, true);
+    }
+  }
+}
+
 export function parseArgs(args: string[]): Args {
   const result: Args = {
     messages: [],
@@ -68,162 +294,31 @@ export function parseArgs(args: string[]): Args {
   };
 
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-
-    if (arg === "--help" || arg === "-h") {
-      result.help = true;
-    } else if (arg === "--version" || arg === "-v") {
-      result.version = true;
-    } else if (arg === "--continue" || arg === "-c") {
-      result.continue = true;
-    } else if (arg === "--resume" || arg === "-r") {
-      result.resume = true;
-    } else if (arg === "--provider" && i + 1 < args.length) {
-      result.provider = args[++i];
-    } else if (arg === "--model" && i + 1 < args.length) {
-      result.model = args[++i];
-    } else if (arg === "--api-key" && i + 1 < args.length) {
-      result.apiKey = args[++i];
-    } else if (arg === "--system-prompt" && i + 1 < args.length) {
-      result.systemPrompt = args[++i];
-    } else if (arg === "--append-system-prompt" && i + 1 < args.length) {
-      result.appendSystemPrompt = result.appendSystemPrompt ?? [];
-      result.appendSystemPrompt.push(args[++i]);
-    } else if (arg === "--no-session") {
-      result.noSession = true;
-    } else if (arg === "--session" && i + 1 < args.length) {
-      result.session = args[++i];
-    } else if (arg === "--fork" && i + 1 < args.length) {
-      result.fork = args[++i];
-    } else if (arg === "--session-dir" && i + 1 < args.length) {
-      result.sessionDir = args[++i];
-    } else if (arg === "--models" && i + 1 < args.length) {
-      const modelsValue = args[++i];
-      const modelsArray = modelsValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
-      result.models = result.models ?? [];
-      result.models.push(...modelsArray);
-    } else if (arg === "--no-tools" || arg === "-nt") {
-      result.noTools = true;
-    } else if (arg === "--no-builtin-tools" || arg === "-nbt") {
-      result.noBuiltinTools = true;
-    } else if ((arg === "--tools" || arg === "-t") && i + 1 < args.length) {
-      result.tools = args[++i]
-        .split(",")
-        .map((s) => s.trim())
-        .filter((name) => name.length > 0);
-    } else if (arg === "--thinking" && i + 1 < args.length) {
-      const level = args[++i];
-      if (isValidThinkingLevel(level)) {
-        result.thinking = level;
-      } else {
-        result.diagnostics.push({ type: "warning", message: `Invalid thinking level: ${level}. Valid levels: ${VALID_THINKING_LEVELS.join(', ')}` });
-      }
-    } else if (arg === "--port" && i + 1 < args.length) {
-      const port = Number.parseInt(args[++i], 10);
-      // 0 = cổng tự do (listen(0) → OS chọn cổng trống) — trước đây bị từ chối
-      // và thay bằng 3000, người dùng không thể xin cổng ngẫu nhiên.
-      if (Number.isInteger(port) && port >= 0 && port <= MAX_PORT_NUMBER) {
-        result.port = port;
-      } else {
-        // parseInt("abc") is NaN and reach the server as listen(NaN); an
-        // out-of-range port is equally unusable.
-        result.diagnostics.push({ type: "warning", message: `Invalid port: ${args[i]}. Using 3000.` });
-        result.port = 3000;
-      }
-    } else if (arg === "--host" && i + 1 < args.length) {
-      result.host = args[++i];
-    } else if (arg === "--web") {
-      // alias của --mode web
-      result.mode = "web";
-    } else if (arg === "--mode" && i + 1 < args.length) {
-      const mode = args[++i];
-      if (mode === "tty" || mode === "http" || mode === "rpc" || mode === "web") {
-        result.mode = mode;
-      } else {
-        result.diagnostics.push({ type: "warning", message: `Invalid mode: ${mode}. Valid values: tty, http, rpc, web` });
-      }
-    } else if (arg === "--extension" || arg === "-e") {
-      if (i + 1 < args.length) {
-        result.extensions = result.extensions ?? [];
-        result.extensions.push(args[++i]);
-      } else {
-        result.diagnostics.push({ type: "error", message: "--extension requires a value" });
-      }
-    } else if (arg === "--export" && i + 1 < args.length) {
-      result.export = args[++i];
-    } else if (arg === "--no-extensions" || arg === "-ne") {
-      result.noExtensions = true;
-    } else if (arg === "--skills" && i + 1 < args.length) {
-      result.skills = result.skills ?? [];
-      result.skills.push(args[++i]);
-    } else if (arg === "--skill" && i + 1 < args.length) {
-      result.skills = result.skills ?? [];
-      result.skills.push(args[++i]);
-    } else if (arg === "--prompt-template" && i + 1 < args.length) {
-      result.promptTemplates = result.promptTemplates ?? [];
-      result.promptTemplates.push(args[++i]);
-    } else if (arg === "--theme" && i + 1 < args.length) {
-      result.themes = result.themes ?? [];
-      result.themes.push(args[++i]);
-    } else if (arg === "--no-skills" || arg === "-ns") {
-      result.noSkills = true;
-    } else if (arg === "--no-prompt-templates" || arg === "-np") {
-      result.noPromptTemplates = true;
-    } else if (arg === "--no-themes") {
-      result.noThemes = true;
-    } else if (arg === "--no-context-files" || arg === "-nc") {
-      result.noContextFiles = true;
-    } else if (arg === "--list-models") {
-      if (i + 1 < args.length && !args[i + 1].startsWith("-") && !args[i + 1].startsWith("@")) {
-        result.listModels = args[++i];
-      } else {
-        result.listModels = true;
-      }
-    } else if (arg === "--verbose") {
-      result.verbose = true;
-    } else if (arg === "--offline") {
-      result.offline = true;
-    } else if (arg.startsWith("@")) {
-      result.fileArgs.push(arg.slice(1));
-    } else if (arg.startsWith("--")) {
-      const eqIndex = arg.indexOf("=");
-      if (eqIndex !== -1) {
-        // Use full flag up to '=' as key (including '--')
-        result.unknownFlags.set(arg.slice(0, eqIndex), arg.slice(eqIndex + 1));
-      } else {
-        const flagName = arg; // include '--'
-        const next = args[i + 1];
-        if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
-          result.unknownFlags.set(flagName, next);
-          i++;
-        } else {
-          result.unknownFlags.set(flagName, true);
-        }
-      }
-    } else if (arg.startsWith("-") && !arg.startsWith("--")) {
-      result.diagnostics.push({ type: "error", message: `Unknown option: ${arg}` });
-    } else if (!arg.startsWith("-")) {
-      // Heuristic: arguments containing a '.' are considered fileArgs
-      if (arg.includes('.')) {
-        result.fileArgs.push(arg);
-      } else {
-        result.messages.push(arg);
-      }
-    }
+    const { i: newI } = processSingleArg(args, i, result);
+    // eslint-disable-next-line no-param-reassign
+    i = newI;
   }
 
   return result;
 }
 
-export function printHelp(): void {
+function printUsage(): void {
   console.log(`pi - AI coding assistant with read, bash, edit, write tools
 
 Usage:
-  pi [options] [@files...] [messages...]
+  pi [options] [@files...] [messages...]`);
+}
+
+function printCommands(): void {
+  console.log(`
 
 Commands:
   pi install <source> [-l]     Install extension source and add to settings
-  pi remove <source> [-l]        Remove extension source from settings
+  pi remove <source> [-l]        Remove extension source from settings`);
+}
+
+function printOptions(): void {
+  console.log(`
 
 Options:
   --provider <name>              Provider name (default: google)
@@ -260,7 +355,11 @@ Options:
   --host <host>                  HTTP server host (default: 0.0.0.0)
   --mode <mode>                  Server mode: tty (default), http, rpc
   --help, -h                     Show this help
-  --version, -v                  Show version number
+  --version, -v                  Show version number`);
+}
+
+function printEnvironmentVariables(): void {
+  console.log(`
 
 Environment Variables:
   ANTHROPIC_API_KEY               - Anthropic Claude API key
@@ -268,7 +367,11 @@ Environment Variables:
   GEMINI_API_KEY                - Google Gemini API key
   GROQ_API_KEY                  - Groq API key
   PI_AGENT_DIR                  - Session storage directory
-  PI_OFFLINE                    - Disable network operations
+  PI_OFFLINE                    - Disable network operations`);
+}
+
+function printBuiltInTools(): void {
+  console.log(`
 
 Built-in Tool Names:
   read   - Read file contents
@@ -277,6 +380,13 @@ Built-in Tool Names:
   write  - Write files (creates/overwrites)
   grep   - Search file contents
   find   - Find files by glob pattern
-  ls     - List directory contents
-`);
+  ls     - List directory contents`);
+}
+
+export function printHelp(): void {
+  printUsage();
+  printCommands();
+  printOptions();
+  printEnvironmentVariables();
+  printBuiltInTools();
 }

@@ -97,79 +97,96 @@ function bashExecutionToText(msg: BashExecutionMessage): string {
  * - CustomMessage -> user message with custom content
  * - Standard messages (user, assistant, toolResult) are passed through unchanged
  */
+function convertToolTurn(m: any): Message | undefined {
+  const content = typeof m.content === 'string'
+    ? [{ type: 'text' as const, text: m.content }]
+    : (Array.isArray(m.content) ? m.content : []);
+  return {
+    role: 'toolResult',
+    toolCallId: m.toolCallId,
+    toolName: m.toolName,
+    content: content as TextContent[],
+    isError: m.isError === true,
+    timestamp: m.timestamp,
+  } as unknown as Message;
+}
+
+function convertBashExecution(m: any): Message | undefined {
+  // Skip if excluded from context (e.g., ! command with double bang)
+  if (m.excludeFromContext) {
+    return undefined;
+  }
+  return {
+    role: 'user',
+    content: [{ type: 'text' as const, text: bashExecutionToText(m) }],
+    timestamp: m.timestamp,
+  };
+}
+
+function convertBranchSummary(m: any): Message | undefined {
+  return {
+    role: 'user',
+    content: [
+      { type: 'text' as const, text: BRANCH_SUMMARY_PREFIX + m.summary + BRANCH_SUMMARY_SUFFIX },
+    ],
+    timestamp: m.timestamp,
+  };
+}
+
+function convertCompactionSummary(m: any): Message | undefined {
+  return {
+    role: 'user',
+    content: [
+      { type: 'text' as const, text: COMPACTION_SUMMARY_PREFIX + m.summary + COMPACTION_SUMMARY_SUFFIX },
+    ],
+    timestamp: m.timestamp,
+  };
+}
+
+function convertCustomMessage(m: any): Message | undefined {
+  const content: TextContent[] = typeof m.content === 'string'
+    ? [{ type: 'text', text: m.content }]
+    : m.content;
+  return {
+    role: 'user',
+    content,
+    timestamp: m.timestamp,
+  };
+}
+
+function convertSessionMessageToLlm(m: any): Message | undefined {
+  // Standard LLM messages pass through
+  if (m.role === 'user' || m.role === 'assistant' || m.role === 'toolResult') {
+    return m as Message;
+  }
+
+  // ConversationTurn-shaped tool turns are what AgentSession persists
+  // (createToolTurn uses role 'tool'). Dropping them here silently lost
+  // every tool result when a session was resumed: the restored context
+  // still contained the assistant toolCall blocks but no matching
+  // toolResult, so the model lost all tool output history.
+  if (m.role === 'tool') {
+    return convertToolTurn(m);
+  }
+
+  // Session-specific types
+  switch (m.role) {
+    case 'bashExecution':
+      return convertBashExecution(m);
+    case 'branchSummary':
+      return convertBranchSummary(m);
+    case 'compactionSummary':
+      return convertCompactionSummary(m);
+    case 'custom':
+      return convertCustomMessage(m);
+    default:
+      // Unknown type - skip
+      return undefined;
+  }
+}
+
 export function convertSessionMessagesToLlm(messages: any[]): Message[] {
   return messages
-    .map((m): Message | undefined => {
-      // Standard LLM messages pass through
-      if (m.role === 'user' || m.role === 'assistant' || m.role === 'toolResult') {
-        return m as Message;
-      }
-
-      // ConversationTurn-shaped tool turns are what AgentSession persists
-      // (createToolTurn uses role 'tool'). Dropping them here silently lost
-      // every tool result when a session was resumed: the restored context
-      // still contained the assistant toolCall blocks but no matching
-      // toolResult, so the model lost all tool output history.
-      if (m.role === 'tool') {
-        const content = typeof m.content === 'string'
-          ? [{ type: 'text' as const, text: m.content }]
-          : (Array.isArray(m.content) ? m.content : []);
-        return {
-          role: 'toolResult',
-          toolCallId: m.toolCallId,
-          toolName: m.toolName,
-          content: content as TextContent[],
-          isError: m.isError === true,
-          timestamp: m.timestamp,
-        } as unknown as Message;
-      }
-
-      // Session-specific types
-      switch (m.role) {
-        case 'bashExecution':
-          // Skip if excluded from context (e.g., ! command with double bang)
-          if (m.excludeFromContext) {
-            return undefined;
-          }
-          return {
-            role: 'user',
-            content: [{ type: 'text' as const, text: bashExecutionToText(m) }],
-            timestamp: m.timestamp,
-          };
-
-        case 'branchSummary':
-          return {
-            role: 'user',
-            content: [
-              { type: 'text' as const, text: BRANCH_SUMMARY_PREFIX + m.summary + BRANCH_SUMMARY_SUFFIX },
-            ],
-            timestamp: m.timestamp,
-          };
-
-        case 'compactionSummary':
-          return {
-            role: 'user',
-            content: [
-              { type: 'text' as const, text: COMPACTION_SUMMARY_PREFIX + m.summary + COMPACTION_SUMMARY_SUFFIX },
-            ],
-            timestamp: m.timestamp,
-          };
-
-        case 'custom': {
-          const content: TextContent[] = typeof m.content === 'string'
-            ? [{ type: 'text', text: m.content }]
-            : m.content;
-          return {
-            role: 'user',
-            content,
-            timestamp: m.timestamp,
-          };
-        }
-
-        default:
-          // Unknown type - skip
-          return undefined;
-      }
-    })
+    .map(convertSessionMessageToLlm)
     .filter((m): m is Message => m !== undefined);
 }

@@ -10,6 +10,7 @@ import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { SelectList } from "./SelectList.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface ThemeSelectorProps {
   themes: string[];
@@ -27,7 +28,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
   onSelect,
   onCancel,
   onPreview,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH,
 }) => {
   const items = themes.map((name) => ({
     value: name,

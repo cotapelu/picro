@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Tool executor with timeout, caching, and hooks.
  * Different architecture: single entry point, internal timeout handling.

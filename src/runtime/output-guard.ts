@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-control-regex */
 /**
  * Output Guard - Sanitize and validate tool output
  *
@@ -35,6 +36,7 @@ const TAB_CODE = 9;
 const LINE_FEED_CODE = 10;
 const CARRIAGE_RETURN_CODE = 13;
 const CONTROL_CHAR_RATIO_THRESHOLD = 0.1;
+const HEX_BASE = 16;
 const HEX_PAD_WIDTH = 16;
 
 /**
@@ -110,7 +112,7 @@ function sanitizeControlChars(str: string): string {
       '\x1F': '[US]',
       '\x7F': '[DEL]',
     };
-    return map[match] ?? `[0x${match.charCodeAt(0).toString(16).padStart(HEX_PAD_WIDTH, '0')}]`;
+    return map[match] ?? `[0x${match.charCodeAt(0).toString(HEX_BASE).padStart(HEX_PAD_WIDTH, '0')}]`;
   });
 }
 

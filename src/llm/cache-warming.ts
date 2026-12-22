@@ -8,6 +8,8 @@
 
 import type { Model } from './types.js';
 
+export const DEFAULT_IDLE_TIMEOUT_MS = 30000;
+
 export interface CacheWarmingStatus {
   status: "idle" | "warming" | "warmed" | "error";
   model: string;
@@ -222,7 +224,7 @@ export class CacheWarmer {
   /**
    * Warm on idle - call this when the agent becomes idle
    */
-  async warmOnIdle(models: Model[], systemPrompt: string, _idleTimeoutMs: number = 30000): Promise<void> {
+  async warmOnIdle(models: Model[], systemPrompt: string, _idleTimeoutMs: number = DEFAULT_IDLE_TIMEOUT_MS): Promise<void> {
     // This would be called from the agent loop when idle
     // For now, we just warm all models
     await this.warmAll(models, systemPrompt, { concurrency: this.concurrency });

@@ -29,6 +29,9 @@ type MutationErrorListener = (mutation: FileMutation, error: unknown) => void;
  * FileMutationQueue manages sequential file mutations.
  * Operations are executed in FIFO order.
  */
+const RANDOM_ID_BASE = 36;
+const QUEUE_POLL_INTERVAL_MS = 50;
+
 export class FileMutationQueue {
   private queue: FileMutation[] = [];
   private processing = false;
@@ -89,7 +92,7 @@ export class FileMutationQueue {
    * Enqueue a mutation operation
    */
   async enqueue(mutation: Omit<FileMutation, "id" | "queuedAt">): Promise<void> {
-    const id = `mutation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const id = `mutation-${Date.now()}-${Math.random().toString(RANDOM_ID_BASE).slice(2)}`;
     const fullMutation: FileMutation = {
       ...mutation,
       id,
@@ -165,7 +168,7 @@ export class FileMutationQueue {
    */
   async waitForEmpty(): Promise<void> {
     while (this.queue.length > 0 || this.processing) {
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise(resolve => setTimeout(resolve, QUEUE_POLL_INTERVAL_MS));
     }
   }
 }

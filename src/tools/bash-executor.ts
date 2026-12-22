@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-control-regex */
 /**
  * Bash Command Executor with Streaming, Cancellation, and Output Guard
  *

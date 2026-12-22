@@ -1,4 +1,5 @@
 // Terminal - tương tác terminal thật qua process.stdin/stdout
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui terminal.ts:
 //   - start(): bật raw mode, bracketed paste, hỏi giao thức bàn phím
 //   - stop(): trả terminal về chế độ thường

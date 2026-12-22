@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Event Recorder - Record and replay events for debugging
  */
@@ -7,6 +8,8 @@ import type { AgentEvent } from './events.js';
 // Default import (not destructured) so tests can spy on fs.writeFileSync/readFileSync
 // via `import fs from 'fs'` + vi.spyOn(fs, ...), which patches this same object.
 import fs from 'fs';
+
+export const DEFAULT_MAX_EVENTS = 10000;
 
 /**
  * Event recorder options
@@ -30,7 +33,7 @@ export class EventRecorder {
   private readonly persistPath?: string;
 
   constructor(options: EventRecorderOptions = {}) {
-    this.maxEvents = options.maxEvents ?? 10000;
+    this.maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
     this.filterTypes = new Set(options.filterTypes ?? []);
     this.persistPath = options.persistPath;
   }

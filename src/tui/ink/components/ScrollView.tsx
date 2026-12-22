@@ -5,6 +5,7 @@
 
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { Box, Text } from "ink";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 export type ScrollViewFollow = "none" | "end";
 
@@ -31,7 +32,7 @@ interface ScrollViewProps {
 const SCROLL_STATE_THROTTLE_MS = 50;
 
 export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
-  const { children, options = {}, width = 80, initialFollow, onScroll } = props;
+  const { children, options = {}, width = DEFAULT_TERMINAL_WIDTH, initialFollow, onScroll } = props;
   const followFromOptions = (options.follow ?? "none") === "end";
   const startFollow = initialFollow ? initialFollow === "end" : followFromOptions;
 

@@ -1,4 +1,5 @@
 // Container - flex container cho layout
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui layout.ts:
 //   - Flexbox semantics: basis/grow/shrink/minSize/maxSize
 //   - Tính toán layout con, render children

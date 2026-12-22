@@ -1,3 +1,4 @@
+/* eslint-disable no-control-regex */
 /**
  * Shared truncation utilities for tool outputs.
  *

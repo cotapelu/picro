@@ -26,6 +26,39 @@ export interface SelectSubmenuProps {
   width?: number;
 }
 
+function renderSubmenuHeader(title: string, description: string | undefined): React.ReactNode {
+  return (
+    <>
+      <Text bold>{fg("accent", title)}</Text>
+      {description ? (
+        <>
+          <Text> </Text>
+          <Text>{fg("muted", description)}</Text>
+        </>
+      ) : null}
+      <Text> </Text>
+    </>
+  );
+}
+
+function renderSearchInput(searchable: boolean, query: string, setQuery: React.Dispatch<string>): React.ReactNode {
+  return searchable ? (
+    <>
+      <Text> </Text>
+      <TextInput value={query} placeholder="Gõ để lọc…" onChange={setQuery} />
+    </>
+  ) : null;
+}
+
+function renderSelectHint(): React.ReactNode {
+  return (
+    <>
+      <Text> </Text>
+      <Text>{fg("dim", "  Enter để chọn · Esc để quay lại")}</Text>
+    </>
+  );
+}
+
 export const SelectSubmenu: React.FC<SelectSubmenuProps> = ({
   title,
   description,
@@ -49,20 +82,8 @@ export const SelectSubmenu: React.FC<SelectSubmenuProps> = ({
 
   return (
     <Box flexDirection="column">
-      <Text bold>{fg("accent", title)}</Text>
-      {description ? (
-        <>
-          <Text> </Text>
-          <Text>{fg("muted", description)}</Text>
-        </>
-      ) : null}
-      {searchable ? (
-        <>
-          <Text> </Text>
-          <TextInput value={query} placeholder="Gõ để lọc…" onChange={setQuery} />
-        </>
-      ) : null}
-      <Text> </Text>
+      {renderSubmenuHeader(title, description)}
+      {renderSearchInput(searchable, query, setQuery)}
       <SelectList
         items={filtered}
         initialValue={currentValue}
@@ -71,10 +92,7 @@ export const SelectSubmenu: React.FC<SelectSubmenuProps> = ({
         onHighlight={(item) => onHighlight?.(item?.value)}
         width={width}
       />
-      <Text> </Text>
-      <Text>
-        {fg("dim", "  Enter để chọn · Esc để quay lại")}
-      </Text>
+      {renderSelectHint()}
     </Box>
   );
 };
@@ -99,6 +117,74 @@ export interface SteppedSubmenuProps {
   width?: number;
 }
 
+function renderStepTitle(
+  step: SteppedSubmenuStep,
+  context: Record<string, string>,
+  stepIndex: number,
+  stepsLength: number,
+): string {
+  const title = typeof step.title === "function" ? step.title(context) : step.title;
+  const stepLabel = stepsLength > 1 ? `Bước ${stepIndex + 1}/${stepsLength} · ` : "";
+  return `${stepLabel}${title}`;
+}
+
+function renderStepDescription(
+  step: SteppedSubmenuStep,
+  context: Record<string, string>,
+  stepIndex: number,
+  stepsLength: number,
+): string {
+  const description =
+    typeof step.description === "function" ? step.description(context) : step.description;
+  const stepLabel = stepsLength > 1 ? `Bước ${stepIndex + 1}/${stepsLength} · ` : "";
+  return `${stepLabel}${description}`;
+}
+
+function advanceStep(
+  value: string,
+  stepIndex: number,
+  step: SteppedSubmenuStep,
+  context: Record<string, string>,
+  stepsLength: number,
+  setContext: React.Dispatch<React.SetStateAction<Record<string, string>>>,
+  setStepIndex: React.Dispatch<React.SetStateAction<number>>,
+  onComplete: (context: Record<string, string>) => void,
+  loop: boolean,
+  onCancel: () => void,
+): void {
+  const nextContext = { ...context, [step.key]: value };
+  setContext(nextContext);
+  if (stepIndex < stepsLength - 1) {
+    setStepIndex(stepIndex + 1);
+    return;
+  }
+  onComplete({ ...nextContext });
+  if (loop) {
+    setContext({});
+    setStepIndex(0);
+  } else {
+    onCancel();
+  }
+}
+
+function backStep(
+  stepIndex: number,
+  step: SteppedSubmenuStep,
+  context: Record<string, string>,
+  setContext: React.Dispatch<React.SetStateAction<Record<string, string>>>,
+  setStepIndex: React.Dispatch<React.SetStateAction<number>>,
+  onCancel: () => void,
+): void {
+  if (stepIndex > 0) {
+    const next = { ...context };
+    delete next[step.key];
+    setContext(next);
+    setStepIndex(stepIndex - 1);
+  } else {
+    onCancel();
+  }
+}
+
 export const SteppedSubmenu: React.FC<SteppedSubmenuProps> = ({
   steps,
   onComplete,
@@ -112,43 +198,21 @@ export const SteppedSubmenu: React.FC<SteppedSubmenuProps> = ({
 
   const step = steps[stepIndex];
   if (!step) {
-    // Nothing to choose: report the (empty) context instead of throwing on
-    // step.title below.
     onComplete({ ...context });
     return null;
   }
-  const title = typeof step.title === "function" ? step.title(context) : step.title;
-  const description =
-    typeof step.description === "function" ? step.description(context) : step.description;
-  const stepLabel = steps.length > 1 ? `Bước ${stepIndex + 1}/${steps.length} · ` : "";
+
+  const title = renderStepTitle(step, context, stepIndex, steps.length);
+  const description = renderStepDescription(step, context, stepIndex, steps.length);
   const options = step.options(context);
   const preselect = step.preselect?.(context);
 
-  const advance = (value: string) => {
-    const nextContext = { ...context, [step.key]: value };
-    setContext(nextContext);
-    if (stepIndex < steps.length - 1) {
-      setStepIndex(stepIndex + 1);
-      return;
-    }
-    onComplete({ ...nextContext });
-    if (loop) {
-      setContext({});
-      setStepIndex(0);
-    } else {
-      onCancel();
-    }
+  const handleAdvance = (value: string) => {
+    advanceStep(value, stepIndex, step, context, steps.length, setContext, setStepIndex, onComplete, loop, onCancel);
   };
 
-  const back = () => {
-    if (stepIndex > 0) {
-      const next = { ...context };
-      delete next[step.key];
-      setContext(next);
-      setStepIndex(stepIndex - 1);
-    } else {
-      onCancel();
-    }
+  const handleBack = () => {
+    backStep(stepIndex, step, context, setContext, setStepIndex, onCancel);
   };
 
   return (
@@ -156,11 +220,11 @@ export const SteppedSubmenu: React.FC<SteppedSubmenuProps> = ({
       <DynamicBorder />
       <SelectSubmenu
         title={title}
-        description={`${stepLabel}${description}`}
+        description={description}
         options={options}
         currentValue={preselect}
-        onSelect={advance}
-        onCancel={back}
+        onSelect={handleAdvance}
+        onCancel={handleBack}
         searchable={step.searchable}
         width={width}
       />

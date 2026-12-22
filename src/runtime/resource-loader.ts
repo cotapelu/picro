@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Resource Loader - Load extensions, skills, prompts, themes, context files
  *

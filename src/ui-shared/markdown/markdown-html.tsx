@@ -16,8 +16,8 @@ const BOLD_START_OFFSET = 2;
 const BOLD_END_OFFSET = 2;
 const ITALIC_START_OFFSET = 1;
 const ITALIC_END_OFFSET = 1;
-const CODE_START_OFFSET = 1;
-const CODE_END_OFFSET = 1;
+const _CODE_START_OFFSET = 1;
+const _CODE_END_OFFSET = 1;
 
 // Heading font size constants
 const HEADING_BASE_SIZE = 1.4;
@@ -76,8 +76,7 @@ const codeBlock: React.CSSProperties = {
 export function markdownToReact(markdown: string): React.ReactNode[] {
   const lines = markdown.split("\n");
   const out: React.ReactNode[] = [];
-  let i = 0;
-  let key = 0;
+  let i = 0, key = 0;
 
   while (i < lines.length) {
     const line = lines[i];

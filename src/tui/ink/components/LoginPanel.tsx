@@ -32,28 +32,30 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
   const [keyMode, setKeyMode] = useState<string | null>(null);
   const [key, setKey] = useState("");
 
-  useInput((input, keyEvent) => {
-    if (keyMode) {
-      if (keyEvent.escape) {
-        setKeyMode(null);
-        setKey("");
-        return;
-      }
-      if (keyEvent.return) {
-        if (key.trim()) onSetKey(keyMode, key.trim());
-        setKeyMode(null);
-        setKey("");
-        return;
-      }
-      if (keyEvent.backspace) {
-        setKey((prev) => prev.slice(0, -1));
-        return;
-      }
-      if (input && !keyEvent.ctrl && isPrintableText(input)) {
-        setKey((prev) => prev + input);
-      }
-      return;
+  function handleKeyMode(input: string, keyEvent: any): boolean {
+    if (!keyMode) return false;
+    if (keyEvent.escape) {
+      setKeyMode(null);
+      setKey("");
+      return true;
     }
+    if (keyEvent.return) {
+      if (key.trim()) onSetKey(keyMode, key.trim());
+      setKeyMode(null);
+      setKey("");
+      return true;
+    }
+    if (keyEvent.backspace) {
+      setKey((prev) => prev.slice(0, -1));
+      return true;
+    }
+    if (input && !keyEvent.ctrl && isPrintableText(input)) {
+      setKey((prev) => prev + input);
+    }
+    return true;
+  }
+
+  function handleNormalMode(input: string, keyEvent: any): void {
     if (keyEvent.upArrow) setSelected((i) => (i <= 0 ? providers.length - 1 : i - 1));
     if (keyEvent.downArrow) setSelected((i) => (i >= providers.length - 1 ? 0 : i + 1));
     if (keyEvent.escape) { onCancel(); return; }
@@ -65,6 +67,11 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
       const provider = providers[selected];
       if (provider?.hasKey) onRemoveKey(provider.id);
     }
+  }
+
+  useInput((input, keyEvent) => {
+    if (handleKeyMode(input, keyEvent)) return;
+    handleNormalMode(input, keyEvent);
   });
 
   return (

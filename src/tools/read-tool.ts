@@ -46,6 +46,58 @@ const DEFAULT_MAX_BYTES = 100 * 1024; // 100KB – reduces memory footprint
 // Helper Functions
 // ============================================================================
 
+function computeLineRange(
+  allLines: string[],
+  offset: number | undefined,
+  limit: number | undefined,
+): { startLine: number; endLine: number | undefined; userLimitedLines: number | undefined } {
+  const startLine = offset ? Math.max(0, offset - 1) : 0;
+
+  if (offset !== undefined && startLine >= allLines.length) {
+    throw new Error(`Offset ${offset} is beyond end of file (${allLines.length} lines total)`);
+  }
+
+  let userLimitedLines: number | undefined;
+  let endLine: number | undefined;
+
+  if (limit !== undefined) {
+    endLine = Math.min(startLine + limit, allLines.length);
+    userLimitedLines = endLine - startLine;
+  }
+
+  return { startLine, endLine, userLimitedLines };
+}
+
+function buildTruncatedOutput(
+  selectedContent: string,
+  truncation: ReturnType<typeof truncateHead>,
+  startLineDisplay: number,
+  endLineDisplay: number,
+  totalFileLines: number,
+  userLimitedLines: number | undefined,
+): { outputText: string; details: { truncation: typeof truncation } | undefined } {
+  let outputText = truncation.content;
+  let details: { truncation: typeof truncation } | undefined;
+
+  if (truncation.truncatedBy === "lines") {
+    if (userLimitedLines !== undefined && startLineDisplay + userLimitedLines < totalFileLines) {
+      const remaining = totalFileLines - (startLineDisplay + userLimitedLines);
+      const nextOffset = startLineDisplay + userLimitedLines;
+      outputText += `\n\n[${remaining} more lines in file. Use offset=${nextOffset} to continue.]`;
+    } else {
+      const nextOffset = endLineDisplay + 1;
+      outputText += `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines}. Use offset=${nextOffset} to continue.]`;
+    }
+    details = { truncation };
+  } else {
+    const nextOffset = endLineDisplay + 1;
+    outputText += `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines} (${DEFAULT_MAX_BYTES} bytes limit). Use offset=${nextOffset} to continue.]`;
+    details = { truncation };
+  }
+
+  return { outputText, details };
+}
+
 function truncateHead(text: string, options: { maxLines?: number; maxBytes?: number } = {}): {
   content: string;
   truncated: boolean;
@@ -125,29 +177,14 @@ export async function readFileTool(
   const allLines = textContent.split("\n");
   const totalFileLines = allLines.length;
 
-  // Apply offset (1-indexed to 0-indexed)
-  const startLine = offset ? Math.max(0, offset - 1) : 0;
-  
-  // Check if offset is out of bounds
-  if (offset !== undefined && startLine >= allLines.length) {
-    throw new Error(`Offset ${offset} is beyond end of file (${allLines.length} lines total)`);
-  }
+  const { startLine, endLine, userLimitedLines } = computeLineRange(allLines, offset, limit);
 
-  // Apply limit if specified
-  let selectedContent: string;
-  let userLimitedLines: number | undefined;
-  
-  if (limit !== undefined) {
-    const endLine = Math.min(startLine + limit, allLines.length);
-    selectedContent = allLines.slice(startLine, endLine).join("\n");
-    userLimitedLines = endLine - startLine;
-  } else {
-    selectedContent = allLines.slice(startLine).join("\n");
-  }
+  // Read the selected lines
+  const selectedContent = allLines.slice(startLine, endLine).join("\n");
 
   // Apply truncation
   const truncation = truncateHead(selectedContent);
-  let outputText: string;
+  let outputText = "";
   let details: ReadToolDetails | undefined;
 
   if (truncation.truncated) {
@@ -157,22 +194,17 @@ export async function readFileTool(
     if ((truncation as any).firstLineExceedsLimit) {
       outputText = `[Line ${startLineDisplay} exceeds ${DEFAULT_MAX_BYTES} bytes limit. Use offset to read portion of file.]`;
       details = { truncation: { truncated: true, truncatedBy: "bytes", outputLines: 1, totalLines: truncation.totalLines, maxBytes: DEFAULT_MAX_BYTES } };
-    } else if (truncation.truncatedBy === "lines") {
-      outputText = truncation.content;
-      if (userLimitedLines !== undefined && startLine + userLimitedLines < totalFileLines) {
-        const remaining = totalFileLines - (startLine + userLimitedLines);
-        const nextOffset = startLine + userLimitedLines + 1;
-        outputText += `\n\n[${remaining} more lines in file. Use offset=${nextOffset} to continue.]`;
-      } else {
-        const nextOffset = endLineDisplay + 1;
-        outputText += `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines}. Use offset=${nextOffset} to continue.]`;
-      }
-      details = { truncation };
-    } else {
-      outputText = truncation.content;
-      const nextOffset = endLineDisplay + 1;
-      outputText += `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines} (${DEFAULT_MAX_BYTES} bytes limit). Use offset=${nextOffset} to continue.]`;
-      details = { truncation };
+    } else if (truncation.truncatedBy === "lines" || truncation.truncatedBy === "bytes") {
+      const result = buildTruncatedOutput(
+        selectedContent,
+        truncation,
+        startLineDisplay,
+        endLineDisplay,
+        totalFileLines,
+        userLimitedLines,
+      );
+      outputText = result.outputText;
+      details = result.details;
     }
   } else if (userLimitedLines !== undefined && startLine + userLimitedLines < totalFileLines) {
     // User-specified limit stopped early, but file still has more content

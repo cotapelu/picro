@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 /**
  * Graceful Shutdown
  * ORDER.md §10: Graceful Shutdown (SIGTERM/SIGINT, drain, cleanup)

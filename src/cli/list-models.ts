@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * List available models, optionally filtered by search pattern.
  * Simple implementation: plain text table, no colors.
@@ -27,36 +28,31 @@ function formatTokenCount(count: number): string {
  * List models from registry, optionally matching a search pattern.
  * This function prints to stdout and does not throw.
  */
-export async function listModels(modelRegistry: ModelRegistry, searchPattern?: string): Promise<void> {
-  // Get all models from registry
-  const models = modelRegistry.getAll();
+function filterModels(models: Model[], searchPattern?: string): Model[] {
+  if (!searchPattern) return models;
+  const pattern = searchPattern.toLowerCase();
+  return models.filter(
+    m => m.provider.toLowerCase().includes(pattern) || m.id.toLowerCase().includes(pattern),
+  );
+}
 
-  if (models.length === 0) {
-    console.log("No models available.");
-    return;
-  }
-
-  // Filter if search pattern provided (provider or id substring, case-insensitive)
-  let filtered: Model[] = models;
-  if (searchPattern) {
-    const pattern = searchPattern.toLowerCase();
-    filtered = models.filter(m => m.provider.toLowerCase().includes(pattern) || m.id.toLowerCase().includes(pattern));
-  }
-
-  if (filtered.length === 0) {
-    console.log(`No models matching "${searchPattern}"`);
-    return;
-  }
-
-  // Sort by provider then id
-  filtered.sort((a, b) => {
+function sortModels(models: Model[]): Model[] {
+  return [...models].sort((a, b) => {
     const p = a.provider.localeCompare(b.provider);
     if (p !== 0) return p;
     return a.id.localeCompare(b.id);
   });
+}
 
-  // Prepare rows
-  const rows = filtered.map(m => ({
+function formatModelRows(models: Model[]): Array<{
+  provider: string;
+  model: string;
+  context: string;
+  maxOut: string;
+  thinking: string;
+  images: string;
+}> {
+  return models.map(m => ({
     provider: m.provider,
     model: m.id,
     context: formatTokenCount(m.contextWindow),
@@ -64,6 +60,47 @@ export async function listModels(modelRegistry: ModelRegistry, searchPattern?: s
     thinking: m.reasoning ? "yes" : "no",
     images: m.input.includes("image") ? "yes" : "no",
   }));
+}
+
+function computeColumnWidths(
+  headers: Record<string, string>,
+  rows: Array<{ provider: string; model: string; context: string; maxOut: string; thinking: string; images: string; }>,
+): Record<string, number> {
+  const widths: Record<string, number> = {};
+  for (const key of Object.keys(headers)) {
+    widths[key] = Math.max(
+      headers[key].length,
+      ...rows.map(r => r[key as keyof typeof r].length),
+    );
+  }
+  return widths;
+}
+
+function formatTableRow(
+  obj: Record<string, string>,
+  widths: Record<string, number>,
+  keys: string[],
+): string {
+  return keys.map(k => obj[k].padEnd(widths[k])).join("  ");
+}
+
+export async function listModels(modelRegistry: ModelRegistry, searchPattern?: string): Promise<void> {
+  const models = modelRegistry.getAll();
+
+  if (models.length === 0) {
+    console.log("No models available.");
+    return;
+  }
+
+  const filtered = filterModels(models, searchPattern);
+
+  if (filtered.length === 0) {
+    console.log(`No models matching "${searchPattern}"`);
+    return;
+  }
+
+  const sorted = sortModels(filtered);
+  const rows = formatModelRows(sorted);
 
   const headers = {
     provider: "provider",
@@ -74,29 +111,10 @@ export async function listModels(modelRegistry: ModelRegistry, searchPattern?: s
     images: "images",
   };
 
-  // Calculate column widths
-  const widths = {
-    provider: Math.max(headers.provider.length, ...rows.map(r => r.provider.length)),
-    model: Math.max(headers.model.length, ...rows.map(r => r.model.length)),
-    context: Math.max(headers.context.length, ...rows.map(r => r.context.length)),
-    maxOut: Math.max(headers.maxOut.length, ...rows.map(r => r.maxOut.length)),
-    thinking: Math.max(headers.thinking.length, ...rows.map(r => r.thinking.length)),
-    images: Math.max(headers.images.length, ...rows.map(r => r.images.length)),
-  };
+  const widths = computeColumnWidths(headers, rows);
 
-  // Format line helper
-  const fmt = (obj: any) => [
-    obj.provider.padEnd(widths.provider),
-    obj.model.padEnd(widths.model),
-    obj.context.padEnd(widths.context),
-    obj.maxOut.padEnd(widths.maxOut),
-    obj.thinking.padEnd(widths.thinking),
-    obj.images.padEnd(widths.images),
-  ].join("  ");
-
-  // Output
-  console.log(fmt(headers));
+  console.log(formatTableRow(headers, widths, Object.keys(headers)));
   for (const row of rows) {
-    console.log(fmt(row));
+    console.log(formatTableRow(row, widths, Object.keys(headers)));
   }
 }

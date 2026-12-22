@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Session Picker for --resume flag (CLI mode).
  * Uses readline to select a session from the current project.

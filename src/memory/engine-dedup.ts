@@ -47,6 +47,8 @@ export function findByHash(
   return memories.find(m => m.metadata?.hash === newHash) || null;
 }
 
+export const DEFAULT_DEDUP_THRESHOLD = 0.95;
+
 /**
  * Find similar memory by content similarity
  */
@@ -54,7 +56,7 @@ export function findBySimilarity(
   memories: MemoryEntry[],
   content: string,
   action: AgentAction,
-  threshold: number = 0.95
+  threshold: number = DEFAULT_DEDUP_THRESHOLD
 ): MemoryEntry | null {
   const candidates = memories.filter(m => m.metadata.action === action);
   let bestMatch: MemoryEntry | null = null;

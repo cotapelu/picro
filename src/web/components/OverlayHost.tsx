@@ -8,6 +8,8 @@ import { ModelSelector, type WebModelItem } from "./selectors/ModelSelector.js";
 import { SessionSelector } from "./selectors/SessionSelector.js";
 import { SettingsSelector } from "./selectors/SettingsSelector.js";
 import { ThemeSelector } from "./selectors/ThemeSelector.js";
+
+const OVERLAY_JSON_PREVIEW_MAX_CHARS = 4000;
 import { ThinkingSelector } from "./selectors/ThinkingSelector.js";
 import { TreeSelector } from "./selectors/TreeSelector.js";
 import { ForkSelector } from "./selectors/ForkSelector.js";
@@ -48,7 +50,7 @@ function GenericOverlay({ request, onClose }: { request: OverlayRequest; onClose
           </button>
         </div>
         <pre style={{ fontSize: 12, color: "#8b949e" }}>
-          {JSON.stringify(request.props ?? {}, null, 2).slice(0, 4000)}
+          {JSON.stringify(request.props ?? {}, null, 2).slice(0, OVERLAY_JSON_PREVIEW_MAX_CHARS)}
         </pre>
       </div>
     </div>

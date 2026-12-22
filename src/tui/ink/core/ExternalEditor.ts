@@ -21,9 +21,12 @@ export type ExternalEditorResult =
   | { status: "complete"; content: string }
   | { status: "failed"; message: string };
 
+/** BOM ký tự (Byte Order Mark) char code. */
+const BOM_CHAR_CODE = 0xfeff;
+
 /** Bỏ BOM đầu file nếu editor thêm vào. */
 function stripBom(text: string): string {
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  return text.charCodeAt(0) === BOM_CHAR_CODE ? text.slice(1) : text;
 }
 
 /** Mở editor ngoài để sửa nội dung; trả về nội dung đã sửa hoặc lỗi. */

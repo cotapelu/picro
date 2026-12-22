@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Central timing instrumentation for profiling.
  * Enable with PI_TIMING=1 environment variable.

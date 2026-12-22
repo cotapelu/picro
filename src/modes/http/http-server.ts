@@ -1,4 +1,5 @@
 // HTTP API Mode - port ý tưởng từ pi-mono
+/* eslint-disable no-console */
 // Chạy như server REST/WebSocket, cho phép gọi agent từ bên ngoài.
 // Đây là KÊNH VẬN CHUYỂN chính thức cho Web UI (picro --web): Web gọi contract
 // `InteractiveControllerLike` qua HTTP/WS; controller (backend) không biết UI là ai.

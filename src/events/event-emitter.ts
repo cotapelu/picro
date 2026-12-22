@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Event emitter for agent lifecycle events.
  * Uses typed event handlers with async emission.

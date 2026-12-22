@@ -13,9 +13,13 @@ import React, { useEffect, useImperativeHandle, useMemo, useRef, useState, forwa
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { truncateToWidth, visibleWidth } from "../../../ui-shared/text/TerminalText.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import { Focusable } from "../core/TuiTypes.js";
+
+const DEFAULT_MAX_VISIBLE = 8;
+const MIN_WIDTH_FOR_COLUMNS = 40;
 
 export interface SelectItem {
   value: string;
@@ -68,13 +72,13 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
   (
     {
       items,
-      maxVisible = 8,
+      maxVisible = DEFAULT_MAX_VISIBLE,
       initialValue,
       showDescription = true,
       onSelect,
       onCancel,
       onHighlight,
-      width = 80,
+      width = DEFAULT_TERMINAL_WIDTH,
     },
     ref,
   ) => {
@@ -179,7 +183,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
       Math.min(selected - Math.floor(maxVisible / 2), items.length - maxVisible),
     );
     const end = Math.min(start + maxVisible, items.length);
-    const useColumns = showDescription && width > 40 && items.some((i) => i.description);
+    const useColumns = showDescription && width > MIN_WIDTH_FOR_COLUMNS && items.some((i) => i.description);
     const columnWidth = useColumns ? primaryColumnWidth(items, width) : 0;
 
     return (

@@ -1,4 +1,5 @@
 // TerminalProtocol - phân tích chuỗi đàm phán bàn phím terminal
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc terminal.ts resolveEscapeTimeoutMs và
 // parseKeyboardProtocolNegotiationSequence:
 //   - Nhận diện phản hồi cờ giao thức Kitty (CSI ? <flags> u)

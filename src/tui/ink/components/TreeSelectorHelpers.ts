@@ -6,6 +6,7 @@ import {
   findVisibleParent,
   extractText,
   type SessionTreeNode,
+  type SessionEntry,
   type FlatNode,
   type ToolCallInfo,
 } from "../../../ui-shared/select/flattenTree.js";
@@ -29,17 +30,27 @@ export function searchableText(node: SessionTreeNode): string {
   const entry = node.entry;
   const parts: string[] = [];
   if (node.label) parts.push(node.label);
+
   if (entry.type === "message" && entry.message) {
-    parts.push(entry.message.role ?? "");
-    parts.push(extractText(entry.message.content));
+    parts.push(entry.message.role ?? "", extractText(entry.message.content));
     if (entry.message.role === "bashExecution" && entry.command) parts.push(entry.command);
-  } else if (entry.type === "custom_message") {
-    parts.push(entry.customType ?? "", extractText(entry.content));
-  } else if (entry.type === "branch_summary") parts.push("tóm tắt nhánh", entry.summary ?? "");
-  else if (entry.type === "compaction") parts.push("nén");
-  else if (entry.type === "model_change") parts.push("mô hình", entry.modelId ?? "");
-  else if (entry.type === "thinking_level_change") parts.push("suy nghĩ", entry.thinkingLevel ?? "");
+  } else {
+    parts.push(...searchableTextForEntryType(entry));
+  }
+
   return parts.join(" ");
+}
+
+function searchableTextForEntryType(entry: SessionEntry): string[] {
+  const builders: Record<string, () => string[]> = {
+    custom_message: () => [entry.customType ?? "", extractText(entry.content)],
+    branch_summary: () => ["tóm tắt nhánh", entry.summary ?? ""],
+    compaction: () => ["nén"],
+    model_change: () => ["mô hình", entry.modelId ?? ""],
+    thinking_level_change: () => ["suy nghĩ", entry.thinkingLevel ?? ""],
+  };
+  const build = builders[entry.type];
+  return build ? build() : [];
 }
 
 function toStringValue(value: unknown): string {
@@ -64,47 +75,64 @@ export function entryLabel(
   const entry = node.entry;
   const normalize = (s: string) => s.replace(/[\n\t]/g, " ").trim();
   const bold = (s: string) => (isSelected ? t.bold(s) : s);
-  let out = "";
 
   if (entry.type === "message" && entry.message) {
-    const role = entry.message.role;
-    if (role === "user") {
-      out = bold(t.fg("accent", "user: ")) + normalize(extractText(entry.message.content));
-    } else if (role === "assistant") {
-      const text = normalize(extractText(entry.message.content));
-      if (text) out = bold(t.fg("success", "assistant: ")) + text;
-      else if (entry.message.stopReason === "aborted") out = bold(t.fg("success", "assistant: ")) + t.fg("muted", "(đã hủy)");
-      else if (entry.message.errorMessage) out = bold(t.fg("success", "assistant: ")) + t.fg("error", normalize(entry.message.errorMessage).slice(0, MAX_LINE_PREVIEW));
-      else out = bold(t.fg("success", "assistant: ")) + t.fg("muted", "(không nội dung)");
-    } else if (role === "toolResult") {
-      const call = entry.toolCallId ? toolCalls.get(entry.toolCallId) : undefined;
-      out = call ? t.fg("muted", formatToolCall(call.name, call.arguments)) : t.fg("muted", `[${entry.toolName ?? "tool"}]`);
-    } else if (role === "bashExecution") {
-      out = t.fg("dim", `[bash]: ${normalize(entry.command ?? "")}`);
-    } else {
-      out = t.fg("dim", `[${role}]`);
-    }
-  } else if (entry.type === "custom_message") {
-    out = t.fg("customMessageLabel", `[${entry.customType}]: `) + normalize(extractText(entry.content));
-  } else if (entry.type === "compaction") {
-    const tokens = Math.round((entry.tokensBefore ?? 0) / 1000);
-    out = t.fg("borderAccent", `[nén: ${tokens}k token]`);
-  } else if (entry.type === "branch_summary") {
-    out = t.fg("warning", "[tóm tắt nhánh]: ") + normalize(entry.summary ?? "");
-  } else if (entry.type === "model_change") {
-    out = t.fg("dim", `[mô hình: ${entry.modelId}]`);
-  } else if (entry.type === "thinking_level_change") {
-    out = t.fg("dim", `[suy nghĩ: ${entry.thinkingLevel}]`);
-  } else if (entry.type === "session_info") {
-    out = entry.label
-      ? [t.fg("dim", "[tiêu đề: "), t.fg("dim", entry.label), t.fg("dim", "]")].join("")
-      : [t.fg("dim", "[tiêu đề: "), t.italic(t.fg("dim", "trống")), t.fg("dim", "]")].join("");
-  } else if (entry.type === "label") {
-    out = t.fg("dim", `[nhãn: ${entry.label ?? "(đã xóa)"}]`);
-  } else if (entry.type === "context_edit") {
-    out = t.fg("dim", `[ngữ cảnh ${entry.replacement === null ? "bỏ" : "thay"}: ${entry.targetId}]`);
+    return formatMessageLabel(entry.message, bold, t, normalize, toolCalls, entry);
   }
-  return out;
+
+  const handlers: Record<string, () => string> = {
+    custom_message: () => t.fg("customMessageLabel", `[${entry.customType}]: `) + normalize(extractText(entry.content)),
+    compaction: () => {
+      const tokens = Math.round((entry.tokensBefore ?? 0) / 1000);
+      return t.fg("borderAccent", `[nén: ${tokens}k token]`);
+    },
+    branch_summary: () => t.fg("warning", "[tóm tắt nhánh]: ") + normalize(entry.summary ?? ""),
+    model_change: () => t.fg("dim", `[mô hình: ${entry.modelId}]`),
+    thinking_level_change: () => t.fg("dim", `[suy nghĩ: ${entry.thinkingLevel}]`),
+    session_info: () =>
+      entry.label
+        ? [t.fg("dim", "[tiêu đề: "), t.fg("dim", entry.label), t.fg("dim", "]")].join("")
+        : [t.fg("dim", "[tiêu đề: "), t.italic(t.fg("dim", "trống")), t.fg("dim", "]")].join(""),
+    label: () => t.fg("dim", `[nhãn: ${entry.label ?? "(đã xóa)"}]`),
+    context_edit: () =>
+      t.fg("dim", `[ngữ cảnh ${entry.replacement === null ? "bỏ" : "thay"}: ${entry.targetId}]`),
+  };
+
+  const handler = handlers[entry.type];
+  return handler ? handler() : "";
+}
+
+function formatMessageLabel(
+  message: { role?: string; content?: unknown; stopReason?: string; errorMessage?: string },
+  bold: (s: string) => string,
+  t: ReturnType<typeof import("../theme/index.js").getTheme>,
+  normalize: (s: string) => string,
+  toolCalls: Map<string, ToolCallInfo>,
+  entry: SessionEntry,
+): string {
+  const role = message.role;
+  if (role === "user") {
+    return bold(t.fg("accent", "user: ")) + normalize(extractText(message.content));
+  }
+  if (role === "assistant") {
+    const text = normalize(extractText(message.content));
+    if (text) return bold(t.fg("success", "assistant: ")) + text;
+    if (message.stopReason === "aborted")
+      return bold(t.fg("success", "assistant: ")) + t.fg("muted", "(đã hủy)");
+    if (message.errorMessage)
+      return bold(t.fg("success", "assistant: ")) + t.fg("error", normalize(message.errorMessage).slice(0, MAX_LINE_PREVIEW));
+    return bold(t.fg("success", "assistant: ")) + t.fg("muted", "(không nội dung)");
+  }
+  if (role === "toolResult") {
+    const call = entry.toolCallId ? toolCalls.get(entry.toolCallId) : undefined;
+    return call
+      ? t.fg("muted", formatToolCall(call.name, call.arguments))
+      : t.fg("muted", `[${entry.toolName ?? "tool"}]`);
+  }
+  if (role === "bashExecution") {
+    return t.fg("dim", `[bash]: ${normalize(entry.command ?? "")}`);
+  }
+  return t.fg("dim", `[${role}]`);
 }
 
 /** Chỉ báo lọc. */
@@ -147,6 +175,55 @@ export function computeFoldableIds(
   return can;
 }
 
+function isUsageEntry(entry: SessionEntry): boolean {
+  return entry.type === "usage";
+}
+
+function isAssistantNonLeafMessage(entry: SessionEntry, currentLeafId: string | null): boolean {
+  return (
+    entry.type === "message" &&
+    entry.message?.role === "assistant" &&
+    entry.id !== currentLeafId
+  );
+}
+
+function hasMeaningfulContentOrError(entry: SessionEntry): boolean {
+  if (!entry.message) return false;
+  const hasText = Boolean(extractText(entry.message.content).trim());
+  const err = Boolean(
+    entry.message.stopReason && entry.message.stopReason !== "stop" && entry.message.stopReason !== "toolUse",
+  );
+  return hasText || err;
+}
+
+function isSettingsEntry(entry: SessionEntry): boolean {
+  return [
+    "label", "context_edit", "custom", "model_change",
+    "thinking_level_change", "session_info",
+  ].includes(entry.type);
+}
+
+function passesFilterMode(entry: SessionEntry, flat: FlatNode, filterMode: FilterMode): boolean {
+  switch (filterMode) {
+    case "user-only":
+      return entry.type === "message" && entry.message?.role === "user";
+    case "no-tools":
+      return !isSettingsEntry(entry) && !(entry.type === "message" && entry.message?.role === "toolResult");
+    case "labeled-only":
+      return flat.node.label !== undefined;
+    case "all":
+      return true;
+    default:
+      return !isSettingsEntry(entry);
+  }
+}
+
+function matchesQuery(flat: FlatNode, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  const text = searchableText(flat.node).toLowerCase();
+  return tokens.every((token) => text.includes(token));
+}
+
 export function filterVisibleNodes(
   allFlat: FlatNode[],
   currentLeafId: string | null,
@@ -157,39 +234,11 @@ export function filterVisibleNodes(
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
   const kept = allFlat.filter((flat) => {
     const entry = flat.node.entry;
-    if (entry.type === "usage") return false;
-    const isLeaf = entry.id === currentLeafId;
-    if (entry.type === "message" && entry.message?.role === "assistant" && !isLeaf) {
-      const hasText = Boolean(extractText(entry.message.content).trim());
-      const err = entry.message.stopReason && entry.message.stopReason !== "stop" && entry.message.stopReason !== "toolUse";
-      if (!hasText && !err) return false;
-    }
-    let passes: boolean;
-    const isSettings =
-      entry.type === "label" || entry.type === "context_edit" || entry.type === "custom" ||
-      entry.type === "model_change" || entry.type === "thinking_level_change" || entry.type === "session_info";
-    switch (filterMode) {
-      case "user-only":
-        passes = entry.type === "message" && entry.message?.role === "user";
-        break;
-      case "no-tools":
-        passes = !isSettings && !(entry.type === "message" && entry.message?.role === "toolResult");
-        break;
-      case "labeled-only":
-        passes = flat.node.label !== undefined;
-        break;
-      case "all":
-        passes = true;
-        break;
-      default:
-        passes = !isSettings;
-    }
-    if (!passes) return false;
-    if (tokens.length > 0) {
-      const text = searchableText(flat.node).toLowerCase();
-      return tokens.every((token) => text.includes(token));
-    }
-    return true;
+    if (isUsageEntry(entry)) return false;
+    if (isAssistantNonLeafMessage(entry, currentLeafId) && !hasMeaningfulContentOrError(entry))
+      return false;
+    if (!passesFilterMode(entry, flat, filterMode)) return false;
+    return matchesQuery(flat, tokens);
   });
   // Loại con cháu của nút đã gấp.
   if (folded.size === 0) return kept;

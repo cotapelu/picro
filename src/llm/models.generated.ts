@@ -92,6 +92,18 @@ export const MODELS = {
 			contextWindow: 1000000,
 			maxTokens: 524288
 		} satisfies Model<"openai-completions">,
+		"MiniMax-M4": {
+			id: "MiniMax-M4",
+			name: "MiniMax-M4",
+			api: "openai-completions",
+			provider: "302ai",
+			baseUrl: "https://api.302.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.8, output: 3.1, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 1000000,
+			maxTokens: 262144
+		} satisfies Model<"openai-completions">,
 		"claude-fable-5": {
 			id: "claude-fable-5",
 			name: "Claude Fable 5",
@@ -675,6 +687,18 @@ export const MODELS = {
 			contextWindow: 1048576,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
+		"gemini-4-neon": {
+			id: "gemini-4-neon",
+			name: "Gemini 4 Neon",
+			api: "openai-completions",
+			provider: "302ai",
+			baseUrl: "https://api.302.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 3, output: 15, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"glm-4.5": {
 			id: "glm-4.5",
 			name: "GLM-4.5",
@@ -825,6 +849,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.075, output: 0.25, cacheRead: 0.015, cacheWrite: 0 },
+			contextWindow: 1000000,
+			maxTokens: 131072
+		} satisfies Model<"openai-completions">,
+		"glm-5.4": {
+			id: "glm-5.4",
+			name: "GLM-5.4",
+			api: "openai-completions",
+			provider: "302ai",
+			baseUrl: "https://api.302.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 1.4, output: 4.4, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 1000000,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -1221,6 +1257,18 @@ export const MODELS = {
 			contextWindow: 1050000,
 			maxTokens: 128000
 		} satisfies Model<"openai-completions">,
+		"gpt-6.3-astra": {
+			id: "gpt-6.3-astra",
+			name: "GPT-6.3 Astra",
+			api: "openai-completions",
+			provider: "302ai",
+			baseUrl: "https://api.302.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 8, output: 40, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 1050000,
+			maxTokens: 128000
+		} satisfies Model<"openai-completions">,
 		"grok-4-1-fast-reasoning": {
 			id: "grok-4-1-fast-reasoning",
 			name: "grok-4-1-fast-reasoning",
@@ -1410,6 +1458,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 2.4, output: 12, cacheRead: 0.24, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 1048576
+		} satisfies Model<"openai-completions">,
+		"kimi-k3.1-pro-highspeed": {
+			id: "kimi-k3.1-pro-highspeed",
+			name: "Kimi K3.1 Pro Highspeed",
+			api: "openai-completions",
+			provider: "302ai",
+			baseUrl: "https://api.302.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 4, output: 20, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,
@@ -1650,6 +1710,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 2.16, output: 6.36, cacheRead: 0.168, cacheWrite: 2.58 },
+			contextWindow: 1000000,
+			maxTokens: 131072
+		} satisfies Model<"openai-completions">,
+		"qwen3.8-omni-flash": {
+			id: "qwen3.8-omni-flash",
+			name: "Qwen3.8 Omni Flash",
+			api: "openai-completions",
+			provider: "302ai",
+			baseUrl: "https://api.302.ai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.15, output: 0.47, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 1000000,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -2421,7 +2493,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.25, output: 1, cacheRead: 0.005, cacheWrite: 0 },
 			contextWindow: 1048576,
-			maxTokens: 384000
+			maxTokens: 393216
 		} satisfies Model<"openai-completions">,
 		"deepseek/deepseek-v4.1-flash-1214-fast": {
 			id: "deepseek/deepseek-v4.1-flash-1214-fast",
@@ -2719,9 +2791,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text", "image"],
-			cost: { input: 0.08, output: 0.16, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.08, output: 0.45, cacheRead: 0.04, cacheWrite: 0 },
 			contextWindow: 131072,
-			maxTokens: 16384
+			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"google/gemma-4-26b-a4b-it": {
 			id: "google/gemma-4-26b-a4b-it",
@@ -3055,7 +3127,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.22, output: 0.22, cacheRead: 0.025, cacheWrite: 0 },
+			cost: { input: 0.05, output: 0.08, cacheRead: 0.025, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 4096
 		} satisfies Model<"openai-completions">,
@@ -3067,7 +3139,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.72, output: 0.72, cacheRead: 0.295, cacheWrite: 0 },
+			cost: { input: 0.59, output: 0.79, cacheRead: 0.295, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 32768
 		} satisfies Model<"openai-completions">,
@@ -3079,7 +3151,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text", "image"],
-			cost: { input: 0.24, output: 0.97, cacheRead: 0.17, cacheWrite: 0 },
+			cost: { input: 0.35, output: 1, cacheRead: 0.17, cacheWrite: 0 },
 			contextWindow: 524288,
 			maxTokens: 32768
 		} satisfies Model<"openai-completions">,
@@ -3091,9 +3163,33 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text", "image"],
-			cost: { input: 0.17, output: 0.66, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.1, output: 0.3, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 327680,
 			maxTokens: 16384
+		} satisfies Model<"openai-completions">,
+		"meta/llama-4-maverick": {
+			id: "meta/llama-4-maverick",
+			name: "Meta: Llama 4 Maverick 17B Instruct",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: false,
+			input: ["text", "image"],
+			cost: { input: 0.24, output: 0.97, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128000,
+			maxTokens: 8192
+		} satisfies Model<"openai-completions">,
+		"meta/llama-4-scout": {
+			id: "meta/llama-4-scout",
+			name: "Meta: Llama 4 Scout 17B Instruct",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: false,
+			input: ["text", "image"],
+			cost: { input: 0.17, output: 0.66, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 128000,
+			maxTokens: 8192
 		} satisfies Model<"openai-completions">,
 		"meta/muse-ember": {
 			id: "meta/muse-ember",
@@ -3634,18 +3730,6 @@ export const MODELS = {
 			cost: { input: 0.6, output: 2.4, cacheRead: 0.012, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 235929
-		} satisfies Model<"openai-completions">,
-		"nvidia/nemotron-3-nano-30b-a3b": {
-			id: "nvidia/nemotron-3-nano-30b-a3b",
-			name: "Nemotron 3 Nano 30B A3B",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text"],
-			cost: { input: 0.06, output: 0.24, cacheRead: 0.012, cacheWrite: 0 },
-			contextWindow: 262144,
-			maxTokens: 262144
 		} satisfies Model<"openai-completions">,
 		"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
 			id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
@@ -4748,6 +4832,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.07, output: 0.5, cacheRead: 0.03, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 131072
+		} satisfies Model<"openai-completions">,
+		"particle-ai/particle-1:free": {
+			id: "particle-ai/particle-1:free",
+			name: "Particle AI: Particle-1 (free)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -6104,8 +6200,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 0 },
-			contextWindow: 200000,
-			maxTokens: 128000
+			contextWindow: 202752,
+			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
 		"z-ai/glm-5.1:tee": {
 			id: "z-ai/glm-5.1:tee",
@@ -6321,7 +6417,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.25, output: 1, cacheRead: 0.005, cacheWrite: 0 },
 			contextWindow: 1048576,
-			maxTokens: 943718
+			maxTokens: 393216
 		} satisfies Model<"openai-completions">,
 		"~deepseek/deepseek-flash-latest:tee": {
 			id: "~deepseek/deepseek-flash-latest:tee",
@@ -7262,6 +7358,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 4 },
+			contextWindow: 1048576,
+			maxTokens: 1048576
+		} satisfies Model<"openai-completions">,
+		"kimi-k3.2-flash": {
+			id: "kimi-k3.2-flash",
+			name: "Kimi K3.2 Flash",
+			api: "openai-completions",
+			provider: "opencode-go",
+			baseUrl: "https://opencode.ai/inference/go/openai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0.3 },
 			contextWindow: 1048576,
 			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,

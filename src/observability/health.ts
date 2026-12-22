@@ -37,6 +37,9 @@ const checks = new Map<string, HealthCheck>();
 const checkResults = new Map<string, HealthCheckResult>();
 const eventEmitter = new EventEmitter();
 
+export const DEFAULT_HEALTH_CHECK_TIMEOUT_MS = 5000;
+export const DEFAULT_HEALTH_CHECK_INTERVAL_MS = 30000;
+
 /** Register a health check */
 export function registerHealthCheck(check: HealthCheck): void {
   checks.set(check.name, check);
@@ -52,7 +55,7 @@ export function unregisterHealthCheck(name: string): void {
 async function runCheck(check: HealthCheck): Promise<HealthCheckResult> {
   const start = Date.now();
   // Default 5s timeout for health checks
-  const timeout = check.timeoutMs ?? 5000;
+  const timeout = check.timeoutMs ?? DEFAULT_HEALTH_CHECK_TIMEOUT_MS;
 
   try {
     const result = await Promise.race([
@@ -70,6 +73,40 @@ async function runCheck(check: HealthCheck): Promise<HealthCheckResult> {
       durationMs: Date.now() - start,
     };
   }
+}
+
+function processSettledResult(
+  item: PromiseSettledResult<{ name: string; result: HealthCheckResult; error: Error | null }>,
+  checks: Map<string, HealthCheck>,
+  checkResults: Map<string, HealthCheckResult>,
+  results: Record<string, HealthCheckResult>,
+  timestamp: string,
+  overallStatus: HealthStatus,
+): HealthStatus {
+  if (item.status === 'rejected') {
+    const name = 'unknown';
+    const result: HealthCheckResult = {
+      status: 'unhealthy' as HealthStatus,
+      message: item.reason instanceof Error ? item.reason.message : String(item.reason),
+      timestamp,
+      durationMs: 0,
+    };
+    results[name] = result;
+    checkResults.set(name, result);
+    return 'unhealthy';
+  }
+
+  const { name, result, error } = item.value;
+  results[name] = result;
+  checkResults.set(name, result);
+
+  if (error) return 'unhealthy';
+
+  const isCritical = checks.get(name)?.critical ?? false;
+  if (isCritical && result.status === 'unhealthy') return 'unhealthy';
+  if (overallStatus !== 'unhealthy' && result.status === 'degraded') return 'degraded';
+  if (overallStatus === 'healthy' && result.status === 'unhealthy' && !isCritical) return 'degraded';
+  return overallStatus;
 }
 
 /** Run all registered checks in parallel (Promise.allSettled). */
@@ -101,38 +138,8 @@ export async function runAllChecks(): Promise<HealthReport> {
   let overallStatus: HealthStatus = 'healthy';
 
   for (const item of settled) {
-    if (item.status === 'rejected') {
-      // Should not happen because we catch inside, but guard anyway
-      const name = 'unknown';
-      const result: HealthCheckResult = {
-        status: 'unhealthy' as HealthStatus,
-        message: item.reason instanceof Error ? item.reason.message : String(item.reason),
-        timestamp,
-        durationMs: 0,
-      };
-      results[name] = result;
-      checkResults.set(name, result);
-      overallStatus = 'unhealthy';
-      continue;
-    }
-
-    const { name, result, error } = item.value;
-    results[name] = result;
-    checkResults.set(name, result);
-
-    if (error) {
-      overallStatus = 'unhealthy';
-      continue;
-    }
-
-    const isCritical = checks.get(name)?.critical ?? false;
-    if (isCritical && result.status === 'unhealthy') {
-      overallStatus = 'unhealthy';
-    } else if (overallStatus !== 'unhealthy' && result.status === 'degraded') {
-      overallStatus = 'degraded';
-    } else if (overallStatus === 'healthy' && result.status === 'unhealthy' && !isCritical) {
-      overallStatus = 'degraded';
-    }
+    overallStatus = processSettledResult(item, checks, checkResults, results, timestamp, overallStatus);
+    if (overallStatus === 'unhealthy') break;
   }
 
   return {
@@ -183,7 +190,7 @@ export async function readinessCheck(): Promise<HealthReport> {
 
 /** Start periodic health checks (for background monitoring) */
 // Default 30s interval for periodic health checks
-export function startPeriodicChecks(intervalMs: number = 30000): ReturnType<typeof setInterval> {
+export function startPeriodicChecks(intervalMs: number = DEFAULT_HEALTH_CHECK_INTERVAL_MS): ReturnType<typeof setInterval> {
   return setInterval(() => {
     void runAllChecks().then((report) => {
       eventEmitter.emit('health-check', report);

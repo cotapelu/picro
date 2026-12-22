@@ -1,4 +1,5 @@
 // Keys - nhận diện phím bấm từ terminal
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui keys.ts:
 //   - Hỗ trợ cả sequence cổ điển và giao thức Kitty
 //   - matchesKey(data, keyId) khớp phím theo danh tính

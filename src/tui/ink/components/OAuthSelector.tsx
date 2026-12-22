@@ -14,6 +14,7 @@ import { TextInput } from "./TextInput.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import { formatAuthType, formatAuthStatus, type AuthType, type AuthSelectorProvider } from "../../../ui-shared/select/auth-format.js";
 import { isPrintableText } from "../core/input-chunk.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 export { formatAuthType, formatAuthStatus } from "../../../ui-shared/select/auth-format.js";
 export type { AuthType, AuthSelectorProvider } from "../../../ui-shared/select/auth-format.js";
 
@@ -26,7 +27,7 @@ export const OAuthSelector: React.FC<{
   onCancel: () => void;
   initialSearch?: string;
   width?: number;
-}> = ({ mode, providers, onSelect, onCancel, initialSearch, width = 80 }) => {
+}> = ({ mode, providers, onSelect, onCancel, initialSearch, width = DEFAULT_TERMINAL_WIDTH }) => {
   const t = getTheme();
   const [query, setQuery] = useState(initialSearch ?? "");
   const [selected, setSelected] = useState(0);

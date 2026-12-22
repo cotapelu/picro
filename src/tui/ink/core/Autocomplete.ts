@@ -50,7 +50,84 @@ function stripWrappers(token: string): string {
   return result;
 }
 
-/** Nhà cung cấp gợi ý gộp: slash command, prompt templates, extension commands và đường dẫn. */
+function buildBuiltInItems(commands: SlashCommand[]): AutocompleteItem[] {
+  return commands.map((cmd) => ({
+    value: cmd.name,
+    label: cmd.name,
+    description: cmd.description ?? (cmd.argumentHint ?? undefined),
+  }));
+}
+
+function buildTemplateItems(promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>): AutocompleteItem[] {
+  return promptTemplates.map((tmpl) => ({
+    value: tmpl.name,
+    label: tmpl.name,
+    description: tmpl.description ?? tmpl.argumentHint,
+  }));
+}
+
+function buildExtensionItems(extensionCommands: Array<{ name: string; description?: string; argumentHint?: string }>): AutocompleteItem[] {
+  return extensionCommands.map((cmd) => ({
+    value: cmd.name,
+    label: cmd.name,
+    description: cmd.description ?? cmd.argumentHint,
+  }));
+}
+
+async function getSlashCommandSuggestions(
+  trimmed: string,
+  commands: SlashCommand[],
+  promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>,
+  extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => Awaitable<AutocompleteItem[] | null> }>,
+): Promise<AutocompleteSuggestions | null> {
+  const spaceIndex = trimmed.indexOf(" ");
+  if (spaceIndex === -1) {
+    const prefix = trimmed.slice(1);
+    const builtInItems = buildBuiltInItems(commands);
+    const templateItems = buildTemplateItems(promptTemplates);
+    const extensionItems = buildExtensionItems(extensionCommands);
+    
+    const allItems = [...builtInItems, ...templateItems, ...extensionItems];
+    const filtered = fuzzyFilter(allItems, prefix, itemText);
+    return filtered.length > 0 ? { items: filtered, prefix: trimmed } : null;
+  }
+  
+  // Argument completion for slash commands
+  const spaceIdx = trimmed.indexOf(" ");
+  const commandName = trimmed.slice(1, spaceIdx);
+  const argPrefix = trimmed.slice(spaceIdx + 1);
+  
+  // Check built-in commands
+  const builtInCmd = commands.find(cmd => cmd.name === commandName);
+  if (builtInCmd?.getArgumentCompletions) {
+    const items = await builtInCmd.getArgumentCompletions(argPrefix);
+    if (items) return { items, prefix: argPrefix };
+  }
+  
+  // Check extension commands
+  const extCmd = extensionCommands.find(cmd => cmd.name === commandName);
+  if (extCmd?.getArgumentCompletions) {
+    const items = await extCmd.getArgumentCompletions(argPrefix);
+    if (items) return { items, prefix: argPrefix };
+  }
+  
+  return null;
+}
+
+async function getPathSuggestions(
+  pathPrefix: string,
+  basePath: string,
+  pathSource: PathSuggestionSource,
+): Promise<AutocompleteSuggestions | null> {
+  // Bỏ ký tự trigger '@' (đính kèm file) trước khi hỏi fs: fs không hiểu
+  // '@src/' — nếu không, mọi gợi ý đường dẫn sau '@' đều tra về 0 kết quả và
+  // menu không bao giờ mở. prefix giữ nguyên (có '@') để applyCompletion
+  // thay đúng đoạn người dùng đã gõ.
+  const query = pathPrefix.startsWith("@") ? pathPrefix.slice(1) : pathPrefix;
+  const items = await pathSource(basePath, query);
+  return items.length > 0 ? { items, prefix: pathPrefix } : null;
+}
+
 export class CombinedAutocompleteProvider implements AutocompleteProvider {
   private commands: SlashCommand[];
   private promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>;
@@ -85,48 +162,12 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 
     // Lệnh slash (built-in + prompt templates + extension commands)
     if (trimmed.startsWith("/")) {
-      const spaceIndex = trimmed.indexOf(" ");
-      if (spaceIndex === -1) {
-        const prefix = trimmed.slice(1);
-        const builtInItems: AutocompleteItem[] = this.commands.map((cmd) => ({
-          value: cmd.name,
-          label: cmd.name,
-          description: cmd.description ?? (cmd.argumentHint ?? undefined),
-        }));
-        const templateItems: AutocompleteItem[] = this.promptTemplates.map((tmpl) => ({
-          value: tmpl.name,
-          label: tmpl.name,
-          description: tmpl.description ?? tmpl.argumentHint,
-        }));
-        const extensionItems: AutocompleteItem[] = this.extensionCommands.map((cmd) => ({
-          value: cmd.name,
-          label: cmd.name,
-          description: cmd.description ?? cmd.argumentHint,
-        }));
-        
-        const allItems = [...builtInItems, ...templateItems, ...extensionItems];
-        const filtered = fuzzyFilter(allItems, prefix, itemText);
-        return filtered.length > 0 ? { items: filtered, prefix: trimmed } : null;
-      }
-      
-      // Argument completion for slash commands
-      const spaceIdx = trimmed.indexOf(" ");
-      const commandName = trimmed.slice(1, spaceIdx);
-      const argPrefix = trimmed.slice(spaceIdx + 1);
-      
-      // Check built-in commands
-      const builtInCmd = this.commands.find(cmd => cmd.name === commandName);
-      if (builtInCmd?.getArgumentCompletions) {
-        const items = await builtInCmd.getArgumentCompletions(argPrefix);
-        if (items) return { items, prefix: argPrefix };
-      }
-      
-      // Check extension commands
-      const extCmd = this.extensionCommands.find(cmd => cmd.name === commandName);
-      if (extCmd?.getArgumentCompletions) {
-        const items = await extCmd.getArgumentCompletions(argPrefix);
-        if (items) return { items, prefix: argPrefix };
-      }
+      return await getSlashCommandSuggestions(
+        trimmed,
+        this.commands,
+        this.promptTemplates,
+        this.extensionCommands,
+      );
     }
 
     // Đường dẫn
@@ -141,13 +182,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
       (pathPrefix === "" && beforeCursor.length > 0);
     if (!looksPathish) return null;
 
-    // Bỏ ký tự trigger '@' (đính kèm file) trước khi hỏi fs: fs không hiểu
-    // '@src/' — nếu không, mọi gợi ý đường dẫn sau '@' đều tra về 0 kết quả và
-    // menu không bao giờ mở. prefix giữ nguyên (có '@') để applyCompletion
-    // thay đúng đoạn người dùng đã gõ.
-    const query = pathPrefix.startsWith("@") ? pathPrefix.slice(1) : pathPrefix;
-    const items = await this.pathSource(this.basePath, query);
-    return items.length > 0 ? { items, prefix: pathPrefix } : null;
+    return getPathSuggestions(pathPrefix, this.basePath, this.pathSource);
   }
 
   applyCompletion(

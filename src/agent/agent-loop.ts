@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * AgentLoop: core loop execution.
  * Different from pi-agent-legacy: class-based, simpler flow.

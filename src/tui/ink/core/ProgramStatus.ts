@@ -1,4 +1,5 @@
 // ProgramStatus - báo cáo trạng thái chương trình (OSC 7501)
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui program-status.ts:
 //   - state: idle | working | blocked | done | error | clear
 //   - app: tên chương trình ổn định, chỉ chấp nhận [A-Za-z0-9_.+-]{1,32}

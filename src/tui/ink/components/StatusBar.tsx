@@ -52,6 +52,105 @@ interface StatusBarProps {
   availableProviderCount?: number;
 }
 
+
+function buildUsageParts(usage: StatusBarUsage): string[] {
+  const parts: string[] = [];
+  if (usage.input) parts.push(`↑${formatTokens(usage.input)}`);
+  if (usage.output) parts.push(`↓${formatTokens(usage.output)}`);
+  if (usage.cacheRead) parts.push(`R${formatTokens(usage.cacheRead)}`);
+  if (usage.cacheWrite) parts.push(`W${formatTokens(usage.cacheWrite)}`);
+  if (
+    (usage.cacheRead > 0 || usage.cacheWrite > 0) &&
+    usage.cacheHitPercent !== undefined
+  ) {
+    parts.push(`CH${usage.cacheHitPercent.toFixed(1)}%`);
+  }
+  if (usage.cost > 0) parts.push(`$${usage.cost.toFixed(3)}`);
+  return parts;
+}
+
+function colorizePercent(pctText: string): string {
+  const pctValue = Number.parseFloat(pctText.replace("%", ""));
+  if (!Number.isFinite(pctValue) || !pctText.endsWith("%")) return pctText;
+  if (pctValue > CRITICAL_PCT) return fg("error", pctText);
+  if (pctValue > WARNING_PCT) return fg("warning", pctText);
+  return pctText;
+}
+
+function buildContextParts(
+  contextPercent: string | undefined,
+  tokens: string | undefined,
+): string[] {
+  const parts: string[] = [];
+  const [usedRaw, windowRaw] = String(tokens ?? "0").split("/");
+  const used = Number.parseInt(usedRaw ?? "0", 10);
+  const windowTokens = Number.parseInt(windowRaw ?? "0", 10);
+
+  let pctText = contextPercent ?? "";
+  if (!pctText && Number.isFinite(used) && Number.isFinite(windowTokens) && windowTokens > 0) {
+    pctText = `${Math.round((used / windowTokens) * 100)}%`;
+  } else if (!pctText && Number.isFinite(used) && used > 0) {
+    pctText = formatTokens(used);
+  }
+
+  if (pctText) {
+    parts.push(colorizePercent(pctText));
+  }
+  if (Number.isFinite(windowTokens) && windowTokens > 0) {
+    parts.push(`/${formatTokens(windowTokens)}`);
+  }
+  return parts;
+}
+
+function buildModelParts(
+  model: string | undefined,
+  thinkingLevel: string | undefined,
+  routedModel: string | undefined,
+): string[] {
+  const parts: string[] = [];
+  if (model) {
+    const slash = model.indexOf("/");
+    const provider = slash > 0 ? model.slice(0, slash) : undefined;
+    const modelName = provider ? model.slice(slash + 1) : model;
+    const segments = [provider ? `${fg("muted", `(${provider})`)} ${modelName}` : model];
+    if (thinkingLevel && thinkingLevel !== "off") segments.push(`• ${thinkingLevel}`);
+    parts.push(segments.join(" "));
+  } else if (thinkingLevel && thinkingLevel !== "off") {
+    parts.push(`• ${thinkingLevel}`);
+  }
+  if (routedModel && routedModel !== model) parts.push(`→ ${routedModel}`);
+  return parts;
+}
+
+function buildLeftParts(
+  usage: StatusBarUsage | undefined,
+  contextPercent: string | undefined,
+  tokens: string | undefined,
+): string[] {
+  const parts: string[] = [];
+  if (usage) {
+    parts.push(...buildUsageParts(usage));
+  }
+  const ctxParts = buildContextParts(contextPercent, tokens);
+  if (ctxParts.length) parts.push(ctxParts.join(""));
+  return parts;
+}
+
+function buildRightParts(
+  model: string | undefined,
+  thinkingLevel: string | undefined,
+  routedModel: string | undefined,
+  toolsExpanded: boolean,
+  experimentalFeatures: boolean,
+  extensionStatuses: string[],
+): string[] {
+  const parts: string[] = buildModelParts(model, thinkingLevel, routedModel);
+  if (toolsExpanded) parts.push("tools:expanded");
+  if (experimentalFeatures) parts.push(fg("dim", "•") + fg("warning", "xp"));
+  if (extensionStatuses.length > 0) parts.push(extensionStatuses.join(" "));
+  return parts;
+}
+
 const StatusBarInner: React.FC<StatusBarProps> = ({
   model,
   tokens,
@@ -74,66 +173,19 @@ const StatusBarInner: React.FC<StatusBarProps> = ({
   const footerGitBranch = footer?.git?.branch ?? gitBranch;
   if (footerGitBranch) pwd = `${pwd} (${footerGitBranch})`;
   const line1 = fg("dim", truncateVisual(pwd, width));
+  const extensionStatuses = footer?.extensions?.filter((e) => e.active).map((e) => e.status ?? e.name) ?? [];
 
   // --- Dòng dưới: thống kê bên trái, model bên phải ------------------------
-  const leftParts: string[] = [];
-  if (usage) {
-    if (usage.input) leftParts.push(`↑${formatTokens(usage.input)}`);
-    if (usage.output) leftParts.push(`↓${formatTokens(usage.output)}`);
-    if (usage.cacheRead) leftParts.push(`R${formatTokens(usage.cacheRead)}`);
-    if (usage.cacheWrite) leftParts.push(`W${formatTokens(usage.cacheWrite)}`);
-    if ((usage.cacheRead > 0 || usage.cacheWrite > 0) && usage.cacheHitPercent !== undefined) {
-      leftParts.push(`CH${usage.cacheHitPercent.toFixed(1)}%`);
-    }
-    if (usage.cost > 0) leftParts.push(`$${usage.cost.toFixed(3)}`);
-  }
+  const leftParts = buildLeftParts(usage, contextPercent, tokens);
 
-  // Context: "31.6%/1.0M" = contextPercent / cửa sổ token.
-  // contextPercent luôn được hiện khi có (kể cả "0%"); thiếu thì tự tính từ used/window.
-  const [usedRaw, windowRaw] = String(tokens ?? "0").split("/");
-  const used = Number.parseInt(usedRaw ?? "0", 10);
-  const windowTokens = Number.parseInt(windowRaw ?? "0", 10);
-  let pctText = contextPercent ?? "";
-  if (!pctText && Number.isFinite(used) && Number.isFinite(windowTokens) && windowTokens > 0) {
-    pctText = `${Math.round((used / windowTokens) * 100)}%`;
-  } else if (!pctText && Number.isFinite(used) && used > 0) {
-    pctText = formatTokens(used);
-  }
-  const ctxParts: string[] = [];
-  if (pctText) {
-    const pctValue = Number.parseFloat(pctText.replace("%", ""));
-    const colored = Number.isFinite(pctValue) && pctText.endsWith("%")
-      ? pctValue > CRITICAL_PCT
-        ? fg("error", pctText)
-        : pctValue > WARNING_PCT
-          ? fg("warning", pctText)
-          : pctText
-      : pctText;
-    ctxParts.push(colored);
-  }
-  if (Number.isFinite(windowTokens) && windowTokens > 0) {
-    ctxParts.push(`/${formatTokens(windowTokens)}`);
-  }
-  if (ctxParts.length) leftParts.push(ctxParts.join(""));
-
-  // Phải: "(provider) model • thinkingLevel"; provider = đoạn trước dấu "/" đầu tiên.
-  const rightParts: string[] = [];
-  if (model) {
-    const slash = model.indexOf("/");
-    const provider = slash > 0 ? model.slice(0, slash) : undefined;
-    const modelName = provider ? model.slice(slash + 1) : model;
-    const segments = [provider ? `${fg("muted", `(${provider})`)} ${modelName}` : model];
-    if (thinkingLevel && thinkingLevel !== "off") segments.push(`• ${thinkingLevel}`);
-    rightParts.push(segments.join(" "));
-  } else if (thinkingLevel && thinkingLevel !== "off") {
-    rightParts.push(`• ${thinkingLevel}`);
-  }
-  if (routedModel && routedModel !== model) rightParts.push(`→ ${routedModel}`);
-  if (toolsExpanded) rightParts.push("tools:expanded");
-  if (experimentalFeatures) rightParts.push(fg("dim", "•") + fg("warning", "xp"));
-
-  const extensionStatuses = footer?.extensions?.filter((e) => e.active).map((e) => e.status ?? e.name) ?? [];
-  if (extensionStatuses.length > 0) rightParts.push(extensionStatuses.join(" "));
+  const rightParts = buildRightParts(
+    model,
+    thinkingLevel,
+    routedModel,
+    toolsExpanded,
+    experimentalFeatures,
+    extensionStatuses,
+  );
 
   const { left, right, gap } = composeStatusBarLine({
     left: leftParts.join(" "),

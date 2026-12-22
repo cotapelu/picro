@@ -1,4 +1,5 @@
 // Editor - ô nhập nhiều dòng kiểu pi-tui Editor
+/* eslint-disable no-console */
 // Bắt chước nguyên tắc pi-tui components/editor.ts:
 //   - Bản rộng logic (lines/cursorLine/cursorCol) tách bi với bản rộng hiển thị
 //   - buildVisualLineMap: map dòng hiển thị <-> vị trí logic sau khi wrap

@@ -11,6 +11,7 @@ import React, { useCallback, useRef, useState, memo } from "react";
 import { Box } from "ink";
 import { Editor, type EditorHandle, type AppAction as EditorAppAction } from "./Editor.js";
 import { CombinedAutocompleteProvider, type SlashCommand } from "../core/Autocomplete.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface MessageInputProps {
   onSubmit: (text: string) => void;
@@ -65,7 +66,7 @@ const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
       onToggleExpand,
       onAppAction,
       bashMode = false,
-      width = 80,
+      width = DEFAULT_TERMINAL_WIDTH,
       history = [],
       slashCommands = [],
       promptTemplates = [],

@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 /**
  * Storage Layer
  * Memory persistence with JSON file storage

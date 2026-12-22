@@ -28,6 +28,61 @@ export interface VStackProps {
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /** Chia/gom không gian giữa các dòng. */
+function getGrowCandidates(entries: VStackEntry[]): Array<{ entry: VStackEntry; i: number }> {
+  return entries
+    .map((entry, i) => ({ entry, i }))
+    .filter(({ entry }) => (entry.grow ?? 0) > 0);
+}
+
+function getShrinkCandidates(entries: VStackEntry[], sizes: number[]): Array<{ entry: VStackEntry; i: number }> {
+  return entries
+    .map((entry, i) => ({ entry, i }))
+    .filter(({ entry, i }) =>
+      (entry.shrink ?? 1) > 0 && (sizes[i] ?? 0) > (entry.minSize ?? 0),
+    );
+}
+
+function computeTotalWeight(
+  candidates: Array<{ entry: VStackEntry; i: number }>,
+  mode: "grow" | "shrink",
+  sizes: number[],
+): number {
+  return candidates.reduce(
+    (sum, { entry, i }) =>
+      sum +
+      (mode === "grow"
+        ? entry.grow ?? 0
+        : (entry.shrink ?? 1) * Math.max(1, sizes[i] ?? 0)),
+    0,
+  );
+}
+
+function distributeAmount(
+  sizes: number[],
+  candidates: Array<{ entry: VStackEntry; i: number }>,
+  remaining: number,
+  mode: "grow" | "shrink",
+  totalWeight: number,
+): { remaining: number; moved: number } {
+  let moved = 0;
+  for (const { entry, i } of candidates) {
+    if (remaining <= 0) break;
+    const weight =
+      mode === "grow" ? entry.grow ?? 0 : (entry.shrink ?? 1) * Math.max(1, sizes[i] ?? 0);
+    const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
+    const capacity =
+      mode === "grow"
+        ? Infinity
+        : Math.max(0, (sizes[i] ?? 0) - (entry.minSize ?? 0));
+    const delta = Math.min(remaining, proposed, capacity);
+    if (delta <= 0) continue;
+    sizes[i] = (sizes[i] ?? 0) + (mode === "grow" ? delta : -delta);
+    remaining -= delta;
+    moved += delta;
+  }
+  return { remaining, moved };
+}
+
 function allocate(
   sizes: number[],
   entries: VStackEntry[],
@@ -36,29 +91,23 @@ function allocate(
 ): void {
   let remaining = amount;
   while (remaining > 0) {
-    const candidates = entries
-      .map((entry, i) => ({ entry, i }))
-      .filter(({ entry, i }) =>
-        mode === "grow" ? (entry.grow ?? 0) > 0 : (entry.shrink ?? 1) > 0 && (sizes[i] ?? 0) > (entry.minSize ?? 0),
-      );
+    const candidates =
+      mode === "grow"
+        ? getGrowCandidates(entries)
+        : getShrinkCandidates(entries, sizes);
     if (candidates.length === 0) return;
 
-    const totalWeight = candidates.reduce(
-      (sum, { entry, i }) => sum + (mode === "grow" ? (entry.grow ?? 0) : (entry.shrink ?? 1) * Math.max(1, sizes[i] ?? 0)),
-      0,
+    const totalWeight = computeTotalWeight(candidates, mode, sizes);
+    if (totalWeight <= 0) return;
+
+    const { remaining: newRemaining, moved } = distributeAmount(
+      sizes,
+      candidates,
+      remaining,
+      mode,
+      totalWeight,
     );
-    let moved = 0;
-    for (const { entry, i } of candidates) {
-      if (remaining <= 0) break;
-      const weight = mode === "grow" ? (entry.grow ?? 0) : (entry.shrink ?? 1) * Math.max(1, sizes[i] ?? 0);
-      const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
-      const capacity = mode === "grow" ? Infinity : Math.max(0, (sizes[i] ?? 0) - (entry.minSize ?? 0));
-      const delta = Math.min(remaining, proposed, capacity);
-      if (delta <= 0) continue;
-      sizes[i] = (sizes[i] ?? 0) + (mode === "grow" ? delta : -delta);
-      remaining -= delta;
-      moved += delta;
-    }
+    remaining = newRemaining;
     if (moved === 0) return;
   }
 }

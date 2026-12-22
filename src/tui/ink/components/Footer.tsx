@@ -8,12 +8,8 @@ import type { AgentSessionRuntimeInterface } from "../../../runtime/index.js";
 
 const STATUS_UPDATE_INTERVAL_MS = 2000;
 
-interface FooterProps {
-  runtime?: AgentSessionRuntimeInterface;
-}
-
-export const Footer: React.FC<FooterProps> = ({ runtime }) => {
-  const [status, setStatus] = useState({
+function defaultStatus(): FooterStatus {
+  return {
     cwd: ".",
     model: "unknown",
     tokens: "0/0",
@@ -21,39 +17,56 @@ export const Footer: React.FC<FooterProps> = ({ runtime }) => {
     contextWindow: 0,
     isProcessing: false,
     sessionName: "",
-  });
+  };
+}
+
+function buildStatus(runtime: AgentSessionRuntimeInterface): FooterStatus {
+  const cwd = runtime.cwd || ".";
+  const settings = runtime.settings || {};
+  const defaultProvider = settings.getDefaultProvider?.() || "unknown";
+  const defaultModel = settings.getDefaultModel?.() || "none";
+
+  const usage = runtime.getActualContextUsage?.() ?? runtime.getContextUsage?.();
+  const tokens = usage ? formatTokensUsage(usage) : "0/0";
+  const contextPercent = usage ? formatContextPercent(usage.percent) : "0%";
+  const contextWindow = usage?.contextWindow ?? 0;
+  const sessionName = settings.getSessionName?.() || "";
+
+  return {
+    cwd,
+    model: `${defaultProvider}/${defaultModel}`,
+    tokens,
+    contextPercent,
+    contextWindow,
+    isProcessing: false,
+    sessionName,
+  };
+}
+
+interface FooterProps {
+  runtime?: AgentSessionRuntimeInterface;
+}
+
+type FooterStatus = {
+  cwd: string;
+  model: string;
+  tokens: string;
+  contextPercent: string;
+  contextWindow: number;
+  isProcessing: boolean;
+  sessionName: string;
+};
+
+export const Footer: React.FC<FooterProps> = ({ runtime }) => {
+  const [status, setStatus] = useState<FooterStatus>(defaultStatus());
 
   useEffect(() => {
     if (!runtime) return;
     const update = () => {
       try {
-        const cwd = runtime.cwd || ".";
-        const settings = runtime.settings || {};
-        const defaultProvider = settings.getDefaultProvider?.() || "unknown";
-        const defaultModel = settings.getDefaultModel?.() || "none";
-
-        // Get actual context usage from runtime (uses actual LLM context, not full history)
-        const usage = runtime.getActualContextUsage?.() ?? runtime.getContextUsage?.();
-
-        setStatus({
-          cwd,
-          model: `${defaultProvider}/${defaultModel}`,
-          tokens: usage ? formatTokensUsage(usage) : "0/0",
-          contextPercent: usage ? formatContextPercent(usage.percent) : "0%",
-          contextWindow: usage?.contextWindow ?? 0,
-          isProcessing: false,
-          sessionName: settings.getSessionName?.() || "",
-        });
+        setStatus(buildStatus(runtime));
       } catch {
-        setStatus({
-          cwd: ".",
-          model: "unknown",
-          tokens: "0/0",
-          contextPercent: "0%",
-          contextWindow: 0,
-          isProcessing: false,
-          sessionName: "",
-        });
+        setStatus(defaultStatus());
       }
     };
     update();

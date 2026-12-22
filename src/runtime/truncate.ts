@@ -4,6 +4,8 @@
  * Moved from agent/ to runtime/ as it's not core agent logic.
  */
 
+import { DEFAULT_TERMINAL_WIDTH } from "../ui-shared/constants.js";
+
 /**
  * Truncation result
  */
@@ -82,7 +84,7 @@ export function truncateLines(
 export function truncateVisualLines(
   input: string,
   maxVisualLines: number,
-  maxCols: number = 80,
+  maxCols: number = DEFAULT_TERMINAL_WIDTH,
   ellipsis: string = "..."
 ): TruncationResult {
   // For simplicity, treat each line as a visual line; can be enhanced with wide char handling
@@ -109,14 +111,17 @@ export function truncateVisualLines(
   };
 }
 
+export const DEFAULT_HEAD_LEN = 30;
+export const DEFAULT_TAIL_LEN = 30;
+
 /**
  * Truncate a single line (middle truncation with head/tail)
  */
 export function truncateMiddle(
   input: string,
   maxLength: number,
-  headLen: number = 30,
-  _tailLen: number = 30,
+  headLen: number = DEFAULT_HEAD_LEN,
+  _tailLen: number = DEFAULT_TAIL_LEN,
   ellipsis: string = "..."
 ): TruncationResult {
   if (input.length <= maxLength) {

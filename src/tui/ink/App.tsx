@@ -1,4 +1,5 @@
 // App - giao diện gốc của chế độ tương tác (tầng view)
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-mono InteractiveMode + ChatViewport:
 //   - Header cố định đầu màn hình
 //   - Transcript chiếm toàn bộ không gian còn lại (grow 1, shrink 1, minSize 1)

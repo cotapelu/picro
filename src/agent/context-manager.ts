@@ -12,6 +12,8 @@ import type {
 /** Upper bound on prompt-rebuild retries (see buildWithDepth). */
 const MAX_BUILD_DEPTH = 3;
 
+export const DEFAULT_NEAR_CAPACITY_THRESHOLD = 0.9;
+
 /**
  * Cap on a single tool-result turn's text when estimating context tokens.
  * Mirrors the provider's per-tool-message cap so the estimated token count
@@ -227,7 +229,7 @@ export class ContextBuilder {
    * Check if history is near capacity.
    * Returns false when no model-derived limit is configured.
    */
-  isNearCapacity(turns: ConversationTurn[], threshold: number = 0.9): boolean {
+  isNearCapacity(turns: ConversationTurn[], threshold: number = DEFAULT_NEAR_CAPACITY_THRESHOLD): boolean {
     const { maxTokens, reservedTokens } = this.config;
     if (maxTokens === undefined || reservedTokens === undefined) return false;
     const tokens = this.estimateHistoryTokens(turns);

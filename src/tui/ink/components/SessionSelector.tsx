@@ -1,4 +1,5 @@
 // SessionSelector - chọn phiên làm việc để mở lại
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-mono components/session-selector.ts:
 //   - Phạm vi: thư mục hiện tại hoặc toàn bộ
 //   - Sắp xếp: threaded / recent / relevance

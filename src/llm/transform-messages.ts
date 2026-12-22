@@ -2,6 +2,7 @@ import type { Message, AssistantMessage, TextContent, ToolCall, Model } from './
 
 const NON_VISION_USER_IMAGE_PLACEHOLDER = "(image omitted: model does not support images)";
 const NON_VISION_TOOL_IMAGE_PLACEHOLDER = "(tool image omitted: model does not support images)";
+const MAX_TOOL_ID_LENGTH = 64;
 
 function replaceImagesWithPlaceholder(content: any[], placeholder: string): any[] {
   const result: TextContent[] = [];
@@ -53,7 +54,90 @@ function downgradeUnsupportedImages(messages: Message[], model: Model): Message[
 
 function normalizeToolId(rawId: string): string {
   const baseId = rawId.split('|')[0];
-  return baseId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+  return baseId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, MAX_TOOL_ID_LENGTH);
+}
+
+function transformMessage(
+  msg: Message,
+  model: Model,
+  toolCallIdMap: Map<string, string>,
+): Message {
+  if (msg.role === "user") {
+    return msg;
+  }
+
+  if (msg.role === "toolResult") {
+    const normalizedId = toolCallIdMap.get(msg.toolCallId);
+    if (normalizedId && normalizedId !== msg.toolCallId) {
+      return { ...msg, toolCallId: normalizedId } as any;
+    }
+    return msg;
+  }
+
+  if (msg.role === "assistant") {
+    const assistantMsg = msg;
+    const isSameModel =
+      assistantMsg.provider === model.provider &&
+      assistantMsg.api === model.api &&
+      assistantMsg.model === model.id;
+
+    const transformedContent = assistantMsg.content.flatMap((block) =>
+      transformContentBlock(block, isSameModel),
+    );
+
+    return {
+      ...assistantMsg,
+      content: transformedContent,
+    } as AssistantMessage;
+  }
+
+  return msg;
+}
+
+function transformContentBlock(block: any, isSameModel: boolean): any {
+  if (block.type === "thinking") {
+    // Redacted thinking (encrypted) only valid for same model; drop for cross-model
+    if ((block as any).redacted) {
+      return isSameModel ? block : [];
+    }
+    // For same model: keep thinking blocks with signatures (needed for replay)
+    if (isSameModel && block.thinkingSignature) return block;
+    // Skip empty thinking blocks, convert others to plain text
+    const thinking = block.thinking;
+    if (!thinking || thinking.trim() === "") return [];
+    if (isSameModel) return block;
+    const maxPreview = 200;
+    const preview = thinking.length > maxPreview ? thinking.slice(0, maxPreview) + '...' : thinking;
+    return { type: "text" as const, text: `[Thinking: ${preview}]` };
+  }
+
+  if (block.type === "text") {
+    if (isSameModel) return block;
+    return { type: "text" as const, text: block.text };
+  }
+
+  if (block.type === "toolCall") {
+    const toolCall = block;
+    let normalizedToolCall: ToolCall = toolCall;
+
+    // Remove thoughtSignature for cross-model
+    if (!isSameModel && toolCall.thoughtSignature) {
+      normalizedToolCall = { ...toolCall };
+      delete normalizedToolCall.thoughtSignature;
+    }
+
+    // Normalize tool call ID
+    if (!isSameModel && (toolCall.id.includes('|') || toolCall.id.length > MAX_TOOL_ID_LENGTH)) {
+      const normalizedId = normalizeToolId(toolCall.id);
+      if (normalizedId !== toolCall.id) {
+        normalizedToolCall = { ...normalizedToolCall, id: normalizedId };
+      }
+    }
+
+    return normalizedToolCall;
+  }
+
+  return block;
 }
 
 /**
@@ -63,100 +147,30 @@ function normalizeToolId(rawId: string): string {
  * - Xử lý thinking blocks (giữ nguyên cho cùng model, chuyển sang text cho khác model)
  * - Chèn synthetic tool results cho tool calls không có kết quả
  */
+function getDefaultModel(): Model {
+  return {
+    id: '',
+    name: '',
+    api: 'openai',
+    provider: 'openai',
+    baseUrl: '',
+    reasoning: false,
+    input: ['text'],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 0,
+    maxTokens: 0,
+  };
+}
+
 export function transformMessages(messages: Message[], model?: Model): Message[] {
   if (!model) {
-    model = {
-      id: '',
-      name: '',
-      api: 'openai',
-      provider: 'openai',
-      baseUrl: '',
-      reasoning: false,
-      input: ['text'],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      contextWindow: 0,
-      maxTokens: 0,
-    };
-  };
+    model = getDefaultModel();
+  }
   const toolCallIdMap = new Map<string, string>();
   const imageAwareMessages = downgradeUnsupportedImages(messages, model);
 
   // First pass: transform messages
-  const transformed = imageAwareMessages.map((msg) => {
-    if (msg.role === "user") {
-      return msg;
-    }
-
-    if (msg.role === "toolResult") {
-      const normalizedId = toolCallIdMap.get(msg.toolCallId);
-      if (normalizedId && normalizedId !== msg.toolCallId) {
-        return { ...msg, toolCallId: normalizedId } as any;
-      }
-      return msg;
-    }
-
-    if (msg.role === "assistant") {
-      const assistantMsg = msg;
-      const isSameModel =
-        assistantMsg.provider === model.provider &&
-        assistantMsg.api === model.api &&
-        assistantMsg.model === model.id;
-
-      const transformedContent = assistantMsg.content.flatMap((block) => {
-        if (block.type === "thinking") {
-          // Redacted thinking (encrypted) only valid for same model; drop for cross-model
-          if ((block as any).redacted) {
-            return isSameModel ? block : [];
-          }
-          // For same model: keep thinking blocks with signatures (needed for replay)
-          if (isSameModel && block.thinkingSignature) return block;
-          // Skip empty thinking blocks, convert others to plain text
-          const thinking = block.thinking;
-          if (!thinking || thinking.trim() === "") return [];
-          if (isSameModel) return block;
-          const maxPreview = 200;
-          const preview = thinking.length > maxPreview ? thinking.slice(0, maxPreview) + '...' : thinking;
-          return { type: "text" as const, text: `[Thinking: ${preview}]` };
-        }
-
-        if (block.type === "text") {
-          if (isSameModel) return block;
-          return { type: "text" as const, text: block.text };
-        }
-
-        if (block.type === "toolCall") {
-          const toolCall = block;
-          let normalizedToolCall: ToolCall = toolCall;
-
-          // Remove thoughtSignature for cross-model
-          if (!isSameModel && toolCall.thoughtSignature) {
-            normalizedToolCall = { ...toolCall };
-            delete normalizedToolCall.thoughtSignature;
-          }
-
-          // Normalize tool call ID
-          if (!isSameModel && (toolCall.id.includes('|') || toolCall.id.length > 64)) {
-            const normalizedId = normalizeToolId(toolCall.id);
-            if (normalizedId !== toolCall.id) {
-              toolCallIdMap.set(toolCall.id, normalizedId);
-              normalizedToolCall = { ...normalizedToolCall, id: normalizedId };
-            }
-          }
-
-          return normalizedToolCall;
-        }
-
-        return block;
-      });
-
-      return {
-        ...assistantMsg,
-        content: transformedContent,
-      } as AssistantMessage;
-    }
-
-    return msg;
-  });
+  const transformed = imageAwareMessages.map((msg) => transformMessage(msg, model, toolCallIdMap));
 
   // Second pass: insert synthetic empty tool results for orphaned tool calls
   const result: Message[] = [];

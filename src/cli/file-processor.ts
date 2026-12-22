@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Process @file CLI arguments into text content and image attachments.
  * Simple implementation: reads files, detects images via magic numbers,

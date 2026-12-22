@@ -10,10 +10,12 @@ export type CircuitState = 'closed' | 'open' | 'half-open';
 export interface CircuitBreakerOptions {
   failureThreshold?: number; // default 5
   successThreshold?: number; // default 2 (half-open -> closed)
-  timeoutMs?: number; // default 60000 (time in open before half-open)
+  timeoutMs?: number; // default DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS (time in open before half-open)
   onStateChange?: (state: CircuitState) => void;
   excludedErrors?: ((error: Error) => boolean)[];
 }
+
+export const DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS = 60000;
 
 export class CircuitBreaker extends EventEmitter {
   private state: CircuitState = 'closed';
@@ -34,7 +36,7 @@ export class CircuitBreaker extends EventEmitter {
     const {
       failureThreshold = 5,
       successThreshold = 2,
-      timeoutMs = 60000,
+      timeoutMs = DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS,
       excludedErrors = [],
     } = options;
     this.failureThreshold = failureThreshold;

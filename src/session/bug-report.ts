@@ -1,12 +1,14 @@
 // Bug Report - tạo bundle báo cáo lỗi
 // Bắt chước pi-mono core/bug-report.ts
 
-import { collectBugReportMetadata, collectBugReportDiagnostics, type BugReportBundle } from "./bug-report-utils.js";
+import { collectBugReportDiagnostics, type BugReportBundle } from "./bug-report-utils.js";
 import type { AgentSessionInterface } from "../runtime/agent-session-interfaces.js";
 import { readCrashLog } from "./crash-log.js";
 import { serializeSessionBranch } from "./session-export.js";
 import { writeFileSync } from "fs";
 import { randomUUID } from "crypto";
+
+const BUG_REPORT_ID_PREFIX_LENGTH = 8;
 
 export interface BugReportOptions {
   hint?: string;
@@ -15,12 +17,11 @@ export interface BugReportOptions {
 }
 
 /** Build bug report bundle từ session. */
-export function buildBugReportBundle(
+function buildMetadata(
   session: AgentSessionInterface,
   options: BugReportOptions,
-  summary?: string,
-): BugReportBundle {
-  const metadata = collectBugReportMetadata({
+): Record<string, unknown> {
+  return {
     hint: options.hint,
     sessionId: session.sessionManager.getSessionName?.() ?? "unknown",
     cwd: session.sessionManager.getCwd?.() ?? process.cwd(),
@@ -34,7 +35,15 @@ export function buildBugReportBundle(
     extensionErrors: (session as any).extensionRunner?.getErrors?.() ?? [],
     globalSettings: (session as any).settingsManager?.getGlobalSettings?.() ?? {},
     projectSettings: (session as any).settingsManager?.getProjectSettings?.() ?? {},
-  });
+  };
+}
+
+export function buildBugReportBundle(
+  session: AgentSessionInterface,
+  options: BugReportOptions,
+  summary?: string,
+): BugReportBundle {
+  const metadata = buildMetadata(session, options) as unknown as BugReportBundle["metadata"];
 
   const diagnostics = collectBugReportDiagnostics(session.sessionManager, readCrashLog());
 
@@ -60,7 +69,7 @@ export function createShareTrailingEntries(
     {
       type: "custom",
       customType: "pi.share",
-      id: randomUUID().slice(0, 8),
+      id: randomUUID().slice(0, BUG_REPORT_ID_PREFIX_LENGTH),
       parentId,
       timestamp,
       data: {

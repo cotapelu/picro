@@ -1,4 +1,5 @@
 // TerminalColors - đọc màu và chủ đề terminal báo về
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui terminal-colors.ts:
 //   - Phân tích phản hồi OSC 10/11/4 (màu mặc định và bảng 16 màu)
 //   - Nhận diện báo cáo chủ đề sáng/tối (CSI ? 997 ; n)

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Startup migrations for upgrading from older versions.
  * These are safe to run on every startup; they skip if already done.

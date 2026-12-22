@@ -1,4 +1,5 @@
 // InteractiveMode - bộ điều phối chế độ tương tác (LOGIC THUẬN, không JSX)
+/* eslint-disable no-console */
 // Bắt chước nguyên tắc pi-mono modes/interactive/interactive-mode.ts:
 //   - Giữ runtimeHost, terminal, reporter; các container do tầng view giữ
 //   - init(): bật terminal (raw mode + Kitty + paste), đăng ký sự kiện phiên
@@ -9,6 +10,11 @@
 //     terminal chết (EIO/EPIPE/ENOTCONN/ENOTTY)
 // Tầng view (Ink) nằm ở src/tui/ink; file này không chứa JSX.
 // Port sang TS thuần, khong copy code truc iep.
+
+const DOUBLE_CTRL_C_WINDOW_MS = 500;
+const KEEP_ALIVE_INTERVAL_EXPONENT = 30;
+const KEEP_ALIVE_INTERVAL_MS = 2 ** KEEP_ALIVE_INTERVAL_EXPONENT;
+const EXIT_CODE_STREAM_ERROR = 129;
 
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import { createAgentSessionRuntime, type CreateAgentSessionRuntimeFactory } from "../../runtime/agent-session-runtime.js";
@@ -154,7 +160,7 @@ export class InteractiveMode {
    */
   handleCtrlC(): void {
     const now = Date.now();
-    if (now - this.lastSigintTime < 500) {
+    if (now - this.lastSigintTime < DOUBLE_CTRL_C_WINDOW_MS) {
       void this.shutdown();
       return;
     }
@@ -181,7 +187,7 @@ export class InteractiveMode {
       this.showStatus("Tạm dừng ra nền không hỗ trợ trên Windows");
       return;
     }
-    const keepAlive = setInterval(() => {}, 2 ** 30);
+    const keepAlive = setInterval(() => {}, KEEP_ALIVE_INTERVAL_MS);
     const ignoreSigint = () => {};
     process.on("SIGINT", ignoreSigint);
     process.once("SIGCONT", () => {
@@ -230,30 +236,28 @@ export class InteractiveMode {
 
   handleEvent(event: { type: string; [key: string]: unknown }): void {
     this.programStatus.handleEvent(event);
-    switch (event.type) {
-      case "agent_start":
-      case "message_start":
-      case "message_update":
-      case "message_end":
-      case "tool_execution_start":
-      case "tool_execution_update":
-      case "tool_execution_end":
-      case "queue_update":
-      case "compaction_start":
-      case "compaction_end":
-      case "agent_end":
-      case "agent_settled":
-        requestRenderBus.publish();
-        if (event.type === "agent_settled") void this.checkShutdownRequested();
-        break;
-      case "error": {
-        const message = typeof event.message === "string" ? event.message : "Lỗi";
-        this.showError(message);
-        break;
-      }
-      default:
-        break;
+    this.handleSessionEvent(event);
+  }
+
+  private handleSessionEvent(event: { type: string; [key: string]: unknown }): void {
+    if (this.isRenderEvent(event.type)) {
+      requestRenderBus.publish();
+      if (event.type === "agent_settled") void this.checkShutdownRequested();
+      return;
     }
+    if (event.type === "error") {
+      const message = typeof event.message === "string" ? event.message : "Lỗi";
+      this.showError(message);
+    }
+  }
+
+  private isRenderEvent(type: string): boolean {
+    return [
+      "agent_start", "message_start", "message_update", "message_end",
+      "tool_execution_start", "tool_execution_update", "tool_execution_end",
+      "queue_update", "compaction_start", "compaction_end",
+      "agent_end", "agent_settled",
+    ].includes(type);
   }
 
   private handleTerminalInput(data: string): void {
@@ -319,7 +323,7 @@ export class InteractiveMode {
     const onStreamError = (error: Error) => {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "EIO" || code === "EPIPE" || code === "ENOTCONN" || code === "ENOTTY") {
-        process.exit(129);
+        process.exit(EXIT_CODE_STREAM_ERROR);
       }
     };
     process.stdin.on("error", onStreamError);

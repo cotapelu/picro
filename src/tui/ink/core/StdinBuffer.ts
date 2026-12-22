@@ -1,4 +1,5 @@
 // StdinBuffer - đệm đầu vào và tách chuỗi escape hoàn chỉnh
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui stdin-buffer.ts:
 //   - Gom dữ liệu stdin đến theo từng mảnh thành sequence hoàn chỉnh
 //   - Nhận diện CSI/OSC/DCS/APC, chuỗi chuột SGR, bracketed paste

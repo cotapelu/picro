@@ -1,4 +1,5 @@
 // Keybindings - dòng gợi ý phím tắt dưới cùng
+/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-mono keybinding-hints.ts:
 //   - Nhãn phím tô màu "dim", mô tả tô màu "muted"
 //   - Hiển thị trên một dòng, cắt theo chiều rộng khung nhìn

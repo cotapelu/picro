@@ -43,6 +43,56 @@ export function parseScalar(raw: string): string | number | boolean {
   return value;
 }
 
+/** Check if a line is a continuation of a multi-line scalar value. */
+function isContinuationLine(line: string, currentKey: string | null): boolean {
+  const indent = line.length - line.trimStart().length;
+  const trimmed = line.trim();
+  return indent > 0 && currentKey !== null && !/^[-\w"']+:/.test(trimmed);
+}
+
+/** Parse a single key: value line from the YAML block. */
+function parseKeyValueLine(
+  line: string,
+  frontmatter: Record<string, string | number | boolean>,
+): { currentKey: string | null } {
+  const trimmed = line.trim();
+  const colonIndex = trimmed.indexOf(":");
+  if (colonIndex === -1) {
+    return { currentKey: null };
+  }
+
+  const key = trimmed.slice(0, colonIndex).trim();
+  const rawValue = trimmed.slice(colonIndex + 1).trim();
+  // Block scalar markers ("|", "|-", ">", ">-") introduce indented lines.
+  if (rawValue === "|" || rawValue === "|-" || rawValue === ">" || rawValue === ">-") {
+    frontmatter[key] = "";
+    return { currentKey: key };
+  }
+  frontmatter[key] = parseScalar(rawValue);
+  return { currentKey: key };
+}
+
+/** Parse the YAML block into key/value pairs. */
+function parseYamlBlock(
+  yamlBlock: string,
+  frontmatter: Record<string, string | number | boolean>,
+): void {
+  let currentKey: string | null = null;
+  for (const line of yamlBlock.split("\n")) {
+    if (line.trim() === "") continue;
+
+    if (isContinuationLine(line, currentKey) && currentKey !== null) {
+      const previous = String(frontmatter[currentKey] ?? "");
+      const trimmed = line.trim();
+      frontmatter[currentKey] = previous === "" ? trimmed : `${previous}\n${trimmed}`;
+      continue;
+    }
+
+    const result = parseKeyValueLine(line, frontmatter);
+    currentKey = result.currentKey;
+  }
+}
+
 /**
  * Parse frontmatter delimited by "---" fences.
  * @returns the parsed key/value pairs and the body with the fences removed.
@@ -65,37 +115,7 @@ export function parseFrontmatter<T extends Record<string, unknown> = Record<stri
   const body = normalized.slice(endIndex + 4).trim();
   const frontmatter: Record<string, string | number | boolean> = {};
 
-  let currentKey: string | null = null;
-  for (const line of yamlBlock.split("\n")) {
-    if (line.trim() === "") continue;
-
-    const indent = line.length - line.trimStart().length;
-    const trimmed = line.trim();
-
-    // Continuation of a multi-line scalar: deeper indent, and not a new key.
-    if (indent > 0 && currentKey !== null && !/^[-\w"']+:/.test(trimmed)) {
-      const previous = String(frontmatter[currentKey] ?? "");
-      frontmatter[currentKey] = previous === "" ? trimmed : `${previous}\n${trimmed}`;
-      continue;
-    }
-
-    const colonIndex = trimmed.indexOf(":");
-    if (colonIndex === -1) {
-      currentKey = null;
-      continue;
-    }
-
-    const key = trimmed.slice(0, colonIndex).trim();
-    const rawValue = trimmed.slice(colonIndex + 1).trim();
-    // Block scalar markers ("|", "|-", ">", ">-") introduce indented lines.
-    if (rawValue === "|" || rawValue === "|-" || rawValue === ">" || rawValue === ">-") {
-      frontmatter[key] = "";
-      currentKey = key;
-      continue;
-    }
-    frontmatter[key] = parseScalar(rawValue);
-    currentKey = key;
-  }
+  parseYamlBlock(yamlBlock, frontmatter);
 
   return { frontmatter: frontmatter as T, body };
 }

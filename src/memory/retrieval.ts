@@ -13,6 +13,11 @@ import {
   MEMORY_RECENCY_168_HOURS,
 } from '../ui-shared/constants.js';
 
+// Time constants
+const MILLISECONDS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
 // Scoring algorithm constants
 const KEYWORD_MATCH_SCORE = 4;
 const MULTI_WORD_BONUS = 5;
@@ -208,7 +213,7 @@ export class MemoryScorer {
     // 6. Recency boost (multiplicative) - boost recent matching memories
     let recencyFactor = 1.0;
     const ageMs = Date.now() - new Date(memory.created_at).getTime();
-    const hoursAgo = ageMs / (1000 * 60 * 60);
+    const hoursAgo = ageMs / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR);
     if (hoursAgo < 1) recencyFactor = RECENCY_LAST_HOUR;      // Last hour: triple (experiment)
     else if (hoursAgo < MEMORY_RECENCY_6_HOURS) recencyFactor = RECENCY_LAST_6_HOURS; // Last 6 hours: 1.5x
     else if (hoursAgo < MEMORY_RECENCY_24_HOURS) recencyFactor = RECENCY_LAST_24_HOURS; // Last 24 hours: 1.2x

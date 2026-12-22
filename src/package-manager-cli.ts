@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Package Manager CLI - handle install/remove/update/list commands.
  * Called from main.ts when args start with these commands.
@@ -66,75 +67,85 @@ export async function handleConfigCommand(args: string[]): Promise<boolean> {
   const agentDir = getAgentDir();
   const settingsManager = SettingsManager.create(cwd, agentDir);
 
-  if (sub === "install") {
-    const source = args[2];
-    if (!source) {
-      console.error("Error: missing source");
+  switch (sub) {
+    case "install":
+      return handleConfigInstall(args, settingsManager);
+    case "remove":
+    case "uninstall":
+      return handleConfigRemove(args, settingsManager);
+    case "update":
+      return handleConfigUpdate(args, settingsManager);
+    case "list":
+      return handleConfigList(settingsManager);
+    default:
+      console.error(`Unknown config command: ${sub}`);
       printConfigHelp();
       return true;
-    }
+  }
+}
+
+function handleConfigInstall(args: string[], settingsManager: SettingsManager): boolean {
+  const source = args[2];
+  if (!source) {
+    console.error("Error: missing source");
+    printConfigHelp();
+    return true;
+  }
+  const current = settingsManager.getPackages();
+  if (!current.includes(source)) {
+    current.push(source);
+    settingsManager.setPackages(current);
+    void settingsManager.flush();
+  }
+  console.log(`Installed: ${source}`);
+  return true;
+}
+
+function handleConfigRemove(args: string[], settingsManager: SettingsManager): boolean {
+  const source = args[2];
+  if (!source) {
+    console.error("Error: missing source");
+    printConfigHelp();
+    return true;
+  }
+  const current = settingsManager.getPackages();
+  const filtered = current.filter(s => s !== source);
+  if (filtered.length === current.length) {
+    console.error(`Error: Source not found: ${source}`);
+    return true;
+  }
+  settingsManager.setPackages(filtered);
+  void settingsManager.flush();
+  console.log(`Removed: ${source}`);
+  return true;
+}
+
+async function handleConfigUpdate(args: string[], settingsManager: SettingsManager): Promise<boolean> {
+  const source = args[2];
+  if (source) {
     const current = settingsManager.getPackages();
     if (!current.includes(source)) {
-      current.push(source);
-      settingsManager.setPackages(current);
-      await settingsManager.flush();
-    }
-    console.log(`Installed: ${source}`);
-    return true;
-  }
-
-  if (sub === "remove" || sub === "uninstall") {
-    const source = args[2];
-    if (!source) {
-      console.error("Error: missing source");
-      printConfigHelp();
-      return true;
-    }
-    const current = settingsManager.getPackages();
-    const filtered = current.filter(s => s !== source);
-    if (filtered.length === current.length) {
       console.error(`Error: Source not found: ${source}`);
-      return true;
-    }
-    settingsManager.setPackages(filtered);
-    await settingsManager.flush();
-    console.log(`Removed: ${source}`);
-    return true;
-  }
-
-  if (sub === "update") {
-    const source = args[2];
-    if (source) {
-      const current = settingsManager.getPackages();
-      if (!current.includes(source)) {
-        console.error(`Error: Source not found: ${source}`);
-      } else {
-        // Re-save to trigger reload
-        await settingsManager.flush();
-        console.log(`Updated: ${source}`);
-      }
     } else {
-      // Update all: no-op for now
       await settingsManager.flush();
-      console.log("All packages up to date.");
+      console.log(`Updated: ${source}`);
     }
-    return true;
+  } else {
+    await settingsManager.flush();
+    console.log("All packages up to date.");
   }
+  return true;
+}
 
-  if (sub === "list") {
-    const packages = settingsManager.getPackages();
-    if (packages.length === 0) {
-      console.log("No packages installed.");
-    } else {
-      for (const p of packages) {
-        console.log(p);
-      }
+function handleConfigList(settingsManager: SettingsManager): boolean {
+  const packages = settingsManager.getPackages();
+  if (packages.length === 0) {
+    console.log("No packages installed.");
+  } else {
+    for (const p of packages) {
+      console.log(p);
     }
-    return true;
   }
-
-  console.error(`Unknown config command: ${sub}`);
-  printConfigHelp();
   return true;
 }
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Proxy stream function for routing LLM calls through a server.
  * Moved from agent/ to runtime/ as it's not core agent logic.

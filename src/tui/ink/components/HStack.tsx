@@ -41,6 +41,22 @@ export interface HStackProps {
 import { visibleWidth } from "../core/index.js";
 
 /** Cắt một đoạn theo CỘT HIỂN THỊ, rồi đệm cho đủ bề rộng. */
+function skipEscapeSequence(line: string, i: number): number {
+  let j = i + 1;
+  const next = line[j];
+  if (next === "[") {
+    while (j < line.length && !"mGKHJ".includes(line[j])) j++;
+    j = Math.min(line.length, j + 1);
+  } else if (next === "]" || next === "_") {
+    while (j < line.length && line[j] !== "\x07" && !(line[j] === "\x1b" && line[j + 1] === "\\")) j++;
+    if (line[j] === "\x07") j += 1;
+    else j = Math.min(line.length, j + 2);
+  } else {
+    j = i + 1;
+  }
+  return j;
+}
+
 function sliceByColumns(line: string, startCol: number, length: number): string {
   if (length <= 0) return "";
   let out = "";
@@ -51,18 +67,7 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
     const code = line.charCodeAt(i);
     if (code === ESCAPE_CODE) {
       // Nuốt escape (SGR/OSC/APC) — không tốn cột.
-      let j = i + 1;
-      const next = line[j];
-      if (next === "[") {
-        while (j < line.length && !"mGKHJ".includes(line[j])) j++;
-        j = Math.min(line.length, j + 1);
-      } else if (next === "]" || next === "_") {
-        while (j < line.length && line[j] !== "\x07" && !(line[j] === "\x1b" && line[j + 1] === "\\")) j++;
-        if (line[j] === "\x07") j += 1;
-        else j = Math.min(line.length, j + 2);
-      } else {
-        j = i + 1;
-      }
+      const j = skipEscapeSequence(line, i);
       if (col >= startCol) out += line.slice(i, j);
       i = j;
       continue;
@@ -80,38 +85,64 @@ function sliceByColumns(line: string, startCol: number, length: number): string 
   return out;
 }
 
+function computeIntrinsicWidths(entries: HStackEntry[]): number[] {
+  return entries.map((entry) =>
+    entry.basis ?? Math.max(0, ...entry.lines.map((l) => visibleWidth(l))),
+  );
+}
+
+function computeAvailableWidth(width: number, entries: HStackEntry[], gap: number): number {
+  return Math.max(0, width - Math.max(0, entries.length - 1) * gap);
+}
+
+function distributeGrow(
+  widths: number[],
+  entries: HStackEntry[],
+  remaining: number,
+): number[] {
+  const growTotal = entries.reduce((sum, e) => sum + (e.grow ?? 1), 0) || 1;
+  const result = [...widths];
+  entries.forEach((entry, i) => {
+    if (remaining <= 0) return;
+    const share = Math.floor((remaining * (entry.grow ?? 1)) / growTotal);
+    result[i] = (result[i] ?? 0) + share;
+    remaining -= share;
+  });
+  return result;
+}
+
+function distributeShrink(
+  widths: number[],
+  entries: HStackEntry[],
+  deficit: number,
+): number[] {
+  const result = [...widths];
+  entries.forEach((entry, i) => {
+    if (deficit <= 0) return;
+    if ((entry.shrink ?? 1) <= 0) return;
+    const reduce = Math.min(deficit, (result[i] ?? 0) - Math.min(1, result[i] ?? 0));
+    result[i] = (result[i] ?? 0) - reduce;
+    deficit -= reduce;
+  });
+  return result;
+}
+
 export const HStack: React.FC<HStackProps> = ({
   entries,
   width = DEFAULT_STACK_WIDTH,
   gap = 0,
   align = "center",
 }) => {
-  const intrinsic = entries.map((entry) =>
-    entry.basis ?? Math.max(0, ...entry.lines.map((l) => visibleWidth(l))),
-  );
-  const available = Math.max(0, width - Math.max(0, entries.length - 1) * gap);
+  const intrinsic = computeIntrinsicWidths(entries);
+  const available = computeAvailableWidth(width, entries, gap);
   const intrinsicTotal = intrinsic.reduce((sum, w) => sum + w, 0);
 
   // Chia không gian: dư thì grow, thiếu thì shrink.
-  const widths = [...intrinsic];
+  let widths = [...intrinsic];
   if (intrinsicTotal < available) {
-    let remaining = available - intrinsicTotal;
-    const growTotal = entries.reduce((sum, e) => sum + (e.grow ?? 1), 0) || 1;
-    entries.forEach((entry, i) => {
-      if (remaining <= 0) return;
-      const share = Math.floor((remaining * (entry.grow ?? 1)) / growTotal);
-      widths[i] = (widths[i] ?? 0) + share;
-      remaining -= share;
-    });
+    widths = distributeGrow(widths, entries, available - intrinsicTotal);
   } else if (intrinsicTotal > available) {
-    let deficit = intrinsicTotal - available;
-    entries.forEach((entry, i) => {
-      if (deficit <= 0) return;
-      if ((entry.shrink ?? 1) <= 0) return;
-      const reduce = Math.min(deficit, (widths[i] ?? 0) - Math.min(1, widths[i] ?? 0));
-      widths[i] = (widths[i] ?? 0) - reduce;
-      deficit -= reduce;
-    });
+    widths = distributeShrink(widths, entries, intrinsicTotal - available);
   }
 
   const height = Math.max(1, ...entries.map((e) => e.lines.length));

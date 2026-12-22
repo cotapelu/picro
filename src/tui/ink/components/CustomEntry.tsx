@@ -10,6 +10,9 @@ import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { MarkdownRenderer } from "./MarkdownRenderer.js";
 import { createMarkdownTransform, type MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
+
+const DEFAULT_CONTENT_MIN_WIDTH = 20;
 
 export interface CustomEntryInput<_T = unknown> {
   customType: string;
@@ -45,7 +48,7 @@ export const CustomEntry: React.FC<CustomEntryProps> = ({
   expanded = false,
   messageId,
   timestamp,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH,
 }) => {
   const t = getTheme();
   const pad = " ".repeat(outputPad);
@@ -70,7 +73,7 @@ export const CustomEntry: React.FC<CustomEntryProps> = ({
       ) : (
         <MarkdownRenderer
           content={textOf(entry.content)}
-          width={Math.max(20, width - outputPad * 2)}
+          width={Math.max(DEFAULT_CONTENT_MIN_WIDTH, width - outputPad * 2)}
           transform={createMarkdownTransform("custom", () => false, markdownTransformers, messageId, timestamp)}
           paddingX={outputPad}
           color="customMessageText"

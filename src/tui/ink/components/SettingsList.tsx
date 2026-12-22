@@ -4,10 +4,11 @@
 //   - Enter/Space đổi giá trị xoay vòng hoặc mở submenu
 //   - Mô tả mục được chọn hiện dưới danh sách
 //   - Cửa sổ cuộn cân trên mục chọn, chỉ báo (i/n)
-// Port sang Ink TSX, khon copy code truc iep.
+// Port sang Ink TSX, khong copy code truc iep.
 
 const DEFAULT_SETTINGS_WIDTH = 80;
 const MAX_LABEL_WIDTH = 36;
+const VALUE_PADDING = 6;
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useInput } from "ink";
@@ -65,6 +66,158 @@ const defaultTheme: SettingsListTheme = {
   hint: (text) => fg("dim", text),
 };
 
+function renderListItem(
+  item: SettingItem,
+  index: number,
+  start: number,
+  clamped: number,
+  maxLabelWidth: number,
+  width: number,
+  theme: typeof defaultTheme,
+): React.ReactNode {
+  const isSelected = index === clamped;
+  const cursor = isSelected ? theme.cursor : "  ";
+  const labelPadded = item.label.padEnd(maxLabelWidth, " ");
+  const valueMax = Math.max(4, width - maxLabelWidth - VALUE_PADDING);
+  const value = item.currentValue.slice(0, valueMax);
+  return (
+    <Text key={item.id}>
+      {`${cursor}${theme.label(labelPadded, isSelected)}  ${theme.value(value, isSelected)}`}
+    </Text>
+  );
+}
+
+function renderPagination(
+  start: number,
+  end: number,
+  clamped: number,
+  displayLength: number,
+  theme: typeof defaultTheme,
+): React.ReactNode {
+  return start > 0 || end < displayLength ? (
+    <Text>{theme.hint(`  (${clamped + 1}/${displayLength})`)}</Text>
+  ) : null;
+}
+
+function renderSelectedDescription(selected: SettingItem | undefined, theme: typeof defaultTheme): React.ReactNode {
+  return selected?.description ? (
+    <>
+      <Text> </Text>
+      <Text>{theme.description(`  ${selected.description}`)}</Text>
+    </>
+  ) : null;
+}
+
+function renderSettingsListBody(
+  enableSearch: boolean,
+  search: string,
+  setSearch: React.Dispatch<React.SetStateAction<string>>,
+  submenuValue: string | null,
+  renderSubmenu: () => React.ReactNode,
+  visible: SettingItem[],
+  maxLabelWidth: number,
+  width: number,
+  theme: typeof defaultTheme,
+  start: number,
+  clamped: number,
+  displayLength: number,
+  end: number,
+  selected: SettingItem | undefined,
+): React.ReactNode {
+  return (
+    <Box flexDirection="column" width={width}>
+      {enableSearch ? (
+        <>
+          <TextInput value={search} placeholder="Tìm cài đặt…" onChange={setSearch} />
+          <Text> </Text>
+        </>
+      ) : null}
+      {submenuValue !== null ? (
+        renderSubmenu()
+      ) : (
+        <>
+          {visible.map((item, offset) => renderListItem(item, start + offset, start, clamped, maxLabelWidth, width, theme))}
+          {displayLength === 0 ? <Text>{theme.hint("  Không có cài đặt")}</Text> : null}
+          {renderPagination(start, end, clamped, displayLength, theme)}
+          {renderSelectedDescription(selected, theme)}
+          <Text> </Text>
+          <Text>{theme.hint("  Enter/Space để đổi · Esc để đóng")}</Text>
+        </>
+      )}
+    </Box>
+  );
+}
+
+function handleNavigationKeys(
+  key: { upArrow?: boolean; downArrow?: boolean },
+  data: string,
+  kb: ReturnType<typeof getKeybindings>,
+  displayLength: number,
+  setSelectedIndex: React.Dispatch<React.SetStateAction<number>>,
+): boolean {
+  if (kb.matches(data, "tui.select.up")) {
+    setSelectedIndex((i) => (i <= 0 ? Math.max(0, displayLength - 1) : i - 1));
+    return true;
+  }
+  if (kb.matches(data, "tui.select.down")) {
+    setSelectedIndex((i) => (i >= displayLength - 1 ? 0 : i + 1));
+    return true;
+  }
+  return false;
+}
+
+function handleEscapeKey(
+  data: string,
+  search: string,
+  setSearch: React.Dispatch<React.SetStateAction<string>>,
+  onCancel: () => void,
+): boolean {
+  if (matchesKey(data, "escape")) {
+    if (search) {
+      setSearch("");
+      return true;
+    }
+    onCancel();
+    return true;
+  }
+  return false;
+}
+
+function handleConfirmKey(
+  item: SettingItem | undefined,
+  onChange: (id: string, value: string) => void,
+  setSubmenuValue: React.Dispatch<React.SetStateAction<string | null>>,
+): boolean {
+  if (!item) return false;
+  if (item.values && item.values.length > 0) {
+    onChange(item.id, nextCycleValue(item.values, item.currentValue));
+    return true;
+  }
+  if (item.submenu) {
+    setSubmenuValue(item.currentValue);
+    return true;
+  }
+  return false;
+}
+
+function handleSearchInput(
+  enableSearch: boolean,
+  key: any,
+  data: string,
+  search: string,
+  setSearch: React.Dispatch<React.SetStateAction<string>>,
+): boolean {
+  if (enableSearch && !key.ctrl && isPrintableText(data)) {
+    setSearch(search + data);
+    return true;
+  }
+  if (enableSearch && key.backspace) {
+    setSearch(search.slice(0, -1));
+    return true;
+  }
+  return false;
+}
+
 export const SettingsList: React.FC<SettingsListProps> = ({
   items,
   theme = defaultTheme,
@@ -103,46 +256,10 @@ export const SettingsList: React.FC<SettingsListProps> = ({
   }, [clamped, selectedIndex]);
 
   useInput((data, key) => {
-    if (submenuValue !== null) {
-      // Submenu tự lo phím của nó qua SelectList.
-      return;
-    }
-    if (kb.matches(data, "tui.select.up")) {
-      setSelectedIndex((i) => (i <= 0 ? Math.max(0, display.length - 1) : i - 1));
-      return;
-    }
-    if (kb.matches(data, "tui.select.down")) {
-      setSelectedIndex((i) => (i >= display.length - 1 ? 0 : i + 1));
-      return;
-    }
-    if (matchesKey(data, "escape")) {
-      // Clearing the query is enough: the list is derived from it.
-      if (search) {
-        setSearch("");
-        return;
-      }
-      onCancel();
-      return;
-    }
-    if (data === " " || kb.matches(data, "tui.select.confirm")) {
-      const item = display[clamped];
-      if (!item) return;
-      if (item.values && item.values.length > 0) {
-        onChange(item.id, nextCycleValue(item.values, item.currentValue));
-        return;
-      }
-      if (item.submenu) {
-        setSubmenuValue(item.currentValue);
-        return;
-      }
-      return;
-    }
-    if (enableSearch && !key.ctrl && isPrintableText(data)) {
-      setSearch(search + data);
-    }
-    if (enableSearch && key.backspace) {
-      setSearch(search.slice(0, -1));
-    }
+    handleNavigationKeys(key, data, kb, display.length, setSelectedIndex);
+    if (handleEscapeKey(data, search, setSearch, onCancel)) return;
+    if (handleConfirmKey(display[clamped], onChange, setSubmenuValue)) return;
+    if (handleSearchInput(enableSearch, key, data, search, setSearch)) return;
   });
 
   const { start, end } = window;
@@ -169,45 +286,20 @@ export const SettingsList: React.FC<SettingsListProps> = ({
     );
   };
 
-  return (
-    <Box flexDirection="column" width={width}>
-      {enableSearch ? (
-        <>
-          <TextInput value={search} placeholder="Tìm cài đặt…" onChange={setSearch} />
-          <Text> </Text>
-        </>
-      ) : null}
-      {submenuValue !== null ? (
-        renderSubmenu()
-      ) : (
-        <>
-          {visible.map((item, offset) => {
-            const index = start + offset;
-            const isSelected = index === clamped;
-            const cursor = isSelected ? theme.cursor : "  ";
-            const labelPadded = item.label.padEnd(maxLabelWidth, " ");
-            const valueMax = Math.max(4, width - maxLabelWidth - 6);
-            const value = item.currentValue.slice(0, valueMax);
-            return (
-              <Text key={item.id}>
-                {`${cursor}${theme.label(labelPadded, isSelected)}  ${theme.value(value, isSelected)}`}
-              </Text>
-            );
-          })}
-          {display.length === 0 ? <Text>{theme.hint("  Không có cài đặt")}</Text> : null}
-          {start > 0 || end < display.length ? (
-            <Text>{theme.hint(`  (${clamped + 1}/${display.length})`)}</Text>
-          ) : null}
-          {selected?.description ? (
-            <>
-              <Text> </Text>
-              <Text>{theme.description(`  ${selected.description}`)}</Text>
-            </>
-          ) : null}
-          <Text> </Text>
-          <Text>{theme.hint("  Enter/Space để đổi · Esc để đóng")}</Text>
-        </>
-      )}
-    </Box>
+  return renderSettingsListBody(
+    enableSearch,
+    search,
+    setSearch,
+    submenuValue,
+    renderSubmenu,
+    visible,
+    maxLabelWidth,
+    width,
+    theme,
+    start,
+    clamped,
+    display.length,
+    end,
+    selected,
   );
 };

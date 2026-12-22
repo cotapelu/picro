@@ -8,6 +8,7 @@
 
 import React, { useMemo } from "react";
 import { Box, Text } from "ink";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface TextWrapperProps {
   text: string;
@@ -82,13 +83,13 @@ export const TextWrapper: React.FC<TextWrapperProps> = ({
 }) => {
   const lines = useMemo(() => {
     if (!text || text.trim() === "") return [];
-    const contentWidth = Math.max(1, (width ?? 80) - paddingX * 2);
+    const contentWidth = Math.max(1, (width ?? DEFAULT_TERMINAL_WIDTH) - paddingX * 2);
     return wrapAll(text.replace(/\t/g, "    "), contentWidth);
   }, [text, width, paddingX]);
 
   const left = " ".repeat(paddingX);
   const right = " ".repeat(paddingX);
-  const blank = " ".repeat(Math.max(1, width ?? 80));
+  const blank = " ".repeat(Math.max(1, width ?? DEFAULT_TERMINAL_WIDTH));
 
   return (
     <Box flexDirection="column">

@@ -124,6 +124,63 @@ function handleLabelInput(
   return true;
 }
 
+function handleNavigationEscape(
+  query: string,
+  setQuery: React.Dispatch<React.SetStateAction<string>>,
+  setFolded: React.Dispatch<React.SetStateAction<Set<string>>>,
+  onCancel: () => void,
+): boolean {
+  if (query) {
+    setQuery("");
+    setFolded(new Set<string>());
+  } else {
+    onCancel();
+  }
+  return true;
+}
+
+function handleNavigationArrowKeys(
+  key: { upArrow?: boolean; downArrow?: boolean },
+  visible: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  setSelected: (fn: (i: number) => number) => void,
+): boolean {
+  if (key.upArrow) {
+    setSelected((i) => (i <= 0 ? visible.length - 1 : i - 1));
+    return true;
+  }
+  if (key.downArrow) {
+    setSelected((i) => (i >= visible.length - 1 ? 0 : i + 1));
+    return true;
+  }
+  return false;
+}
+
+function handleNavigationPageKeys(
+  key: { leftArrow?: boolean; rightArrow?: boolean; pageUp?: boolean; pageDown?: boolean; return?: boolean },
+  visible: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  clamped: number,
+  start: number,
+  maxVisible: number,
+  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  onSelect: (entryId: string) => void,
+  setSelected: (fn: (i: number) => number) => void,
+): boolean {
+  if (key.leftArrow || key.pageUp) {
+    setSelected((i) => Math.max(0, i - maxVisible));
+    return true;
+  }
+  if (key.rightArrow || key.pageDown) {
+    setSelected((i) => Math.min(visible.length - 1, i + maxVisible));
+    return true;
+  }
+  if (key.return) {
+    const node = rows[clamped - start];
+    if (node) onSelect(node.node.entry.id);
+    return true;
+  }
+  return false;
+}
+
 function handleNavigation(
   key: { upArrow?: boolean; downArrow?: boolean; leftArrow?: boolean; rightArrow?: boolean; pageUp?: boolean; pageDown?: boolean; return?: boolean; escape?: boolean; backspace?: boolean },
   data: string,
@@ -151,31 +208,116 @@ function handleNavigation(
   const _hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
 
   if (key.escape) {
-    if (query) {
-      setQuery("");
-      setFolded(new Set<string>());
-    } else onCancel();
+    return handleNavigationEscape(query, setQuery, setFolded, onCancel);
+  }
+  if (handleNavigationArrowKeys(key, visible, setSelected)) return true;
+  if (handleNavigationPageKeys(key, visible, clamped, start, maxVisible, rows, onSelect, setSelected)) return true;
+  return false;
+}
+
+function handleActionsFold(
+  keyId: string,
+  hit: (action: string) => boolean,
+  data: string,
+  clamped: number,
+  start: number,
+  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  foldableIds: Set<string>,
+  folded: Set<string>,
+  setFolded: React.Dispatch<React.SetStateAction<Set<string>>>,
+  setSelected: (fn: (i: number) => number) => void,
+): boolean {
+  if (hit("app.tree.foldOrUp") || data === "h") {
+    const id = rows[clamped - start]?.node.entry.id;
+    if (id && foldableIds.has(id) && !folded.has(id)) {
+      setFolded((prev) => new Set(prev).add(id));
+    } else {
+      setSelected((i) => Math.max(0, i - 1));
+    }
     return true;
   }
-  if (key.upArrow) {
-    setSelected((i) => (i <= 0 ? visible.length - 1 : i - 1));
+  return false;
+}
+
+function handleActionsUnfold(
+  keyId: string,
+  hit: (action: string) => boolean,
+  data: string,
+  clamped: number,
+  start: number,
+  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  folded: Set<string>,
+  setFolded: React.Dispatch<React.SetStateAction<Set<string>>>,
+  setSelected: (fn: (i: number) => number) => void,
+): boolean {
+  if (hit("app.tree.unfoldOrDown") || data === "l") {
+    const id = rows[clamped - start]?.node.entry.id;
+    if (id && folded.has(id)) setFolded((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    else setSelected((i) => Math.min(rows.length - 1, i + 1));
     return true;
   }
-  if (key.downArrow) {
-    setSelected((i) => (i >= visible.length - 1 ? 0 : i + 1));
+  return false;
+}
+
+function handleActionsFilterCycle(
+  hit: (action: string) => boolean,
+  filterMode: FilterMode,
+  setFilterMode: (mode: FilterMode) => void,
+  setFolded: React.Dispatch<React.SetStateAction<Set<string>>>,
+): boolean {
+  if (hit("app.tree.filter.cycleForward")) {
+    const modes: FilterMode[] = ["default", "no-tools", "user-only", "labeled-only", "all"];
+    const idx = modes.indexOf(filterMode);
+    setFilterMode(modes[(idx + 1) % modes.length]);
+    setFolded(new Set<string>());
     return true;
   }
-  if (key.leftArrow || key.pageUp) {
-    setSelected((i) => Math.max(0, i - maxVisible));
+  return false;
+}
+
+function handleActionsToggleTimestamp(
+  hit: (action: string) => boolean,
+  showTime: boolean,
+  setShowTime: React.Dispatch<React.SetStateAction<boolean>>,
+): boolean {
+  if (hit("app.tree.toggleLabelTimestamp")) {
+    setShowTime(!showTime);
     return true;
   }
-  if (key.rightArrow || key.pageDown) {
-    setSelected((i) => Math.min(visible.length - 1, i + maxVisible));
-    return true;
-  }
-  if (key.return) {
+  return false;
+}
+
+function handleActionsEditLabel(
+  hit: (action: string) => boolean,
+  data: string,
+  clamped: number,
+  start: number,
+  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  onLabelChange: TreeSelectorProps["onLabelChange"],
+  setLabelInput: (v: { id: string; value: string } | null) => void,
+): boolean {
+  if (hit("app.tree.editLabel") || data === "L") {
     const node = rows[clamped - start];
-    if (node) onSelect(node.node.entry.id);
+    if (node && onLabelChange) setLabelInput({ id: node.node.entry.id, value: node.node.label ?? "" });
+    return true;
+  }
+  return false;
+}
+
+function handleActionsCopy(
+  hit: (action: string) => boolean,
+  data: string,
+  clamped: number,
+  start: number,
+  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[],
+  onCopy: TreeSelectorProps["onCopy"],
+): boolean {
+  if (hit("app.message.copy") || data === "y") {
+    onCopy?.(copyTextOf(rows[clamped - start]?.node));
     return true;
   }
   return false;
@@ -200,52 +342,15 @@ function handleActions(
   setLabelInput: (v: { id: string; value: string } | null) => void,
 ): boolean {
   const keyId = inkKeyId(data, key);
+  if (!keyId) return false;
   const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
 
-  // Gấp/mở nhánh hoặc nhảy đoạn nhánh.
-  if (hit("app.tree.foldOrUp") || data === "h") {
-    const id = rows[clamped - start]?.node.entry.id;
-    if (id && foldableIds.has(id) && !folded.has(id)) {
-      setFolded((prev) => new Set(prev).add(id));
-    } else {
-      setSelected((i) => Math.max(0, i - 1));
-    }
-    return true;
-  }
-  if (hit("app.tree.unfoldOrDown") || data === "l") {
-    const id = rows[clamped - start]?.node.entry.id;
-    if (id && folded.has(id)) setFolded((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-    else setSelected((i) => Math.min(rows.length - 1, i + 1));
-    return true;
-  }
-  // Xoay vòng bộ lọc.
-  if (hit("app.tree.filter.cycleForward")) {
-    const modes: FilterMode[] = ["default", "no-tools", "user-only", "labeled-only", "all"];
-    const idx = modes.indexOf(filterMode);
-    setFilterMode(modes[(idx + 1) % modes.length]);
-    setFolded(new Set<string>());
-    return true;
-  }
-  // Bật/tắt thời gian nhãn.
-  if (hit("app.tree.toggleLabelTimestamp")) {
-    setShowTime(!showTime);
-    return true;
-  }
-  // Sửa nhãn.
-  if (hit("app.tree.editLabel") || data === "L") {
-    const node = rows[clamped - start];
-    if (node && onLabelChange) setLabelInput({ id: node.node.entry.id, value: node.node.label ?? "" });
-    return true;
-  }
-  // Sao chép nội dung nút.
-  if (hit("app.message.copy") || data === "y") {
-    onCopy?.(copyTextOf(rows[clamped - start]?.node));
-    return true;
-  }
+  if (handleActionsFold(keyId, hit, data, clamped, start, rows, foldableIds, folded, setFolded, setSelected)) return true;
+  if (handleActionsUnfold(keyId, hit, data, clamped, start, rows, folded, setFolded, setSelected)) return true;
+  if (handleActionsFilterCycle(hit, filterMode, setFilterMode, setFolded)) return true;
+  if (handleActionsToggleTimestamp(hit, showTime, setShowTime)) return true;
+  if (handleActionsEditLabel(hit, data, clamped, start, rows, onLabelChange, setLabelInput)) return true;
+  if (handleActionsCopy(hit, data, clamped, start, rows, onCopy)) return true;
   return false;
 }
 
@@ -254,6 +359,7 @@ function handleTextInput(
   key: { backspace?: boolean },
   setQuery: React.Dispatch<React.SetStateAction<string>>,
 ): boolean {
+  if (!data) return false;
   if (key.backspace) {
     setQuery((q) => q.slice(0, -1));
     return true;

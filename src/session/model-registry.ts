@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+/* eslint-disable no-console */
 /**
  * Model Registry - Wrapper around llm package
  * Moved from agent/ to session/ because it's used by session services.

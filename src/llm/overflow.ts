@@ -78,6 +78,34 @@ export function estimateContextTokens(context: {
   return total;
 }
 
+function findStartIdx(
+  messages: Message[],
+  messageTokens: number[],
+  currentTokens: number,
+  availableForMessages: number,
+): { startIdx: number; currentTokens: number } {
+  let startIdx = 0;
+  let tokens = currentTokens;
+  while (startIdx < messages.length - 1) {
+    const tokensIfRemoved = tokens - messageTokens[startIdx];
+    if (tokensIfRemoved <= availableForMessages) {
+      tokens = tokensIfRemoved;
+      startIdx++;
+    } else {
+      break;
+    }
+  }
+
+  // If still too large, drop more messages even if it leaves only one
+  while (startIdx < messages.length && tokens > availableForMessages) {
+    if (messages.length - startIdx <= 1) break; // Keep at least one message
+    tokens -= messageTokens[startIdx];
+    startIdx++;
+  }
+
+  return { startIdx, currentTokens: tokens };
+}
+
 /**
  * Truncate context to fit within maxTokens
  *
@@ -125,25 +153,12 @@ export function truncateContext(
   // Build array of token counts for each message for quick recalc
   const messageTokens = messages.map(estimateMessageTokens);
 
-  // Remove oldest messages until we fit, but keep at least 1 message (the most recent)
-  let startIdx = 0;
-  while (startIdx < messages.length - 1) {
-    const tokensIfRemoved = currentTokens - messageTokens[startIdx];
-    if (tokensIfRemoved <= availableForMessages) {
-      // Removing this message gets us under limit
-      currentTokens = tokensIfRemoved;
-      startIdx++;
-    } else {
-      break;
-    }
-  }
-
-  // If still too large, we need to drop more messages even if it leaves only one
-  while (startIdx < messages.length && currentTokens > availableForMessages) {
-    if (messages.length - startIdx <= 1) break; // Keep at least one message
-    currentTokens -= messageTokens[startIdx];
-    startIdx++;
-  }
+  const { startIdx, currentTokens: _remainingTokens } = findStartIdx(
+    messages,
+    messageTokens,
+    currentTokens,
+    availableForMessages,
+  );
 
   // Final check: if the remaining message(s) still exceed limit, we have to keep them anyway
   // (can't partially truncate). In practice, models have large context windows so this is rare.

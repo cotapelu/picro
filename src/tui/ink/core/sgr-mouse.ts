@@ -1,4 +1,5 @@
 // SGR Mouse - phân tích chuỗi chuột SGR (1006) và X10 (1000)
+/* eslint-disable no-control-regex */
 //
 // Đây là phần thuần túy của tầng alt-screen của pi-mono: Ink 7 KHÔNG expose
 // mouse event qua useInput, nên muốn chọn text/kéo scrollbar bằng chuột thì phải

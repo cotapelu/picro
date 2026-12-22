@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { getTheme } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
+import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 export interface ProjectTrustOption {
   label: string;
@@ -53,7 +54,7 @@ export const TrustSelector: React.FC<TrustSelectorProps> = ({
   trustOptions,
   onSelect,
   onCancel,
-  width = 80,
+  width = DEFAULT_TERMINAL_WIDTH,
 }) => {
   const t = getTheme();
   const [selected, setSelected] = useState(
