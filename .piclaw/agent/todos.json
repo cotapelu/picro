@@ -1,56 +1,7 @@
 {
   "version": 1,
-  "phases": [
-    {
-      "id": "phase-1",
-      "name": "Refactor session-manager.ts",
-      "tasks": [
-        {
-          "id": "task-1",
-          "content": "Phase 1: Extract pure helpers to session-manager-helpers.ts",
-          "status": "in_progress",
-          "details": "Move migrateV1ToV2, migrateV2ToV3, migrateToCurrentVersion, parseSessionEntries, loadEntriesFromFile, readSessionVersionOnDisk, isValidSessionFile, findMostRecentSession, getDefaultSessionDir, buildSessionInfo, buildSessionContext to new file"
-        },
-        {
-          "id": "task-2",
-          "content": "Phase 2: Split SessionManager into Core/Persistence/Queries classes",
-          "status": "pending",
-          "details": "Core: state + append; Persistence: file I/O; Queries: search/filter/tree"
-        },
-        {
-          "id": "task-3",
-          "content": "Phase 3: Replace magic constants with named constants",
-          "status": "pending",
-          "details": "8, 3, 512, 200, 32 → named exports"
-        },
-        {
-          "id": "task-4",
-          "content": "Phase 4: Replace sync I/O with async",
-          "status": "pending",
-          "details": "readFileSync/writeFileSync/appendFileSync → async versions"
-        },
-        {
-          "id": "task-5",
-          "content": "Phase 5: Replace any types with concrete types",
-          "status": "pending",
-          "details": "SessionMessageEntry.message, etc."
-        },
-        {
-          "id": "task-6",
-          "content": "Verify: tsc --noEmit + npm test pass",
-          "status": "pending",
-          "details": "0 errors, all tests pass"
-        },
-        {
-          "id": "task-7",
-          "content": "Commit (ORDRE §21.8)",
-          "status": "pending",
-          "details": "git add -A && git commit"
-        }
-      ]
-    }
-  ],
-  "nextTaskId": 8,
-  "nextPhaseId": 2,
-  "updatedAt": "2026-12-19T00:08:43.333Z"
+  "phases": [],
+  "nextTaskId": 1,
+  "nextPhaseId": 1,
+  "updatedAt": "2026-12-22T00:30:52.727Z"
 }

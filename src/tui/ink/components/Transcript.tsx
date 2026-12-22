@@ -54,7 +54,6 @@ export interface TranscriptProps {
   viewportHeight?: number;
 }
 
-/** Một tin nhắn thành mảng dòng (ước lượng cho việc cuộn theo dòng). */
 /**
  * Đệm ngang mà TranscriptRow áp cho message markdown (pad = 1).
  * PHẢI khớp với giá trị pad trong TranscriptRow, nếu không phép đo lệch render.
@@ -138,8 +137,29 @@ function itemToLines(item: TranscriptItem, width: number): string[] {
   }
 }
 
+/**
+ * Cache số dòng theo THAM CHIẾU item: controller giữ nguyên object cho dòng
+ * không đổi, nên đây là cache hit O(1) — không parse markdown lại toàn bộ
+ * transcript mỗi 50ms trong lúc stream (nguyên nhân nháy khi transcript dài).
+ * pi-mono: giữ kết quả render của subtree không đổi.
+ */
+const lineCountByWidth = new Map<number, WeakMap<TranscriptItem, number>>();
+
+function itemLineCount(item: TranscriptItem, width: number): number {
+  let byItem = lineCountByWidth.get(width);
+  if (!byItem) {
+    byItem = new WeakMap();
+    lineCountByWidth.set(width, byItem);
+  }
+  const cached = byItem.get(item);
+  if (cached !== undefined) return cached;
+  const count = itemToLines(item, width).length;
+  byItem.set(item, count);
+  return count;
+}
+
 /** Render một mục transcript. */
-const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpanded: boolean; hideThinkingBlock?: boolean; hiddenThinkingLabel?: string; markdownTransformers?: readonly MarkdownTransformer[] }> = ({
+export const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpanded: boolean; hideThinkingBlock?: boolean; hiddenThinkingLabel?: string; markdownTransformers?: readonly MarkdownTransformer[] }> = ({
   item,
   width,
   toolsExpanded,
@@ -260,12 +280,12 @@ export const Transcript = React.memo(function TranscriptComponent({
   // If totalLinesProp is provided (from App's full transcript), use that.
   // Otherwise compute from items (for backward compat).
   const totalLines = totalLinesProp ?? useMemo(() => 
-    items.reduce((sum, item) => sum + itemToLines(item, width).length, 0),
+    items.reduce((sum, item) => sum + itemLineCount(item, width), 0),
     [items, width]
   );
   
   // Report actual viewport height (number of displayable lines) for ScrollView's maxScroll calculation.
-  const visibleLines = viewportHeightProp ?? Math.floor((items.reduce((sum, item) => sum + itemToLines(item, width).length, 0) || 1));
+  const visibleLines = viewportHeightProp ?? Math.floor((items.reduce((sum, item) => sum + itemLineCount(item, width), 0) || 1));
   
   useEffect(() => {
     scrollView?.measureContent(totalLines);
@@ -291,7 +311,7 @@ export const Transcript = React.memo(function TranscriptComponent({
 
 /** Tổng số dòng hiển thị của transcript (dùng cho maxScroll). */
 export function transcriptLineCount(items: TranscriptItem[], width: number): number {
-  return items.reduce((sum, item) => sum + itemToLines(item, width).length, 0);
+  return items.reduce((sum, item) => sum + itemLineCount(item, width), 0);
 }
 
 /** Cắt các mục theo `skipLines`/`maxLines` dòng hiển thị. */
@@ -315,7 +335,7 @@ export function sliceTranscript(
   };
 
   for (const item of items) {
-    const lines = itemToLines(item, width).length;
+    const lines = itemLineCount(item, width);
     if (skipped < skipLines) {
       const take = Math.min(skipLines - skipped, lines);
       skipped += take;

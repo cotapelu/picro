@@ -106,6 +106,14 @@ export interface ChatMessage {
   };
   /** Văn bản thinking của message trợ lý (hiển thị riêng, gập lại). */
   thinking?: string;
+  /**
+   * Lý do kết thúc của message trợ lý (stop/length/error/aborted). undefined
+   * = ĐANG STREAM — view dùng tín hiệu này để tách phần đã xong (<Static>,
+   * vẽ một lần) khỏi phần đang thay đổi (live region). Không lưu trường này
+   * thì mọi tin assistant bị coi là đang stream → live region phình to →
+   * Ink clearTerminal mỗi frame (nháy) và hỏng diff.
+   */
+  stopReason?: string;
   /** Lệnh bash chế độ tương tác. */
   bash?: { command: string; output: string; exitCode?: number; excludeFromContext?: boolean };
 }
@@ -204,6 +212,24 @@ export class InteractiveController {
   private status: RuntimeStatus;
   private modal: ModalState = { type: 'none' };
   private toasts: ToastItem[] = [];
+
+  /**
+   * Cache getTranscript(): messages không đổi thì trả về CÙNG MỘT tham chiếu
+   * mảng — view so sánh bằng === nên React bail-out, không re-render,
+   * không parse lại markdown toàn bộ transcript mỗi 50ms (nguyên nhân nháy
+   * khi transcript dài, tham khảo pi-mono contentChanged flag).
+   */
+  private transcriptCache: TranscriptItem[] | null = null;
+  /**
+   * Cache TranscriptItem theo VỊ TRÍ trong messages (push-only nên vị trí ổn định):
+   * key theo id sẽ đụng độ khi có bug trùng id (hai bash cùng millisecond),
+   * nên đối chiếu thêm id của message để từ chối cache lệch vị trí.
+   */
+  private transcriptItemCache = new Map<string, TranscriptItem>();
+  /** Các message id vừa bị mutate — chỉ những dòng này được rebuild. */
+  private dirtyMessageIds = new Set<string>();
+  /** Cache getStatus(): không đổi thì trả về cùng tham chiếu (App không setStatus thừa). */
+  private statusCache: RuntimeStatus | null = null;
 
   private onMessageCallback: ((messages: ChatMessage[]) => void) | null = null;
   private onStatusChangeCallback: ((status: RuntimeStatus) => void) | null = null;
@@ -305,9 +331,13 @@ export class InteractiveController {
         role,
         content: text,
         timestamp: typeof message?.timestamp === 'number' ? message.timestamp : Date.now(),
+        // Tin nạp từ phiên đều đã hoàn tất: thiếu stopReason (session cũ) thì
+        // mặc định 'stop' để view không coi là đang stream.
+        ...(role === 'assistant' ? { stopReason: message?.stopReason ?? 'stop' } : {}),
       });
     }
     this.messages = loaded;
+    this.resetTranscriptCaches();
     this.emitMessages();
     // Lịch sử cho editor: các tin nhắn người dùng, mới nhất trước.
     this.history = loaded.filter((m) => m.role === 'user').map((m) => m.content).reverse();
@@ -315,6 +345,7 @@ export class InteractiveController {
 
   /** Phát lại danh sách tin nhắn cho view. */
   private emitMessages(): void {
+    this.transcriptCache = null;
     this.onMessageCallback?.(this.messages);
   }
 
@@ -424,7 +455,16 @@ export class InteractiveController {
     this.setIsProcessing(true);
     const role = event.message?.role;
     if (role === 'user') {
-      this.addUserMessage(this.textOfMessage(event.message));
+      // Runtime THẬT echo lại tin user qua message_start sau khi sendMessage()
+      // đã thêm — thêm lần hai tạo 2 message cùng id `msg-${Date.now()}`
+      // (cùng millisecond) → trùng React key → React OMIT một child → tin nhắn
+      // biến mất khỏi transcript dù vẫn gửi lên LLM. Bỏ qua echo: tin cuối đã
+      // cùng nội dung trong cửa sổ 5s là của chính sendMessage.
+      const text = this.textOfMessage(event.message);
+      const last = this.messages[this.messages.length - 1];
+      const isEcho =
+        last?.role === 'user' && last.content === text && Date.now() - last.timestamp < 5000;
+      if (!isEcho) this.addUserMessage(text);
     } else if (role === 'assistant') {
       this.phase = 'working';
       const id = this.addAssistantMessage('');
@@ -461,6 +501,22 @@ export class InteractiveController {
       if (thinking) this.attachThinking(id, thinking);
     }
     const stopReason = event.message?.stopReason;
+    // Lưu stopReason vào message: đây là tín hiệu "đã xong" cho view tách
+    // tin vào vùng Static. Không có nó, tin assistant không bao giờ chuyển
+    // từ live sang committed.
+    if (typeof stopReason === 'string') {
+      const targetId = this.streamingId ?? this.findLastAssistantId();
+      if (targetId) {
+        const found = this.messages.find((m) => m.id === targetId);
+        if (found && found.stopReason !== stopReason) {
+          found.stopReason = stopReason;
+          this.dirtyMessageIds.add(found.id);
+          // updateMessage() ở trên có thể no-op (text không đổi) nên phải
+          // emit riêng để invalidate cache transcript.
+          this.emitMessages();
+        }
+      }
+    }
     if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
       this.closeOrphanToolRows('model output was cut off before execution');
     }
@@ -587,15 +643,31 @@ export class InteractiveController {
     // no-op → không có `emitMessages()` → App không refresh → chẳng thấy gì.
     if (this.thinkingById.get(id) === thinking) return;
     this.thinkingById.set(id, thinking);
+    // Item assistant đọc thinking từ thinkingById → phải đánh dấu dirty
+    // để buildTranscriptItem rebuild dòng này.
+    this.dirtyMessageIds.add(id);
     this.emitMessages();
   }
 
+  /** Bộ đếm tăng đơn điệu: id phải duy nhất ngay cả trong cùng millisecond
+   * (trùng key = React omit child = tin nhắn mất tích trên màn hình). */
+  private msgSeq = 0;
+
   /** Thêm tin nhắn trợ lý rỗng, trả về id để stream cập nhật. */
   private addAssistantMessage(text: string): string {
-    const id = `msg-${Date.now()}-${this.messages.length}`;
+    const id = `msg-${Date.now()}-${++this.msgSeq}`;
     this.messages.push({ id, role: 'assistant', content: text, timestamp: Date.now() });
     this.emitMessages();
     return id;
+  }
+
+  /** Id của message trợ lý cuối cùng (fallback khi streamingId đã mất). */
+  private findLastAssistantId(): string | undefined {
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const m = this.messages[i];
+      if (m?.role === 'assistant') return m.id;
+    }
+    return undefined;
   }
 
   /** Cập nhật nội dung một message theo id. */
@@ -604,7 +676,15 @@ export class InteractiveController {
     if (!found) return;
     if (found.content === text) return;
     found.content = text;
+    this.dirtyMessageIds.add(found.id);
     this.emitMessages();
+  }
+
+  /** Xóa cache transcript khi mảng messages bị thay thế toàn bộ. */
+  private resetTranscriptCaches(): void {
+    this.transcriptCache = null;
+    this.transcriptItemCache.clear();
+    this.dirtyMessageIds.clear();
   }
 
   /** Đảm bảo có một message mô tả tool call (một lần mỗi toolCallId). */
@@ -614,6 +694,7 @@ export class InteractiveController {
       // Tham số streaming có thể đến thêm: cập nhật nếu phong phú hơn.
       if (existing.tool && args && Object.keys(args).length > Object.keys(existing.tool.args ?? {}).length) {
         existing.tool.args = args as Record<string, unknown>;
+        this.dirtyMessageIds.add(existing.id);
         this.emitMessages();
       }
       return toolCallId;
@@ -694,6 +775,7 @@ export class InteractiveController {
     isError: boolean,
     options?: { isError?: boolean; durationMs?: number },
   ): void {
+    this.dirtyMessageIds.add(found.id);
     if (found.tool) {
       found.tool.output = text || found.tool.output || '';
       found.tool.isError = isError;
@@ -1173,7 +1255,32 @@ export class InteractiveController {
   }
 
   getStatus(): RuntimeStatus {
-    return { ...this.status };
+    const next: RuntimeStatus = { ...this.status };
+    const cached = this.statusCache;
+    // Cùng nội dung → trả về cùng tham chiếu: App.setStatus() bail-out,
+    // không re-render mỗi 50ms tick khi không có gì thay đổi.
+    if (
+      cached &&
+      cached.model === next.model &&
+      cached.tokens === next.tokens &&
+      cached.cwd === next.cwd &&
+      cached.isProcessing === next.isProcessing &&
+      cached.contextPercent === next.contextPercent &&
+      cached.thinkingLevel === next.thinkingLevel &&
+      cached.routedModel === next.routedModel &&
+      cached.gitBranch === next.gitBranch &&
+      cached.sessionName === next.sessionName &&
+      cached.usage?.input === next.usage?.input &&
+      cached.usage?.output === next.usage?.output &&
+      cached.usage?.cacheRead === next.usage?.cacheRead &&
+      cached.usage?.cacheWrite === next.usage?.cacheWrite &&
+      cached.usage?.cost === next.usage?.cost &&
+      cached.usage?.cacheHitPercent === next.usage?.cacheHitPercent
+    ) {
+      return cached;
+    }
+    this.statusCache = next;
+    return next;
   }
 
   getModal(): ModalState {
@@ -1197,74 +1304,97 @@ export class InteractiveController {
    * Transcript render đúng kiểu từng loại thay vì mọi thứ là một dòng chữ.
    */
   getTranscript(): TranscriptItem[] {
+    if (this.transcriptCache) return this.transcriptCache;
     const items: TranscriptItem[] = [];
     this.messages.forEach((message, index) => {
-      const base: TranscriptItem = { id: message.id, kind: "system", index, text: message.content };
-      if (message.role === "user") {
-        items.push({ ...base, kind: "user" });
-        return;
-      }
-      if (message.role === "tool" || message.tool) {
-        // Tool call: dùng struct đã giữ thay vì đoán lại từ content.
-        const tool = message.tool;
-        if (tool) {
-          items.push({
-            ...base,
-            kind: "tool",
-            text: tool.output ?? "",
-            toolName: tool.name,
-            toolArgs: tool.args ?? {},
-            toolResult: tool.output !== undefined
-              ? { content: [{ type: "text", text: tool.output }], isError: tool.isError ?? false, durationMs: tool.durationMs }
-              : undefined,
-            toolPartial: tool.partial ?? false,
-          });
-          return;
-        }
-        // Message tool cũ (không có struct): đoán từ chuỗi.
-        const toolInfo = this.parseToolLine(message.content);
-        if (toolInfo) {
-          items.push({
-            ...base,
-            kind: "tool",
-            text: toolInfo.detail,
-            toolName: toolInfo.name,
-            toolArgs: {},
-            toolResult: {
-              content: [{ type: "text", text: toolInfo.detail }],
-              isError: toolInfo.isError,
-              durationMs: toolInfo.durationMs,
-            },
-            toolPartial: false,
-          });
-          return;
-        }
-        items.push(base);
-        return;
-      }
-      if (message.role === "bash" && message.bash) {
-        items.push({
-          ...base,
-          kind: "bash",
-          command: message.bash.command,
-          output: message.bash.output,
-          exitCode: message.bash.exitCode,
-          excludeFromContext: message.bash.excludeFromContext,
-        });
-        return;
-      }
-      if (message.role === "assistant") {
-        const thinking = message.thinking ?? this.thinkingById.get(message.id);
-        // Bỏ qua message rỗng (chưa có content và thinking): agent tạo assistant
-        // message rỗng lúc stream bắt đầu; render nó chỉ tạo khoảng trống thừa.
-        const hasContent = (message.content && message.content.trim()) || thinking;
-        if (!hasContent) return;
-        items.push({ ...base, kind: "assistant", thinking, text: message.content });
-        return;
-      }
-      items.push(base);
+      const item = this.buildTranscriptItem(message, index);
+      if (item) items.push(item);
     });
+    this.transcriptCache = items;
     return items;
+  }
+
+  /**
+   * Trả về TranscriptItem cho một message, TÁI SỬ DỤNG tham chiếu cũ khi
+   * message không thay đổi (pi-mono: component giữ nguyên khi output không đổi).
+   * Chỉ message được đánh dấu dirty mới được build lại.
+   */
+  private buildTranscriptItem(message: ChatMessage, index: number): TranscriptItem | null {
+    const key = String(index);
+    const cached = this.transcriptItemCache.get(key);
+    if (cached && cached.id === message.id && !this.dirtyMessageIds.has(message.id)) return cached;
+    const item = this.buildFreshTranscriptItem(message, index);
+    if (!item) {
+      this.transcriptItemCache.delete(key);
+      this.dirtyMessageIds.delete(message.id);
+      return null;
+    }
+    this.transcriptItemCache.set(key, item);
+    this.dirtyMessageIds.delete(message.id);
+    return item;
+  }
+
+  /** Build TranscriptItem mới từ message (không cache). */
+  private buildFreshTranscriptItem(message: ChatMessage, index: number): TranscriptItem | null {
+    const base: TranscriptItem = { id: message.id, kind: "system", index, text: message.content };
+    if (message.role === "user") {
+      return { ...base, kind: "user" };
+    }
+    if (message.role === "tool" || message.tool) {
+      // Tool call: dùng struct đã giữ thay vì đoán lại từ content.
+      const tool = message.tool;
+      if (tool) {
+        return {
+          ...base,
+          kind: "tool",
+          text: tool.output ?? "",
+          toolName: tool.name,
+          toolArgs: tool.args ?? {},
+          toolResult: tool.output !== undefined
+            ? { content: [{ type: "text", text: tool.output }], isError: tool.isError ?? false, durationMs: tool.durationMs }
+            : undefined,
+          toolPartial: tool.partial ?? false,
+        };
+      }
+      // Message tool cũ (không có struct): đoán từ chuỗi.
+      const toolInfo = this.parseToolLine(message.content);
+      if (toolInfo) {
+        return {
+          ...base,
+          kind: "tool",
+          text: toolInfo.detail,
+          toolName: toolInfo.name,
+          toolArgs: {},
+          toolResult: {
+            content: [{ type: "text", text: toolInfo.detail }],
+            isError: toolInfo.isError,
+            durationMs: toolInfo.durationMs,
+          },
+          toolPartial: false,
+        };
+      }
+      return base;
+    }
+    if (message.role === "bash" && message.bash) {
+      return {
+        ...base,
+        kind: "bash",
+        command: message.bash.command,
+        output: message.bash.output,
+        exitCode: message.bash.exitCode,
+        excludeFromContext: message.bash.excludeFromContext,
+      };
+    }
+    if (message.role === "assistant") {
+      const thinking = message.thinking ?? this.thinkingById.get(message.id);
+      // Bỏ qua message rỗng (chưa có content và thinking): agent tạo assistant
+      // message rỗng lúc stream bắt đầu; render nó chỉ tạo khoảng trống thừa.
+      const hasContent = (message.content && message.content.trim()) || thinking;
+      if (!hasContent) return null;
+      // stopReason(undefined = đang stream) là tín hiệu cho view tách Static/live.
+      return { ...base, kind: "assistant", thinking, text: message.content, stopReason: message.stopReason };
+    }
+    return base;
   }
 
   /** Tách một dòng tool "⚙ name: detail" / "✓ …" / "✗ …" thành struct. */
@@ -1891,6 +2021,7 @@ export class InteractiveController {
             isError: (result.exitCode ?? 0) !== 0,
             partial: false,
           };
+          this.dirtyMessageIds.add(toolId);
         }
         this.emitMessages();
       } else {
@@ -2100,6 +2231,7 @@ export class InteractiveController {
           this.addToast('New session cancelled', 'info');
         } else {
           this.messages = [];
+          this.resetTranscriptCaches();
           this.onMessageCallback?.(this.messages);
           // The runtime swapped the AgentSession: re-attach to the new one.
           this.resubscribeToRuntime();
@@ -2208,6 +2340,7 @@ export class InteractiveController {
 
       case 'clear':
         this.messages = [];
+        this.resetTranscriptCaches();
         this.onMessageCallback?.(this.messages);
         this.addToast('Screen cleared', 'info');
         return;
@@ -2280,13 +2413,14 @@ export class InteractiveController {
 
   private addUserMessage(text: string): void {
     const message: ChatMessage = {
-      id: `msg-${Date.now()}`,
+      // msgSeq: cùng millisecond vẫn duy nhất id (trùng key = mất tin trên UI).
+      id: `msg-${Date.now()}-${++this.msgSeq}`,
       role: 'user',
       content: text,
       timestamp: Date.now(),
     };
     this.messages.push(message);
-    this.onMessageCallback?.(this.messages);
+    this.emitMessages();
   }
 
   private addToast(message: string, type: ToastItem['type'] = 'info'): void {

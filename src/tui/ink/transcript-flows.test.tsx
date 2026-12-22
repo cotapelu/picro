@@ -89,14 +89,13 @@ function mount(count: number): { instance: ReturnType<typeof render>; controller
 }
 
 describe('Transcript flows (App, real keystrokes)', () => {
-  it('streaming: render buffer theo thứ tự thời gian, tin mới ở cuối', async () => {
+  it('streaming: main-screen render đầy đủ transcript, tin mới ở cuối', async () => {
     const { instance } = mount(40);
     const frame = strip(await settledFrame(instance));
-    // Streaming: render buffer đầy đủ (tất cả 40 tin nhắn vì < 2000 dòng).
-    // Tin cũ nhất ở đầu, tin mới nhất ở cuối - đúng thứ tự thời gian.
+    // Main-screen (pi-mono TuiMainScreen): TOÀN BỘ transcript được render,
+    // terminal scrollback giữ lịch sử. Không placeholder, không cắt dòng.
     expect(frame).toContain('tin nhan so 001');
     expect(frame).toContain('tin nhan so 040');
-    // Không có placeholder "dòng đã cuộn qua" khi đang streaming.
     expect(frame).not.toMatch(/dòng đã cuộn qua|dòng nữa/);
   });
 
@@ -193,14 +192,15 @@ describe('Transcript flows (App, real keystrokes)', () => {
     expect(calls).toContain('copy');
   });
 
-  it('transcript dài: streaming render buffer đầy đủ (120 < 2000 dòng)', async () => {
+  it('transcript dài: 120 tin đều được render, không placeholder ẩn dòng', async () => {
     const { instance } = mount(120);
     const frame = strip(await settledFrame(instance));
-    // Streaming: 120 tin nhắn < 2000 dòng buffer → render TẤT CẢ, không ảo hóa.
+    // Main-screen: không giới hạn buffer — mọi tin nhắn có mặt, tin mới nhất ở
+    // cuối. Chống nháy đến từ cache reference + memo, không phải cắt dòng.
     const shown = frame.split('\n').filter((l) => l.includes('tin nhan so')).length;
-    expect(shown).toBe(120); // Tất cả 120 tin nhắn có mặt trong DOM
+    expect(shown).toBe(120);
     expect(frame).toContain('tin nhan so 120');
-    // Không có placeholder khi streaming.
+    expect(frame).toContain('tin nhan so 001');
     expect(frame).not.toMatch(/dòng đã cuộn qua|dòng nữa/);
   });
 
@@ -212,6 +212,84 @@ describe('Transcript flows (App, real keystrokes)', () => {
     const frame = strip(instance.lastFrame());
     expect(frame).toContain('echo xin-chao-bash');
     expect(frame).toContain('xin-chao-bash');
+  });
+
+  it('tin nhắn user chen vào giữa lúc tool đang chạy: kết quả tool VẪN cập nhật', async () => {
+    // Regression: splitTranscript quét ngược dừng ở item bất biến cuối nên
+    // tool không còn ở đuôi bị commit nhầm trạng thái "đang chạy"; Static
+    // (append-only) vẽ một lần rồi đóng băng → mất vĩnh viễn kết quả tool.
+    const { instance, runtime } = mount(0);
+    await settledFrame(instance);
+    runtime.emit({ type: 'agent_start', timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_start', message: { role: 'assistant', content: [], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_update', message: { role: 'assistant', content: [{ type: 'text', text: 'chay tool' }, { type: 'toolCall', id: 't9', name: 'read', arguments: { path: 'b.ts' } }], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'chay tool' }, { type: 'toolCall', id: 't9', name: 'read', arguments: { path: 'b.ts' } }], stopReason: 'toolUse', timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'tool_execution_start', toolCallId: 't9', toolName: 'read', args: { path: 'b.ts' }, timestamp: Date.now() });
+    await new Promise((r) => setTimeout(r, 300));
+    // User chen tin nhắn giữa lúc tool đang chạy (queue/steering thực tế).
+    runtime.emit({ type: 'message_start', message: { role: 'user', content: 'chen-mot-tin-nhan', timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    await new Promise((r) => setTimeout(r, 200));
+    // Tool xong SAU khi tin user đã chen vào giữa danh sách.
+    runtime.emit({
+      type: 'tool_execution_end',
+      toolCallId: 't9',
+      toolName: 'read',
+      result: { content: [{ type: 'text', text: 'ket-qua-tool-t9' }] },
+      isError: false,
+      timestamp: Date.now(),
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    const frame = strip(instance.lastFrame());
+    expect(frame).toContain('ket-qua-tool-t9'); // kết quả tool không bị bỏ qua
+    expect(frame).toContain('chen-mot-tin-nhan'); // tin chen vẫn hiển thị
+  });
+
+  it('assistant end phải đặt stopReason — tín hiệu chuyển tin từ live sang Static', async () => {
+    // Regression: ChatMessage không lưu stopReason → splitTranscript coi MỌI
+    // tin assistant là đang stream → live region phình to → Ink clearTerminal
+    // mỗi frame (nháy) và hỏng diff (mất dòng).
+    const { instance, runtime, controller } = mount(0);
+    await settledFrame(instance);
+    runtime.emit({ type: 'agent_start', timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_start', message: { role: 'assistant', content: [], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    // Đang stream: stopReason phải undefined (item còn trong live region).
+    runtime.emit({ type: 'message_update', message: { role: 'assistant', content: [{ type: 'text', text: ' halfway ' }], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    await new Promise((r) => setTimeout(r, 300));
+    const during = controller.getTranscript().filter((i) => i.kind === 'assistant');
+    expect(during.length).toBeGreaterThan(0);
+    expect(during[during.length - 1]!.stopReason).toBeUndefined();
+
+    runtime.emit({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: ' halfway ' }], stopReason: 'stop', timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    await new Promise((r) => setTimeout(r, 400));
+    const after = controller.getTranscript().filter((i) => i.kind === 'assistant');
+    expect(after[after.length - 1]!.stopReason).toBe('stop');
+  });
+
+  it('tool call giữa danh sách: start → update → END cập nhật trạng thái xong', async () => {
+    // Regression: smooth layer cũ chỉ bắt update dòng CUỐI nên tool call ở
+    // giữa danh sách treo ở trạng thái ban đầu, không bao giờ hiện ✓/✗.
+    const { instance, runtime } = mount(0);
+    await settledFrame(instance);
+    runtime.emit({ type: 'agent_start', timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_start', message: { role: 'assistant', content: [{ type: 'text', text: 'đọc file' }], timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'text', text: 'đọc file' }], stopReason: 'toolUse', timestamp: Date.now() }, timestamp: Date.now(), round: 1 });
+    runtime.emit({ type: 'tool_execution_start', toolCallId: 't1', toolName: 'read', args: { path: 'a.ts' }, timestamp: Date.now() });
+    await new Promise((r) => setTimeout(r, 400));
+    runtime.emit({
+      type: 'tool_execution_end',
+      toolCallId: 't1',
+      toolName: 'read',
+      result: { content: [{ type: 'text', text: 'nội-dung-file' }] },
+      isError: false,
+      timestamp: Date.now(),
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    const frame = strip(instance.lastFrame());
+    // Tool call phải chuyển từ trạng thái chạy sang xong kèm kết quả.
+    expect(frame).toContain('nội-dung-file');
+    // Regression (PTY): sau khi xong, KHÔNG được còn dòng "○ …" stale của
+    // trạng thái đang chạy (race 1-frame giữa static committed và live region).
+    expect(frame).not.toContain('○ read');
   });
 
   it('streaming assistant: message_start → message_update → message_end/agent_end', async () => {

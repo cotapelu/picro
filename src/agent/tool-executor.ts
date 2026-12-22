@@ -356,7 +356,12 @@ export class ToolExecutor {
                    return await handler(actualArgs, context);
                  }
                } catch (e: any) {
-                 console.error('ToolExecutor executeInner caught error:', { tool: toolCall.name, error: e, args: actualArgs });
+                 // Log thô chỉ khi bật PICRO_DEBUG_TOOLS: lỗi được rethrow và UI
+                 // đã hiển thị (dòng ✗ trong transcript); console.error vô điều
+                 // kiện làm bẩn timeline TUI giữa các frame (user report).
+                 if (process.env.PICRO_DEBUG_TOOLS) {
+                   console.error('ToolExecutor executeInner caught error:', { tool: toolCall.name, error: e, args: actualArgs });
+                 }
                  throw e;
                }
              },
@@ -367,7 +372,10 @@ export class ToolExecutor {
          this.config.toolMaxRetries,
          this.config.toolRetryDelayMs
        ).catch((err: any) => {
-         console.error('ToolExecutor executeAfter retry caught error:', { tool: toolCall.name, error: err, args: actualArgs });
+         // Xem ghi chú ở executeInner: chỉ log khi PICRO_DEBUG_TOOLS.
+         if (process.env.PICRO_DEBUG_TOOLS) {
+           console.error('ToolExecutor executeAfter retry caught error:', { tool: toolCall.name, error: err, args: actualArgs });
+         }
          throw err;
        });
 

@@ -5,7 +5,7 @@
 //   - Ctrl+T để mở rộng; lỗi hiện rõ với icon và gợi ý khắc phục
 // Port sang Ink TSX.
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { VisualLinePreview } from "../../../ui-shared/text/visual-truncate.js";
@@ -123,39 +123,24 @@ function Images({ images, outputPad, showImages }: ImagesProps) {
   );
 }
 
-function PreviewManager({
-  outputText,
-  width,
-  expanded,
-  theme,
-  onPreviewRendered,
-}: {
-  outputText: string;
-  width: number;
-  expanded: boolean;
-  theme: ReturnType<typeof getTheme>;
-  onPreviewRendered: (lines: string[]) => void;
-}) {
-  const preview = useMemo(
-    () =>
-      new VisualLinePreview({
-        text: "",
-        maxVisualLines: TOOL_EXECUTION_FALLBACK_PREVIEW_LINES,
-        keep: "end",
-        formatHint: (hidden) => theme.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
-        expanded,
-      }),
-    [theme, expanded],
-  );
-
-  useEffect(() => {
-    preview.setText(outputText);
-    preview.invalidate();
-    const rendered = preview.render(width);
-    onPreviewRendered(rendered);
-  }, [outputText, width, expanded, preview, onPreviewRendered]);
-
-  return null;
+/**
+ * Đo preview ĐỒNG BỘ trong render (useMemo), không qua effect + setState.
+ * Lý do: <Static> của Ink flush output ngay commit đầu rồi unmount — một
+ * đường đo 2-pass sẽ mất dòng output trên lần ghi đầu tiên (nội dung tool
+ * biến mất khỏi transcript). Đồng bộ cũng bỏ được một nhịp render thừa.
+ */
+function usePreviewLines(outputText: string, width: number, expanded: boolean): string[] {
+  const t = getTheme();
+  return useMemo(() => {
+    const preview = new VisualLinePreview({
+      text: outputText,
+      maxVisualLines: TOOL_EXECUTION_FALLBACK_PREVIEW_LINES,
+      keep: "end",
+      formatHint: (hidden) => t.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
+      expanded,
+    });
+    return preview.render(width);
+  }, [outputText, width, expanded, t]);
 }
 
 interface ToolExecutionMainProps {
@@ -205,11 +190,11 @@ function computeMainValues(
   renderers: ToolRenderers | undefined,
   context: ToolRenderContext,
   theme: ReturnType<typeof getTheme>,
-): { outputText: string; images: Array<{ type: string; data?: string; mimeType?: string }>; resultBody: string | undefined } {
+): { images: Array<{ type: string; data?: string; mimeType?: string }>; resultBody: string | undefined } {
   const outputText = textOf(result);
   const images = filterImages(result);
   const resultBody = buildResultBody(result, expanded, previewRendered, outputText, renderers, context, theme);
-  return { outputText, images, resultBody };
+  return { images, resultBody };
 }
 
 function ToolExecutionMain({
@@ -231,19 +216,13 @@ function ToolExecutionMain({
   const isRunning = isPartial && executionStarted;
   const elapsedMs = useElapsedMs(isRunning);
   const formatTheme = useMemo(() => getFormatTheme(), []);
-  const [previewRendered, setPreviewRendered] = useState<string[]>([]);
+  const outputText = textOf(result);
+  const previewRendered = usePreviewLines(outputText, width, expanded);
   const context = buildMainContext(toolName, toolCallId, args, renderers, result, executionStarted, argsComplete, expanded, showImages, outputPad);
-  const { outputText, images, resultBody } = computeMainValues(result, expanded, previewRendered, renderers, context, t);
+  const { images, resultBody } = computeMainValues(result, expanded, previewRendered, renderers, context, t);
 
   return (
     <Box flexDirection="column">
-      <PreviewManager
-        outputText={outputText}
-        width={width}
-        expanded={expanded}
-        theme={t}
-        onPreviewRendered={setPreviewRendered}
-      />
       <HeaderLine
         toolName={toolName}
         args={args}

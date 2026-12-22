@@ -11,7 +11,7 @@ import { Box, Text } from "ink";
 import { theme, fg } from "../theme/index.js";
 import { classifyMarkdownLine, clipMarkdownLine, padMarkdownLine } from "../../../ui-shared/markdown/markdown-layout.js";
 import { renderLatex } from "../../../ui-shared/latex/Latex.js";
-import { wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
+import { wrapTextWithAnsi, visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 import { highlightSyntax, normalizeLanguage, themeTokenFor, type SyntaxTokenType } from "../core/syntax-highlight.js";
 import {
   MARKDOWN_DEFAULT_INDENT,
@@ -226,7 +226,14 @@ function splitTableRow(line: string): string[] {
   return text.split("|").map((cell) => cell.trim());
 }
 
-/** Căn độ rộng cột cho bảng rồi kẻ viền, kết quả là các dòng đã định dạng. */
+/**
+ * Căn độ rộng cột cho bảng rồi kẻ viền, kết quả là các dòng đã định dạng.
+ *
+ * Widths đo bằng SỐ CỘT HIỂN THỊ (visibleWidth), không phải .length: ký tự
+ * CJK/emoji chiếm 2 cột còn mã ANSI (bold header, inline code trong ô) chiếm
+ * 0 cột nhưng tính cả vào .length → bảng lệch hàng cột. padCell đo lại bằng
+ * visibleWidth sau khi style inline để bù đúng số ô còn thiếu.
+ */
 function renderTableBlock(rows: string[]): string[] {
   if (rows.length < 2) return rows;
   const header = splitTableRow(rows[0]);
@@ -235,18 +242,29 @@ function renderTableBlock(rows: string[]): string[] {
   const widths = Array.from({ length: colCount }, (_, c) =>
     Math.max(
       MARKDOWN_DEFAULT_INDENT,
-      (header[c] ?? "").length,
-      ...body.map((r) => (r[c] ?? "").length),
+      visibleWidth(header[c] ?? ""),
+      ...body.map((r) => visibleWidth(r[c] ?? "")),
     ),
   );
+  /** Padding theo cột hiển thị: ô đã có màu/ký tự rộng vẫn thẳng cột. */
+  const padCell = (text: string, w: number): string =>
+    text + " ".repeat(Math.max(0, w - visibleWidth(text)));
   const formatRow = (cells: string[], styled: (text: string) => string) => {
+    // Style inline TRƯỚC khi pad: style chèn ANSI nên phải đo lại visibleWidth.
     const padded = Array.from({ length: colCount }, (_, c) =>
-      (cells[c] ?? "").padEnd(widths[c] ?? 0, " "),
+      padCell(styleInline(cells[c] ?? ""), widths[c] ?? 0),
     );
     return ` ${styled(padded.join(" │ "))} `;
   };
+  // Viền phải khớp ĐÚNG từng cột của dòng nội dung. Dòng có dạng
+  //   " " + ô0 + " │ " + ô1 + " "
+  // nên ký tự phân cách │ nằm ngay sau 1+w₀+1 ký tự; để ┬/┼ trùng cột với │,
+  // đoạn viền đầu và cuối dài w+1, đoạn giữa dài w+2 (viền cũ cộng thêm
+  // MARKDOWN_DEFAULT_INDENT=4 → thừa 2 cột mỗi đoạn, bảng lệch hàng cột).
   const border = (left: string, mid: string, right: string) =>
-    `${left}${widths.map((w) => "─".repeat((w ?? 0) + MARKDOWN_DEFAULT_INDENT)).join(mid)}${right}`;
+    `${left}${widths
+      .map((w, c) => "─".repeat((w ?? 0) + (c === 0 || c === widths.length - 1 ? 1 : 2)))
+      .join(mid)}${right}`;
   return [
     border("┌", "┬", "┐"),
     formatRow(header, (text) => theme.bold(text)),
@@ -368,7 +386,15 @@ export function markdownToLines(
     const sourceLines = transform ? transform(block.lines.join("\n"), contentWidth).split("\n") : block.lines;
     sourceLines.forEach((line) => {
       const styled = styleLine(line);
-      out.push(clipMarkdownLine(italic ? italicize(styled) : styled, contentWidth));
+      const final = italic ? italicize(styled) : styled;
+      // WRAP trước khi clip: đoạn văn dài phải xuống dòng như pi-mono, không
+      // bị cắt cụt giữa chừng bằng "…" (bản cũ chỉ clipMarkdownLine → một
+      // đoạn văn 200 ký tự hiển thị đúng 80 ký tự đầu rồi bỏ phần còn lại).
+      // wrapTextWithAnsi giữ trạng thái SGR (italic/bold/màu) xuyên các dòng
+      // con; clip sau wrap chỉ là lưới an toàn cho ký tự không thể ngắt.
+      for (const wrapped of wrapTextWithAnsi(final, contentWidth)) {
+        out.push(clipMarkdownLine(wrapped, contentWidth));
+      }
     });
   });
 

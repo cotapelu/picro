@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from 'ink-testing-library';
 import React from 'react';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
+import { visibleWidth } from '../../../ui-shared/text/TerminalText.js';
 
 const strip = (s: string | undefined) => (s ?? '').replace(/\x1b\[[0-9;]*m/g, '');
 
@@ -33,6 +34,24 @@ describe('MarkdownRenderer', () => {
     const out = strip(lastFrame());
     expect(out).toContain('tài liệu');
     expect(out).toContain('https://x.dev');
+  });
+
+  it('căn thẳng cột khi ô chứa ký tự rộng (CJK/emoji) và style inline', () => {
+    // Regression: widths cũ đo bằng .length + padEnd nên ô CJK (2 cột thực tế)
+    // và ô có `code` inline (ANSI tính vào length) làm bảng lệch hàng cột.
+    const md = '| Tên | Giá |\n|---|---|\n| tài liệu | 100 |\n| 🚀 ship | 7 |';
+    const { lastFrame } = render(<MarkdownRenderer content={md} width={60} />);
+    const out = strip(lastFrame());
+    const lines = out.split('\n').filter((l) => l.includes('│') || l.includes('┬') || l.includes('┼'));
+    expect(lines.length).toBeGreaterThanOrEqual(4);
+    // Cột dọc (│ trong dòng ô, ┬/┼ trong dòng viền) phải thẳng hàng: cùng một
+    // vị trí ký tự trên mọi dòng. Bản cũ viền cộng thêm INDENT → lệch 2 cột/cột.
+    const sepCols = lines.map((l) => (l.includes('│') ? l.indexOf('│') : l.search(/[┬┼]/)));
+    expect(new Set(sepCols).size).toBe(1);
+    // Viền và dòng ô cùng tổng chiều rộng hiển thị.
+    const borderLines = out.split('\n').filter((l) => l.includes('┌') || l.includes('├') || l.includes('└'));
+    const borderWidths = borderLines.map((l) => visibleWidth(l));
+    expect(new Set(borderWidths).size).toBe(1);
   });
 
   it('still renders fenced code blocks', () => {

@@ -173,6 +173,12 @@ export function startInteractiveApp(props: InteractiveAppProps): void {
       {
         exitOnCtrlC: false,
         stdout: process.stdout,
+        // Differential rendering (nguyên tắc TuiMainScreen của pi-mono): mặc định
+        // Ink 7 XÓA TOÀN BỘ frame rồi vẽ lại mọi dòng mỗi commit
+        // (eraseLines(all) + write(full)) — nháy tăng tỉ lệ với độ dài
+        // transcript. Incremental mode chỉ ghi lại những DÒNG thay đổi, dòng
+        // giống hệt được bỏ qua (giống prepareFrame reuse của pi-mono).
+        incrementalRendering: true,
       }
     );
 

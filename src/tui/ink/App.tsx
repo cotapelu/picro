@@ -12,7 +12,7 @@
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, max-nested-callbacks, no-magic-numbers, @typescript-eslint/no-unused-vars, @typescript-eslint/no-misused-promises, @typescript-eslint/unbound-method, @typescript-eslint/no-base-to-string, @typescript-eslint/no-explicit-any */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Text, useWindowSize } from "ink";
+import { Box, Static, Text, useWindowSize } from "ink";
 import type { FooterData } from "../../modes/interactive/types.js";
 import { getTheme, fg } from "./theme/index.js";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
@@ -32,15 +32,12 @@ import { ThinkingSelector } from "./components/ThinkingSelector.js";
 import { TreeSelector } from "./components/TreeSelector.js";
 import { UserMessageSelector } from "./components/UserMessageSelector.js";
 import { TrustSelector } from "./components/TrustSelector.js";
-import {
-  Transcript,
-  sliceTranscript,
-  transcriptLineCount,
-  type TranscriptItem,
-} from "./components/Transcript.js";
+import { sliceTranscript, TranscriptRow, transcriptLineCount, type TranscriptItem } from "./components/Transcript.js";
+import { SmoothTranscript } from "./components/SmoothTranscript.js";
 import { HelpBody } from "./components/HelpBody.js";
 import { LoginPanel } from "./components/LoginPanel.js";
 import { AltScreenSearch, searchCorpus, buildCorpus } from "./components/AltScreenSearch.js";
+import type { MarkdownTransformer } from "../../modes/interactive/renderers/markdown-transform.js";
 
 export interface AppProps {
   runtime: AgentSessionRuntimeInterface;
@@ -86,6 +83,46 @@ const MIN_TRANSCRIPT_LINES = 5;
 const PAGE_OVERLAP = 2;
 
 /** Danh sách dự phòng khi runtime chưa nạp (tránh ô nhập không có gợi ý). */
+/** Mảng rỗng ổn định: truyền `?? []` inline tạo reference mới mỗi render →
+ * markdownTransformers đổi identity → AssistantMessage parse lại markdown mỗi frame. */
+const NO_MARKDOWN_TRANSFORMERS: readonly MarkdownTransformer[] = [];
+
+/**
+ * Chia transcript thành phần đã hoàn tất (Static, vẽ một lần) và phần đang
+ * thay đổi (live region). Quét ngược từ cuối: item "mutable" là tin assistant
+ * chưa có stopReason (đang stream), tool chưa xong (toolPartial), hoặc bash
+ * đang chạy. Chain mutable liên tiếp tại đuôi danh sách stays live để giữ
+ * thứ tự hiển thị.
+ */
+/**
+ * Marker banner one-shot: phần tử ĐẦU TIÊN của mảng committed để Header được
+ * ghi vào scrollback MỘT LẦN cùng phiên. Trước đây Header nằm trong live
+ * region → mỗi lần commit tin nhắn, Ink xóa/vẽ lại live region khi terminal
+ * scroll để lại một bản "ghost" của Header trong scrollback — người dùng thấy
+ * "câu mào đầu in đi in lại" suốt transcript.
+ */
+const BANNER_ITEM: TranscriptItem = Object.freeze({ id: "__banner__", kind: "system", index: -1, text: "" });
+
+function splitTranscript(items: TranscriptItem[]): { committed: TranscriptItem[]; live: TranscriptItem[] } {
+  // QUÉT THUẬNC từ đầu: item mutable ĐẦU TIÊN đánh dấu ranh giới. Bản quét
+  // ngược dừng ở item bất biến cuối danh sách nên khi tin nhắn user chen vào
+  // giữa lúc tool đang chạy (queue/steering), dòng tool không còn ở đuôi →
+  // bị commit nhầm trạng thái "đang chạy" → Static vẽ một lần rồi đóng băng,
+  // MẤT VĨNH VIỄN kết quả khi tool xong. Quét thuận đảm bảo:
+  //   - committed = tiền tố hoàn toàn bất biến (an toàn cho Static append-only)
+  //   - mọi item mutable (kể cả giữa danh sách) luôn nằm trong live region
+  //   - ranh giới chỉ tiến về trước trong một lượt (item mutable không hồi quy)
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    const mutable =
+      (it.kind === "assistant" && !it.stopReason) ||
+      (it.kind === "tool" && it.toolPartial) ||
+      (it.kind === "bash" && it.running === true);
+    if (mutable) return { committed: items.slice(0, i), live: items.slice(i) };
+  }
+  return { committed: items, live: [] };
+}
+
 const DEFAULT_SLASH_COMMANDS: Array<{ name: string; description?: string }> = [
   { name: "help", description: "hiện trợ giúp" },
   { name: "model", description: "chọn mô hình" },
@@ -234,22 +271,52 @@ export const App: React.FC<AppProps> = ({
     [totalLines, viewportHeight],
   );
 
-  // Visible transcript: render cửa sổ theo follow mode.
-  // follow="end": tail buffer (ngăn DOM explosion khi streaming).
-  // follow="none": toàn bộ transcript (ScrollView tự windowing nội bộ).
-  // scrollTop KHÔNG được dùng ở đây để tránh feedback loop với ScrollView.onScroll.
-  const STREAM_BUFFER_LINES = 2000; // ~100 messages worth of lines
-  const visibleTranscript = useMemo(() => {
-    if (follow === "end") {
-      // Auto-scroll bottom: render recent tail buffer
-      if (totalLines <= STREAM_BUFFER_LINES) return transcript;
-      const skip = Math.max(0, totalLines - STREAM_BUFFER_LINES);
-      const { items } = sliceTranscript(transcript, width, STREAM_BUFFER_LINES, skip);
-      return items;
-    }
-    // Manual scroll: render toàn bộ transcript (ScrollView tự cắt cửa sổ hiển thị)
-    return transcript;
-  }, [transcript, width, totalLines, follow]);
+  /**
+   * Kiến trúc chống nháy (bằng chứng từ node_modules/ink/build/ink.js):
+   * Ink 7 xóa TOÀN BỘ màn hình (clearTerminal) và vẽ lại mọi thứ mỗi commit
+   * khi frame cao hơn terminal (shouldClearTerminalForFrame: wasOverflowing ||
+   * isOverflowing) → nháy tăng tỉ lệ với độ dài transcript.
+   *
+   * Giải pháp (nguyên tắc pi-mono TuiMainScreen: dòng không đổi không bao giờ
+   * vẽ lại):
+   *   - Item đã hoàn tất → <Static>: ghi vào scrollback MỘT LẦN, không bao giờ
+   *     erase/vẽ lại. Lịch sử = scrollback terminal tự nhiên.
+   *   - Chỉ phần đang thay đổi (tin đang stream, tool đang chạy) nằm trong live
+   *     region — luôn nhỏ hơn màn hình → đường diff thông thường, không
+   *     clearTerminal.
+   */
+  const { committed, live } = useMemo(() => splitTranscript(transcript), [transcript]);
+  void follow;
+  void scrollTop;
+
+  /** Mảng Static: banner một lần + lịch sử đã xong. Reference ổn định khi
+   * committed không đổi để Static không re-render thừa. */
+  const staticItems = useMemo(
+    () => (committed.length === 0 ? [BANNER_ITEM] : [BANNER_ITEM, ...committed]),
+    [committed],
+  );
+
+  /**
+   * Live region bị chặn theo chiều cao viewport: tin đang stream dài hơn màn
+   * hình sẽ làm frame overflow → Ink clearTerminal mỗi commit → scrollback
+   * tràn bản snapshot giữa các frame (timeline loạn, "in đi in lại"). Chỉ
+   * hiển thị ĐUÔI cửa sổ viewport; toàn bộ message sẽ được ghi nguyên vẹn
+   * vào scrollback khi commit (message_end).
+   */
+  const liveCapped = useMemo(() => {
+    const lines = transcriptLineCount(live, width);
+    if (lines <= viewportHeight) return live;
+    return sliceTranscript(live, width, viewportHeight, lines - viewportHeight).items;
+  }, [live, width, viewportHeight]);
+
+  /**
+   * KHÔNG remount Static khi reset phiên: Static của Ink tự xử lý co lại
+   * (useLayoutEffect setIndex(items.length) — sau /clear index về 0, item mới
+   * được render lại từ đầu). Bản remount bằng key gây hại thật sự: remount
+   * trong cùng commit làm static output render trùng → Ink throttle gộp các
+   * commit → hasStaticOutput cuối cùng rỗng → tin nhắn đầu tiên KHÔNG BAO GIỜ
+   * được ghi ra màn hình (tái hiện bằng ink thật + stdout giả TTY).
+   */
 
   /**
    * Các dòng văn bản thuần của transcript để tìm kiếm.
@@ -519,7 +586,6 @@ export const App: React.FC<AppProps> = ({
 
   return (
     <Box flexDirection="column" width={width}>
-      <Header title="picro" cwd={cwd} expanded={layout === "full"} />
       {/**
        * Toast nằm TRÊN vùng hội thoại chứ không phải dưới footer: pi-mono đặt
        * lỗi/cảnh báo (showError/showWarning) vào chatContainer nên người dùng
@@ -547,17 +613,44 @@ export const App: React.FC<AppProps> = ({
           />
         </Box>
       ) : null}
+      {/**
+       * Lịch sử đã hoàn tất: <Static> ghi vào scrollback MỘT LẦN — Ink không
+       * bao giờ erase/vẽ lại phần này. BANNER_ITEM (Header) là phần tử đầu,
+       * cũng chỉ vẽ một lần. /clear //new: Static tự reset index khi mảng co
+       * lại (setIndex(items.length) trong layout effect của Ink) — banner cũ
+       * vẫn nằm trong scrollback, không nhân bản.
+       */}
+      <Static items={staticItems}>
+        {(item, i) =>
+          item === BANNER_ITEM ? (
+            <Header key="banner" title="picro" cwd={cwd} expanded={layout === "full"} />
+          ) : (
+            <TranscriptRow
+              key={item.id ?? `static-${i}`}
+              item={item}
+              width={width}
+              toolsExpanded={toolsExpanded}
+              hideThinkingBlock={hideThinkingBlock}
+              markdownTransformers={controller.getMarkdownTransformers?.() ?? NO_MARKDOWN_TRANSFORMERS}
+            />
+          )
+        }
+      </Static>
       <ChatViewport
         width={width}
         transcript={
-          <Transcript
-            items={visibleTranscript}
+          /**
+           * Live region: chỉ chứa item đang thay đổi (stream/tool chạy) —
+           * luôn nhỏ hơn màn hình nên Ink dùng đường diff thường, không
+           * clearTerminal. totalLines/viewportHeight không truyền: ScrollView
+           * đo từ chính vùng live.
+           */
+          <SmoothTranscript
+            items={liveCapped}
             width={width}
             toolsExpanded={toolsExpanded}
             hideThinkingBlock={hideThinkingBlock}
-            markdownTransformers={controller.getMarkdownTransformers?.() ?? []}
-            totalLines={totalLines}
-            viewportHeight={viewportHeight}
+            markdownTransformers={controller.getMarkdownTransformers?.() ?? NO_MARKDOWN_TRANSFORMERS}
           />
         }
         initialFollow="end"

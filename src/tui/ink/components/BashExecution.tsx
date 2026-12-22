@@ -5,7 +5,7 @@
 //   - Đang chạy: spinner + thời gian; xong: exit code; lỗi: gợi ý khắc phục
 // Port sang Ink TSX.
 
-import React, { useEffect, useMemo, useState, memo } from "react";
+import React, { useMemo, memo } from "react";
 import { Box, Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import type { ThemeColor } from "../theme/theme-tokens.js";
@@ -194,20 +194,21 @@ const BashExecutionInner: React.FC<BashExecutionProps> = ({
   width = BASH_EXECUTION_DEFAULT_WIDTH,
 }) => {
   const t = getTheme();
-  const [previewRendered, setPreviewRendered] = useState<string[]>([]);
   const elapsedMs = useElapsedMs(running);
 
   const outputLines = useMemo(() => (output === undefined ? [] : output.split("\n")), [output]);
   const view = useMemo(() => computeView(outputLines, t), [outputLines, t]);
   const status = getStatus(running, cancelled, exitCode);
-  const preview = useMemo(() => buildPreview(t, expanded), [t, expanded]);
   const previewText = view.previewText;
 
-  useEffect(() => {
+  // Đo đồng bộ trong render (như ToolExecution): <Static> flush output ngay
+  // commit đầu — effect 2-pass sẽ mất dòng output trên lần ghi đầu tiên.
+  const previewRendered = useMemo(() => {
+    const preview = buildPreview(t, expanded);
     preview.setText(previewText);
     preview.invalidate();
-    setPreviewRendered(preview.render(width));
-  }, [previewText, width, expanded, preview]);
+    return preview.render(width);
+  }, [previewText, width, expanded, t]);
 
   const outputLinesToShow = expanded ? view.available : previewRendered;
   return (
