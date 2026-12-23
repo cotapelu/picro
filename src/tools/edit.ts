@@ -21,6 +21,57 @@ export interface EditToolInput {
  *
  * @param cwd - Working directory to resolve relative paths against
  */
+async function executeEditTool(input: EditToolInput, cwd: string): Promise<any> {
+  const { path: filePath, oldString, newString, dryRun = false } = input;
+
+  // Resolve path safely within cwd
+  const resolvedPath = resolveToCwd(filePath, cwd);
+
+  // Validate the resolved path is within cwd (security)
+  if (!validatePathWithinBase(resolvedPath, cwd)) {
+    throw new Error(`Access denied: Path outside working directory`);
+  }
+
+  if (!existsSync(resolvedPath)) {
+    throw new Error(`File not found: ${filePath}`);
+  }
+
+  const original = readFileSync(resolvedPath, 'utf8');
+  const index = original.indexOf(oldString);
+
+  if (index === -1) {
+    return {
+      success: false,
+      changed: false,
+      message: 'oldString not found in file',
+    };
+  }
+
+  // Build the result by index arithmetic instead of String.prototype.replace:
+  // with a string search value, `replace` still interprets $ patterns in the
+  // replacement ($&, $1, $`, $' ...), so a newString containing them (very
+  // common in code edits) was rewritten with the matched text instead of
+  // being inserted literally.
+  const modified =
+    original.slice(0, index) + newString + original.slice(index + oldString.length);
+
+  if (dryRun) {
+    return {
+      success: true,
+      changed: true,
+      dryRun: true,
+    };
+  }
+
+  writeFileSync(resolvedPath, modified, 'utf8');
+
+  return {
+    success: true,
+    changed: true,
+    path: filePath,
+  };
+}
+
 export function createEditToolDefinition(cwd: string) {
   return {
     name: 'edit',
@@ -43,54 +94,7 @@ export function createEditToolDefinition(cwd: string) {
       required: ["path", "oldString", "newString"]
     },
     async execute(input: EditToolInput): Promise<any> {
-      const { path: filePath, oldString, newString, dryRun = false } = input;
-
-      // Resolve path safely within cwd
-      const resolvedPath = resolveToCwd(filePath, cwd);
-
-      // Validate the resolved path is within cwd (security)
-      if (!validatePathWithinBase(resolvedPath, cwd)) {
-        throw new Error(`Access denied: Path outside working directory`);
-      }
-
-      if (!existsSync(resolvedPath)) {
-        throw new Error(`File not found: ${filePath}`);
-      }
-
-      const original = readFileSync(resolvedPath, 'utf8');
-      const index = original.indexOf(oldString);
-
-      if (index === -1) {
-        return {
-          success: false,
-          changed: false,
-          message: 'oldString not found in file',
-        };
-      }
-
-      // Build the result by index arithmetic instead of String.prototype.replace:
-      // with a string search value, `replace` still interprets $ patterns in the
-      // replacement ($&, $1, $`, $' ...), so a newString containing them (very
-      // common in code edits) was rewritten with the matched text instead of
-      // being inserted literally.
-      const modified =
-        original.slice(0, index) + newString + original.slice(index + oldString.length);
-
-      if (dryRun) {
-        return {
-          success: true,
-          changed: true,
-          dryRun: true,
-        };
-      }
-
-      writeFileSync(resolvedPath, modified, 'utf8');
-
-      return {
-        success: true,
-        changed: true,
-        path: filePath,
-      };
+      return executeEditTool(input, cwd);
     },
   };
 }

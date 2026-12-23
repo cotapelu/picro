@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * FindTool - Find files using fd
- * 
+ *
  * Học từ legacy mà KHÔNG copy code:
  * - Glob pattern matching
  * - Output truncation
@@ -20,17 +20,11 @@ export interface FindToolInput {
 
 const DEFAULT_LIMIT = 1000;
 
-export async function findTool(
-  input: FindToolInput,
-  cwd: string
-): Promise<{ content: Array<{ type: "text"; text: string }>; details: { resultCount: number } | undefined }> {
-  const { pattern, path = ".", limit = DEFAULT_LIMIT } = input;
-  const searchPath = resolve(cwd, path);
-
-  if (!existsSync(searchPath)) {
-    throw new Error(`Path not found: ${path}`);
-  }
-
+function spawnFd(
+  pattern: string,
+  searchPath: string,
+  limit: number,
+): Promise<{ output: string; resultCount: number }> {
   return new Promise((resolvePromise, reject) => {
     const args = [
       "--glob", pattern,
@@ -38,7 +32,7 @@ export async function findTool(
       "--hidden",
       "--no-require-git",
       "--max-results", String(limit),
-      searchPath
+      searchPath,
     ];
 
     const child = spawn("fd", args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -52,32 +46,47 @@ export async function findTool(
     });
 
     child.on("close", () => {
-      if (!output.trim()) {
-        resolvePromise({
-          content: [{ type: "text", text: "No files found matching pattern" }],
-          details: { resultCount: 0 },
-        });
-        return;
-      }
-
       const lines = output.trim().split("\n");
       const resultCount = lines.length;
 
-      if (resultCount >= limit) {
+      if (resultCount >= limit && resultCount > 0) {
         output = lines.slice(0, limit).join("\n");
         output += `\n\n[${resultCount} files found, showing first ${limit}.]`;
       }
 
-      resolvePromise({
-        content: [{ type: "text", text: output.trim() }],
-        details: { resultCount },
-      });
+      resolvePromise({ output: output.trim(), resultCount });
     });
 
     child.on("error", (error) => {
       reject(new Error(`fd not found: ${error.message}`));
     });
   });
+}
+
+export async function findTool(
+  input: FindToolInput,
+  cwd: string,
+): Promise<{ content: Array<{ type: "text"; text: string }>; details: { resultCount: number } | undefined }> {
+  const { pattern, path = ".", limit = DEFAULT_LIMIT } = input;
+  const searchPath = resolve(cwd, path);
+
+  if (!existsSync(searchPath)) {
+    throw new Error(`Path not found: ${path}`);
+  }
+
+  const { output, resultCount } = await spawnFd(pattern, searchPath, limit);
+
+  if (!output) {
+    return {
+      content: [{ type: "text", text: "No files found matching pattern" }],
+      details: { resultCount: 0 },
+    };
+  }
+
+  return {
+    content: [{ type: "text", text: output }],
+    details: { resultCount },
+  };
 }
 
 export const findToolDefinition = {
@@ -93,6 +102,7 @@ export const findToolDefinition = {
     required: ["pattern"],
   },
 };
+
 /**
  * Create the find tool definition bound to a working directory.
  *

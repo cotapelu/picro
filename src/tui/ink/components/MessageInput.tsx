@@ -56,6 +56,66 @@ export interface MessageInputProps {
   getCwd?: () => string;
 }
 
+function renderMessageInput(
+  ref: React.Ref<EditorHandle>,
+  editorRef: React.MutableRefObject<EditorHandle | null>,
+  value: string,
+  setValue: React.Dispatch<React.SetStateAction<string>>,
+  submit: (text: string) => void,
+  handleKey: (
+    data: string,
+    keys: { up: boolean; down: boolean; pageUp: boolean; pageDown: boolean },
+  ) => void,
+  disabled: boolean,
+  onQueue: ((text: string) => void) | undefined,
+  onToggleExpand: (() => void) | undefined,
+  onAppAction: ((action: EditorAppAction) => void) | undefined,
+  width: number,
+  bashMode: boolean,
+  history: readonly string[],
+  slashCommands: readonly SlashCommand[],
+  promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>,
+  extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => any }>,
+  skillCommands: Array<{ name: string; description?: string }>,
+  searchActive: boolean,
+  onSearchChange: ((query: string) => void) | undefined,
+  onHeightChange: ((lines: number) => void) | undefined,
+  onSearchSubmit: (() => void) | undefined,
+  onSearchCancel: (() => void) | undefined,
+  enablePathCompletion: boolean,
+  pathSuggestions: ((baseDir: string, prefix: string) => Promise<Array<{ value: string; label: string }>>) | undefined,
+): React.ReactNode {
+  return (
+    <Box flexDirection="column" flexShrink={0}>
+      <MessageEditor
+        ref={ref ?? editorRef}
+        value={value}
+        onChange={setValue}
+        onSubmit={submit}
+        onQueue={onQueue}
+        onToggleExpand={onToggleExpand}
+        onAppAction={onAppAction}
+        disabled={disabled}
+        onKey={handleKey}
+        width={width}
+        bashMode={bashMode}
+        history={history}
+        slashCommands={slashCommands}
+        promptTemplates={promptTemplates}
+        extensionCommands={extensionCommands}
+        skillCommands={skillCommands}
+        searchActive={searchActive}
+        onSearchChange={onSearchChange}
+        onHeightChange={onHeightChange}
+        onSearchSubmit={onSearchSubmit}
+        onSearchCancel={onSearchCancel}
+        enablePathCompletion={enablePathCompletion}
+        pathSuggestions={pathSuggestions}
+      />
+    </Box>
+  );
+}
+
 const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
   (
     {
@@ -91,17 +151,12 @@ const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
     (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || disabled) return;
-      // Xóa ô nhập NGAY khi gửi (pi-mono: onSubmit xong editor.setText("")).
-      // Bản cũ chỉ gọi onSubmit nên chữ người dùng vừa gửi vẫn nằm trong ô nhập
-      // và lần gửi sau bị dính thêm — người dùng tưởng app không nhận lệnh.
       setValue("");
       onSubmit(trimmed);
     },
     [disabled, onSubmit],
   );
 
-  // Mũi tên lên/xuống trên ô RỖNG cuộn transcript thay vì duyệt lịch sử:
-  // Editor đã tự xử lý lịch sử khi có nội dung, nên ta chỉ cần can thiệp khi rỗng.
   const handleKey = useCallback(
     (
       data: string,
@@ -110,7 +165,6 @@ const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
       if (!onScroll) return;
       const empty = valueRef.current.length === 0;
       if (!empty) return;
-      // Ô rỗng: mũi tên và PageUp/PageDown cuộn transcript thay vì duyệt lịch sử.
       if (keys.pageUp) onScroll("up", true);
       else if (keys.pageDown) onScroll("down", true);
       else if (keys.up) onScroll("up", false);
@@ -119,34 +173,31 @@ const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
     [onScroll],
   );
 
-  return (
-    <Box flexDirection="column" flexShrink={0}>
-      <MessageEditor
-        ref={ref ?? editorRef}
-        value={value}
-        onChange={setValue}
-        onSubmit={submit}
-        onQueue={onQueue}
-        onToggleExpand={onToggleExpand}
-        onAppAction={onAppAction}
-        disabled={disabled}
-        onKey={handleKey}
-        width={width}
-        bashMode={bashMode}
-        history={history}
-        slashCommands={slashCommands}
-        promptTemplates={promptTemplates}
-        extensionCommands={extensionCommands}
-        skillCommands={skillCommands}
-        searchActive={searchActive}
-        onSearchChange={onSearchChange}
-        onHeightChange={onHeightChange}
-        onSearchSubmit={onSearchSubmit}
-        onSearchCancel={onSearchCancel}
-        enablePathCompletion={enablePathCompletion}
-        pathSuggestions={pathSuggestions}
-      />
-    </Box>
+  return renderMessageInput(
+    ref,
+    editorRef,
+    value,
+    setValue,
+    submit,
+    handleKey,
+    disabled,
+    onQueue,
+    onToggleExpand,
+    onAppAction,
+    width,
+    bashMode,
+    history,
+    slashCommands,
+    promptTemplates,
+    extensionCommands,
+    skillCommands,
+    searchActive,
+    onSearchChange,
+    onHeightChange,
+    onSearchSubmit,
+    onSearchCancel,
+    enablePathCompletion,
+    pathSuggestions,
   );
   },
 );

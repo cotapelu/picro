@@ -201,6 +201,29 @@ export interface IdempotencyResult<T> {
   error?: Error;
 }
 
+async function executeWithIdempotency<T>(
+  operation: () => Promise<T>,
+  store: IdempotencyStore,
+  pendingRecord: IdempotencyRecord,
+): Promise<IdempotencyResult<T>> {
+  try {
+    const result = await operation();
+
+    // Mark completed
+    const completedRecord = createCompletedRecord(pendingRecord, result);
+    await store.set(completedRecord);
+
+    return { executed: true, result };
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    // Mark failed
+    const failedRecord = createFailedRecord(pendingRecord, err);
+    await store.set(failedRecord);
+
+    return { executed: true, error: err };
+  }
+}
+
 export async function withIdempotency<T>(
   operation: () => Promise<T>,
   options: IdempotencyOptions,
@@ -242,22 +265,7 @@ export async function withIdempotency<T>(
     return withIdempotency(operation, options, idempotencyKey);
   }
 
-  try {
-    const result = await operation();
-
-    // Mark completed
-    const completedRecord = createCompletedRecord(pendingRecord, result);
-    await store.set(completedRecord);
-
-    return { executed: true, result };
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    // Mark failed
-    const failedRecord = createFailedRecord(pendingRecord, err);
-    await store.set(failedRecord);
-
-    return { executed: true, error: err };
-  }
+  return executeWithIdempotency(operation, store, pendingRecord);
 }
 
 /** Middleware helper for HTTP handlers */

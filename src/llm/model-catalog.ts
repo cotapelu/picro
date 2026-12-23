@@ -58,6 +58,33 @@ const DEFAULT_REFRESH_INTERVAL = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_
 const DEFAULT_CONCURRENCY = 3;
 const FETCH_TIMEOUT_MS = 30000;
 
+function countModelDiff(
+  providerModels: Record<string, Model> | undefined,
+  models: Record<string, Model>,
+): { added: number; updated: number } {
+  const added = Object.keys(models).filter(k => !providerModels?.[k]).length;
+  const updated = Object.keys(models).filter(k => providerModels?.[k] && JSON.stringify(providerModels[k]) !== JSON.stringify(models[k])).length;
+  return { added, updated };
+}
+
+function updateRemoteCatalog(
+  state: CatalogState,
+  provider: string,
+  models: Record<string, Model>,
+  response: Response,
+  options: ModelCatalogOptions,
+) {
+  state.remoteCatalogs.set(provider, {
+    models,
+    etag: response.headers.get('etag') ?? undefined,
+    lastModified: response.headers.get('last-modified') ?? undefined,
+    fetchedAt: Date.now(),
+  });
+
+  const { added, updated } = countModelDiff(state.localModels[provider], models);
+  options.onUpdate?.(provider, added, updated);
+}
+
 export class ModelCatalog {
   private state: CatalogState;
   private options: Required<ModelCatalogOptions>;
@@ -172,21 +199,9 @@ export class ModelCatalog {
       const merged = { ...this.state.localModels[provider], ...models };
       this.state.localModels[provider] = merged;
 
-      // Update remote catalog entry
-      this.state.remoteCatalogs.set(provider, {
-        models,
-        etag: response.headers.get('etag') ?? undefined,
-        lastModified: response.headers.get('last-modified') ?? undefined,
-        fetchedAt: Date.now(),
-      });
-
-      const added = Object.keys(models).filter(k => !this.state.localModels[provider]?.[k]).length;
-      const updated = Object.keys(models).filter(k => this.state.localModels[provider]?.[k] && JSON.stringify(this.state.localModels[provider][k]) !== JSON.stringify(models[k])).length;
-      
-      this.options.onUpdate(provider, added, updated);
+      updateRemoteCatalog(this.state, provider, models, response, this.options);
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
-      this.options.onError(provider, error instanceof Error ? error : new Error(String(error)));
+      handleRefreshError(provider, error, this.options.onError);
     }
   }
 
@@ -285,6 +300,15 @@ export class ModelCatalog {
     const promises = Array.from({ length: Math.min(concurrency, items.length) }, () => runNext());
     await Promise.all(promises);
   }
+}
+
+function handleRefreshError(
+  provider: string,
+  error: unknown,
+  onError: (provider: string, error: Error) => void,
+): void {
+  if (error instanceof Error && error.name === 'AbortError') return;
+  onError(provider, error instanceof Error ? error : new Error(String(error)));
 }
 
 export function createModelCatalog(options?: ModelCatalogOptions): ModelCatalog {

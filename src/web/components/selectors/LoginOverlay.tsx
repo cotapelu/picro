@@ -67,6 +67,24 @@ const KeyInput = ({ selected, apiKey, busy, onChange, onKeyDown, onSave }: {
   );
 };
 
+async function handleSave(
+  provider: string,
+  key: string,
+  bridge: HttpControllerBridge,
+  setBusy: React.Dispatch<React.SetStateAction<boolean>>,
+  setKey: React.Dispatch<React.SetStateAction<string>>,
+  setSelected: React.Dispatch<React.SetStateAction<string | undefined>>,
+): Promise<void> {
+  setBusy(true);
+  try {
+    await bridge.setApiKey(provider, key);
+    setKey("");
+    setSelected(undefined);
+  } finally {
+    setBusy(false);
+  }
+}
+
 export const LoginOverlay: React.FC<{
   bridge: HttpControllerBridge;
   mode?: string;
@@ -75,17 +93,6 @@ export const LoginOverlay: React.FC<{
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const save = async (provider: string): Promise<void> => {
-    setBusy(true);
-    try {
-      await bridge.setApiKey(provider, key);
-      setKey("");
-      setSelected(undefined);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div data-testid="web-overlay-login">
@@ -113,10 +120,10 @@ export const LoginOverlay: React.FC<{
           busy={busy}
           onChange={setKey}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void save(selected);
+            if (e.key === "Enter") void handleSave(selected, key, bridge, setBusy, setKey, setSelected);
             if (e.key === "Escape") setSelected(undefined);
           }}
-          onSave={() => void save(selected)}
+          onSave={() => void handleSave(selected, key, bridge, setBusy, setKey, setSelected)}
         />
       ) : null}
     </div>

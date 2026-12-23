@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * Child Process Utils - Wait for child process
- * 
+ *
  * Học từ legacy mà KHÔNG copy code:
  * - waitForChildProcess - wait for process to exit without hanging
  */
@@ -19,6 +19,71 @@ type ChildProcessHandlers = {
   stderrEnded: boolean;
 };
 
+type HandlerContext = {
+  state: ChildProcessHandlers;
+  child: ChildProcess;
+  resolve: (code: number | null) => void;
+  reject: (err: Error) => void;
+};
+
+function cleanup(ctx: HandlerContext): void {
+  if (ctx.state.postExitTimer) {
+    clearTimeout(ctx.state.postExitTimer);
+    ctx.state.postExitTimer = undefined;
+  }
+  ctx.child.removeListener("error", onError);
+  ctx.child.removeListener("exit", onExit);
+  ctx.child.removeListener("close", onClose);
+  ctx.child.stdout?.removeListener("end", onStdoutEnd);
+  ctx.child.stderr?.removeListener("end", onStderrEnd);
+}
+
+function finalize(ctx: HandlerContext, code: number | null): void {
+  if (ctx.state.settled) return;
+  ctx.state.settled = true;
+  cleanup(ctx);
+  ctx.child.stdout?.destroy();
+  ctx.child.stderr?.destroy();
+  ctx.resolve(code);
+}
+
+function maybeFinalizeAfterExit(ctx: HandlerContext): void {
+  if (!ctx.state.exited || ctx.state.settled) return;
+  if (ctx.state.stdoutEnded && ctx.state.stderrEnded) {
+    finalize(ctx, ctx.state.exitCode);
+  }
+}
+
+function onStdoutEnd(ctx: HandlerContext): void {
+  ctx.state.stdoutEnded = true;
+  maybeFinalizeAfterExit(ctx);
+}
+
+function onStderrEnd(ctx: HandlerContext): void {
+  ctx.state.stderrEnded = true;
+  maybeFinalizeAfterExit(ctx);
+}
+
+function onError(ctx: HandlerContext, err: Error): void {
+  if (ctx.state.settled) return;
+  ctx.state.settled = true;
+  cleanup(ctx);
+  ctx.reject(err);
+}
+
+function onExit(ctx: HandlerContext, code: number | null): void {
+  ctx.state.exited = true;
+  ctx.state.exitCode = code;
+  maybeFinalizeAfterExit(ctx);
+  if (!ctx.state.settled) {
+    ctx.state.postExitTimer = setTimeout(() => finalize(ctx, code), EXIT_STDIO_GRACE_MS);
+  }
+}
+
+function onClose(ctx: HandlerContext, code: number | null): void {
+  finalize(ctx, code);
+}
+
 function createChildProcessHandlers(
   child: ChildProcess,
   resolve: (code: number | null) => void,
@@ -33,69 +98,13 @@ function createChildProcessHandlers(
     stderrEnded: child.stderr === null,
   };
 
-  const cleanup = () => {
-    if (state.postExitTimer) {
-      clearTimeout(state.postExitTimer);
-      state.postExitTimer = undefined;
-    }
-    child.removeListener("error", onError);
-    child.removeListener("exit", onExit);
-    child.removeListener("close", onClose);
-    child.stdout?.removeListener("end", onStdoutEnd);
-    child.stderr?.removeListener("end", onStderrEnd);
-  };
+  const ctx: HandlerContext = { state, child, resolve, reject };
 
-  const finalize = (code: number | null) => {
-    if (state.settled) return;
-    state.settled = true;
-    cleanup();
-    child.stdout?.destroy();
-    child.stderr?.destroy();
-    resolve(code);
-  };
-
-  const maybeFinalizeAfterExit = () => {
-    if (!state.exited || state.settled) return;
-    if (state.stdoutEnded && state.stderrEnded) {
-      finalize(state.exitCode);
-    }
-  };
-
-  const onStdoutEnd = () => {
-    state.stdoutEnded = true;
-    maybeFinalizeAfterExit();
-  };
-
-  const onStderrEnd = () => {
-    state.stderrEnded = true;
-    maybeFinalizeAfterExit();
-  };
-
-  const onError = (err: Error) => {
-    if (state.settled) return;
-    state.settled = true;
-    cleanup();
-    reject(err);
-  };
-
-  const onExit = (code: number | null) => {
-    state.exited = true;
-    state.exitCode = code;
-    maybeFinalizeAfterExit();
-    if (!state.settled) {
-      state.postExitTimer = setTimeout(() => finalize(code), EXIT_STDIO_GRACE_MS);
-    }
-  };
-
-  const onClose = (code: number | null) => {
-    finalize(code);
-  };
-
-  child.stdout?.once("end", onStdoutEnd);
-  child.stderr?.once("end", onStderrEnd);
-  child.once("error", onError);
-  child.once("exit", onExit);
-  child.once("close", onClose);
+  child.stdout?.once("end", () => onStdoutEnd(ctx));
+  child.stderr?.once("end", () => onStderrEnd(ctx));
+  child.once("error", (err) => onError(ctx, err));
+  child.once("exit", (code) => onExit(ctx, code));
+  child.once("close", (code) => onClose(ctx, code));
 
   return state;
 }

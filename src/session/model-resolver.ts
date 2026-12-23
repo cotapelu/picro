@@ -178,6 +178,28 @@ export function resolveModelScope(
   return undefined;
 }
 
+function checkModelAuth(model: ModelEntry, registry: ModelRegistry): string | undefined {
+  if (!registry.hasConfiguredAuth(model)) {
+    return `No API key configured for ${model.provider}`;
+  }
+  return undefined;
+}
+
+function parseInitialModel(
+  initialModel: string | undefined,
+  registry: ModelRegistry,
+): { model: ModelEntry | undefined; thinkingLevel: string | undefined; error: string | undefined } {
+  if (!initialModel) {
+    return { model: undefined, thinkingLevel: undefined, error: undefined };
+  }
+  const allModels = registry.getAll();
+  const parsed = parseModelPattern(initialModel, allModels);
+  if (parsed.model) {
+    return { model: parsed.model, thinkingLevel: parsed.thinkingLevel, error: undefined };
+  }
+  return { model: undefined, thinkingLevel: undefined, error: `Unknown model: ${initialModel}` };
+}
+
 export async function resolveCliModel(
   options: {
     initialModel?: string;
@@ -194,20 +216,13 @@ export async function resolveCliModel(
   }
 
   // Step 1: Parse initial model (if provided)
-  let model: ModelEntry | undefined;
-  let thinkingLevel: string | undefined;
-
-  if (initialModel) {
-    const allModels = registry.getAll();
-    const parsed = parseModelPattern(initialModel, allModels);
-    if (parsed.model) {
-      model = parsed.model;
-      thinkingLevel = parsed.thinkingLevel;
-    } else {
-      error = `Unknown model: ${initialModel}`;
-      return { model: undefined, thinkingLevel: undefined, warning: undefined, error };
-    }
+  const { model: parsedModel, thinkingLevel: parsedThinkingLevel, error: parseError } = parseInitialModel(initialModel, registry);
+  if (parseError) {
+    return { model: undefined, thinkingLevel: undefined, warning: undefined, error: parseError };
   }
+
+  let model: ModelEntry | undefined = parsedModel;
+  let thinkingLevel: string | undefined = parsedThinkingLevel;
 
   // Step 2: Apply model scope (thinking level override)
   if (model && modelScope) {
@@ -222,9 +237,11 @@ export async function resolveCliModel(
   }
 
   // Step 3: Validate auth
-  if (model && !registry.hasConfiguredAuth(model)) {
-    error = `No API key configured for ${model.provider}`;
-    return { model: undefined, thinkingLevel: undefined, warning: undefined, error };
+  if (model) {
+    const authError = checkModelAuth(model, registry);
+    if (authError) {
+      return { model: undefined, thinkingLevel: undefined, warning: undefined, error: authError };
+    }
   }
 
   return { model, thinkingLevel, warning: undefined, error };

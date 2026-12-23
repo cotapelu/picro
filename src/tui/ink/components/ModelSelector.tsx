@@ -191,19 +191,139 @@ interface ModelSelectorInnerProps {
   width?: number;
 }
 
-const ModelSelectorInner: React.FC<ModelSelectorInnerProps> = ({
-  models,
-  currentModel,
-  onSelect,
-  onCancel,
-  onSelectAsDefault,
-  scopedModels = [],
-  onRefresh,
-  refreshing = false,
-  refreshError,
-  refreshSuccess,
-  width = MODEL_SELECTOR_DEFAULT_WIDTH,
-}) => {
+function renderModelSelectorTextInput(
+  query: string,
+  setQuery: (v: string) => void,
+  list: ModelItem[],
+  clamped: number,
+  onSelect: (model: ModelItem) => void,
+  onCancel: () => void,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  scopedModels: ScopedModelItem[],
+  setScope: React.Dispatch<React.SetStateAction<ModelScope>>,
+  onRefresh: (() => void) | undefined,
+  refreshing: boolean,
+  onSelectAsDefault: ((model: ModelItem) => void) | undefined,
+): React.ReactNode {
+  return (
+    <TextInput
+      value={query}
+      placeholder="Tìm mô hình…"
+      onChange={setQuery}
+      onSubmit={() => {
+        const model = list[clamped];
+        if (model !== undefined) onSelect(model);
+      }}
+      onEscape={onCancel}
+      onKey={(_input, isUp, isDown) => {
+        if (isUp) setSelected((i: number) => (i <= 0 ? Math.max(0, list.length - 1) : i - 1));
+        if (isDown) setSelected((i: number) => (i >= list.length - 1 ? 0 : i + 1));
+      }}
+      onTab={() => {
+        if (scopedModels.length > 0) {
+          setScope((prev: ModelScope) => (prev === "all" ? "scoped" : "all"));
+        }
+      }}
+      onCtrlR={() => {
+        if (!onRefresh || refreshing) return;
+        onRefresh();
+      }}
+      onCtrlS={() => {
+        if (onSelectAsDefault) {
+          const model = list[clamped];
+          if (model !== undefined) onSelectAsDefault(model);
+        }
+      }}
+      interactive={true}
+    />
+  );
+}
+
+function renderModelItem(
+  model: ModelItem,
+  index: number,
+  start: number,
+  clamped: number,
+  currentModel: string | undefined,
+  fg: typeof import("../theme/index.js").fg,
+): React.ReactNode {
+  const isSelected = index === clamped;
+  const isCurrent = model.id === currentModel;
+  const mark = isCurrent ? fg("success", "✓ ") : "  ";
+  const cursor = isSelected ? fg("accent", "→ ") : "  ";
+  const label = `${model.id}${model.name !== undefined && model.name !== "" ? ` (${model.name})` : ""}`;
+  const badge = fg("dim", ` [${model.provider}]`);
+  const defaultBadge = isCurrent ? fg("muted", " (default)") : "";
+  return (
+    <Text key={`${model.provider}/${model.id}`}>
+      {isSelected ? fg("accent", `${cursor}${mark}${label}${badge}${defaultBadge}`) : `${cursor}${mark}${label}${badge}${defaultBadge}`}
+    </Text>
+  );
+}
+
+function renderRefreshStatus(
+  refreshing: boolean,
+  refreshError: string | undefined,
+  refreshSuccess: string | undefined,
+  fg: typeof import("../theme/index.js").fg,
+): React.ReactNode {
+  return (
+    <>
+      {refreshing === true && <Text>{fg("muted", "  Đang làm mới danh mục mô hình…")}</Text>}
+      {refreshError !== undefined && refreshError !== "" && <Text>{fg("error", `  Lỗi: ${refreshError}`)}</Text>}
+      {refreshSuccess !== undefined && refreshSuccess !== "" && <Text>{fg("success", `  Đã làm mới danh mục mô hình.`)}</Text>}
+    </>
+  );
+}
+
+function renderModelSelectorComponent(
+  query: string,
+  setQuery: (v: string) => void,
+  list: ModelItem[],
+  clamped: number,
+  onSelect: (model: ModelItem) => void,
+  onCancel: () => void,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  scopedModels: ScopedModelItem[],
+  setScope: React.Dispatch<React.SetStateAction<ModelScope>>,
+  onRefresh: (() => void) | undefined,
+  onSelectAsDefault: ((model: ModelItem) => void) | undefined,
+  visible: ModelItem[],
+  start: number,
+  end: number,
+  currentModel: string | undefined,
+  fg: typeof import("../theme/index.js").fg,
+  listLength: number,
+  active: { id: string; name?: string } | undefined,
+  refreshing: boolean,
+  refreshError: string | undefined,
+  refreshSuccess: string | undefined,
+  footerHints: string[],
+  scopeHint: string,
+  width: number,
+): React.ReactNode {
+  return (
+    <Box flexDirection="column" width={width}>
+      <DynamicBorder width={width} />
+      <Text bold>{fg("accent", "Chọn mô hình")}</Text>
+      <Text>{" ".repeat(Math.max(1, width - MODEL_SELECTOR_TITLE_PADDING))}</Text>
+      <Text>{fg("muted", scopeHint)}</Text>
+      <Text> </Text>
+      {renderModelSelectorTextInput(query, setQuery, list, clamped, onSelect, onCancel, setSelected, scopedModels, setScope, onRefresh, refreshing, onSelectAsDefault)}
+      <Text> </Text>
+      {visible.map((model, offset) => renderModelItem(model, start + offset, start, clamped, currentModel, fg))}
+      {listLength === 0 ? <Text>{fg("muted", "  Không có mô hình")}</Text> : null}
+      {start > 0 || end < listLength ? <Text>{fg("dim", `  (${clamped + 1}/${listLength})`)}</Text> : null}
+      {active !== undefined ? <> <Text> </Text><Text>{fg("muted", `  ${active.name ?? active.id}`)}</Text> </> : null}
+      {renderRefreshStatus(refreshing, refreshError, refreshSuccess, fg)}
+      <Text> </Text>
+      <Text>{footerHints.map((h, i) => (i === 0 ? h : ` · ${h}`)).join("")}</Text>
+      <DynamicBorder width={width} />
+    </Box>
+  );
+}
+
+const ModelSelectorInner: React.FC<ModelSelectorInnerProps> = ({ models, currentModel, onSelect, onCancel, onSelectAsDefault, scopedModels = [], onRefresh, refreshing = false, refreshError, refreshSuccess, width = MODEL_SELECTOR_DEFAULT_WIDTH }) => {
   const {
     query,
     setQuery,
@@ -226,78 +346,31 @@ const ModelSelectorInner: React.FC<ModelSelectorInnerProps> = ({
     refreshing,
   });
 
-  return (
-    <Box flexDirection="column" width={width}>
-      <DynamicBorder width={width} />
-      <Text bold>{fg("accent", "Chọn mô hình")}</Text>
-      <Text>{" ".repeat(Math.max(1, width - MODEL_SELECTOR_TITLE_PADDING))}</Text>
-      <Text>{fg("muted", scopeHint)}</Text>
-      <Text> </Text>
-      <TextInput
-        value={query}
-        placeholder="Tìm mô hình…"
-        onChange={setQuery}
-        onSubmit={() => {
-          const model = list[clamped];
-          if (model !== undefined) onSelect(model);
-        }}
-        onEscape={onCancel}
-        onKey={(_input, isUp, isDown) => {
-          if (isUp) setSelected((i: number) => (i <= 0 ? Math.max(0, list.length - 1) : i - 1));
-          if (isDown) setSelected((i: number) => (i >= list.length - 1 ? 0 : i + 1));
-        }}
-        onTab={() => {
-          if (scopedModels.length > 0) {
-            setScope((prev: ModelScope) => (prev === "all" ? "scoped" : "all"));
-          }
-        }}
-        onCtrlR={() => {
-          if (!onRefresh || refreshing) return;
-          onRefresh();
-        }}
-        onCtrlS={() => {
-          if (onSelectAsDefault) {
-            const model = list[clamped];
-            if (model !== undefined) onSelectAsDefault(model);
-          }
-        }}
-        interactive={true}
-      />
-      <Text> </Text>
-      {visible.map((model, offset) => {
-        const index = start + offset;
-        const isSelected = index === clamped;
-        const isCurrent = model.id === currentModel;
-        const mark = isCurrent ? fg("success", "✓ ") : "  ";
-        const cursor = isSelected ? fg("accent", "→ ") : "  ";
-        const label = `${model.id}${model.name !== undefined && model.name !== "" ? ` (${model.name})` : ""}`;
-        const badge = fg("dim", ` [${model.provider}]`);
-        const defaultBadge = isCurrent ? fg("muted", " (default)") : "";
-        return (
-          <Text key={`${model.provider}/${model.id}`}>
-            {isSelected ? fg("accent", `${cursor}${mark}${label}${badge}${defaultBadge}`) : `${cursor}${mark}${label}${badge}${defaultBadge}`}
-          </Text>
-        );
-      })}
-      {list.length === 0 ? <Text>{fg("muted", "  Không có mô hình")}</Text> : null}
-      {(start > 0 || end < list.length) ? <Text>{fg("dim", `  (${clamped + 1}/${list.length})`)}</Text> : null}
-      {active !== undefined ? (
-        <>
-          <Text> </Text>
-          <Text>{fg("muted", `  ${active.name ?? active.id}`)}</Text>
-        </>
-      ) : null}
-      {(
-        <>
-          {refreshing === true && <Text>{fg("muted", "  Đang làm mới danh mục mô hình…")}</Text>}
-          {refreshError !== undefined && refreshError !== "" && <Text>{fg("error", `  Lỗi: ${refreshError}`)}</Text>}
-          {refreshSuccess !== undefined && refreshSuccess !== "" && <Text>{fg("success", `  Đã làm mới danh mục mô hình.`)}</Text>}
-        </>
-      )}
-      <Text> </Text>
-      <Text>{footerHints.map((h, i) => (i === 0 ? h : ` · ${h}`)).join("")}</Text>
-      <DynamicBorder width={width} />
-    </Box>
+  return renderModelSelectorComponent(
+    query,
+    setQuery,
+    list,
+    clamped,
+    onSelect,
+    onCancel,
+    setSelected,
+    scopedModels,
+    setScope,
+    onRefresh,
+    onSelectAsDefault,
+    visible,
+    start,
+    end,
+    currentModel,
+    fg,
+    list.length,
+    active,
+    refreshing,
+    refreshError,
+    refreshSuccess,
+    footerHints,
+    scopeHint,
+    width,
   );
 };
 

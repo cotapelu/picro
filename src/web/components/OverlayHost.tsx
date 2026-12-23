@@ -38,6 +38,79 @@ const panel: React.CSSProperties = {
   overflow: "auto",
 };
 
+function renderModelOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <ModelSelector
+      bridge={bridge}
+      models={(props.models as WebModelItem[]) ?? []}
+      current={props.current as string | undefined}
+    />
+  );
+}
+
+function renderSessionOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <SessionSelector
+      bridge={bridge}
+      sessions={(props.sessions as SessionInfo[]) ?? []}
+    />
+  );
+}
+
+function renderSettingsOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return <SettingsSelector bridge={bridge} settings={(props.settings as SettingRow[]) ?? []} />;
+}
+
+function renderThemeOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <ThemeSelector
+      bridge={bridge}
+      themes={(props.themes as string[]) ?? []}
+      current={props.current as string | undefined}
+    />
+  );
+}
+
+function renderThinkingOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <ThinkingSelector
+      bridge={bridge}
+      levels={(props.levels as string[]) ?? []}
+      current={props.current as string | undefined}
+    />
+  );
+}
+
+function renderTreeOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <TreeSelector
+      bridge={bridge}
+      tree={(props.tree as unknown[]) ?? []}
+      currentLeafId={(props.currentLeafId as string | null) ?? null}
+    />
+  );
+}
+
+function renderForkOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <ForkSelector
+      bridge={bridge}
+      messages={(props.messages as Array<{ entryId: string; text: string }>) ?? []}
+      initialSelectedId={props.initialSelectedId as string | undefined}
+    />
+  );
+}
+
+function renderTrustOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
+  return (
+    <TrustOverlay
+      bridge={bridge}
+      cwd={props.cwd as string | undefined}
+      projectTrusted={props.projectTrusted === true}
+    />
+  );
+}
+
 /** Bảng JSON dự phòng — mọi overlay props đều serializable. */
 function GenericOverlay({ request, onClose }: { request: OverlayRequest; onClose: () => void }) {
   return (
@@ -57,78 +130,43 @@ function GenericOverlay({ request, onClose }: { request: OverlayRequest; onClose
   );
 }
 
+function renderOverlayBody(
+  bridge: HttpControllerBridge,
+  overlay: OverlayRequest,
+  props: Record<string, any>,
+): React.ReactNode | null {
+  switch (overlay.kind) {
+    case "model":
+      return renderModelOverlay(bridge, props);
+    case "session":
+      return renderSessionOverlay(bridge, props);
+    case "settings":
+      return renderSettingsOverlay(bridge, props);
+    case "theme":
+      return renderThemeOverlay(bridge, props);
+    case "thinking":
+      return renderThinkingOverlay(bridge, props);
+    case "tree":
+      return renderTreeOverlay(bridge, props);
+    case "fork":
+      return renderForkOverlay(bridge, props);
+    case "help":
+      return <HelpOverlay />;
+    case "login":
+      return <LoginOverlay bridge={bridge} mode={props.mode as string | undefined} />;
+    case "trust":
+      return renderTrustOverlay(bridge, props);
+    default:
+      return null;
+  }
+}
+
 export const OverlayHost: React.FC<{
   bridge: HttpControllerBridge;
   overlay: OverlayRequest;
 }> = ({ bridge, overlay }) => {
   const props = overlay.props ?? {};
-  const body = ((): React.ReactNode => {
-    switch (overlay.kind) {
-      case "model":
-        return (
-          <ModelSelector
-            bridge={bridge}
-            models={(props.models as WebModelItem[]) ?? []}
-            current={props.current as string | undefined}
-          />
-        );
-      case "session":
-        return (
-          <SessionSelector
-            bridge={bridge}
-            sessions={(props.sessions as SessionInfo[]) ?? []}
-          />
-        );
-      case "settings":
-        return <SettingsSelector bridge={bridge} settings={(props.settings as SettingRow[]) ?? []} />;
-      case "theme":
-        return (
-          <ThemeSelector
-            bridge={bridge}
-            themes={(props.themes as string[]) ?? []}
-            current={props.current as string | undefined}
-          />
-        );
-      case "thinking":
-        return (
-          <ThinkingSelector
-            bridge={bridge}
-            levels={(props.levels as string[]) ?? []}
-            current={props.current as string | undefined}
-          />
-        );
-      case "tree":
-        return (
-          <TreeSelector
-            bridge={bridge}
-            tree={(props.tree as unknown[]) ?? []}
-            currentLeafId={(props.currentLeafId as string | null) ?? null}
-          />
-        );
-      case "fork":
-        return (
-          <ForkSelector
-            bridge={bridge}
-            messages={(props.messages as Array<{ entryId: string; text: string }>) ?? []}
-            initialSelectedId={props.initialSelectedId as string | undefined}
-          />
-        );
-      case "help":
-        return <HelpOverlay />;
-      case "login":
-        return <LoginOverlay bridge={bridge} mode={props.mode as string | undefined} />;
-      case "trust":
-        return (
-          <TrustOverlay
-            bridge={bridge}
-            cwd={props.cwd as string | undefined}
-            projectTrusted={props.projectTrusted === true}
-          />
-        );
-      default:
-        return null;
-    }
-  })();
+  const body = renderOverlayBody(bridge, overlay, props);
 
   if (!body) return <GenericOverlay request={overlay} onClose={() => bridge.handleEscape()} />;
 

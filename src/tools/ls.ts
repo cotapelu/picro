@@ -33,74 +33,77 @@ export interface LsEntry {
  *
  * @param cwd - Working directory to resolve relative paths against
  */
-export function createLsToolDefinition(cwd: string) {
-  // Helper to list directory and collect entries
-  async function listEntries(input: LsToolInput): Promise<{ entries: LsEntry[]; count: number }> {
-    const { path: dirPath = '.', recursive = false, includeHidden = false } = input;
+async function listLsEntries(input: LsToolInput, cwd: string): Promise<{ entries: LsEntry[]; count: number }> {
+  const { path: dirPath = '.', recursive = false, includeHidden = false } = input;
 
-    // Resolve directory path safely within cwd
-    const resolvedDir = resolveToCwd(dirPath, cwd);
+  // Resolve directory path safely within cwd
+  const resolvedDir = resolveToCwd(dirPath, cwd);
 
-    // Validate the resolved directory is within cwd (security)
-    if (!validatePathWithinBase(resolvedDir, cwd)) {
-      throw new Error(`Access denied: Path outside working directory (resolved: ${resolvedDir}, cwd: ${cwd})`);
-    }
-
-    const entries: LsEntry[] = [];
-
-    const walk = (dir: string, depth: number) => {
-      if (depth > 5) return;
-
-      try {
-        const files = readdirSync(dir, { withFileTypes: true });
-        for (const file of files) {
-          if (!includeHidden && file.name.startsWith('.')) continue;
-
-          const fullPath = join(dir, file.name);
-          try {
-            const stats = statSync(fullPath);
-            entries.push({
-              name: file.name,
-              path: fullPath,
-              type: file.isDirectory() ? 'directory' : file.isSymbolicLink() ? 'symlink' : 'file',
-              size: stats.size,
-              modified: stats.mtimeMs,
-            });
-
-            if (recursive && file.isDirectory()) {
-              walk(fullPath, depth + 1);
-            }
-          } catch (e: any) {
-            // Skip file that can't be stat'ed
-            console.warn(`ls: cannot stat ${fullPath}:`, e?.message || e);
-          }
-        }
-      } catch (err: any) {
-        throw new Error(`Failed to read directory ${dir}: ${err.message || err}`, { cause: err });
-      }
-    };
-
-    walk(resolvedDir, 0);
-    return { entries, count: entries.length };
+  // Validate the resolved directory is within cwd (security)
+  if (!validatePathWithinBase(resolvedDir, cwd)) {
+    throw new Error(`Access denied: Path outside working directory (resolved: ${resolvedDir}, cwd: ${cwd})`);
   }
 
+  const entries: LsEntry[] = [];
+
+  const walk = (dir: string, depth: number) => {
+    if (depth > 5) return;
+
+    try {
+      const files = readdirSync(dir, { withFileTypes: true });
+      for (const file of files) {
+        if (!includeHidden && file.name.startsWith('.')) continue;
+
+        const fullPath = join(dir, file.name);
+        try {
+          const stats = statSync(fullPath);
+          entries.push({
+            name: file.name,
+            path: fullPath,
+            type: file.isDirectory() ? 'directory' : file.isSymbolicLink() ? 'symlink' : 'file',
+            size: stats.size,
+            modified: stats.mtimeMs,
+          });
+
+          if (recursive && file.isDirectory()) {
+            walk(fullPath, depth + 1);
+          }
+        } catch (e: any) {
+          // Skip file that can't be stat'ed
+          console.warn(`ls: cannot stat ${fullPath}:`, e?.message || e);
+        }
+      }
+    } catch (err: any) {
+      throw new Error(`Failed to read directory ${dir}: ${err.message || err}`, { cause: err });
+    }
+  };
+
+  walk(resolvedDir, 0);
+  return { entries, count: entries.length };
+}
+
+function formatLsOutput(entries: LsEntry[]): string {
+  const lines: string[] = [];
+  for (const entry of entries) {
+    const type = entry.type === 'directory' ? 'd' : entry.type === 'symlink' ? 'l' : '-';
+    const size = entry.size.toString();
+    const date = new Date(entry.modified).toISOString().split('T')[0];
+    lines.push(`${type} ${size} ${date} ${entry.path}`);
+  }
+  return lines.join('\n');
+}
+
+export function createLsToolDefinition(cwd: string) {
   // Execute method for direct invocation (returns structured data)
   const execute = async (input: LsToolInput) => {
-    const result = await listEntries(input);
+    const result = await listLsEntries(input, cwd);
     return result; // { entries, count }
   };
 
   // Handler method for Agent tool execution (returns formatted text blocks)
   const handler = async (input: LsToolInput, _context?: any, _onProgress?: any) => {
-    const { entries, count } = await listEntries(input);
-    const lines: string[] = [];
-    for (const entry of entries) {
-      const type = entry.type === 'directory' ? 'd' : entry.type === 'symlink' ? 'l' : '-';
-      const size = entry.size.toString();
-      const date = new Date(entry.modified).toISOString().split('T')[0];
-      lines.push(`${type} ${size} ${date} ${entry.path}`);
-    }
-    const output = lines.join('\n') + `\n\nTotal: ${count} entries`;
+    const { entries, count } = await listLsEntries(input, cwd);
+    const output = formatLsOutput(entries) + `\n\nTotal: ${count} entries`;
     return [{ type: 'text', text: output }];
   };
 

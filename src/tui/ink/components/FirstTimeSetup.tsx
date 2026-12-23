@@ -35,6 +35,106 @@ export interface FirstTimeSetupProps {
   width?: number;
 }
 
+function moveSelection(
+  step: "theme" | "analytics",
+  delta: number,
+  themeIndex: number,
+  analyticsIndex: number,
+  setThemeIndex: React.Dispatch<React.SetStateAction<number>>,
+  setAnalyticsIndex: React.Dispatch<React.SetStateAction<number>>,
+  onThemePreview: (themeName: string) => void,
+): void {
+  if (step === "theme") {
+    const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, themeIndex + delta));
+    if (next !== themeIndex) {
+      setThemeIndex(next);
+      onThemePreview(THEME_OPTIONS[next].value);
+    }
+  } else {
+    setAnalyticsIndex((i) => Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, i + delta)));
+  }
+}
+
+function renderOptionList(
+  labels: string[],
+  index: number,
+  t: ReturnType<typeof getTheme>,
+): React.ReactNode[] {
+  return labels.map((label, i) => {
+    const isSelected = i === index;
+    return (
+      <Text key={`${i}-${label}`}>
+        {isSelected ? `${t.fg("accent", "→ ")}${t.fg("accent", label)}` : `  ${t.fg("text", label)}`}
+      </Text>
+    );
+  });
+}
+
+function handleFirstTimeSetupKey(
+  data: string,
+  key: any,
+  step: "theme" | "analytics",
+  setStep: React.Dispatch<React.SetStateAction<"theme" | "analytics">>,
+  themeIndex: number,
+  analyticsIndex: number,
+  setThemeIndex: React.Dispatch<React.SetStateAction<number>>,
+  setAnalyticsIndex: React.Dispatch<React.SetStateAction<number>>,
+  onThemePreview: (themeName: string) => void,
+  onSubmit: (result: FirstTimeSetupResult) => void,
+  onCancel: () => void,
+): void {
+  if (matchesEscape(data, key)) {
+    onCancel();
+    return;
+  }
+  if (key.return || data === "\n") {
+    if (step === "theme") {
+      setStep("analytics");
+    } else {
+      onSubmit({
+        theme: THEME_OPTIONS[themeIndex].value,
+        shareAnalytics: ANALYTICS_OPTIONS[analyticsIndex].value,
+      });
+    }
+    return;
+  }
+  if (key.upArrow || data === "k") moveSelection(step, -1, themeIndex, analyticsIndex, setThemeIndex, setAnalyticsIndex, onThemePreview);
+  if (key.downArrow || data === "j") moveSelection(step, 1, themeIndex, analyticsIndex, setThemeIndex, setAnalyticsIndex, onThemePreview);
+}
+
+function renderFirstTimeSetupContent(
+  step: "theme" | "analytics",
+  themeIndex: number,
+  analyticsIndex: number,
+  t: ReturnType<typeof getTheme>,
+  width: number,
+): React.ReactNode {
+  return (
+    <Box flexDirection="column" width={width}>
+      <DynamicBorder />
+      <Text bold>{t.fg("accent", "Chào mừng dùng picro, trợ lý lập trình tối giản.")}</Text>
+      <Text> </Text>
+      {step === "theme" ? (
+        <>
+          <Text>{t.fg("text", "Chọn chủ đề.")}</Text>
+          <Text> </Text>
+          {renderOptionList(THEME_OPTIONS.map((o) => o.label), themeIndex, t)}
+        </>
+      ) : (
+        <>
+          <Text>{t.fg("text", "Có muốn chia sẻ dữ liệu ẩn danh không?")}</Text>
+          <Text>{t.fg("muted", "Bật chia sẻ sẽ lưu một mã định danh trong settings.json và gửi thống kê ẩn danh. Bạn có thể tắt lại bất cứ lúc trong settings.json.")}</Text>
+          <Text> </Text>
+          {renderOptionList(ANALYTICS_OPTIONS.map((o) => o.label), analyticsIndex, t)}
+        </>
+      )}
+      <Text> </Text>
+      <Text>{t.fg("dim", step === "theme" ? "  ↑↓ chọn · Enter tiếp tục · Esc bỏ qua" : "  ↑↓ chọn · Enter hoàn tất · Esc bỏ qua")}</Text>
+      <DynamicBorder />
+    </Box>
+  );
+}
+
 export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
   onThemePreview,
   onSubmit,
@@ -46,72 +146,11 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({
   const [themeIndex, setThemeIndex] = useState(0);
   const [analyticsIndex, setAnalyticsIndex] = useState(0);
 
-  const move = (delta: number) => {
-    if (step === "theme") {
-      const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, themeIndex + delta));
-      if (next !== themeIndex) {
-        setThemeIndex(next);
-        onThemePreview(THEME_OPTIONS[next].value);
-      }
-    } else {
-      setAnalyticsIndex((i) => Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, i + delta)));
-    }
-  };
-
-  const optionList = (labels: string[], index: number) =>
-    labels.map((label, i) => {
-      const isSelected = i === index;
-      return (
-        <Text key={`${i}-${label}`}>
-          {isSelected ? `${t.fg("accent", "→ ")}${t.fg("accent", label)}` : `  ${t.fg("text", label)}`}
-        </Text>
-      );
-    });
-
   useInput((data, key) => {
-    if (matchesEscape(data, key)) {
-      onCancel();
-      return;
-    }
-    if (key.return || data === "\n") {
-      if (step === "theme") {
-        setStep("analytics");
-      } else {
-        onSubmit({
-          theme: THEME_OPTIONS[themeIndex].value,
-          shareAnalytics: ANALYTICS_OPTIONS[analyticsIndex].value,
-        });
-      }
-      return;
-    }
-    if (key.upArrow || data === "k") move(-1);
-    if (key.downArrow || data === "j") move(1);
+    handleFirstTimeSetupKey(data, key, step, setStep, themeIndex, analyticsIndex, setThemeIndex, setAnalyticsIndex, onThemePreview, onSubmit, onCancel);
   });
 
-  return (
-    <Box flexDirection="column" width={width}>
-      <DynamicBorder />
-      <Text bold>{t.fg("accent", "Chào mừng dùng picro, trợ lý lập trình tối giản.")}</Text>
-      <Text> </Text>
-      {step === "theme" ? (
-        <>
-          <Text>{t.fg("text", "Chọn chủ đề.")}</Text>
-          <Text> </Text>
-          {optionList(THEME_OPTIONS.map((o) => o.label), themeIndex)}
-        </>
-      ) : (
-        <>
-          <Text>{t.fg("text", "Có muốn chia sẻ dữ liệu ẩn danh không?")}</Text>
-          <Text>{t.fg("muted", "Bật chia sẻ sẽ lưu một mã định danh trong settings.json và gửi thống kê ẩn danh. Bạn có thể tắt lại bất cứ lúc trong settings.json.")}</Text>
-          <Text> </Text>
-          {optionList(ANALYTICS_OPTIONS.map((o) => o.label), analyticsIndex)}
-        </>
-      )}
-      <Text> </Text>
-      <Text>{t.fg("dim", step === "theme" ? "  ↑↓ chọn · Enter tiếp tục · Esc bỏ qua" : "  ↑↓ chọn · Enter hoàn tất · Esc bỏ qua")}</Text>
-      <DynamicBorder />
-    </Box>
-  );
+  return renderFirstTimeSetupContent(step, themeIndex, analyticsIndex, t, width);
 };
 
 function matchesEscape(data: string, key: { ctrl?: boolean; meta?: boolean }): boolean {

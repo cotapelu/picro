@@ -8,21 +8,20 @@
 // Port sang Ink TSX, khong copy code truc iep.
 
 import React, { useCallback, useRef, useState } from "react";
-
-const DEFAULT_WIDTH = 80;
-const MIN_PRINTABLE_CHAR_CODE = 32;
 import { Box, Text, useInput, type Key } from "ink";
 import { splitInputTokens, controlCharToKey } from "../core/input-chunk.js";
 import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
 import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
-import { findWordBackward, findWordForward } from "../../../ui-shared/fuzzy/WordNavigation.js";
+import { findWordBackward } from "../../../ui-shared/fuzzy/WordNavigation.js";
 import { decodePrintableKey } from "../core/Keys.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
-import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
 import { removeGrapheme, toGraphemes } from "../../../ui-shared/editor/removeGrapheme.js";
 export { removeGrapheme } from "../../../ui-shared/editor/removeGrapheme.js";
+
+const DEFAULT_WIDTH = 80;
+const MIN_PRINTABLE_CHAR_CODE = 32;
 
 export interface TextInputProps {
   value?: string;
@@ -60,131 +59,64 @@ export interface TextInputProps {
   width?: number;
 }
 
-export const TextInput: React.FC<TextInputProps> = ({
-  value = "",
-  placeholder = "",
-  prompt = "> ",
-  onSubmit,
-  onChange,
-  onEscape,
-  disabled = false,
-  onKey,
-  onTab,
-  onCtrlR,
-  onCtrlS,
-  onCtrlP,
-  onCtrlN,
-  interactive = false,
-  width,
-}) => {
-  const [text, setText] = useState(value);
-  const [cursor, setCursor] = useState(text.length);
-  const viewportWidth = width ?? DEFAULT_WIDTH;
-  const ref = useRef({ text, cursor });
-  const killRing = useRef(new KillRing());
-  const undoStack = useRef(new UndoStack<{ value: string; cursor: number }>());
-  const lastAction = useRef<"kill" | "yank" | "type-word" | null>(null);
+function insertAtCursor(
+  payload: string,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  apply: (nextText: string, nextCursor: number) => void,
+): void {
+  if (!payload) return;
+  undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
+  const before = ref.current.text.slice(0, ref.current.cursor);
+  const after = ref.current.text.slice(ref.current.cursor);
+  apply(before + payload + after, ref.current.cursor + payload.length);
+}
 
-  /** Chèn văn bản tại con trỏ (một lượt undo cho cả đoạn). */
-  const insertAtCursor = (payload: string): void => {
-    if (!payload) return;
-    undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
-    const before = ref.current.text.slice(0, ref.current.cursor);
-    const after = ref.current.text.slice(ref.current.cursor);
-    apply(before + payload + after, ref.current.cursor + payload.length);
-  };
+function deleteGrapheme(
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  apply: (nextText: string, nextCursor: number) => void,
+  direction: 'backward' | 'forward',
+): void {
+  undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
+  const next = removeGrapheme(ref.current.text, ref.current.cursor, direction);
+  apply(next.text, next.cursor);
+}
 
-  // Không còn useEffect đồng bộ props → state (anti-pattern của React docs:
-  // "don't sync props to state"). Pattern CHUẨN: tracker giá trị trước đó,
-  // điều chỉnh TRONG LÚC RENDER — React re-render ngay trước khi commit, không
-  // thừa nhịp, không lệch. Cha vẫn là nguồn sự thật khi `value` đổi.
-  const [prevValue, setPrevValue] = useState(value);
-  if (value !== prevValue) {
-    setPrevValue(value);
-    ref.current = { text: value, cursor: Math.min(value.length, cursor) };
-    setText(value);
-    setCursor(ref.current.cursor);
-  }
+function deleteWordBackward(
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+): void {
+  const target = findWordBackward(ref.current.text, ref.current.cursor);
+  killRing.current.push(ref.current.text.slice(target, ref.current.cursor), {
+    prepend: true,
+    accumulate: lastAction.current === "kill",
+  });
+  lastAction.current = "kill";
+  apply(ref.current.text.slice(0, target) + ref.current.text.slice(ref.current.cursor), target);
+}
 
-  const apply = useCallback((nextText: string, nextCursor: number) => {
-    ref.current = { text: nextText, cursor: nextCursor };
-    setText(nextText);
-    setCursor(nextCursor);
-    // Thông báo NGAY tại mutation point (không qua useEffect — tránh nhịp render
-    // thừa và báo giá trị cũ).
-    setPrevValue(nextText);
-    onChange?.(nextText);
-  }, []);
-
-  // Bracketed paste: nội dung dán được bọc [200~...[201~ và bắt đầu bằng
-  // ESC, nên mọi kiểm tra "ký tự in được" đều từ chối nó — phải xử lý TRƯỚC.
-  const pasteBuffer = useRef("");
-  const pasteActive = useRef(false);
-
-  const kb = getKeybindings();
-
-  // Toàn bộ logic xử lý một "phím đơn" (hoặc một chunk ESC sequence).
-  // Tách ra để chunk nhiều ký tự (IME, gõ nhanh) tái sử dụng nhánh xử lý phím.
-  const handleInput = (input: string, key: Key) => {
-    // Dịch sự kiện Ink thành DANH TÍNH phím (giống Keys.ts), rồi mới so khớp.
-    // Ink không giao byte thô: Ctrl+C -> ("c", key.ctrl), Esc -> ("", key.escape).
-    const keyId = inkKeyId(input, key);
-
-    // keyId là undefined khi Ink không thể dịch thành danh tính phím
-    // (ví dụ ký tự in được thuần không có modifier). Xử lý ngay ở đây.
-    if (keyId === undefined) {
-      const printable = decodePrintableKey(input) ??
-        (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE ? input : undefined);
-      if (printable !== undefined) insertAtCursor(printable);
-      return;
-    }
-
-    const pasteResult = handleBracketedPaste(input);
-    if (pasteResult.handled) return;
-
-    if (handleSubmitKey(keyId)) return;
-    if (handleEscapeKey(keyId)) return;
-    if (handleTabAndCtrlKeys(keyId, input, key)) return;
-    if (handleNavigationKey(keyId, key, input)) return;
-    if (handleDeleteKeys(keyId)) return;
-    if (handleKillRingKeys(keyId)) return;
-    if (handleUndoKey(keyId)) return;
-    if (handleCursorMovement(keyId)) return;
-
-    // --- Ký tự in được (có modifier nhưng không khớp keybinding) ---
-    // keyId có thể là ký tự đơn (vd 'g') khi Ink map được, hoặc undefined khi không map được.
-    // decodePrintableKey chỉ xử lý CSI-u sequences, nên cần fallback cho keyId là ký tự thường.
-    let printable = decodePrintableKey(input);
-    if (printable === undefined && keyId !== undefined && keyId.length === 1 && keyId.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE) {
-      printable = keyId;
-    }
-    if (printable !== undefined) {
-      insertAtCursor(printable);
-      return;
-    }
-  };
-
-function handleDeleteKeys(keyId: string): boolean {
+function handleDeleteKeys(
+  keyId: string,
+  kb: ReturnType<typeof getKeybindings>,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  killRing: React.MutableRefObject<KillRing>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+): boolean {
   if (kb.matchesKeyId(keyId, "tui.editor.deleteCharBackward") || keyId === "shift+backspace") {
-    undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
-    const next = removeGrapheme(ref.current.text, ref.current.cursor, "backward");
-    apply(next.text, next.cursor);
+    deleteGrapheme(ref, undoStack, apply, 'backward');
     return true;
   }
   if (kb.matchesKeyId(keyId, "tui.editor.deleteCharForward") || keyId === "shift+delete") {
-    undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
-    const next = removeGrapheme(ref.current.text, ref.current.cursor, "forward");
-    apply(next.text, next.cursor);
+    deleteGrapheme(ref, undoStack, apply, 'forward');
     return true;
   }
   if (kb.matchesKeyId(keyId, "tui.editor.deleteWordBackward") || keyId === "ctrl+w" || keyId === "alt+backspace") {
-    const target = findWordBackward(ref.current.text, ref.current.cursor);
-    killRing.current.push(ref.current.text.slice(target, ref.current.cursor), {
-      prepend: true,
-      accumulate: lastAction.current === "kill",
-    });
-    lastAction.current = "kill";
-    apply(ref.current.text.slice(0, target) + ref.current.text.slice(ref.current.cursor), target);
+    deleteWordBackward(ref, killRing, lastAction, apply);
     return true;
   }
   if (kb.matchesKeyId(keyId, "tui.editor.deleteToLineStart") || keyId === "ctrl+u") {
@@ -215,196 +147,272 @@ function handleDeleteKeys(keyId: string): boolean {
 }
 
 function handleBracketedPaste(input: string): { handled: boolean; payload?: string } {
-  if (pasteActive.current || input.includes("\x1b[200~")) {
-    if (!pasteActive.current) {
-      const start = input.indexOf("\x1b[200~");
-      const before = input.slice(0, start);
-      pasteActive.current = true;
-      pasteBuffer.current = input.slice(start + "\x1b[200~".length);
-      if (before.length > 0) insertAtCursor(before);
-    } else {
-      pasteBuffer.current += input;
-    }
-    const end = pasteBuffer.current.indexOf("\x1b[201~");
-    if (end !== -1) {
-      const payload = parsePastePayload(pasteBuffer.current) ?? pasteBuffer.current.slice(0, end);
-      pasteBuffer.current = "";
-      pasteActive.current = false;
-      if (payload) insertAtCursor(payload);
-    }
-    return { handled: true };
+  // eslint-disable-next-line no-control-regex
+  if (input.includes("\u001b[200~")) {
+    // eslint-disable-next-line no-control-regex
+    return { handled: true, payload: input.replace(/\u001b\[200~|\u001b\[201~/g, "") };
   }
   return { handled: false };
 }
 
-function handleKillRingKeys(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.yank") || keyId === "ctrl+y") {
-    const text = killRing.current.peek();
-    if (text) {
-      insertAtCursor(text);
+function handleKillRingKeys(
+  keyId: string,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+): boolean {
+  if (keyId === "ctrl+y") {
+    const yanked = killRing.current.peek();
+    if (yanked) {
       lastAction.current = "yank";
-    }
-    return true;
-  }
-  if (kb.matchesKeyId(keyId, "tui.editor.yankPop") || keyId === "alt+y") {
-    if (lastAction.current === "yank" && killRing.current.length > 1) {
-      const prev = killRing.current.peek() ?? "";
-      const stripped =
-        ref.current.text.slice(0, ref.current.cursor - prev.length) + ref.current.text.slice(ref.current.cursor);
-      killRing.current.rotate();
-      const next = killRing.current.peek() ?? "";
-      apply(stripped.slice(0, ref.current.cursor - prev.length) + next + stripped.slice(ref.current.cursor - prev.length), ref.current.cursor - prev.length + next.length);
+      const before = ref.current.text.slice(0, ref.current.cursor);
+      const after = ref.current.text.slice(ref.current.cursor);
+      apply(before + yanked + after, ref.current.cursor + yanked.length);
     }
     return true;
   }
   return false;
 }
 
-function handleUndoKey(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.undo") || keyId === "ctrl+-") {
-    const snapshot = undoStack.current.pop();
-    if (snapshot) {
-      apply(snapshot.value, snapshot.cursor);
+function handleUndoKey(
+  keyId: string,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  apply: (nextText: string, nextCursor: number) => void,
+): boolean {
+  if (keyId === "ctrl+z" || keyId === "alt+u") {
+    const prev = undoStack.current.pop();
+    if (prev) {
+      apply(prev.value, prev.cursor);
     }
     return true;
   }
   return false;
 }
 
-function handleSubmitKey(keyId: string): boolean {
-  if (keyId === "enter") {
-    onSubmit?.(ref.current.text);
-    apply("", 0);
+function handleSubmitKey(
+  keyId: string,
+  kb: ReturnType<typeof getKeybindings>,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  apply: (nextText: string, nextCursor: number) => void,
+  onSubmit?: (value: string) => void,
+): boolean {
+  if (kb.matchesKeyId(keyId, "tui.editor.submit")) {
+    if (onSubmit) onSubmit(ref.current.text);
     return true;
   }
   return false;
 }
 
-function handleEscapeKey(keyId: string): boolean {
-  if (keyId === "escape") {
-    onEscape?.();
+function handleEscapeKey(keyId: string, kb: ReturnType<typeof getKeybindings>, onEscape?: () => void): boolean {
+  if (kb.matchesKeyId(keyId, "tui.editor.escape")) {
+    if (onEscape) onEscape();
     return true;
   }
   return false;
 }
 
-function handleTabAndCtrlKeys(keyId: string, input: string, key: Key): boolean {
-  if (keyId === "tab") {
-    onTab?.();
+function handleTabAndCtrlKeys(
+  keyId: string,
+  input: string,
+  key: Key,
+  kb: ReturnType<typeof getKeybindings>,
+  onTab?: () => void,
+  onCtrlR?: () => void,
+  onCtrlS?: () => void,
+  onCtrlP?: () => void,
+  onCtrlN?: () => void,
+): boolean {
+  if (keyId === "tab" && onTab) {
+    onTab();
     return true;
   }
-  if (key.ctrl && input === "r") {
-    onCtrlR?.();
+  if (keyId === "ctrl+r" && onCtrlR) {
+    onCtrlR();
     return true;
   }
-  if (key.ctrl && input === "s") {
-    onCtrlS?.();
+  if (keyId === "ctrl+s" && onCtrlS) {
+    onCtrlS();
     return true;
   }
-  if (key.ctrl && input === "p") {
-    onCtrlP?.();
+  if (keyId === "ctrl+p" && onCtrlP) {
+    onCtrlP();
     return true;
   }
-  if (key.ctrl && input === "n") {
-    onCtrlN?.();
-    return true;
-  }
-  return false;
-}
-
-function handleNavigationKey(keyId: string, key: Key, input: string): boolean {
-  if (key.upArrow || key.downArrow) {
-    onKey?.(input, key.upArrow === true, key.downArrow === true);
-    return true;
-  }
-  return false;
-}
-
-function handleCursorMovement(keyId: string): boolean {
-  if (handleCursorLeft(keyId)) return true;
-  if (handleCursorRight(keyId)) return true;
-  if (handleCursorWordLeft(keyId)) return true;
-  if (handleCursorWordRight(keyId)) return true;
-  if (handleCursorLineStart(keyId)) return true;
-  if (handleCursorLineEnd(keyId)) return true;
-  return false;
-}
-
-function handleCursorLeft(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.cursorLeft") || keyId === "ctrl+b") {
-    const g = toGraphemes(ref.current.text.slice(0, ref.current.cursor));
-    const len = g.at(-1)?.length ?? 1;
-    setCursor(Math.max(0, ref.current.cursor - len));
+  if (keyId === "ctrl+n" && onCtrlN) {
+    onCtrlN();
     return true;
   }
   return false;
 }
 
-function handleCursorRight(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.cursorRight") || keyId === "ctrl+f") {
-    const g = toGraphemes(ref.current.text.slice(ref.current.cursor));
-    const len = g[0]?.length ?? 1;
-    setCursor(Math.min(ref.current.text.length, ref.current.cursor + len));
+function handleNavigationKey(
+  keyId: string,
+  key: Key,
+  input: string,
+  kb: ReturnType<typeof getKeybindings>,
+  onKey?: (data: string, isUp: boolean, isDown: boolean) => void,
+): boolean {
+  if (kb.matchesKeyId(keyId, "tui.editor.up") || keyId === "up") {
+    if (onKey) onKey(input, true, false);
+    return true;
+  }
+  if (kb.matchesKeyId(keyId, "tui.editor.down") || keyId === "down") {
+    if (onKey) onKey(input, false, true);
     return true;
   }
   return false;
 }
 
-function handleCursorWordLeft(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.cursorWordLeft") || keyId === "alt+left" || keyId === "ctrl+left" || keyId === "alt+b") {
-    setCursor(findWordBackward(ref.current.text, ref.current.cursor));
-    return true;
-  }
-  return false;
+function handleCursorMovement(keyId: string, kb: ReturnType<typeof getKeybindings>): boolean {
+  return (
+    kb.matchesKeyId(keyId, "tui.editor.cursorLeft") ||
+    kb.matchesKeyId(keyId, "tui.editor.cursorRight") ||
+    kb.matchesKeyId(keyId, "tui.editor.cursorWordLeft") ||
+    kb.matchesKeyId(keyId, "tui.editor.cursorWordRight") ||
+    kb.matchesKeyId(keyId, "tui.editor.cursorLineStart") ||
+    kb.matchesKeyId(keyId, "tui.editor.cursorLineEnd")
+  );
 }
 
-function handleCursorWordRight(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.cursorWordRight") || keyId === "alt+right" || keyId === "ctrl+right" || keyId === "alt+f") {
-    setCursor(findWordForward(ref.current.text, ref.current.cursor));
-    return true;
+function handleInput(
+  input: string,
+  key: Key,
+  kb: ReturnType<typeof getKeybindings>,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+  onSubmit?: (value: string) => void,
+  onEscape?: () => void,
+  onKey?: (data: string, isUp: boolean, isDown: boolean) => void,
+  onTab?: () => void,
+  onCtrlR?: () => void,
+  onCtrlS?: () => void,
+  onCtrlP?: () => void,
+  onCtrlN?: () => void,
+): void {
+  const keyId = inkKeyId(input, key);
+
+  if (keyId === undefined) {
+    const printable = decodePrintableKey(input) ??
+      (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE ? input : undefined);
+    if (printable !== undefined) {
+      insertAtCursor(printable, ref, undoStack, apply);
+    }
+    return;
   }
-  return false;
+
+  const pasteResult = handleBracketedPaste(input);
+  if (pasteResult.handled) return;
+
+  if (handleSubmitKey(keyId, kb, ref, apply, onSubmit)) return;
+  if (handleEscapeKey(keyId, kb, onEscape)) return;
+  if (handleTabAndCtrlKeys(keyId, input, key, kb, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN)) return;
+  if (handleNavigationKey(keyId, key, input, kb, onKey)) return;
+  if (handleDeleteKeys(keyId, kb, ref, killRing, undoStack, lastAction, apply)) return;
+  if (handleKillRingKeys(keyId, ref, killRing, lastAction, apply)) return;
+  if (handleUndoKey(keyId, undoStack, ref, apply)) return;
+  if (handleCursorMovement(keyId, kb)) return;
+
+  let printable = decodePrintableKey(input);
+  if (printable === undefined && keyId !== undefined && keyId.length === 1 && keyId.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE) {
+    printable = keyId;
+  }
+  if (printable !== undefined) {
+    insertAtCursor(printable, ref, undoStack, apply);
+    return;
+  }
 }
 
-function handleCursorLineStart(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.cursorLineStart") || keyId === "home" || keyId === "ctrl+a") {
-    setCursor(0);
-    return true;
-  }
-  return false;
-}
-
-function handleCursorLineEnd(keyId: string): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.cursorLineEnd") || keyId === "end" || keyId === "ctrl+e") {
-    setCursor(ref.current.text.length);
-    return true;
-  }
-  return false;
-}
-
-  // Chỉ xử lý phím khi cha ủy quyền (interactive) — App bảo đản chỉ một ô
-  // nhập tương tác mount tại một thời điểm (overlay XOR editor).
-  useInput((input, key) => {
+function createTextInputKeyHandler(
+  interactive: boolean,
+  disabled: boolean,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+  kb: ReturnType<typeof getKeybindings>,
+  onSubmit?: (value: string) => void,
+  onEscape?: () => void,
+  onKey?: (data: string, isUp: boolean, isDown: boolean) => void,
+  onTab?: () => void,
+  onCtrlR?: () => void,
+  onCtrlS?: () => void,
+  onCtrlP?: () => void,
+  onCtrlN?: () => void,
+): (input: string, key: Key) => void {
+  return (input, key) => {
     if (!interactive || disabled) return;
 
-    // Ink giao NGUYÊN chunk thô cho useInput: gõ nhanh / IME (Unikey Telex)
-    // có thể nhét nhiều code unit trong một chunk (vd "ệ" = e + ◌̣ + ◌̂).
-    // Tách thành từng token và xử lý riêng — không tách thì chữ biến mất
-    // (bug ô nhập liệu: gõ không hiện, không lọc được danh sách).
-    if (input.length > 1 && !input.includes("\x1b") && !(key && (key.ctrl || key.meta))) {
+    if (input.length > 1 && !input.includes("\u001b") && !(key && (key.ctrl || key.meta))) {
       for (const token of splitInputTokens(input)) {
         if (token.kind === "text") {
-          insertAtCursor(token.text);
+          insertAtCursor(token.text, ref, undoStack, apply);
         } else if (token.kind === "control") {
           const syn = controlCharToKey(token.ch);
-          handleInput(syn.input, syn.key as Key);
+          handleInput(syn.input, syn.key as Key, kb, ref, undoStack, killRing, lastAction, apply,
+            onSubmit, onEscape, onKey, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN);
         }
       }
       return;
     }
-    handleInput(input, key);
-  });
+    handleInput(input, key, kb, ref, undoStack, killRing, lastAction, apply,
+      onSubmit, onEscape, onKey, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN);
+  };
+}
 
+export const TextInput: React.FC<TextInputProps> = ({
+  value = "",
+  placeholder = "",
+  prompt = "> ",
+  onSubmit,
+  onChange,
+  onEscape,
+  disabled = false,
+  interactive = false,
+  width,
+  onKey,
+  onTab,
+  onCtrlR,
+  onCtrlS,
+  onCtrlP,
+  onCtrlN,
+}) => {
+  const [text, setText] = useState(value);
+  const [cursor, setCursor] = useState(text.length);
+  const viewportWidth = width ?? DEFAULT_WIDTH;
+  const ref = useRef({ text, cursor });
+  const killRing = useRef(new KillRing());
+  const undoStack = useRef(new UndoStack<{ value: string; cursor: number }>());
+  const lastAction = useRef<"kill" | "yank" | "type-word" | null>(null);
+  const [prevValue, setPrevValue] = useState(value);
+
+  if (value !== prevValue) {
+    setPrevValue(value);
+    ref.current = { text: value, cursor: Math.min(value.length, cursor) };
+    setText(value);
+    setCursor(ref.current.cursor);
+  }
+
+  const apply = useCallback((nextText: string, nextCursor: number) => {
+    ref.current = { text: nextText, cursor: nextCursor };
+    setText(nextText);
+    setCursor(nextCursor);
+    setPrevValue(nextText);
+    onChange?.(nextText);
+  }, []);
+
+  const kb = getKeybindings();
+  const handleKeyInput = createTextInputKeyHandler(
+    interactive, disabled, ref, undoStack, killRing, lastAction, apply, kb,
+    onSubmit, onEscape, onKey, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN,
+  );
+
+  useInput(handleKeyInput);
   return renderTextInput(text, cursor, prompt, placeholder, viewportWidth, theme);
 };
 
@@ -414,7 +422,7 @@ function renderTextInput(
   prompt: string,
   placeholder: string,
   viewportWidth: number,
-  theme: typeof import("../theme/index.js").theme,
+  themeType: typeof import("../theme/index.js").theme,
 ): React.ReactElement {
   const AVAILABLE = Math.max(1, viewportWidth - prompt.length);
   const total = text.length;
@@ -441,8 +449,6 @@ function renderTextInput(
   const rest = visibleText.slice(cursorCol + atCursor.length);
   const before = visibleText.slice(0, cursorCol);
 
-  // Khi cursor ở cuối text, atCursor là space → inverse space khó thấy.
-  // Dùng block cursor "█" để rõ ràng hơn.
   const displayCursor = cursorCol >= visibleText.length ? "█" : atCursor;
 
   return (
@@ -451,7 +457,7 @@ function renderTextInput(
       {text.length === 0 && placeholder ? (
         <Text>{fg("dim", placeholder)}</Text>
       ) : (
-        <Text>{`${before}${theme.inverse(displayCursor)}${rest}`}</Text>
+        <Text>{`${before}${themeType.inverse(displayCursor)}${rest}`}</Text>
       )}
     </Box>
   );

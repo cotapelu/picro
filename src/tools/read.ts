@@ -20,6 +20,43 @@ export interface ReadToolInput {
  *
  * @param cwd - Working directory to resolve relative paths against
  */
+async function executeReadTool(input: ReadToolInput, cwd: string): Promise<any> {
+  const { path: filePath, maxLines, offset = 0 } = input;
+
+  // Resolve path safely within cwd
+  const resolvedPath = resolveReadPath(filePath, cwd);
+
+  // Validate the resolved path is within cwd (security)
+  if (!validatePathWithinBase(resolvedPath, cwd)) {
+    throw new Error(`Access denied: Path outside working directory`);
+  }
+
+  if (!existsSync(resolvedPath)) {
+    throw new Error(`File not found: ${filePath}`);
+  }
+
+  let content = readFileSync(resolvedPath, 'utf8');
+  const lines = content.split('\n');
+
+  // Apply offset and maxLines
+  if (offset > 0 || maxLines !== undefined) {
+    const start = Math.min(offset, lines.length);
+    const end = maxLines !== undefined ? Math.min(start + maxLines, lines.length) : lines.length;
+    lines.splice(0, start);
+    if (end < lines.length) {
+      lines.splice(end - start);
+    }
+    content = lines.join('\n');
+  }
+
+  return {
+    content,
+    path: filePath,
+    size: content.length,
+    lineCount: lines.length,
+  };
+}
+
 export function createReadToolDefinition(cwd: string) {
   return {
     name: 'read',
@@ -40,40 +77,7 @@ export function createReadToolDefinition(cwd: string) {
       required: ["path"]
     },
     async execute(input: ReadToolInput): Promise<any> {
-      const { path: filePath, maxLines, offset = 0 } = input;
-
-      // Resolve path safely within cwd
-      const resolvedPath = resolveReadPath(filePath, cwd);
-
-      // Validate the resolved path is within cwd (security)
-      if (!validatePathWithinBase(resolvedPath, cwd)) {
-        throw new Error(`Access denied: Path outside working directory`);
-      }
-
-      if (!existsSync(resolvedPath)) {
-        throw new Error(`File not found: ${filePath}`);
-      }
-
-      let content = readFileSync(resolvedPath, 'utf8');
-      const lines = content.split('\n');
-
-      // Apply offset and maxLines
-      if (offset > 0 || maxLines !== undefined) {
-        const start = Math.min(offset, lines.length);
-        const end = maxLines !== undefined ? Math.min(start + maxLines, lines.length) : lines.length;
-        lines.splice(0, start);
-        if (end < lines.length) {
-          lines.splice(end - start);
-        }
-        content = lines.join('\n');
-      }
-
-      return {
-        content,
-        path: filePath,
-        size: content.length,
-        lineCount: lines.length,
-      };
+      return executeReadTool(input, cwd);
     },
   };
 }

@@ -2791,9 +2791,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text", "image"],
-			cost: { input: 0.08, output: 0.45, cacheRead: 0.04, cacheWrite: 0 },
+			cost: { input: 0.08, output: 0.16, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
-			maxTokens: 131072
+			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"google/gemma-4-26b-a4b-it": {
 			id: "google/gemma-4-26b-a4b-it",
@@ -2876,8 +2876,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 0.021, output: 0.063, cacheRead: 0.0042, cacheWrite: 0 },
-			contextWindow: 262144,
-			maxTokens: 32768
+			contextWindow: 256000,
+			maxTokens: 32000
 		} satisfies Model<"openai-completions">,
 		"inclusionai/ling-3.0-flash-fin": {
 			id: "inclusionai/ling-3.0-flash-fin",
@@ -3199,7 +3199,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0 },
+			cost: { input: 0.1, output: 0.5, cacheRead: 0.004, cacheWrite: 0.125 },
 			contextWindow: 1048576,
 			maxTokens: 524288
 		} satisfies Model<"openai-completions">,
@@ -5107,9 +5107,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.09, output: 1.1, cacheRead: 0.07, cacheWrite: 0 },
+			cost: { input: 0.09, output: 1.1, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 32768
+			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-vl-235b-a22b-instruct": {
 			id: "qwen/qwen3-vl-235b-a22b-instruct",
@@ -5191,9 +5191,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.065, output: 0.75, cacheRead: 0.0325, cacheWrite: 0 },
+			cost: { input: 0.15, output: 1, cacheRead: 0.05, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 131072
+			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.5-397b-a17b": {
 			id: "qwen/qwen3.5-397b-a17b",
@@ -5397,7 +5397,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.04, output: 1.25, cacheRead: 0.01632, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 65536
+			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.8-flash": {
 			id: "qwen/qwen3.8-flash",
@@ -5639,18 +5639,6 @@ export const MODELS = {
 			contextWindow: 1000000,
 			maxTokens: 4096
 		} satisfies Model<"openai-completions">,
-		"scaledown/toolcall-fast:free": {
-			id: "scaledown/toolcall-fast:free",
-			name: "ScaleDown: Toolcall Fast (free)",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: false,
-			input: ["text"],
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: 100000,
-			maxTokens: 90000
-		} satisfies Model<"openai-completions">,
 		"scaledown/toolcall:free": {
 			id: "scaledown/toolcall:free",
 			name: "ScaleDown: Toolcall (free)",
@@ -5755,7 +5743,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.417, output: 1.2505, cacheRead: 0.021, cacheWrite: 0 },
+			cost: { input: 0.834, output: 2.501, cacheRead: 0.042, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
@@ -6200,8 +6188,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 0 },
-			contextWindow: 202752,
-			maxTokens: 65535
+			contextWindow: 200000,
+			maxTokens: 128000
 		} satisfies Model<"openai-completions">,
 		"z-ai/glm-5.1:tee": {
 			id: "z-ai/glm-5.1:tee",

@@ -118,47 +118,59 @@ function findStartIdx(
  *
  * @returns Truncated context (or original if already fits)
  */
+function truncateSystemPrompt(
+  systemPrompt: string | undefined,
+  availableTokens: number,
+): string {
+  const maxChars = Math.max(0, availableTokens * 4);
+  return maxChars > 0 ? systemPrompt?.slice(-maxChars) || '' : '';
+}
+
+function computeTruncationParams(
+  context: { systemPrompt?: string; messages: Message[]; tools?: Tool[] },
+  maxTokens: number,
+  reservedOutputTokens: number,
+): { availableTokens: number; currentTokens: number; systemPromptTokens: number; availableForMessages: number } {
+  const availableTokens = maxTokens - reservedOutputTokens;
+  let currentTokens = estimateContextTokens(context);
+  const systemPromptTokens = context.systemPrompt ? estimateTokens(context.systemPrompt) : 0;
+  const availableForMessages = availableTokens - systemPromptTokens;
+  return { availableTokens, currentTokens, systemPromptTokens, availableForMessages };
+}
+
+function truncateSystemPromptOnly(
+  context: { systemPrompt?: string; messages: Message[]; tools?: Tool[] },
+  availableTokens: number,
+): { systemPrompt?: string; messages: Message[]; tools?: Tool[] } {
+  return {
+    systemPrompt: truncateSystemPrompt(context.systemPrompt, availableTokens),
+    messages: [],
+    tools: context.tools,
+  };
+}
+
 export function truncateContext(
   context: { systemPrompt?: string; messages: Message[]; tools?: Tool[] },
   maxTokens: number,
   /** Tokens to reserve for the model response — comes from model.maxTokens. */
   reservedOutputTokens: number
 ): { systemPrompt?: string; messages: Message[]; tools?: Tool[] } {
-  const availableTokens = maxTokens - reservedOutputTokens;
-  let currentTokens = estimateContextTokens(context);
+  const params = computeTruncationParams(context, maxTokens, reservedOutputTokens);
 
-  if (currentTokens <= availableTokens) {
+  if (params.currentTokens <= params.availableTokens) {
     return context; // No truncation needed
   }
 
   // Clone to avoid mutating original
   const messages = [...context.messages];
 
-  // Calculate system prompt tokens
-  const systemPromptTokens = context.systemPrompt ? estimateTokens(context.systemPrompt) : 0;
-  const availableForMessages = availableTokens - systemPromptTokens;
-
-  if (availableForMessages <= 0) {
+  if (params.availableForMessages <= 0) {
     // System prompt alone exceeds context - must truncate it to a snippet.
     // Chú ý: slice(-0) === slice(0) trả về NGUYÊN chuỗi — phải guard maxChars > 0.
-    const maxChars = Math.max(0, availableTokens * 4);
-    const truncated = maxChars > 0 ? context.systemPrompt?.slice(-maxChars) || '' : '';
-    return {
-      systemPrompt: truncated,
-      messages: [],
-      tools: context.tools,
-    };
+    return truncateSystemPromptOnly(context, params.availableTokens);
   }
 
-  // Build array of token counts for each message for quick recalc
-  const messageTokens = messages.map(estimateMessageTokens);
-
-  const { startIdx, currentTokens: _remainingTokens } = findStartIdx(
-    messages,
-    messageTokens,
-    currentTokens,
-    availableForMessages,
-  );
+  const startIdx = computeStartIdx(messages, params.currentTokens, params.availableForMessages);
 
   // Final check: if the remaining message(s) still exceed limit, we have to keep them anyway
   // (can't partially truncate). In practice, models have large context windows so this is rare.

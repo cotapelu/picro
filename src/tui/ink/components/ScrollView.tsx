@@ -31,6 +31,53 @@ interface ScrollViewProps {
 
 const SCROLL_STATE_THROTTLE_MS = 50;
 
+function computeScrollState(
+  contentHeight: number,
+  viewportHeight: number,
+  prevScrollTop: number,
+  prevFollowingEnd: boolean,
+): { scrollTop: number; followingEnd: boolean } {
+  const maxScrollTop = Math.max(0, contentHeight - viewportHeight);
+  let scrollTop: number;
+  let followingEnd: boolean;
+
+  if (prevFollowingEnd) {
+    scrollTop = maxScrollTop;
+    followingEnd = true;
+  } else {
+    scrollTop = Math.min(prevScrollTop, maxScrollTop);
+    followingEnd = scrollTop >= maxScrollTop;
+  }
+
+  return { scrollTop, followingEnd };
+}
+
+function renderScrollbar(
+  scrollbar: string,
+  scrollbarTrackStyle: (text: string) => string,
+  scrollbarThumbStyle: (text: string) => string,
+  state: { scrollTop: number; viewportHeight: number; contentHeight: number },
+  width: number,
+): React.ReactNode | null {
+  const isScrollbarVisible = scrollbar === "always" || (scrollbar === "auto" && state.contentHeight > state.viewportHeight);
+  if (!isScrollbarVisible || state.contentHeight <= state.viewportHeight || state.viewportHeight <= 0) return null;
+  const maxScrollTop = state.contentHeight - state.viewportHeight;
+  const thumbHeight = Math.max(1, Math.floor((state.viewportHeight / state.contentHeight) * state.viewportHeight));
+  const thumbTop = maxScrollTop > 0 ? Math.floor((state.scrollTop / maxScrollTop) * (state.viewportHeight - thumbHeight)) : 0;
+  const lines = useMemo(() => {
+    const result: string[] = [];
+    for (let i = 0; i < state.viewportHeight; i++) {
+      result.push(i >= thumbTop && i < thumbTop + thumbHeight ? scrollbarThumbStyle("█") : scrollbarTrackStyle("│"));
+    }
+    return result;
+  }, [state.viewportHeight, thumbTop, thumbHeight, scrollbarTrackStyle, scrollbarThumbStyle]);
+  return (
+    <Box flexDirection="column" width={width}>
+      {lines.map((line, i) => <Text key={`sb-${i}`}>{line}</Text>)}
+    </Box>
+  );
+}
+
 export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
   const { children, options = {}, width = DEFAULT_TERMINAL_WIDTH, initialFollow, onScroll } = props;
   const followFromOptions = (options.follow ?? "none") === "end";
@@ -51,21 +98,12 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
     setState((prev) => {
       const contentHeight = contentLinesRef.current;
       const viewportHeight = viewportLinesRef.current;
-      const maxScrollTop = Math.max(0, contentHeight - viewportHeight);
-
-      let scrollTop: number;
-      let followingEnd: boolean;
-
-      if (prev.followingEnd) {
-        // Follow end: always scroll to bottom when content grows
-        scrollTop = maxScrollTop;
-        followingEnd = true;
-      } else {
-        // Manual scroll: clamp to valid range, re-enable follow if at bottom
-        scrollTop = Math.min(prev.scrollTop, maxScrollTop);
-        followingEnd = scrollTop >= maxScrollTop;
-      }
-
+      const { scrollTop, followingEnd } = computeScrollState(
+        contentHeight,
+        viewportHeight,
+        prev.scrollTop,
+        prev.followingEnd,
+      );
       return { contentHeight, viewportHeight, scrollTop, followingEnd };
     });
   }, []);
@@ -129,7 +167,7 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
         <Box flexDirection="column" width={contentWidth}>
           {children}
         </Box>
-        {scrollbarElement}
+        {renderScrollbar(scrollbar, scrollbarTrackStyle, scrollbarThumbStyle, state, width)}
       </Box>
     </ScrollViewContext.Provider>
   );

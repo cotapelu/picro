@@ -72,6 +72,111 @@ const codeBlock: React.CSSProperties = {
   fontSize: "0.9em",
 };
 
+function renderCodeBlock(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
+  const line = lines[i];
+  const lang = line.trimStart().slice(3).trim();
+  const buf: string[] = [];
+  let j = i + 1;
+  while (j < lines.length && !lines[j].trimStart().startsWith("```")) {
+    buf.push(lines[j]);
+    j++;
+  }
+  j++; // closing fence
+  return {
+    node: (
+      <pre key={`b${key}`} style={codeBlock} data-lang={lang || undefined}>
+        <code>{buf.join("\n")}</code>
+      </pre>
+    ),
+    next: j,
+  };
+}
+
+function renderHeading(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
+  const line = lines[i];
+  const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+  if (!heading) return { node: null as any, next: i };
+  const level = heading[1].length;
+  const size = HEADING_BASE_SIZE - level * HEADING_SIZE_STEP;
+  return {
+    node: (
+      <div key={`h${key}`} style={{ fontSize: `${size}em`, fontWeight: 600, margin: "10px 0 4px" }}>
+        {inline(heading[2], `h${key}`)}
+      </div>
+    ),
+    next: i + 1,
+  };
+}
+
+function renderHR(lines: string[], i: number, key: number): { node: React.ReactNode | null; next: number } {
+  const line = lines[i];
+  if (!/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) return { node: null, next: i };
+  return {
+    node: <hr key={`r${key}`} style={{ border: "none", borderTop: "1px solid #30363d", margin: "10px 0" }} />,
+    next: i + 1,
+  };
+}
+
+function renderBlockquote(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
+  const buf: string[] = [];
+  let j = i;
+  while (j < lines.length && /^\s*>\s?/.test(lines[j])) {
+    buf.push(lines[j].replace(/^\s*>\s?/, ""));
+    j++;
+  }
+  return {
+    node: (
+      <blockquote key={`q${key}`} style={{ borderLeft: "3px solid #30363d", margin: "6px 0", padding: "2px 10px", color: "#8b949e" }}>
+        {inline(buf.join(" "), `q${key}`)}
+      </blockquote>
+    ),
+    next: j,
+  };
+}
+
+function renderList(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
+  const line = lines[i];
+  const ordered = /^\s*\d+\.\s/.test(line);
+  const items: string[] = [];
+  let j = i;
+  while (j < lines.length && /^\s*([-*+]\s|\d+\.\s)/.test(lines[j])) {
+    items.push(lines[j].replace(/^\s*([-*+]\s|\d+\.\s)/, ""));
+    j++;
+  }
+  return {
+    node: (
+      <div key={`l${key}`} style={{ margin: "4px 0", paddingLeft: 18 }}>
+        {items.map((item, idx) => (
+          <div key={idx}>
+            {ordered ? `${idx + 1}. ` : "• "}
+            {inline(item, `l${key}-${idx}`)}
+          </div>
+        ))}
+      </div>
+    ),
+    next: j,
+  };
+}
+
+function renderParagraph(lines: string[], i: number, key: number): { node: React.ReactNode | null; next: number } {
+  const line = lines[i];
+  if (line.trim() === "") return { node: null, next: i + 1 };
+  const buf: string[] = [];
+  let j = i;
+  while (j < lines.length && lines[j].trim() !== "" && !/^(#{1,4}\s|```|\s*>\s?|\s*([-*+]\s|\d+\.\s))/.test(lines[j])) {
+    buf.push(lines[j]);
+    j++;
+  }
+  return {
+    node: (
+      <p key={`p${key}`} style={{ margin: "6px 0" }}>
+        {inline(buf.join("\n"), `p${key}`)}
+      </p>
+    ),
+    next: j,
+  };
+}
+
 /** Render toàn bộ markdown thành React nodes. */
 export function markdownToReact(markdown: string): React.ReactNode[] {
   const lines = markdown.split("\n");
@@ -81,97 +186,50 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Code block
     if (line.trimStart().startsWith("```")) {
-      const lang = line.trimStart().slice(3).trim();
-      const buf: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trimStart().startsWith("```")) {
-        buf.push(lines[i]);
-        i++;
-      }
-      i++; // closing fence
-      out.push(
-        <pre key={`b${key++}`} style={codeBlock} data-lang={lang || undefined}>
-          <code>{buf.join("\n")}</code>
-        </pre>,
-      );
+      const { node, next } = renderCodeBlock(lines, i, key);
+      out.push(node);
+      key++;
+      i = next;
       continue;
     }
 
-    // Heading
-    const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-    if (heading) {
-      const level = heading[1].length;
-      const size = HEADING_BASE_SIZE - level * HEADING_SIZE_STEP;
-      out.push(
-        <div key={`h${key++}`} style={{ fontSize: `${size}em`, fontWeight: 600, margin: "10px 0 4px" }}>
-          {inline(heading[2], `h${key}`)}
-        </div>,
-      );
-      i++;
+    if (/^(#{1,4})\s/.test(line)) {
+      const { node, next } = renderHeading(lines, i, key);
+      out.push(node);
+      key++;
+      i = next;
       continue;
     }
 
-    // HR
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
-      out.push(<hr key={`r${key++}`} style={{ border: "none", borderTop: "1px solid #30363d", margin: "10px 0" }} />);
-      i++;
+      const { node, next } = renderHR(lines, i, key);
+      if (node) out.push(node);
+      key++;
+      i = next;
       continue;
     }
 
-    // Blockquote (gộp dòng liên tiếp)
     if (/^\s*>\s?/.test(line)) {
-      const buf: string[] = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-        buf.push(lines[i].replace(/^\s*>\s?/, ""));
-        i++;
-      }
-      out.push(
-        <blockquote key={`q${key++}`} style={{ borderLeft: "3px solid #30363d", margin: "6px 0", padding: "2px 10px", color: "#8b949e" }}>
-          {inline(buf.join(" "), `q${key}`)}
-        </blockquote>,
-      );
+      const { node, next } = renderBlockquote(lines, i, key);
+      out.push(node);
+      key++;
+      i = next;
       continue;
     }
 
-    // List (- hoặc 1.)
     if (/^\s*([-*+]\s|\d+\.\s)/.test(line)) {
-      const ordered = /^\s*\d+\.\s/.test(line);
-      const items: string[] = [];
-      while (i < lines.length && /^\s*([-*+]\s|\d+\.\s)/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*([-*+]\s|\d+\.\s)/, ""));
-        i++;
-      }
-      out.push(
-        <div key={`l${key++}`} style={{ margin: "4px 0", paddingLeft: 18 }}>
-          {items.map((item, idx) => (
-            <div key={idx}>
-              {ordered ? `${idx + 1}. ` : "• "}
-              {inline(item, `l${key}-${idx}`)}
-            </div>
-          ))}
-        </div>,
-      );
+      const { node, next } = renderList(lines, i, key);
+      out.push(node);
+      key++;
+      i = next;
       continue;
     }
 
-    // Paragraph (gộp đến dòng trống)
-    if (line.trim() !== "") {
-      const buf: string[] = [];
-      while (i < lines.length && lines[i].trim() !== "" && !/^(#{1,4}\s|```|\s*>\s?|\s*([-*+]\s|\d+\.\s))/.test(lines[i])) {
-        buf.push(lines[i]);
-        i++;
-      }
-      out.push(
-        <p key={`p${key++}`} style={{ margin: "6px 0" }}>
-          {inline(buf.join("\n"), `p${key}`)}
-        </p>,
-      );
-      continue;
-    }
-
-    i++;
+    const { node, next } = renderParagraph(lines, i, key);
+    if (node) out.push(node);
+    key++;
+    i = next;
   }
   return out;
 }

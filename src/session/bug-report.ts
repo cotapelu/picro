@@ -16,6 +16,30 @@ export interface BugReportOptions {
   includeSummary: boolean;
 }
 
+function getSessionName(session: AgentSessionInterface): string {
+  return session.sessionManager.getSessionName?.() ?? "unknown";
+}
+
+function getCwd(session: AgentSessionInterface): string {
+  return session.sessionManager.getCwd?.() ?? process.cwd();
+}
+
+function getExtensions(session: AgentSessionInterface): string[] {
+  return (session as any).extensionRunner?.getRegisteredCommands?.() ?? [];
+}
+
+function getExtensionErrors(session: AgentSessionInterface): unknown[] {
+  return (session as any).extensionRunner?.getErrors?.() ?? [];
+}
+
+function getGlobalSettings(session: AgentSessionInterface): Record<string, unknown> {
+  return (session as any).settingsManager?.getGlobalSettings?.() ?? {};
+}
+
+function getProjectSettings(session: AgentSessionInterface): Record<string, unknown> {
+  return (session as any).settingsManager?.getProjectSettings?.() ?? {};
+}
+
 /** Build bug report bundle từ session. */
 function buildMetadata(
   session: AgentSessionInterface,
@@ -23,18 +47,18 @@ function buildMetadata(
 ): Record<string, unknown> {
   return {
     hint: options.hint,
-    sessionId: session.sessionManager.getSessionName?.() ?? "unknown",
-    cwd: session.sessionManager.getCwd?.() ?? process.cwd(),
+    sessionId: getSessionName(session),
+    cwd: getCwd(session),
     includeSession: options.includeSession,
     includeSummary: options.includeSummary,
     messageCount: session.messages.length,
     model: (session as any).model,
     modelRuntime: (session as any).modelRuntime,
     thinkingLevel: session.thinkingLevel,
-    extensions: (session as any).extensionRunner?.getRegisteredCommands?.() ?? [],
-    extensionErrors: (session as any).extensionRunner?.getErrors?.() ?? [],
-    globalSettings: (session as any).settingsManager?.getGlobalSettings?.() ?? {},
-    projectSettings: (session as any).settingsManager?.getProjectSettings?.() ?? {},
+    extensions: getExtensions(session),
+    extensionErrors: getExtensionErrors(session),
+    globalSettings: getGlobalSettings(session),
+    projectSettings: getProjectSettings(session),
   };
 }
 

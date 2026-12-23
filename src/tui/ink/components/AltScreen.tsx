@@ -59,8 +59,350 @@ export interface AltScreenProps {
   onExit?: () => void;
 }
 
+function handleAltScreenMouseEvent(data: string): boolean {
+  const match = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
+  if (!match) return false;
+  return true;
+}
+
+function handleAltScreenWheelEvent(data: string): boolean {
+  const match = /^\x1b\[<(\d+);(\d+);(\d+)[Mm]$/.exec(data);
+  if (!match) return false;
+  const button = parseInt(match[1], 10);
+  if ((button & MOUSE_WHEEL_BUTTON_MASK) === 0) return false;
+  const direction = button & 3;
+  if (direction !== 0 && direction !== 1) return false;
+  return true;
+}
+
+function handleAltScreenNavigationKeys(
+  hit: (action: string) => boolean,
+  keyId: string | undefined,
+  scrollBy: (lines: number) => void,
+  scrollToTop: () => void,
+  scrollToBottom: () => void,
+  viewportHeight: number,
+  PAGE_SCROLL_OVERLAP: number,
+): boolean {
+  if (hit("tui.altScreen.pageUp")) {
+    scrollBy(-Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
+    return true;
+  }
+  if (hit("tui.altScreen.pageDown")) {
+    scrollBy(Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
+    return true;
+  }
+  if (hit("tui.altScreen.halfPageUp") || keyId === "ctrl+u") {
+    scrollBy(-Math.max(1, Math.floor(viewportHeight / 2)));
+    return true;
+  }
+  if (hit("tui.altScreen.halfPageDown") || keyId === "ctrl+d") {
+    scrollBy(Math.max(1, Math.floor(viewportHeight / 2)));
+    return true;
+  }
+  if (hit("tui.altScreen.lineUp") || keyId === "up") {
+    scrollBy(-1);
+    return true;
+  }
+  if (hit("tui.altScreen.lineDown") || keyId === "down") {
+    scrollBy(1);
+    return true;
+  }
+  if (hit("tui.altScreen.top") || keyId === "home") {
+    scrollToTop();
+    return true;
+  }
+  if (hit("tui.altScreen.bottom") || keyId === "end") {
+    scrollToBottom();
+    return true;
+  }
+  return false;
+}
+
+function handleAltScreenSearch(
+  data: string,
+  activeSearch: ActiveSearch | undefined,
+  startSearch: () => void,
+  navigateSearch: (direction: -1 | 1) => void,
+  closeSearch: () => void,
+  key?: any,
+): boolean {
+  const keyId = key ? inkKeyId(data, key) : undefined;
+  const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+  if (hit("tui.altScreen.search") || keyId === "ctrl+shift+f") {
+    startSearch();
+    return true;
+  }
+  if (activeSearch) {
+    if (keyId === "n" || keyId === "ctrl+n") {
+      navigateSearch(1);
+      return true;
+    }
+    if (keyId === "shift+n" || keyId === "ctrl+shift+n") {
+      navigateSearch(-1);
+      return true;
+    }
+    if (keyId === "escape" || key?.escape) {
+      closeSearch();
+      return true;
+    }
+  }
+  return false;
+}
+
+function renderAltScreenContent(
+  altScreenActive: boolean,
+  children: React.ReactNode,
+  width: number,
+  height: number,
+): React.ReactNode {
+  if (!altScreenActive) {
+    return <Box>{children}</Box>;
+  }
+  return (
+    <Box flexDirection="column" width={width} height={height}>
+      <ScrollView
+        options={{ follow: "end", primary: true, overscroll: "chain", scrollbar: "auto" }}
+        width={width}
+      >
+        {children}
+      </ScrollView>
+    </Box>
+  );
+}
+
+function createAltScreenLifecycle(
+  terminalWrite: (data: string) => void,
+  setAltScreenActive: React.Dispatch<React.SetStateAction<boolean>>,
+  onExit: (() => void) | undefined,
+  altScreenActive: boolean,
+): { enterAltScreen: () => void; exitAltScreen: () => void } {
+  const enterAltScreen = useCallback(() => {
+    terminalWrite(`${ENTER_ALT_SCREEN}${DISABLE_AUTOWRAP}${ENABLE_MOUSE}\x1b[2J\x1b[H\x1b[?25l`);
+    setAltScreenActive(true);
+  }, [terminalWrite, setAltScreenActive]);
+
+  const exitAltScreen = useCallback(() => {
+    if (!altScreenActive) return;
+    terminalWrite(`${DISABLE_MOUSE}${ENABLE_AUTOWRAP}${EXIT_ALT_SCREEN}\x1b[?25h`);
+    setAltScreenActive(false);
+    onExit?.();
+  }, [altScreenActive, terminalWrite, setAltScreenActive, onExit]);
+
+  return { enterAltScreen, exitAltScreen };
+}
+
+function createAltScreenSearchHandlers(
+  setActiveSearch: React.Dispatch<React.SetStateAction<ActiveSearch | undefined>>,
+  scrollTop: number,
+): { startSearch: () => void; closeSearch: () => void } {
+  const startSearch = useCallback(() => {
+    setActiveSearch({
+      query: "",
+      matches: [],
+      selectedIndex: -1,
+      anchorRow: scrollTop,
+      selectionMode: "query",
+    });
+  }, [setActiveSearch, scrollTop]);
+
+  const closeSearch = useCallback(() => {
+    setActiveSearch(undefined);
+  }, [setActiveSearch]);
+
+  return { startSearch, closeSearch };
+}
+
+function createAltScreenScrollHandlers(
+  setScrollTop: React.Dispatch<React.SetStateAction<number>>,
+  contentHeight: number,
+  viewportHeight: number,
+): { scrollBy: (lines: number) => void; scrollToTop: () => void; scrollToBottom: () => void } {
+  const scrollBy = useCallback((lines: number) => {
+    setScrollTop(prev => Math.max(0, Math.min(contentHeight - viewportHeight, prev + lines)));
+  }, [setScrollTop, contentHeight, viewportHeight]);
+
+  const scrollToTop = useCallback(() => {
+    setScrollTop(0);
+  }, [setScrollTop]);
+
+  const scrollToBottom = useCallback(() => {
+    setScrollTop(_prev => Math.max(0, contentHeight - viewportHeight));
+  }, [setScrollTop, contentHeight, viewportHeight]);
+
+  return { scrollBy, scrollToTop, scrollToBottom };
+}
+
+function createAltScreenKeyboardHandler(
+  activeSearch: ActiveSearch | undefined,
+  stopSelectionAutoScroll: () => void,
+  selectionPressActiveRef: React.MutableRefObject<boolean>,
+  handleAltScreenWheelEvent: (data: string) => boolean,
+  handleAltScreenMouseEvent: (data: string) => boolean,
+  handleAltScreenSearch: (data: string, activeSearch: ActiveSearch | undefined, startSearch: () => void, navigateSearch: (direction: -1 | 1) => void, closeSearch: () => void, key?: any) => boolean,
+  handleAltScreenNavigationKeys: (hit: (action: string) => boolean, keyId: string | undefined) => boolean,
+  startSearch: () => void,
+  navigateSearch: (direction: -1 | 1) => void,
+  closeSearch: () => void,
+): (data: string, key?: any) => boolean {
+  return (data, key) => {
+    const keyId = key ? inkKeyId(data, key) : undefined;
+    const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+    if (data === "\x1b[O") { // FOCUS_OUT
+      stopSelectionAutoScroll();
+      selectionPressActiveRef.current = false;
+      return true;
+    }
+    if (data === "\x1b[I") return true; // FOCUS_IN
+
+    // Handle wheel
+    if (handleAltScreenWheelEvent(data)) return true;
+
+    // Handle mouse
+    if (handleAltScreenMouseEvent(data)) return true;
+
+    // Handle search keys
+    if (handleAltScreenSearch(data, activeSearch, startSearch, navigateSearch, closeSearch, key)) return true;
+
+    // Handle navigation keys
+    return handleAltScreenNavigationKeys(hit, keyId);
+  };
+}
+
+function createAltScreenStopScroll(
+  selectionAutoScrollTimerRef: React.MutableRefObject<NodeJS.Timeout | undefined>,
+  selectionAutoScrollDirectionRef: React.MutableRefObject< -1 | 0 | 1>,
+  selectionDragPointerRef: React.MutableRefObject<{ x: number; y: number } | undefined>,
+): () => void {
+  return useCallback(() => {
+    if (selectionAutoScrollTimerRef.current) {
+      clearInterval(selectionAutoScrollTimerRef.current);
+      selectionAutoScrollTimerRef.current = undefined;
+    }
+    selectionAutoScrollDirectionRef.current = 0;
+    selectionDragPointerRef.current = undefined;
+  }, []);
+}
+
+function createAltScreenNavigateSearch(
+  setActiveSearch: React.Dispatch<React.SetStateAction<ActiveSearch | undefined>>,
+): (direction: -1 | 1) => void {
+  return useCallback((direction: -1 | 1) => {
+    setActiveSearch(prev => {
+      if (!prev?.query) return prev;
+      return {
+        ...prev,
+        selectionMode: direction < 0 ? "previous" : "next",
+      };
+    });
+  }, [setActiveSearch]);
+}
+
+function createAltScreenWireup(
+  params: {
+    children: React.ReactNode;
+    width: number;
+    height: number;
+    onExit: (() => void) | undefined;
+    altScreenActive: boolean;
+    setAltScreenActive: React.Dispatch<React.SetStateAction<boolean>>;
+    terminalWrite: (data: string) => void;
+    setActiveSearch: React.Dispatch<React.SetStateAction<ActiveSearch | undefined>>;
+    activeSearch: ActiveSearch | undefined;
+    scrollTop: number;
+    setScrollTop: React.Dispatch<React.SetStateAction<number>>;
+    viewportHeight: number;
+    contentHeight: number;
+    selectionDragPointerRef: React.MutableRefObject<{ x: number; y: number } | undefined>;
+    selectionAutoScrollDirectionRef: React.MutableRefObject< -1 | 0 | 1>;
+    selectionAutoScrollTimerRef: React.MutableRefObject<NodeJS.Timeout | undefined>;
+    selectionPressActiveRef: React.MutableRefObject<boolean>;
+  },
+): { enterAltScreen: () => void; exitAltScreen: () => void; handleViewportInput: (data: string, key?: any) => boolean } {
+  const { children: _children, width: _width, height: _height, onExit, altScreenActive, setAltScreenActive, terminalWrite,
+    setActiveSearch, activeSearch, scrollTop, setScrollTop, viewportHeight, contentHeight,
+    selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef,
+    selectionPressActiveRef } = params;
+  const { enterAltScreen, exitAltScreen } = createAltScreenLifecycle(
+    terminalWrite, setAltScreenActive, onExit, altScreenActive,
+  );
+
+  const { startSearch, closeSearch } = createAltScreenSearchHandlers(setActiveSearch, scrollTop);
+
+  const { scrollBy, scrollToTop, scrollToBottom } = createAltScreenScrollHandlers(
+    setScrollTop, contentHeight, viewportHeight,
+  );
+
+  const handleNavigationKeys = (hit: (action: string) => boolean, keyId: string | undefined): boolean =>
+    handleAltScreenNavigationKeys(hit, keyId, scrollBy, scrollToTop, scrollToBottom, viewportHeight, PAGE_SCROLL_OVERLAP);
+
+  const navigateSearch = createAltScreenNavigateSearch(setActiveSearch);
+
+  const stopSelectionAutoScroll = createAltScreenStopScroll(
+    selectionAutoScrollTimerRef,
+    selectionAutoScrollDirectionRef,
+    selectionDragPointerRef,
+  );
+
+  const handleViewportInput = createAltScreenKeyboardHandler(
+    activeSearch,
+    stopSelectionAutoScroll,
+    selectionPressActiveRef,
+    handleAltScreenWheelEvent,
+    handleAltScreenMouseEvent,
+    handleAltScreenSearch,
+    handleNavigationKeys,
+    startSearch,
+    navigateSearch,
+    closeSearch,
+  );
+
+  return { enterAltScreen, exitAltScreen, handleViewportInput };
+}
+
+function useAltScreenComponent(
+  params: {
+    children: React.ReactNode;
+    width: number;
+    height: number;
+    onExit: (() => void) | undefined;
+    altScreenActive: boolean;
+    setAltScreenActive: React.Dispatch<React.SetStateAction<boolean>>;
+    terminalWrite: (data: string) => void;
+    setActiveSearch: React.Dispatch<React.SetStateAction<ActiveSearch | undefined>>;
+    activeSearch: ActiveSearch | undefined;
+    scrollTop: number;
+    setScrollTop: React.Dispatch<React.SetStateAction<number>>;
+    viewportHeight: number;
+    contentHeight: number;
+    selectionDragPointerRef: React.MutableRefObject<{ x: number; y: number } | undefined>;
+    selectionAutoScrollDirectionRef: React.MutableRefObject< -1 | 0 | 1>;
+    selectionAutoScrollTimerRef: React.MutableRefObject<NodeJS.Timeout | undefined>;
+    selectionPressActiveRef: React.MutableRefObject<boolean>;
+  },
+): React.ReactNode {
+  const { children, width, height, onExit, altScreenActive, setAltScreenActive, terminalWrite,
+    setActiveSearch, activeSearch, scrollTop, setScrollTop, viewportHeight, contentHeight,
+    selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef,
+    selectionPressActiveRef } = params;
+  const { enterAltScreen, exitAltScreen, handleViewportInput } = createAltScreenWireup(params);
+
+  useEffect(() => {
+    enterAltScreen();
+    return () => exitAltScreen();
+  }, [enterAltScreen, exitAltScreen]);
+
+  // Handle keyboard input for alt-screen
+  useInput((data, key) => {
+    if (!altScreenActive) return;
+    if (handleViewportInput(data, key)) return;
+  });
+
+  return renderAltScreenContent(altScreenActive, children, width, height);
+}
+
 export const AltScreen: React.FC<AltScreenProps> = ({
-  children,
+  children: _children,
   width = DEFAULT_TERMINAL_WIDTH,
   height = DEFAULT_ALT_SCREEN_HEIGHT,
   onExit,
@@ -78,194 +420,13 @@ export const AltScreen: React.FC<AltScreenProps> = ({
 
   const terminalWrite = useCallback((data: string) => process.stdout.write(data), []);
 
-  const enterAltScreen = useCallback(() => {
-    terminalWrite(`${ENTER_ALT_SCREEN}${DISABLE_AUTOWRAP}${ENABLE_MOUSE}\x1b[2J\x1b[H\x1b[?25l`);
-    setAltScreenActive(true);
-  }, [terminalWrite]);
-
-  const exitAltScreen = useCallback(() => {
-    if (!altScreenActive) return;
-    terminalWrite(`${DISABLE_MOUSE}${ENABLE_AUTOWRAP}${EXIT_ALT_SCREEN}\x1b[?25h`);
-    setAltScreenActive(false);
-    onExit?.();
-  }, [altScreenActive, terminalWrite, onExit]);
-
-  useEffect(() => {
-    enterAltScreen();
-    return () => exitAltScreen();
-  }, [enterAltScreen, exitAltScreen]);
-
-  const handleMouseEvent = useCallback((data: string): boolean => {
-    const match = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
-    if (!match) return false;
-    // Xử lý chuột (selection/scroll/scrollbar) là stub từ bản port — giữ nguyên
-    // hành vi hiện tại (nhận diện escape sequence rồi return true).
-    // This is a simplified implementation
-    return true;
-  }, []);
-
-  const handleWheelEvent = useCallback((data: string): boolean => {
-    const match = /^\x1b\[<(\d+);(\d+);(\d+)[Mm]$/.exec(data);
-    if (!match) return false;
-    const button = parseInt(match[1], 10);
-    if ((button & MOUSE_WHEEL_BUTTON_MASK) === 0) return false;
-    const direction = button & 3;
-    if (direction !== 0 && direction !== 1) return false;
-    // Handle wheel scrolling
-    return true;
-  }, []);
-
-  const startSearch = useCallback(() => {
-    setActiveSearch({
-      query: "",
-      matches: [],
-      selectedIndex: -1,
-      anchorRow: scrollTop,
-      selectionMode: "query",
-    });
-  }, [scrollTop]);
-
-  const closeSearch = useCallback(() => {
-    setActiveSearch(undefined);
-  }, []);
-
-  const navigateSearch = useCallback((direction: -1 | 1) => {
-    setActiveSearch(prev => {
-      if (!prev?.query) return prev;
-      return {
-        ...prev,
-        selectionMode: direction < 0 ? "previous" : "next",
-      };
-    });
-  }, []);
-
-  const handleSearch = useCallback((data: string, key?: any): boolean => {
-    const keyId = key ? inkKeyId(data, key) : undefined;
-    const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
-    if (hit("tui.altScreen.search") || keyId === "ctrl+shift+f") {
-      startSearch();
-      return true;
-    }
-    if (activeSearch) {
-      if (keyId === "n" || keyId === "ctrl+n") {
-        navigateSearch(1);
-        return true;
-      }
-      if (keyId === "shift+n" || keyId === "ctrl+shift+n") {
-        navigateSearch(-1);
-        return true;
-      }
-      if (keyId === "escape" || key?.escape) {
-        closeSearch();
-        return true;
-      }
-    }
-    return false;
-  }, [activeSearch, startSearch, navigateSearch, closeSearch]);
-
-  const scrollBy = useCallback((lines: number) => {
-    setScrollTop(prev => Math.max(0, Math.min(contentHeight - viewportHeight, prev + lines)));
-  }, [contentHeight, viewportHeight]);
-
-  const scrollToTop = useCallback(() => {
-    setScrollTop(0);
-  }, []);
-
-  const scrollToBottom = useCallback(() => {
-    setScrollTop(_prev => Math.max(0, contentHeight - viewportHeight));
-  }, [contentHeight, viewportHeight]);
-
-  const stopSelectionAutoScroll = useCallback(() => {
-    if (selectionAutoScrollTimerRef.current) {
-      clearInterval(selectionAutoScrollTimerRef.current);
-      selectionAutoScrollTimerRef.current = undefined;
-    }
-    selectionAutoScrollDirectionRef.current = 0;
-    selectionDragPointerRef.current = undefined;
-  }, []);
-
-  const handleNavigationKeys = useCallback((hit: (action: string) => boolean, keyId: string | undefined): boolean => {
-    if (hit("tui.altScreen.pageUp")) {
-      scrollBy(-Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
-      return true;
-    }
-    if (hit("tui.altScreen.pageDown")) {
-      scrollBy(Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
-      return true;
-    }
-    if (hit("tui.altScreen.halfPageUp") || keyId === "ctrl+u") {
-      scrollBy(-Math.max(1, Math.floor(viewportHeight / 2)));
-      return true;
-    }
-    if (hit("tui.altScreen.halfPageDown") || keyId === "ctrl+d") {
-      scrollBy(Math.max(1, Math.floor(viewportHeight / 2)));
-      return true;
-    }
-    if (hit("tui.altScreen.lineUp") || keyId === "up") {
-      scrollBy(-1);
-      return true;
-    }
-    if (hit("tui.altScreen.lineDown") || keyId === "down") {
-      scrollBy(1);
-      return true;
-    }
-    if (hit("tui.altScreen.top") || keyId === "home") {
-      scrollToTop();
-      return true;
-    }
-    if (hit("tui.altScreen.bottom") || keyId === "end") {
-      scrollToBottom();
-      return true;
-    }
-    return false;
-  }, [scrollBy, scrollToTop, scrollToBottom, viewportHeight]);
-
-  const handleViewportInput = useCallback((data: string, key?: any): boolean => {
-    // Ink giao phím không-in-được (pageup/down, home/end, mũi tên) với data RỖNG:
-    // matchesKey(data, ...) không bao giờ khớp => cuộn bàn phím chết. Dùng danh
-    // tính phím + keybinding ĐÃ ĐỊNH NGHĨA (tui.altScreen.*).
-    const keyId = key ? inkKeyId(data, key) : undefined;
-    const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
-    if (data === "\x1b[O") { // FOCUS_OUT
-      stopSelectionAutoScroll();
-      selectionPressActiveRef.current = false;
-      return true;
-    }
-    if (data === "\x1b[I") return true; // FOCUS_IN
-
-    // Handle wheel
-    if (handleWheelEvent(data)) return true;
-
-    // Handle mouse
-    if (handleMouseEvent(data)) return true;
-
-    // Handle search keys
-    if (handleSearch(data, key)) return true;
-
-    // Handle navigation keys
-    return handleNavigationKeys(hit, keyId);
-  }, [handleNavigationKeys, stopSelectionAutoScroll, selectionPressActiveRef, handleWheelEvent, handleMouseEvent, handleSearch]);
-
-  // Handle keyboard input for alt-screen
-  useInput((data, key) => {
-    if (!altScreenActive) return;
-    if (handleViewportInput(data, key)) return;
+  return useAltScreenComponent({
+    children: _children, width, height, onExit,
+    altScreenActive, setAltScreenActive, terminalWrite,
+    setActiveSearch, activeSearch, scrollTop, setScrollTop, viewportHeight, contentHeight,
+    selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef,
+    selectionPressActiveRef,
   });
-
-  if (!altScreenActive) {
-    return <Box>{children}</Box>;
-  }
-
-  return (
-    <Box flexDirection="column" width={width} height={height}>
-      <ScrollView
-        options={{ follow: "end", primary: true, overscroll: "chain", scrollbar: "auto" }}
-        width={width}
-      >
-        {children}
-      </ScrollView>
-    </Box>
-  );
 };
 
 export default AltScreen;

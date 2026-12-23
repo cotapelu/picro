@@ -54,37 +54,19 @@ export class ProgramStatusReporter {
   handleEvent(event: StatusEvent): void {
     switch (event.type) {
       case "agent_start":
-        this.runActive = true;
-        this.runResult = { state: "done" };
+        this.handleAgentStart();
         break;
       case "message_end":
-        // Phản hồi mới nhất quyết định kết quả nên retry lỗi được thay bằng retry thành công.
-        if (event.message?.role !== "assistant") return;
-        this.runResult =
-          event.message.stopReason === "error"
-            ? { state: "error", message: firstLine(event.message.errorMessage) }
-            : { state: "done" };
+        this.handleMessageEnd(event);
         break;
       case "compaction_start":
-        this.compacting = true;
+        this.handleCompactionStart();
         break;
       case "compaction_end":
-        this.compacting = false;
-        if (this.runActive) {
-          // Nén phục hồi thất bại sẽ kết thúc lượt trừ khi phản hồi sau thành công.
-          if (event.aborted) this.runResult = { state: "idle" };
-          else if (event.errorMessage) this.runResult = { state: "error", message: firstLine(event.errorMessage) };
-        } else if (event.aborted) {
-          this.restingStatus = { state: "idle" };
-        } else if (event.reason === "manual") {
-          this.restingStatus = event.errorMessage
-            ? { state: "error", message: firstLine(event.errorMessage) }
-            : { state: "done" };
-        }
+        this.handleCompactionEnd(event);
         break;
       case "agent_settled":
-        this.runActive = false;
-        this.restingStatus = event.aborted ? { state: "idle" } : this.runResult;
+        this.handleAgentSettled(event);
         break;
       case "session_info_changed":
         // Tên phiên là một phần của báo cáo working và done.
@@ -93,6 +75,42 @@ export class ProgramStatusReporter {
         return;
     }
     this.report();
+  }
+
+  private handleAgentStart(): void {
+    this.runActive = true;
+    this.runResult = { state: "done" };
+  }
+
+  private handleMessageEnd(event: StatusEvent): void {
+    if (event.message?.role !== "assistant") return;
+    this.runResult =
+      event.message.stopReason === "error"
+        ? { state: "error", message: firstLine(event.message.errorMessage) }
+        : { state: "done" };
+  }
+
+  private handleCompactionStart(): void {
+    this.compacting = true;
+  }
+
+  private handleCompactionEnd(event: StatusEvent): void {
+    this.compacting = false;
+    if (this.runActive) {
+      if (event.aborted) this.runResult = { state: "idle" };
+      else if (event.errorMessage) this.runResult = { state: "error", message: firstLine(event.errorMessage) };
+    } else if (event.aborted) {
+      this.restingStatus = { state: "idle" };
+    } else if (event.reason === "manual") {
+      this.restingStatus = event.errorMessage
+        ? { state: "error", message: firstLine(event.errorMessage) }
+        : { state: "done" };
+    }
+  }
+
+  private handleAgentSettled(event: StatusEvent): void {
+    this.runActive = false;
+    this.restingStatus = event.aborted ? { state: "idle" } : this.runResult;
   }
 
   /** Báo blocked cho hộp thoại tới khi xóa bằng undefined. Mở lại nguồn sẽ thay thế. */

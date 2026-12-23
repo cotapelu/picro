@@ -20,6 +20,57 @@ export type { AuthType, AuthSelectorProvider } from "../../../ui-shared/select/a
 
 const MAX_VISIBLE = 8;
 
+function renderOAuthProviderRow(
+  provider: AuthSelectorProvider,
+  isSelected: boolean,
+  showTypes: boolean,
+  t: ReturnType<typeof getTheme>,
+): React.ReactNode {
+  const cursor = isSelected ? t.fg("accent", "→ ") : "  ";
+  const partner = provider.preferred ? t.fg("muted", " ✦") : "";
+  const typeLabel = showTypes
+    ? t.fg("muted", ` [${formatAuthType(provider.authType, provider.subscription)}]`)
+    : "";
+  const status = formatAuthStatus(provider, t);
+  const name = isSelected ? t.fg("accent", provider.name) : t.fg("text", provider.name);
+  return (
+    <Text key={`${provider.id}-${provider.authType}`}>
+      {cursor}
+      {name}
+      {partner}
+      {typeLabel}
+      {status}
+    </Text>
+  );
+}
+
+function handleOAuthSelectorKey(
+  data: string,
+  key: any,
+  query: string,
+  setQuery: React.Dispatch<React.SetStateAction<string>>,
+  selected: number,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  filtered: AuthSelectorProvider[],
+  clamped: number,
+  onSelect: (providerId: string, authType: AuthType) => void,
+  onCancel: () => void,
+): void {
+  if (matchesEscape(data, key)) {
+    onCancel();
+    return;
+  }
+  if (key.return) {
+    const provider = filtered[clamped];
+    if (provider) onSelect(provider.id, provider.authType);
+    return;
+  }
+  if (key.upArrow) setSelected((i) => (i <= 0 ? filtered.length - 1 : i - 1));
+  if (key.downArrow) setSelected((i) => (i >= filtered.length - 1 ? 0 : i + 1));
+  if (key.backspace) setQuery((q) => q.slice(0, -1));
+  if (!key.ctrl && isPrintableText(data)) setQuery((q) => q + data);
+}
+
 export const OAuthSelector: React.FC<{
   mode: "login" | "logout";
   providers: AuthSelectorProvider[];
@@ -46,19 +97,7 @@ export const OAuthSelector: React.FC<{
   const visible = filtered.slice(start, start + MAX_VISIBLE);
 
   useInput((data, key) => {
-    if (matchesEscape(data, key)) {
-      onCancel();
-      return;
-    }
-    if (key.return) {
-      const provider = filtered[clamped];
-      if (provider) onSelect(provider.id, provider.authType);
-      return;
-    }
-    if (key.upArrow) setSelected((i) => (i <= 0 ? filtered.length - 1 : i - 1));
-    if (key.downArrow) setSelected((i) => (i >= filtered.length - 1 ? 0 : i + 1));
-    if (key.backspace) setQuery((q) => q.slice(0, -1));
-    if (!key.ctrl && isPrintableText(data)) setQuery((q) => q + data);
+    handleOAuthSelectorKey(data, key, query, setQuery, selected, setSelected, filtered, clamped, onSelect, onCancel);
   });
 
   const title = mode === "login" ? "Chọn nhà cung cấp để cấu hình:" : "Chọn nhà cung cấp để đăng xuất:";
@@ -76,22 +115,7 @@ export const OAuthSelector: React.FC<{
         visible.map((provider, offset) => {
           const index = start + offset;
           const isSelected = index === clamped;
-          const cursor = isSelected ? t.fg("accent", "→ ") : "  ";
-          const partner = provider.preferred ? t.fg("muted", " ✦") : "";
-          const typeLabel = showTypes
-            ? t.fg("muted", ` [${formatAuthType(provider.authType, provider.subscription)}]`)
-            : "";
-          const status = formatAuthStatus(provider, t);
-          const name = isSelected ? t.fg("accent", provider.name) : t.fg("text", provider.name);
-          return (
-            <Text key={`${provider.id}-${provider.authType}`}>
-              {cursor}
-              {name}
-              {partner}
-              {typeLabel}
-              {status}
-            </Text>
-          );
+          return renderOAuthProviderRow(provider, isSelected, showTypes, t);
         })
       )}
       {start > 0 || visible.length < filtered.length ? (

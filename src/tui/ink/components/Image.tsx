@@ -37,56 +37,41 @@ export interface ImageProps {
   maxWidthCells?: number;
 }
 
-/** Component ảnh: render escape inline hoặc chữ thay thế. */
-export const Image: React.FC<ImageProps> = ({
-  base64Data,
-  mimeType,
-  filename,
-  maxWidthCells = DEFAULT_MAX_WIDTH_CELLS,
-}) => {
-  const dimensions: ImageDimensions | null = useMemo(
-    () => getImageDimensions(base64Data, mimeType),
-    [base64Data, mimeType],
-  );
+function computeImageContent(
+  base64Data: string,
+  dimensions: ImageDimensions | null,
+  maxWidthCells: number,
+): { sequence: string; blankRows: number; iterm2?: boolean } | null {
+  if (!dimensions) return null;
+  const caps = getCapabilities();
+  const cells = getCellDimensions();
+  const maxWidth = Math.max(1, maxWidthCells);
+  const size = calculateImageCellSize(dimensions, maxWidth, undefined, cells);
 
-  const content = useMemo(() => {
-    if (!dimensions) return null;
-    const caps = getCapabilities();
-    const cells = getCellDimensions();
-    const maxWidth = Math.max(1, maxWidthCells);
-    const size = calculateImageCellSize(dimensions, maxWidth, undefined, cells);
-
-    if (caps.images === "kitty") {
-      const sequence = encodeKitty(base64Data, {
-        columns: size.columns,
-        rows: size.rows,
-        moveCursor: false,
-      });
-      // Các dòng rỗng sau ảnh để TUI tính đúng chiều khối.
-      return { sequence, blankRows: Math.max(0, size.rows - 1) };
-    }
-    if (caps.images === "iterm2") {
-      const sequence = encodeITerm2(base64Data, {
-        width: size.columns,
-        height: "auto",
-        preserveAspectRatio: true,
-      });
-      const rowOffset = size.rows - 1;
-      const moveUp = rowOffset > 0 ? `\x1b[${rowOffset}A` : "";
-      return { sequence: `${moveUp}${sequence}`, blankRows: Math.max(0, size.rows - 1), iterm2: true };
-    }
-    return null;
-  }, [base64Data, dimensions, maxWidthCells]);
-
-  if (!content) {
-    const fallback = imageFallback(mimeType, dimensions ?? undefined, filename);
-    return <Text>{truncateToWidthCompat(theme.muted(fallback), IMAGE_FALLBACK_WIDTH)}</Text>;
+  if (caps.images === "kitty") {
+    const sequence = encodeKitty(base64Data, {
+      columns: size.columns,
+      rows: size.rows,
+      moveCursor: false,
+    });
+    return { sequence, blankRows: Math.max(0, size.rows - 1) };
   }
+  if (caps.images === "iterm2") {
+    const sequence = encodeITerm2(base64Data, {
+      width: size.columns,
+      height: "auto",
+      preserveAspectRatio: true,
+    });
+    const rowOffset = size.rows - 1;
+    const moveUp = rowOffset > 0 ? `\x1b[${rowOffset}A` : "";
+    return { sequence: `${moveUp}${sequence}`, blankRows: Math.max(0, size.rows - 1), iterm2: true };
+  }
+  return null;
+}
 
-  // Layout is protocol-specific (see image-layout.ts): Kitty puts the escape on
-  // the first row and pads after it; iTerm2 pads first and draws on the last row
-  // after moving the cursor back up. The old code always put the escape first,
-  // which drew the iTerm2 image one row too high.
+function renderImageBlock(
+  content: { sequence: string; blankRows: number; iterm2?: boolean },
+): React.ReactNode {
   const block = layoutImageBlock({
     protocol: content.iterm2 ? "iterm2" : "kitty",
     sequence: content.sequence,
@@ -100,4 +85,29 @@ export const Image: React.FC<ImageProps> = ({
       ))}
     </>
   );
+}
+
+export const Image: React.FC<ImageProps> = ({
+  base64Data,
+  mimeType,
+  filename,
+  maxWidthCells = DEFAULT_MAX_WIDTH_CELLS,
+}) => {
+  const dimensions: ImageDimensions | null = useMemo(
+    () => getImageDimensions(base64Data, mimeType),
+    [base64Data, mimeType],
+  );
+
+  const content = useMemo(() => computeImageContent(base64Data, dimensions, maxWidthCells), [
+    base64Data,
+    dimensions,
+    maxWidthCells,
+  ]);
+
+  if (!content) {
+    const fallback = imageFallback(mimeType, dimensions ?? undefined, filename);
+    return <Text>{truncateToWidthCompat(theme.muted(fallback), IMAGE_FALLBACK_WIDTH)}</Text>;
+  }
+
+  return renderImageBlock(content);
 };

@@ -51,6 +51,38 @@ function clip(text: string, width: number): string {
   return truncateToWidth(text, Math.max(0, width), "", false);
 }
 
+function renderSelectListItem(
+  item: SelectItem,
+  isSelected: boolean,
+  prefix: string,
+  useColumns: boolean,
+  columnWidth: number,
+  width: number,
+): React.ReactNode {
+  const label = useColumns
+    ? clip(item.label, columnWidth - COLUMN_GAP).padEnd(columnWidth - COLUMN_GAP, " ")
+    : clip(item.label, width - 2);
+
+  if (useColumns && item.description) {
+    const descStart = prefix.length + columnWidth;
+    const descWidth = Math.max(MIN_DESC_WIDTH, width - descStart - 2);
+    const desc = clip(item.description, descWidth);
+    return (
+      <Text key={item.value}>
+        {isSelected
+          ? fg("accent", `${prefix}${label}${desc}`)
+          : `${prefix}${label}${fg("muted", desc)}`}
+      </Text>
+    );
+  }
+
+  return (
+    <Text key={item.value}>
+      {isSelected ? fg("accent", `${prefix}${label}`) : `${prefix}${label}`}
+    </Text>
+  );
+}
+
 /** Bề rộng cột nhãn: vừa với nhãn dài nhất, kẹp trong [min,max]. */
 function primaryColumnWidth(items: SelectItem[], _totalWidth: number): number {
   const widest = items.reduce((max, item) => Math.max(max, visibleWidth(item.label)), 0) + COLUMN_GAP;
@@ -68,6 +100,105 @@ interface SelectListHandle extends Focusable {
 /**
  * SelectList - single-select list with keyboard, mouse, and focus support.
  */
+function handleSelectListKey(
+  data: string,
+  key: any,
+  items: SelectItem[],
+  selected: number,
+  maxVisible: number,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  onSelect: ((item: SelectItem) => void) | undefined,
+  onCancel: (() => void) | undefined,
+): boolean {
+  if (items.length === 0) return false;
+  const keyId = inkKeyId(data, key);
+  const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+
+  if (hit("tui.select.up")) {
+    setSelected((i) => (i <= 0 ? items.length - 1 : i - 1));
+    return true;
+  }
+  if (hit("tui.select.down")) {
+    setSelected((i) => (i >= items.length - 1 ? 0 : i + 1));
+    return true;
+  }
+  if (hit("tui.select.pageUp")) {
+    setSelected((i) => Math.max(0, i - maxVisible));
+    return true;
+  }
+  if (hit("tui.select.pageDown")) {
+    setSelected((i) => Math.min(items.length - 1, i + maxVisible));
+    return true;
+  }
+  if (hit("tui.select.confirm") || hit("tui.input.submit")) {
+    const item = items[selected];
+    if (item) onSelect?.(item);
+    return true;
+  }
+  if (hit("tui.select.cancel") || hit("escape")) {
+    onCancel?.();
+    return true;
+  }
+  if (hit("tui.select.first")) {
+    setSelected(0);
+    return true;
+  }
+  if (hit("tui.select.last")) {
+    setSelected(items.length - 1);
+    return true;
+  }
+  return false;
+}
+
+function createSelectListImperativeHandle(
+  focusedRef: React.MutableRefObject<boolean>,
+  items: SelectItem[],
+  selected: number,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  onCancel: (() => void) | undefined,
+): {
+  focused: boolean;
+  setFocused(value: boolean): void;
+  capturesViewportInput: boolean;
+  selectItem(value: string): void;
+  cancel(): void;
+  getSelectedItem(): SelectItem | undefined;
+} {
+  focusedRef.current = false;
+  return {
+    focused: focusedRef.current,
+    setFocused(value: boolean) {
+      focusedRef.current = value;
+    },
+    get capturesViewportInput() {
+      return focusedRef.current;
+    },
+    selectItem(value: string) {
+      const idx = items.findIndex((i) => i.value === value);
+      if (idx >= 0) setSelected(idx);
+    },
+    cancel() {
+      onCancel?.();
+    },
+    getSelectedItem() {
+      return items[selected];
+    },
+  };
+}
+
+function computeSelectListWindow(
+  selected: number,
+  items: SelectItem[],
+  maxVisible: number,
+): { start: number; end: number } {
+  const start = Math.max(
+    0,
+    Math.min(selected - Math.floor(maxVisible / 2), items.length - maxVisible),
+  );
+  const end = Math.min(start + maxVisible, items.length);
+  return { start, end };
+}
+
 const SelectList = forwardRef<SelectListHandle, SelectListProps>(
   (
     {
@@ -101,88 +232,22 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
       if (highlighted) onHighlight?.(highlighted);
     }, [selected, items]);
 
-    // Keyboard navigation. Ink giao phím không-in-được (mũi tên, trang, home/end,
-    // enter, esc) dưới dạng data RỖNG + flag nên matchesKey(data, ...) không bao
-    // giờ khớp — mọi phím đó từng chết. Chuẩn: dịch sang DANH TÍNH rồi matchesKeyId.
-    const handleKey = (data: string, key: any) => {
-      if (items.length === 0) return false;
-      const keyId = inkKeyId(data, key);
-      const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+    const imperativeHandle = createSelectListImperativeHandle(
+      focusedRef, items, selected, setSelected, onCancel,
+    );
 
-      if (hit("tui.select.up")) {
-        setSelected((i) => (i <= 0 ? items.length - 1 : i - 1));
-        return true;
-      }
-      if (hit("tui.select.down")) {
-        setSelected((i) => (i >= items.length - 1 ? 0 : i + 1));
-        return true;
-      }
-      if (hit("tui.select.pageUp")) {
-        setSelected((i) => Math.max(0, i - maxVisible));
-        return true;
-      }
-      if (hit("tui.select.pageDown")) {
-        setSelected((i) => Math.min(items.length - 1, i + maxVisible));
-        return true;
-      }
-      if (hit("tui.select.confirm") || hit("tui.input.submit")) {
-        const item = items[selected];
-        if (item) onSelect?.(item);
-        return true;
-      }
-      if (hit("tui.select.cancel") || hit("escape")) {
-        onCancel?.();
-        return true;
-      }
-      if (hit("tui.select.first")) {
-        setSelected(0);
-        return true;
-      }
-      if (hit("tui.select.last")) {
-        setSelected(items.length - 1);
-        return true;
-      }
-      return false;
-    };
+    useImperativeHandle(ref, () => imperativeHandle, [items, selected]);
+
+    const handleKey = (data: string, key: any) =>
+      handleSelectListKey(data, key, items, selected, maxVisible, setSelected, onSelect, onCancel);
 
     useInput(handleKey);
-
-    // Focusable interface
-    useImperativeHandle(
-      ref,
-      () => ({
-        get focused() {
-          return focusedRef.current;
-        },
-        set focused(value: boolean) {
-          focusedRef.current = value;
-        },
-        get capturesViewportInput() {
-          return focusedRef.current;
-        },
-        selectItem(value: string) {
-          const idx = items.findIndex((i) => i.value === value);
-          if (idx >= 0) setSelected(idx);
-        },
-        cancel() {
-          onCancel?.();
-        },
-        getSelectedItem() {
-          return items[selected];
-        },
-      }),
-      [items, selected],
-    );
 
     if (items.length === 0) {
       return <Text>{fg("muted", "  Không có mục nào")}</Text>;
     }
 
-    const start = Math.max(
-      0,
-      Math.min(selected - Math.floor(maxVisible / 2), items.length - maxVisible),
-    );
-    const end = Math.min(start + maxVisible, items.length);
+    const { start, end } = computeSelectListWindow(selected, items, maxVisible);
     const useColumns = showDescription && width > MIN_WIDTH_FOR_COLUMNS && items.some((i) => i.description);
     const columnWidth = useColumns ? primaryColumnWidth(items, width) : 0;
 
@@ -192,29 +257,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
           const index = start + offset;
           const isSelected = index === selected;
           const prefix = isSelected ? fg("accent", "→ ") : "  ";
-
-          const label = useColumns
-            ? clip(item.label, columnWidth - COLUMN_GAP).padEnd(columnWidth - COLUMN_GAP, " ")
-            : clip(item.label, width - 2);
-
-          if (useColumns && item.description) {
-            const descStart = prefix.length + columnWidth;
-            const descWidth = Math.max(MIN_DESC_WIDTH, width - descStart - 2);
-            const desc = clip(item.description, descWidth);
-            return (
-              <Text key={item.value}>
-                {isSelected
-                  ? fg("accent", `${prefix}${label}${desc}`)
-                  : `${prefix}${label}${fg("muted", desc)}`}
-              </Text>
-            );
-          }
-
-          return (
-            <Text key={item.value}>
-              {isSelected ? fg("accent", `${prefix}${label}`) : `${prefix}${label}`}
-            </Text>
-          );
+          return renderSelectListItem(item, isSelected, prefix, useColumns, columnWidth, width);
         })}
         {start > 0 || end < items.length ? (
           <Text>{fg("muted", `  (${selected + 1}/${items.length})`)}</Text>

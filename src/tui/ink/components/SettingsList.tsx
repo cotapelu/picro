@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS_WIDTH = 80;
 const MAX_LABEL_WIDTH = 36;
 const VALUE_PADDING = 6;
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
@@ -218,80 +218,144 @@ function handleSearchInput(
   return false;
 }
 
-export const SettingsList: React.FC<SettingsListProps> = ({
-  items,
-  theme = defaultTheme,
-  maxVisible = 10,
-  onChange,
-  onCancel,
-  enableSearch = false,
-  width = DEFAULT_SETTINGS_WIDTH,
-}) => {
+function handleSettingsListKeyInput(
+  data: string,
+  key: any,
+  submenuValue: string | null,
+  search: string,
+  display: SettingItem[],
+  clamped: number,
+  items: SettingItem[],
+  kb: ReturnType<typeof getKeybindings>,
+  matchesKey: (data: string, key: any) => boolean,
+  setSelectedIndex: React.Dispatch<React.SetStateAction<number>>,
+  setSearch: React.Dispatch<React.SetStateAction<string>>,
+  setSubmenuValue: React.Dispatch<React.SetStateAction<string | null>>,
+  onChange: (id: string, value: string) => void,
+  onCancel: () => void,
+  enableSearch: boolean,
+): void {
+  if (submenuValue !== null) {
+    return;
+  }
+  if (handleNavigationKeys(key, data, kb, display.length, setSelectedIndex)) return;
+  if (handleEscapeKey(data, search, setSearch, onCancel)) return;
+  if (handleConfirmKey(display[clamped], onChange, setSubmenuValue)) return;
+  if (handleSearchInput(enableSearch, key, data, search, setSearch)) return;
+}
+
+function computeMaxLabelWidth(items: SettingItem[]): number {
+  return Math.min(MAX_LABEL_WIDTH, Math.max(...items.map((i) => i.label.length), 1));
+}
+
+function computeFilteredDisplay(items: SettingItem[], search: string): SettingItem[] {
+  const query = search.trim();
+  if (!query) return items;
+  return fuzzyFilter(items, query, (item) => `${item.label} ${item.description ?? ""}`);
+}
+
+function useSettingsListState(
+  items: SettingItem[],
+  width: number,
+  maxVisible: number,
+  _onChange: (id: string, value: string) => void,
+  _onCancel: () => void,
+  _enableSearch: boolean,
+): UseSettingsListState {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [search, setSearch] = useState("");
   const [submenuValue, setSubmenuValue] = useState<string | null>(null);
-  const kb = getKeybindings();
 
-  const maxLabelWidth = useMemo(
-    () => Math.min(MAX_LABEL_WIDTH, Math.max(...items.map((i) => i.label.length), 1)),
-    [items],
-  );
-
-  // Derived, not stored: the list used to be snapshotted into state once, so a
-  // parent that re-rendered with new items (a changed value, a settings reload)
-  // was ignored and the UI kept showing stale rows and stale values.
-  const display = useMemo(() => {
-    const query = search.trim();
-    if (!query) return items;
-    return fuzzyFilter(items, query, (item) => `${item.label} ${item.description ?? ""}`);
-  }, [items, search]);
+  const maxLabelWidth = computeMaxLabelWidth(items);
+  const display = computeFilteredDisplay(items, search);
 
   const window = selectWindow(selectedIndex, display.length, maxVisible);
   const clamped = window.clamped;
   const selected = display[clamped];
 
-  // Keep the stored index inside the current list (see core/select-window.ts).
   useEffect(() => {
     if (clamped >= 0 && clamped !== selectedIndex) setSelectedIndex(clamped);
   }, [clamped, selectedIndex]);
 
-  useInput((data, key) => {
-    handleNavigationKeys(key, data, kb, display.length, setSelectedIndex);
-    if (handleEscapeKey(data, search, setSearch, onCancel)) return;
-    if (handleConfirmKey(display[clamped], onChange, setSubmenuValue)) return;
-    if (handleSearchInput(enableSearch, key, data, search, setSearch)) return;
-  });
-
-  const { start, end } = window;
-  const visible = display.slice(start, end);
-
-  const renderSubmenu = (): React.ReactNode => {
-    const item = display[clamped];
-    if (!item?.submenu) {
-      setSubmenuValue(null);
-      return null;
-    }
-    const options: SelectItem[] = (item.values ?? [item.currentValue]).map((v) => ({ value: v, label: v }));
-    return (
-      <SelectList
-        items={options}
-        initialValue={item.currentValue}
-        onSelect={(picked) => {
-          onChange(item.id, picked.value);
-          setSubmenuValue(null);
-        }}
-        onCancel={() => setSubmenuValue(null)}
-        width={width}
-      />
-    );
-  };
-
-  return renderSettingsListBody(
-    enableSearch,
+  return {
+    selectedIndex,
+    setSelectedIndex,
     search,
     setSearch,
     submenuValue,
-    renderSubmenu,
+    setSubmenuValue,
+    maxLabelWidth,
+    display,
+    clamped,
+    selected,
+    start: window.start,
+    end: window.end,
+  };
+}
+
+interface UseSettingsListState {
+  selectedIndex: number;
+  setSelectedIndex: React.Dispatch<React.SetStateAction<number>>;
+  search: string;
+  setSearch: React.Dispatch<React.SetStateAction<string>>;
+  submenuValue: string | null;
+  setSubmenuValue: React.Dispatch<React.SetStateAction<string | null>>;
+  maxLabelWidth: number;
+  display: SettingItem[];
+  clamped: number;
+  selected: SettingItem | undefined;
+  start: number;
+  end: number;
+}
+
+function handleSettingsListInput(
+  data: string,
+  key: any,
+  submenuValue: string | null,
+  search: string,
+  display: SettingItem[],
+  clamped: number,
+  items: SettingItem[],
+  kb: ReturnType<typeof getKeybindings>,
+  matchesKey: (data: string, key: any) => boolean,
+  setSelectedIndex: React.Dispatch<React.SetStateAction<number>>,
+  setSearch: React.Dispatch<React.SetStateAction<string>>,
+  setSubmenuValue: React.Dispatch<React.SetStateAction<string | null>>,
+  onChange: (id: string, value: string) => void,
+  onCancel: () => void,
+  enableSearch: boolean,
+): void {
+  handleSettingsListKeyInput(
+    data, key, submenuValue, search, display, clamped, items, kb, matchesKey,
+    setSelectedIndex, setSearch, setSubmenuValue, onChange, onCancel, enableSearch,
+  );
+}
+
+export const SettingsList: React.FC<SettingsListProps> = ({
+  items,
+  theme = defaultTheme,
+  maxVisible = 10,
+  onChange: _onChange,
+  onCancel: _onCancel,
+  enableSearch: _enableSearch = false,
+  width = DEFAULT_SETTINGS_WIDTH,
+}) => {
+  const { search, setSearch, setSelectedIndex, submenuValue, setSubmenuValue, maxLabelWidth, display, clamped, selected, start, end } = useSettingsListState(items, width, maxVisible, _onChange, _onCancel, _enableSearch);
+  const kb = getKeybindings();
+
+  const visible = display.slice(start, end);
+
+  useInput((data, key) => {
+    handleSettingsListInput(data, key, submenuValue, search, display, clamped, items, kb, matchesKey,
+      setSelectedIndex, setSearch, setSubmenuValue, _onChange, _onCancel, _enableSearch);
+  });
+
+  return renderSettingsListBody(
+    _enableSearch,
+    search,
+    setSearch,
+    submenuValue,
+    () => renderSubmenu(selected!, _onChange, setSubmenuValue, width),
     visible,
     maxLabelWidth,
     width,
@@ -303,3 +367,28 @@ export const SettingsList: React.FC<SettingsListProps> = ({
     selected,
   );
 };
+
+function renderSubmenu(
+  item: SettingItem,
+  onChange: (id: string, value: string) => void,
+  setSubmenuValue: React.Dispatch<React.SetStateAction<string | null>>,
+  width: number,
+): React.ReactNode | null {
+  if (!item?.submenu) {
+    setSubmenuValue(null);
+    return null;
+  }
+  const options: SelectItem[] = (item.values ?? [item.currentValue]).map((v) => ({ value: v, label: v }));
+  return (
+    <SelectList
+      items={options}
+      initialValue={item.currentValue}
+      onSelect={(picked) => {
+        onChange(item.id, picked.value);
+        setSubmenuValue(null);
+      }}
+      onCancel={() => setSubmenuValue(null)}
+      width={width}
+    />
+  );
+}

@@ -41,6 +41,49 @@ export interface ChatViewportProps {
  *   - Dock nhập liệu cố định ở đáy, co lại trước khi bị đẩy khỏi màn hình
  *   - Ô nhập liệu luôn giữ tối thiểu 3 dòng
  */
+function renderTranscript(
+  transcript: React.ReactNode,
+  options: ScrollViewOptions,
+  initialFollow: ScrollViewFollow | undefined,
+  width: number,
+  onScroll: ((scrollTop: number, followingEnd: boolean) => void) | undefined,
+): React.ReactNode {
+  return (
+    <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
+      <ScrollView
+        options={options}
+        initialFollow={initialFollow}
+        width={width}
+        onScroll={onScroll}
+      >
+        {transcript}
+      </ScrollView>
+    </Box>
+  );
+}
+
+function renderDock(
+  pendingMessages: React.ReactNode | undefined,
+  status: React.ReactNode | undefined,
+  widgetsAbove: React.ReactNode | undefined,
+  editor: React.ReactNode,
+  widgetsBelow: React.ReactNode | undefined,
+  footer: React.ReactNode | undefined,
+): React.ReactNode {
+  return (
+    <InkBox flexDirection="column" flexShrink={0} minHeight={1}>
+      {pendingMessages ? <Box flexShrink={1} minHeight={0}>{pendingMessages}</Box> : null}
+      {status ? <Box flexShrink={1} minHeight={0}>{status}</Box> : null}
+      {widgetsAbove ? <Box flexShrink={1} minHeight={0}>{widgetsAbove}</Box> : null}
+      <Box flexShrink={1} minHeight={1}>
+        {editor}
+      </Box>
+      {widgetsBelow ? <Box flexShrink={1} minHeight={0}>{widgetsBelow}</Box> : null}
+      {footer ? <Box flexShrink={1} minHeight={0}>{footer}</Box> : null}
+    </InkBox>
+  );
+}
+
 const ChatViewportInner: React.FC<ChatViewportProps> = ({
   transcript,
   pendingMessages,
@@ -65,30 +108,8 @@ const ChatViewportInner: React.FC<ChatViewportProps> = ({
 
   return (
     <Box flexDirection="column">
-      {/* Transcript: basis 0, grow 1, shrink 1, minSize 1 */}
-      <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
-        <ScrollView
-          options={mergedOptions}
-          initialFollow={initialFollow}
-          width={width}
-          onScroll={onScroll}
-        >
-          {transcript}
-        </ScrollView>
-      </Box>
-
-      {/* Dock: basis auto, grow 0, shrink 1, minSize 1 */}
-      <InkBox flexDirection="column" flexShrink={0} minHeight={1}>
-        {pendingMessages ? <Box flexShrink={1} minHeight={0}>{pendingMessages}</Box> : null}
-        {status ? <Box flexShrink={1} minHeight={0}>{status}</Box> : null}
-        {widgetsAbove ? <Box flexShrink={1} minHeight={0}>{widgetsAbove}</Box> : null}
-        {/* Editor: shrink 1, minSize 1 (ô nhập 1 dòng khi rỗng) */}
-        <Box flexShrink={1} minHeight={1}>
-          {editor}
-        </Box>
-        {widgetsBelow ? <Box flexShrink={1} minHeight={0}>{widgetsBelow}</Box> : null}
-        {footer ? <Box flexShrink={1} minHeight={0}>{footer}</Box> : null}
-      </InkBox>
+      {renderTranscript(transcript, mergedOptions, initialFollow, width, onScroll)}
+      {renderDock(pendingMessages, status, widgetsAbove, editor, widgetsBelow, footer)}
     </Box>
   );
 };

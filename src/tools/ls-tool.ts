@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * LsTool - List directory contents
- * 
+ *
  * Học từ legacy mà KHÔNG copy code:
  * - Directory suffix (/)
  * - Entry sorting
  * - Limit support
  */
 
-import { readdir, stat } from "node:fs/promises";
+import { readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 export interface LsToolInput {
@@ -18,24 +18,11 @@ export interface LsToolInput {
 
 const DEFAULT_LIMIT = 500;
 
-export async function lsTool(
-  input: LsToolInput,
-  cwd: string
-): Promise<{ content: Array<{ type: "text"; text: string }>; details: { entryCount: number } | undefined }> {
-  const { path = ".", limit = DEFAULT_LIMIT } = input;
-  const dirPath = resolve(cwd, path);
-
-  let entries: string[];
-  try {
-    entries = await readdir(dirPath);
-  } catch {
-    throw new Error(`Cannot read directory: ${path}`);
-  }
-
-  // Sort alphabetically (case-insensitive)
-  entries.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
-
-  // Format entries with directory indicator
+function processLsEntries(
+  entries: string[],
+  dirPath: string,
+  limit: number,
+): { results: string[]; entryLimitReached: boolean } {
   const results: string[] = [];
   let entryLimitReached = false;
 
@@ -45,20 +32,50 @@ export async function lsTool(
       break;
     }
 
-    const fullPath = resolve(dirPath, entry);
-    let suffix = "";
-    try {
-      const stats = await stat(fullPath);
-      if (stats.isDirectory()) {
-        suffix = "/";
-      }
-    } catch {
-      // Skip entries we can't stat
-      continue;
+    const formatted = formatLsEntrySync(entry, dirPath);
+    if (formatted !== null) {
+      results.push(formatted);
     }
-
-    results.push(entry + suffix);
   }
+
+  return { results, entryLimitReached };
+}
+
+function formatLsEntrySync(
+  entry: string,
+  dirPath: string,
+): string | null {
+  try {
+    const stats = statSync(resolve(dirPath, entry));
+    if (stats.isDirectory()) {
+      return entry + "/";
+    }
+  } catch {
+    // Skip entries we can't stat
+    return null;
+  }
+  return entry;
+}
+
+export async function lsTool(
+  input: LsToolInput,
+  cwd: string,
+): Promise<{ content: Array<{ type: "text"; text: string }>; details: { entryCount: number } | undefined }> {
+  const { path = ".", limit = DEFAULT_LIMIT } = input;
+  const dirPath = resolve(cwd, path);
+
+  let entries: string[];
+  try {
+    entries = readdirSync(dirPath);
+  } catch {
+    throw new Error(`Cannot read directory: ${path}`);
+  }
+
+  // Sort alphabetically (case-insensitive)
+  entries.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+
+  // Format entries with directory indicator
+  const { results, entryLimitReached } = processLsEntries(entries, dirPath, limit);
 
   if (results.length === 0) {
     return {
@@ -68,7 +85,7 @@ export async function lsTool(
   }
 
   let output = results.join("\n");
-  
+
   if (entryLimitReached) {
     output += `\n\n[Showing first ${limit} entries. Use limit parameter for more.]`;
   }

@@ -39,12 +39,73 @@ export interface TrustSelectorProps {
   width?: number;
 }
 
+function renderTrustOption(
+  option: ProjectTrustOption,
+  isSelected: boolean,
+  savedDecision: ProjectTrustStoreEntry | null,
+  t: ReturnType<typeof getTheme>,
+): React.ReactNode {
+  const mark = isCurrent(option, savedDecision) ? t.fg("accent", "✓ ") : "  ";
+  const cursor = isSelected ? t.fg("accent", "→ ") : "  ";
+  const label = isSelected ? t.fg("accent", option.label) : t.fg("text", option.label);
+  return (
+    <Text key={`${option.label}`}>
+      {cursor}
+      {mark}
+      {label}
+    </Text>
+  );
+}
+
 function formatDecision(trustPath: string | undefined, decision: ProjectTrustStoreEntry | null): string {
   if (decision === null) return "chưa có";
   const label = decision.decision ? "tin tưởng" : "không tin tưởng";
   return trustPath !== undefined && decision.path !== trustPath
     ? `${label} (kế thừa từ ${decision.path})`
     : `${label} (${decision.path})`;
+}
+
+function isCurrent(option: ProjectTrustOption, savedDecision: ProjectTrustStoreEntry | null): boolean {
+  return option.savedPath !== undefined &&
+    savedDecision?.decision === option.trusted &&
+    savedDecision.path === option.savedPath;
+}
+
+function computeInitialSelected(
+  trustOptions: ProjectTrustOption[],
+  savedDecision: ProjectTrustStoreEntry | null,
+): number {
+  return Math.max(
+    0,
+    trustOptions.findIndex(
+      (option) =>
+        option.savedPath !== undefined &&
+        savedDecision?.decision === option.trusted &&
+        savedDecision.path === option.savedPath,
+    ),
+  );
+}
+
+function handleTrustSelectorKey(
+  data: string,
+  key: any,
+  selected: number,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  trustOptions: ProjectTrustOption[],
+  onSelect: (selection: TrustSelection) => void,
+  onCancel: () => void,
+): void {
+  if (key.escape) {
+    onCancel();
+    return;
+  }
+  if (key.return || data === "\n") {
+    const option = trustOptions[selected];
+    if (option) onSelect({ trusted: option.trusted, updates: option.updates });
+    return;
+  }
+  if (key.upArrow || data === "k") setSelected((i) => Math.max(0, i - 1));
+  if (key.downArrow || data === "j") setSelected((i) => Math.min(trustOptions.length - 1, i + 1));
 }
 
 export const TrustSelector: React.FC<TrustSelectorProps> = ({
@@ -57,35 +118,10 @@ export const TrustSelector: React.FC<TrustSelectorProps> = ({
   width = DEFAULT_TERMINAL_WIDTH,
 }) => {
   const t = getTheme();
-  const [selected, setSelected] = useState(
-    Math.max(
-      0,
-      trustOptions.findIndex(
-        (option) =>
-          option.savedPath !== undefined &&
-          savedDecision?.decision === option.trusted &&
-          savedDecision.path === option.savedPath,
-      ),
-    ),
-  );
-
-  const isCurrent = (option: ProjectTrustOption): boolean =>
-    option.savedPath !== undefined &&
-    savedDecision?.decision === option.trusted &&
-    savedDecision.path === option.savedPath;
+  const [selected, setSelected] = useState(computeInitialSelected(trustOptions, savedDecision));
 
   useInput((data, key) => {
-    if (key.escape) {
-      onCancel();
-      return;
-    }
-    if (key.return || data === "\n") {
-      const option = trustOptions[selected];
-      if (option) onSelect({ trusted: option.trusted, updates: option.updates });
-      return;
-    }
-    if (key.upArrow || data === "k") setSelected((i) => Math.max(0, i - 1));
-    if (key.downArrow || data === "j") setSelected((i) => Math.min(trustOptions.length - 1, i + 1));
+    handleTrustSelectorKey(data, key, selected, setSelected, trustOptions, onSelect, onCancel);
   });
 
   return (
@@ -97,19 +133,7 @@ export const TrustSelector: React.FC<TrustSelectorProps> = ({
       <Text>{t.fg("muted", `Quyết định đã lưu: ${formatDecision(trustOptions[0]?.savedPath, savedDecision)}`)}</Text>
       <Text>{t.fg("muted", `Phiên hiện tại: ${projectTrusted ? "tin tưởng" : "không tin tưởng"}`)}</Text>
       <Text> </Text>
-      {trustOptions.map((option, i) => {
-        const isSelected = i === selected;
-        const mark = isCurrent(option) ? t.fg("accent", "✓ ") : "  ";
-        const cursor = isSelected ? t.fg("accent", "→ ") : "  ";
-        const label = isSelected ? t.fg("accent", option.label) : t.fg("text", option.label);
-        return (
-          <Text key={`${i}-${option.label}`}>
-            {cursor}
-            {mark}
-            {label}
-          </Text>
-        );
-      })}
+      {trustOptions.map((option) => renderTrustOption(option, false, savedDecision, t))}
       <Text> </Text>
       <Text>{t.fg("dim", "  ↑↓ chọn · Enter lưu · Esc hủy")}</Text>
       <DynamicBorder />
