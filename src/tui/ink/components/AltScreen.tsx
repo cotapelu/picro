@@ -298,6 +298,34 @@ function createAltScreenNavigateSearch(
   }, [setActiveSearch]);
 }
 
+function createAltScreenInteractionHandlers(
+  setActiveSearch: React.Dispatch<React.SetStateAction<ActiveSearch | undefined>>,
+  scrollTop: number,
+  setScrollTop: React.Dispatch<React.SetStateAction<number>>,
+  viewportHeight: number,
+  contentHeight: number,
+  selectionDragPointerRef: React.MutableRefObject<{ x: number; y: number } | undefined>,
+  selectionAutoScrollDirectionRef: React.MutableRefObject< -1 | 0 | 1>,
+  selectionAutoScrollTimerRef: React.MutableRefObject<NodeJS.Timeout | undefined>,
+  selectionPressActiveRef: React.MutableRefObject<boolean>,
+): {
+  startSearch: () => void;
+  closeSearch: () => void;
+  scrollBy: (lines: number) => void;
+  scrollToTop: () => void;
+  scrollToBottom: () => void;
+  handleNavigationKeys: (hit: (action: string) => boolean, keyId: string | undefined) => boolean;
+  navigateSearch: (direction: -1 | 1) => void;
+  stopSelectionAutoScroll: () => void;
+} {
+  const { startSearch, closeSearch } = createAltScreenSearchHandlers(setActiveSearch, scrollTop);
+  const { scrollBy, scrollToTop, scrollToBottom } = createAltScreenScrollHandlers(setScrollTop, contentHeight, viewportHeight);
+  const handleNavigationKeys = (hit: (action: string) => boolean, keyId: string | undefined): boolean => handleAltScreenNavigationKeys(hit, keyId, scrollBy, scrollToTop, scrollToBottom, viewportHeight, PAGE_SCROLL_OVERLAP);
+  const navigateSearch = createAltScreenNavigateSearch(setActiveSearch);
+  const stopSelectionAutoScroll = createAltScreenStopScroll(selectionAutoScrollTimerRef, selectionAutoScrollDirectionRef, selectionDragPointerRef);
+  return { startSearch, closeSearch, scrollBy, scrollToTop, scrollToBottom, handleNavigationKeys, navigateSearch, stopSelectionAutoScroll };
+}
+
 function createAltScreenWireup(
   params: {
     children: React.ReactNode;
@@ -319,44 +347,10 @@ function createAltScreenWireup(
     selectionPressActiveRef: React.MutableRefObject<boolean>;
   },
 ): { enterAltScreen: () => void; exitAltScreen: () => void; handleViewportInput: (data: string, key?: any) => boolean } {
-  const { children: _children, width: _width, height: _height, onExit, altScreenActive, setAltScreenActive, terminalWrite,
-    setActiveSearch, activeSearch, scrollTop, setScrollTop, viewportHeight, contentHeight,
-    selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef,
-    selectionPressActiveRef } = params;
-  const { enterAltScreen, exitAltScreen } = createAltScreenLifecycle(
-    terminalWrite, setAltScreenActive, onExit, altScreenActive,
-  );
-
-  const { startSearch, closeSearch } = createAltScreenSearchHandlers(setActiveSearch, scrollTop);
-
-  const { scrollBy, scrollToTop, scrollToBottom } = createAltScreenScrollHandlers(
-    setScrollTop, contentHeight, viewportHeight,
-  );
-
-  const handleNavigationKeys = (hit: (action: string) => boolean, keyId: string | undefined): boolean =>
-    handleAltScreenNavigationKeys(hit, keyId, scrollBy, scrollToTop, scrollToBottom, viewportHeight, PAGE_SCROLL_OVERLAP);
-
-  const navigateSearch = createAltScreenNavigateSearch(setActiveSearch);
-
-  const stopSelectionAutoScroll = createAltScreenStopScroll(
-    selectionAutoScrollTimerRef,
-    selectionAutoScrollDirectionRef,
-    selectionDragPointerRef,
-  );
-
-  const handleViewportInput = createAltScreenKeyboardHandler(
-    activeSearch,
-    stopSelectionAutoScroll,
-    selectionPressActiveRef,
-    handleAltScreenWheelEvent,
-    handleAltScreenMouseEvent,
-    handleAltScreenSearch,
-    handleNavigationKeys,
-    startSearch,
-    navigateSearch,
-    closeSearch,
-  );
-
+  const { terminalWrite, setAltScreenActive, onExit, altScreenActive, setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef, selectionPressActiveRef, activeSearch } = params;
+  const { enterAltScreen, exitAltScreen } = createAltScreenLifecycle(terminalWrite, setAltScreenActive, onExit, altScreenActive);
+  const handlers = createAltScreenInteractionHandlers(setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef, selectionPressActiveRef);
+  const handleViewportInput = createAltScreenKeyboardHandler(activeSearch, handlers.stopSelectionAutoScroll, selectionPressActiveRef, handleAltScreenWheelEvent, handleAltScreenMouseEvent, handleAltScreenSearch, handlers.handleNavigationKeys, handlers.startSearch, handlers.navigateSearch, handlers.closeSearch);
   return { enterAltScreen, exitAltScreen, handleViewportInput };
 }
 
@@ -381,10 +375,7 @@ function useAltScreenComponent(
     selectionPressActiveRef: React.MutableRefObject<boolean>;
   },
 ): React.ReactNode {
-  const { children, width, height, onExit, altScreenActive, setAltScreenActive, terminalWrite,
-    setActiveSearch, activeSearch, scrollTop, setScrollTop, viewportHeight, contentHeight,
-    selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef,
-    selectionPressActiveRef } = params;
+  const { altScreenActive } = params;
   const { enterAltScreen, exitAltScreen, handleViewportInput } = createAltScreenWireup(params);
 
   useEffect(() => {
@@ -398,7 +389,7 @@ function useAltScreenComponent(
     if (handleViewportInput(data, key)) return;
   });
 
-  return renderAltScreenContent(altScreenActive, children, width, height);
+  return renderAltScreenContent(altScreenActive, params.children, params.width, params.height);
 }
 
 export const AltScreen: React.FC<AltScreenProps> = ({
@@ -421,10 +412,22 @@ export const AltScreen: React.FC<AltScreenProps> = ({
   const terminalWrite = useCallback((data: string) => process.stdout.write(data), []);
 
   return useAltScreenComponent({
-    children: _children, width, height, onExit,
-    altScreenActive, setAltScreenActive, terminalWrite,
-    setActiveSearch, activeSearch, scrollTop, setScrollTop, viewportHeight, contentHeight,
-    selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef,
+    children: _children,
+    width,
+    height,
+    onExit,
+    altScreenActive,
+    setAltScreenActive,
+    terminalWrite,
+    setActiveSearch,
+    activeSearch,
+    scrollTop,
+    setScrollTop,
+    viewportHeight,
+    contentHeight,
+    selectionDragPointerRef,
+    selectionAutoScrollDirectionRef,
+    selectionAutoScrollTimerRef,
     selectionPressActiveRef,
   });
 };

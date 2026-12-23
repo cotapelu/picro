@@ -223,19 +223,10 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
     getKeybindings()
     const focusedRef = useRef(false);
 
-    useEffect(() => {
-      if (selected >= items.length) setSelected(Math.max(0, items.length - 1));
-    }, [selected, items.length]);
+    useEffect(() => { if (selected >= items.length) setSelected(Math.max(0, items.length - 1)); }, [selected, items.length]);
+    useEffect(() => { const highlighted = items[selected]; if (highlighted) onHighlight?.(highlighted); }, [selected, items]);
 
-    useEffect(() => {
-      const highlighted = items[selected];
-      if (highlighted) onHighlight?.(highlighted);
-    }, [selected, items]);
-
-    const imperativeHandle = createSelectListImperativeHandle(
-      focusedRef, items, selected, setSelected, onCancel,
-    );
-
+    const imperativeHandle = createSelectListImperativeHandle(focusedRef, items, selected, setSelected, onCancel);
     useImperativeHandle(ref, () => imperativeHandle, [items, selected]);
 
     const handleKey = (data: string, key: any) =>
@@ -243,9 +234,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
 
     useInput(handleKey);
 
-    if (items.length === 0) {
-      return <Text>{fg("muted", "  Không có mục nào")}</Text>;
-    }
+    if (items.length === 0) return <Text>{fg("muted", "  Không có mục nào")}</Text>;
 
     const { start, end } = computeSelectListWindow(selected, items, maxVisible);
     const useColumns = showDescription && width > MIN_WIDTH_FOR_COLUMNS && items.some((i) => i.description);
@@ -259,9 +248,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
           const prefix = isSelected ? fg("accent", "→ ") : "  ";
           return renderSelectListItem(item, isSelected, prefix, useColumns, columnWidth, width);
         })}
-        {start > 0 || end < items.length ? (
-          <Text>{fg("muted", `  (${selected + 1}/${items.length})`)}</Text>
-        ) : null}
+        {start > 0 || end < items.length ? <Text>{fg("muted", `  (${selected + 1}/${items.length})`)}</Text> : null}
       </Box>
     );
   }

@@ -126,6 +126,16 @@ function truncateSystemPrompt(
   return maxChars > 0 ? systemPrompt?.slice(-maxChars) || '' : '';
 }
 
+function computeStartIdx(
+  messages: Message[],
+  currentTokens: number,
+  availableForMessages: number,
+): number {
+  const messageTokens = messages.map(estimateMessageTokens);
+  const { startIdx } = findStartIdx(messages, messageTokens, currentTokens, availableForMessages);
+  return startIdx;
+}
+
 function computeTruncationParams(
   context: { systemPrompt?: string; messages: Message[]; tools?: Tool[] },
   maxTokens: number,

@@ -324,54 +324,8 @@ function renderModelSelectorComponent(
 }
 
 const ModelSelectorInner: React.FC<ModelSelectorInnerProps> = ({ models, currentModel, onSelect, onCancel, onSelectAsDefault, scopedModels = [], onRefresh, refreshing = false, refreshError, refreshSuccess, width = MODEL_SELECTOR_DEFAULT_WIDTH }) => {
-  const {
-    query,
-    setQuery,
-    setSelected,
-    setScope,
-    list,
-    clamped,
-    start,
-    end,
-    visible,
-    active,
-    scopeHint,
-    footerHints,
-  } = useModelSelectorInnerLogic({
-    models,
-    currentModel,
-    onSelectAsDefault,
-    scopedModels,
-    onRefresh,
-    refreshing,
-  });
-
-  return renderModelSelectorComponent(
-    query,
-    setQuery,
-    list,
-    clamped,
-    onSelect,
-    onCancel,
-    setSelected,
-    scopedModels,
-    setScope,
-    onRefresh,
-    onSelectAsDefault,
-    visible,
-    start,
-    end,
-    currentModel,
-    fg,
-    list.length,
-    active,
-    refreshing,
-    refreshError,
-    refreshSuccess,
-    footerHints,
-    scopeHint,
-    width,
-  );
+  const { query, setQuery, setSelected, setScope, list, clamped, start, end, visible, active, scopeHint, footerHints } = useModelSelectorInnerLogic({ models, currentModel, onSelectAsDefault, scopedModels, onRefresh, refreshing });
+  return renderModelSelectorComponent(query, setQuery, list, clamped, onSelect, onCancel, setSelected, scopedModels, setScope, onRefresh, onSelectAsDefault, visible, start, end, currentModel, fg, list.length, active, refreshing, refreshError, refreshSuccess, footerHints, scopeHint, width);
 };
 
 
