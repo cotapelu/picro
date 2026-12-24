@@ -38,6 +38,7 @@ import { SmoothTranscript } from "./components/SmoothTranscript.js";
 import { HelpBody } from "./components/HelpBody.js";
 import { LoginPanel } from "./components/LoginPanel.js";
 import { AltScreenSearch, searchCorpus, buildCorpus } from "./components/AltScreenSearch.js";
+import { MouseHandler, type MouseHandlerEvent } from "./components/MouseHandler.js";
 import type { MarkdownTransformer } from "../../modes/interactive/renderers/markdown-transform.js";
 
 export interface AppProps {
@@ -408,6 +409,23 @@ export const App: React.FC<AppProps> = ({
     });
     controller.onStatusChange((next) => setStatus(next));
     controller.onIndicator((next) => setIndicator(next));
+    // Hàng đợi (steering/follow-up) thay đổi → cập nhật dock. Controller giữ
+    // các hook này dạng thuộc tính nên view GÁN vào (không phải gọi hàm đăng ký).
+    controller.onQueueChange = (next) => setQueue(next);
+    controller.onBashModeChange = (bash) => setBashMode(bash);
+    controller.onSuspend = () => setBashMode(false);
+    controller.onResume = () => refresh();
+
+    controller.onEditorCallbacks?.({
+      clear: () => editorRef.current?.setText(""),
+      read: () => editorRef.current?.getText() ?? "",
+      setText: (text: string) => editorRef.current?.setText(text),
+      insert: (text: string) => editorRef.current?.insert(text),
+      cursor: () => editorRef.current?.getCursor() ?? 0,
+    });
+    setCwd(runtime.cwd || ".");
+
+    // Đăng ký callback toast từ controller
     controller.onToast((toast, removed) =>
       setToasts((prev) =>
         removed
@@ -424,21 +442,6 @@ export const App: React.FC<AppProps> = ({
       setOverlay("none");
       refresh();
     });
-    // Hàng đợi (steering/follow-up) thay đổi → cập nhật dock. Controller giữ
-    // các hook này dạng thuộc tính nên view GÁN vào (không phải gọi hàm đăng ký).
-    controller.onQueueChange = (next) => setQueue(next);
-    controller.onBashModeChange = (bash) => setBashMode(bash);
-    controller.onSuspend = () => setBashMode(false);
-    controller.onResume = () => refresh();
-
-    controller.onEditorCallbacks?.({
-      clear: () => editorRef.current?.setText(""),
-      read: () => editorRef.current?.getText() ?? "",
-      setText: (text: string) => editorRef.current?.setText(text),
-      insert: (text: string) => editorRef.current?.insert(text),
-      cursor: () => editorRef.current?.getCursor() ?? 0,
-    });
-    setCwd(runtime.cwd || ".");
 
     // Gửi tin nhắn ban đầu (từ CLI @file / prompt / messages) sau khi TUI đã mount.
     // Điều này cho phép controller hiển thị overlay model/login nếu thiếu,
@@ -586,9 +589,10 @@ export const App: React.FC<AppProps> = ({
   );
 
   return (
-    <Box flexDirection="column" width={width}>
-      {/**
-       * Toast nằm TRÊN vùng hội thoại chứ không phải dưới footer: pi-mono đặt
+    <MouseHandler onMouse={handleMouse}>
+      <Box flexDirection="column" width={width}>
+        {/**
+         * Toast nằm TRÊN vùng hội thoại chứ không phải dưới footer: pi-mono đặt
        * lỗi/cảnh báo (showError/showWarning) vào chatContainer nên người dùng
        * thấy chúng ngay trên ô nhập. Để sau footer thì chúng nằm dưới hàng phím
        * tắt và không ai chú ý.
@@ -744,14 +748,19 @@ export const App: React.FC<AppProps> = ({
       />
       <Modal modal={{ type: "none" }} width={width} />
     </Box>
+    </MouseHandler>
   );
 };
 
 /**
- * Hộp nhập truy vấn tìm kiếm (Alt-screen search trong Ink).
- * Đăng ký `useInput` riêng: khi đang tìm, mọi phím thuộc về hộp này chứ không
- * phải ô soạn tin nhắn — Enter/k tới kết quả tiếp, Esc đóng.
+ * Xử lý sự kiện chuột từ terminal (qua MouseHandler).
+ * Hiện tại chỉ log, có thể mở rộng để xử lý click chọn session, model, v.v.
  */
+const handleMouse = (event: MouseHandlerEvent): void => {
+  // TODO: Xử lý click chuột vào các mục trong transcript, selector, v.v.
+  // Ví dụ: click vào model trong ModelSelector, click vào session trong SessionSelector
+};
+
 const SearchBox: React.FC<{
   query: string;
   onChange: (query: string) => void;

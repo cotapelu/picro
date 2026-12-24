@@ -22,6 +22,7 @@ export interface MouseHandlerEvent {
 export interface MouseHandlerProps {
   onMouse: (event: MouseHandlerEvent) => void;
   enabled?: boolean;
+  children?: React.ReactNode;
 }
 
 const MOUSE_REGEX = /\x1b\[<(\d+);(\d+);(\d+)M/g;
@@ -32,7 +33,11 @@ const MOUSE_RELEASE = 3;
 const MOUSE_WHEEL_UP = 64;
 const MOUSE_WHEEL_DOWN = 65;
 
-export const MouseHandler: React.FC<MouseHandlerProps> = ({ onMouse, enabled = true }) => {
+export const MouseHandler: React.FC<MouseHandlerProps> = ({
+  onMouse,
+  enabled = true,
+  children,
+}) => {
   const { stdin } = useStdin();
 
   const handleData = useCallback(
@@ -67,7 +72,7 @@ export const MouseHandler: React.FC<MouseHandlerProps> = ({ onMouse, enabled = t
     };
   }, [enabled, stdin, handleData]);
 
-  return null;
+  return children ?? null;
 };
 
 export default MouseHandler;

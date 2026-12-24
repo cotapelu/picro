@@ -2,7 +2,7 @@
 // Thay vì prop drilling qua từng component App, các state UI chung được để ở đây.
 
 import { create } from "zustand";
-import { persist, devtools } from "zustand/middleware";
+import { devtools } from "zustand/middleware";
 
 export type OverlayKind =
   | "none"
@@ -56,61 +56,67 @@ const RADIX_36 = 36;
 const generateId = () => Math.random().toString(RADIX_36).slice(ID_SLICE_START, ID_SLICE_END);
 
 export const useUIStore = create<UIState>()(
-  devtools(
-    persist(
-      (set) => ({
-        // Overlay
-        overlay: "none",
-        overlayProps: {},
-        setOverlay: (kind, props) => set({ overlay: kind, overlayProps: props ?? {} }),
-        closeOverlay: () => set({ overlay: "none", overlayProps: {} }),
+  devtools((set) => ({
+    // Overlay
+    overlay: "none",
+    overlayProps: {},
+    setOverlay: (kind: OverlayKind, props?: Record<string, unknown>) =>
+      set({ overlay: kind, overlayProps: props ?? {} }),
+    closeOverlay: () => set({ overlay: "none", overlayProps: {} }),
 
-        // Modal
+    // Modal
+    modalOpen: false,
+    modalTitle: "",
+    modalContent: "",
+    modalOnConfirm: null,
+    modalOnCancel: null,
+    openModal: (
+      title: string,
+      content: string,
+      onConfirm?: () => void,
+      onCancel?: () => void,
+    ) =>
+      set({
+        modalOpen: true,
+        modalTitle: title,
+        modalContent: content,
+        modalOnConfirm: onConfirm ?? null,
+        modalOnCancel: onCancel ?? null,
+      }),
+    closeModal: () =>
+      set({
         modalOpen: false,
         modalTitle: "",
         modalContent: "",
         modalOnConfirm: null,
         modalOnCancel: null,
-        openModal: (title, content, onConfirm, onCancel) =>
-          set({
-            modalOpen: true,
-            modalTitle: title,
-            modalContent: content,
-            modalOnConfirm: onConfirm ?? null,
-            modalOnCancel: onCancel ?? null,
-          }),
-        closeModal: () =>
-          set({
-            modalOpen: false,
-            modalTitle: "",
-            modalContent: "",
-            modalOnConfirm: null,
-            modalOnCancel: null,
-          }),
-
-        // Theme
-        theme: "dark",
-        setTheme: (theme) => set({ theme }),
-
-        // Toasts
-        toasts: [],
-        addToast: (message, type = "info") =>
-          set((state) => ({
-            toasts: [...state.toasts, { id: generateId(), message, type }],
-          })),
-        removeToast: (id) =>
-          set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
-
-        // Focus
-        activeFocusId: null,
-        setActiveFocusId: (id) => set({ activeFocusId: id }),
       }),
-      {
-        name: "picro-ui-store",
-        partialize: (state) => ({ theme: state.theme }),
-      },
-    ),
-  ),
+
+    // Theme
+    theme: "dark" as const,
+    setTheme: (theme: "dark" | "light") => set({ theme }),
+
+    // Toasts
+    toasts: [] as Array<{ id: string; message: string; type: "info" | "success" | "error" | "warning"; createdAt: number }>,
+    addToast: (
+      message: string,
+      type?: "info" | "success" | "error" | "warning",
+    ) =>
+      set((state: UIState) => ({
+        toasts: [
+          ...state.toasts,
+          { id: generateId(), message, type: type ?? "info", createdAt: Date.now() },
+        ],
+      })),
+    removeToast: (id: string) =>
+      set((state: UIState) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
+
+    // Focus
+    activeFocusId: null as string | null,
+    setActiveFocusId: (id: string | null) => {
+      set({ activeFocusId: id });
+    },
+  })),
 );
 
 export default useUIStore;
