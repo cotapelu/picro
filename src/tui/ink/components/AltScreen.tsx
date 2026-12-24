@@ -307,7 +307,6 @@ function createAltScreenInteractionHandlers(
   selectionDragPointerRef: React.MutableRefObject<{ x: number; y: number } | undefined>,
   selectionAutoScrollDirectionRef: React.MutableRefObject< -1 | 0 | 1>,
   selectionAutoScrollTimerRef: React.MutableRefObject<NodeJS.Timeout | undefined>,
-  selectionPressActiveRef: React.MutableRefObject<boolean>,
 ): {
   startSearch: () => void;
   closeSearch: () => void;
@@ -349,7 +348,7 @@ function createAltScreenWireup(
 ): { enterAltScreen: () => void; exitAltScreen: () => void; handleViewportInput: (data: string, key?: any) => boolean } {
   const { terminalWrite, setAltScreenActive, onExit, altScreenActive, setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef, selectionPressActiveRef, activeSearch } = params;
   const { enterAltScreen, exitAltScreen } = createAltScreenLifecycle(terminalWrite, setAltScreenActive, onExit, altScreenActive);
-  const handlers = createAltScreenInteractionHandlers(setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef, selectionPressActiveRef);
+  const handlers = createAltScreenInteractionHandlers(setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef);
   const handleViewportInput = createAltScreenKeyboardHandler(activeSearch, handlers.stopSelectionAutoScroll, selectionPressActiveRef, handleAltScreenWheelEvent, handleAltScreenMouseEvent, handleAltScreenSearch, handlers.handleNavigationKeys, handlers.startSearch, handlers.navigateSearch, handlers.closeSearch);
   return { enterAltScreen, exitAltScreen, handleViewportInput };
 }

@@ -29,6 +29,25 @@ function toolText(item: TranscriptItem): string {
   return parts.join("\n").slice(0, MAX_TRANSCRIPT_LENGTH);
 }
 
+function renderAssistantItem(item: TranscriptItem): React.ReactNode {
+  return (
+    <div key={item.id} style={box}>
+      {item.thinking ? <div style={{ color: "#8b949e", fontStyle: "italic" }}>{item.thinking}</div> : null}
+      <div>{item.text ? markdownToReact(item.text) : null}</div>
+      {item.errorMessage ? <div style={{ color: "#f85149" }}>{item.errorMessage}</div> : null}
+    </div>
+  );
+}
+
+function renderToolItem(item: TranscriptItem): React.ReactNode {
+  return (
+    <div key={item.id} style={{ ...box, borderColor: item.toolResult?.isError ? "#f85149" : "#30363d" }}>
+      <div style={{ color: "#d2a8ff", fontSize: 12 }}>{item.toolName}</div>
+      <pre style={{ margin: "4px 0 0", fontSize: 12, color: "#c9d1d9" }}>{toolText(item)}</pre>
+    </div>
+  );
+}
+
 function renderItem(item: TranscriptItem): React.ReactNode {
   switch (item.kind) {
     case "user":
@@ -38,20 +57,9 @@ function renderItem(item: TranscriptItem): React.ReactNode {
         </div>
       );
     case "assistant":
-      return (
-        <div key={item.id} style={box}>
-          {item.thinking ? <div style={{ color: "#8b949e", fontStyle: "italic" }}>{item.thinking}</div> : null}
-          <div>{item.text ? markdownToReact(item.text) : null}</div>
-          {item.errorMessage ? <div style={{ color: "#f85149" }}>{item.errorMessage}</div> : null}
-        </div>
-      );
+      return renderAssistantItem(item);
     case "tool":
-      return (
-        <div key={item.id} style={{ ...box, borderColor: item.toolResult?.isError ? "#f85149" : "#30363d" }}>
-          <div style={{ color: "#d2a8ff", fontSize: 12 }}>{item.toolName}</div>
-          <pre style={{ margin: "4px 0 0", fontSize: 12, color: "#c9d1d9" }}>{toolText(item)}</pre>
-        </div>
-      );
+      return renderToolItem(item);
     case "bash":
       return (
         <div key={item.id} style={box}>

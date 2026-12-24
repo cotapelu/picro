@@ -199,6 +199,12 @@ function computeSelectListWindow(
   return { start, end };
 }
 
+function computeInitialIndex(items: SelectListProps["items"], initialValue: SelectListProps["initialValue"]): number {
+  if (initialValue === undefined) return 0;
+  const found = items.findIndex((item) => item.value === initialValue);
+  return found >= 0 ? found : 0;
+}
+
 const SelectList = forwardRef<SelectListHandle, SelectListProps>(
   (
     {
@@ -213,11 +219,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
     },
     ref,
   ) => {
-    const initialIndex = useMemo(() => {
-      if (initialValue === undefined) return 0;
-      const found = items.findIndex((item) => item.value === initialValue);
-      return found >= 0 ? found : 0;
-    }, [items, initialValue]);
+    const initialIndex = useMemo(() => computeInitialIndex(items, initialValue), [items, initialValue]);
 
     const [selected, setSelected] = useState(initialIndex);
     getKeybindings()

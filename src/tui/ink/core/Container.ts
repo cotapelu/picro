@@ -12,6 +12,36 @@ interface ChildWithProps {
   props: FlexProps;
 }
 
+function childBasis(basis: FlexProps["basis"]): number {
+  return basis === "auto" ? 0 : (basis ?? 0);
+}
+
+function layoutTotals(children: ChildWithProps[]): { totalGrow: number; totalBasis: number; fixedHeight: number } {
+  let totalGrow = 0;
+  let totalBasis = 0;
+  let fixedHeight = 0;
+  for (const { props } of children) {
+    const basis = childBasis(props.basis);
+    totalBasis += basis;
+    const grow = props.grow ?? 0;
+    totalGrow += grow;
+    const minSize = props.minSize ?? 0;
+    if (grow === 0 && basis === 0 && minSize > 0) fixedHeight += minSize;
+  }
+  return { totalGrow, totalBasis, fixedHeight };
+}
+
+function childLayoutHeight(props: FlexProps, availableHeight: number, totalGrow: number): number {
+  const grow = props.grow ?? 0;
+  let height = childBasis(props.basis);
+  if (grow > 0 && availableHeight > 0) {
+    height += (availableHeight * grow) / (totalGrow || 1);
+  }
+  const minSize = props.minSize ?? 0;
+  const maxSize = props.maxSize ?? Infinity;
+  return Math.max(minSize, Math.min(maxSize, height));
+}
+
 /**
  * Container - flex container đơn giản.
  * Children được layout theo trục dọc (column) mặc định.
@@ -88,35 +118,12 @@ export class Container implements Component {
   private calculateLayout(width: number): Array<{ component: Component; rect: { x: number; y: number; width: number; height: number } }> {
     const results: Array<{ component: Component; rect: { x: number; y: number; width: number; height: number } }> = [];
 
-    // Calculate total flex
-    let totalGrow = 0;
-    let totalBasis = 0;
-    let fixedHeight = 0;
-
-    for (const { props } of this.children) {
-      const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
-      totalBasis += basis;
-      totalGrow += props.grow ?? 0;
-      const minSize = props.minSize ?? 0;
-      if ((props.grow ?? 0) === 0 && basis === 0 && minSize > 0) {
-        fixedHeight += minSize;
-      }
-    }
-
+    const { totalGrow, totalBasis, fixedHeight } = layoutTotals(this.children);
     const availableHeight = Math.max(0, 1000 - totalBasis - fixedHeight); // Large available space
     let currentY = 0;
 
     for (const { component, props } of this.children) {
-      const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
-      const grow = props.grow ?? 0;
-      const minSize = props.minSize ?? 0;
-      const maxSize = props.maxSize ?? Infinity;
-
-      let height = basis;
-      if (grow > 0 && availableHeight > 0) {
-        height += (availableHeight * grow) / (totalGrow || 1);
-      }
-      height = Math.max(minSize, Math.min(maxSize, height));
+      const height = childLayoutHeight(props, availableHeight, totalGrow);
 
       results.push({
         component,
