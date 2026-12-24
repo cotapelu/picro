@@ -20,7 +20,7 @@ export interface ToolRenderContext {
 }
 
 export interface ToolRenderers {
-  renderCall?: (args: unknown, theme: unknown, context: ToolRenderContext) => string;
+  renderCall?: (args: unknown, theme: unknown, context: ToolRenderContext, toolName?: string) => string;
   renderResult?: (
     result: { content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>; details?: unknown },
     options: { expanded: boolean; isPartial: boolean },
@@ -92,11 +92,11 @@ export function buildCallBody(
 ): string {
   try {
     if (renderers?.renderCall) {
-      return renderers.renderCall(args, undefined, context);
+      return renderers.renderCall(args, undefined, context, toolName);
     }
     const specific = getToolRenderers(toolName);
     if (specific?.renderCall) {
-      return specific.renderCall(args, undefined, context);
+      return specific.renderCall(args, undefined, context, toolName);
     }
   } catch {
     // renderer lỗi -> fallback chung

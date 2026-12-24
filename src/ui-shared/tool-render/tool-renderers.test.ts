@@ -195,24 +195,32 @@ describe('bash renderer', () => {
 });
 
 describe('search renderers', () => {
-  const renderCall = (args: unknown) => getToolRenderers('grep')!.renderCall!(args, undefined, context);
+  const renderCall = (args: unknown, toolName = 'grep') => getToolRenderers('grep')!.renderCall!(args, undefined, context, toolName);
 
   it('shows pattern and path', () => {
-    expect(renderCall({ pattern: 'TODO', path: 'src' })).toBe('TODO @ src');
+    expect(renderCall({ pattern: 'TODO', path: 'src' })).toBe('grep TODO src');
   });
 
   it('shows only the pattern when no path is given', () => {
-    expect(renderCall({ pattern: 'TODO' })).toBe('TODO @ .');
-    expect(renderCall({ pattern: 'TODO', directory: 'src' })).toBe('TODO @ src');
+    expect(renderCall({ pattern: 'TODO' })).toBe('grep TODO .');
+    expect(renderCall({ pattern: 'TODO', directory: 'src' })).toBe('grep TODO src');
   });
 
   it('defaults the path to "." and resolves aliases', () => {
     // Đã sửa: default "." và alias directory/dir/query/glob hoạt động.
-    expect(renderCall({})).toBe('@ .');
-    expect(renderCall({ directory: 'src' })).toBe('@ src');
-    expect(renderCall({ dir: 'src' })).toBe('@ src');
-    expect(renderCall({ query: 'TODO', dir: 'lib' })).toBe('TODO @ lib');
-    expect(renderCall({ glob: '*.ts', dir: 'src' })).toBe('*.ts @ src');
+    expect(renderCall({})).toBe('grep .');
+    expect(renderCall({ directory: 'src' })).toBe('grep src');
+    expect(renderCall({ dir: 'src' })).toBe('grep src');
+    expect(renderCall({ query: 'TODO', dir: 'lib' })).toBe('grep TODO lib');
+    expect(renderCall({ glob: '*.ts', dir: 'src' }, 'glob')).toBe('glob *.ts src');
+  });
+
+  it('ls shows recursive and includeHidden flags', () => {
+    expect(renderCall({ path: 'src', recursive: true, includeHidden: true }, 'ls')).toBe('ls -r -a src');
+    expect(renderCall({ path: 'src', recursive: true }, 'ls')).toBe('ls -r src');
+    expect(renderCall({ path: 'src', includeHidden: true }, 'ls')).toBe('ls -a src');
+    expect(renderCall({ recursive: true }, 'ls')).toBe('ls -r .');
+    expect(renderCall({}, 'ls')).toBe('ls .');
   });
 });
 

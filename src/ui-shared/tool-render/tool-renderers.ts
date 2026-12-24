@@ -20,7 +20,7 @@ export interface ToolRenderContext {
 }
 
 export interface ToolRenderers {
-  renderCall?: (args: unknown, theme: unknown, context: ToolRenderContext) => string;
+  renderCall?: (args: unknown, theme: unknown, context: ToolRenderContext, toolName?: string) => string;
   renderResult?: (
     result: { content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>; details?: unknown },
     options: { expanded: boolean; isPartial: boolean },
@@ -112,11 +112,17 @@ const bash: ToolRenderers = {
 
 /** grep/glob/find/ls: hiện pattern/thư mục. */
 const search: ToolRenderers = {
-  renderCall: (args) => {
+  renderCall: (args, _theme, _context, toolName) => {
     const record = (args ?? {}) as Record<string, unknown>;
     const pattern = str(record.pattern) ?? str(record.query) ?? str(record.glob) ?? "";
     const path = str(record.path) ?? str(record.directory) ?? str(record.dir) ?? ".";
-    return formatToolCallWithArgs(pattern ? `${pattern} @ ${path}` : `@ ${path}`, undefined, undefined, false);
+    const name = toolName ?? "";
+    const flags: string[] = [];
+    if (record.recursive === true) flags.push("-r");
+    if (record.includeHidden === true) flags.push("-a");
+    const flagStr = flags.length > 0 ? ` ${flags.join(" ")}` : "";
+    const header = pattern ? `${name}${flagStr} ${pattern} ${path}` : `${name}${flagStr} ${path}`;
+    return formatToolCallWithArgs(header, undefined, undefined, false);
   },
 };
 
