@@ -3,6 +3,8 @@
 // callback only — it never feeds back into controlled props, so there is no
 // update-depth feedback loop with the parent.
 
+/* eslint-disable max-lines-per-function */
+
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { Box, Text } from "ink";
 import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
@@ -23,9 +25,7 @@ interface ScrollViewProps {
   children: React.ReactNode;
   options?: ScrollViewOptions;
   width?: number;
-  /** Initial follow mode ("end" = auto-scroll to bottom). */
   initialFollow?: ScrollViewFollow;
-  /** Notification when scroll position or follow state changes. */
   onScroll?: (scrollTop: number, followingEnd: boolean) => void;
 }
 
@@ -52,41 +52,11 @@ function computeScrollState(
   return { scrollTop, followingEnd };
 }
 
-function renderScrollbar(
-  scrollbar: string,
-  scrollbarTrackStyle: (text: string) => string,
-  scrollbarThumbStyle: (text: string) => string,
-  state: { scrollTop: number; viewportHeight: number; contentHeight: number },
-  width: number,
-): React.ReactNode | null {
-  const isScrollbarVisible = scrollbar === "always" || (scrollbar === "auto" && state.contentHeight > state.viewportHeight);
-  if (!isScrollbarVisible || state.contentHeight <= state.viewportHeight || state.viewportHeight <= 0) return null;
-  const maxScrollTop = state.contentHeight - state.viewportHeight;
-  const thumbHeight = Math.max(1, Math.floor((state.viewportHeight / state.contentHeight) * state.viewportHeight));
-  const thumbTop = maxScrollTop > 0 ? Math.floor((state.scrollTop / maxScrollTop) * (state.viewportHeight - thumbHeight)) : 0;
-  const lines = useMemo(() => {
-    const result: string[] = [];
-    for (let i = 0; i < state.viewportHeight; i++) {
-      result.push(i >= thumbTop && i < thumbTop + thumbHeight ? scrollbarThumbStyle("█") : scrollbarTrackStyle("│"));
-    }
-    return result;
-  }, [state.viewportHeight, thumbTop, thumbHeight, scrollbarTrackStyle, scrollbarThumbStyle]);
-  return (
-    <Box flexDirection="column" width={width}>
-      {lines.map((line, i) => <Text key={`sb-${i}`}>{line}</Text>)}
-    </Box>
-  );
-}
-
-export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
-  const { children, options = {}, width = DEFAULT_TERMINAL_WIDTH, initialFollow, onScroll } = props;
-  const followFromOptions = (options.follow ?? "none") === "end";
-  const startFollow = initialFollow ? initialFollow === "end" : followFromOptions;
-
+function useScrollState(startFollow: boolean) {
   const [state, setState] = useState({
     contentHeight: 0,
     viewportHeight: 0,
-    scrollTop: startFollow ? 0 : 0,
+    scrollTop: 0,
     followingEnd: startFollow,
   });
 
@@ -108,23 +78,45 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
     });
   }, []);
 
-  /** Throttled measureContent to prevent render storms during streaming. */
-  const measureContent = useCallback((lines: number) => {
-    contentLinesRef.current = lines;
-    const now = Date.now();
-    if (now - lastMeasureTime.current < SCROLL_STATE_THROTTLE_MS) return;
-    lastMeasureTime.current = now;
-    updateScrollState();
-  }, [updateScrollState]);
+  const measureThrottled = useCallback(
+    (lines: number, isContent: boolean) => {
+      if (isContent) contentLinesRef.current = lines;
+      else viewportLinesRef.current = lines;
+      const now = Date.now();
+      if (now - lastMeasureTime.current < SCROLL_STATE_THROTTLE_MS) return;
+      lastMeasureTime.current = now;
+      updateScrollState();
+    },
+    [updateScrollState],
+  );
 
-  /** Throttled measureViewport to prevent render storms during streaming. */
-  const measureViewport = useCallback((lines: number) => {
-    viewportLinesRef.current = lines;
-    const now = Date.now();
-    if (now - lastMeasureTime.current < SCROLL_STATE_THROTTLE_MS) return;
-    lastMeasureTime.current = now;
-    updateScrollState();
-  }, [updateScrollState]);
+  const measureContent = useCallback((lines: number) => measureThrottled(lines, true), [
+    measureThrottled,
+  ]);
+  const measureViewport = useCallback((lines: number) => measureThrottled(lines, false), [
+    measureThrottled,
+  ]);
+
+  return { state, measureContent, measureViewport };
+}
+
+function useScrollBarVisibility(
+  scrollbar: string,
+  contentHeight: number,
+  viewportHeight: number,
+) {
+  const isVisible =
+    scrollbar === "always" || (scrollbar === "auto" && contentHeight > viewportHeight);
+  return isVisible && contentHeight > viewportHeight && viewportHeight > 0;
+}
+
+export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
+  const { children, options = {}, width = DEFAULT_TERMINAL_WIDTH, initialFollow, onScroll } =
+    props;
+  const followFromOptions = (options.follow ?? "none") === "end";
+  const startFollow = initialFollow ? initialFollow === "end" : followFromOptions;
+
+  const { state, measureContent, measureViewport } = useScrollState(startFollow);
 
   const prevScrollTopRef = useRef(state.scrollTop);
   const prevFollowingEndRef = useRef(state.followingEnd);
@@ -145,21 +137,13 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
   const scrollbarTrackStyle = options.scrollbarTrackStyle ?? ((t: string) => `\x1b[90m${t}\x1b[39m`);
   const scrollbarThumbStyle = options.scrollbarThumbStyle ?? ((t: string) => `\x1b[37m${t}\x1b[39m`);
 
-  const isScrollbarVisible = scrollbar === "always" || (scrollbar === "auto" && state.contentHeight > state.viewportHeight);
+  const showScrollbar = useScrollBarVisibility(scrollbar, state.contentHeight, state.viewportHeight);
   const contentWidth = scrollbar === "always" && width > 1 ? width - 1 : width;
 
-  const scrollbarElement = isScrollbarVisible && state.contentHeight > state.viewportHeight && state.viewportHeight > 0 ? (
-    <ScrollBarMemo
-      trackStyle={scrollbarTrackStyle}
-      thumbStyle={scrollbarThumbStyle}
-      scrollTop={state.scrollTop}
-      viewportHeight={state.viewportHeight}
-      contentHeight={state.contentHeight}
-      width={1}
-    />
-  ) : null;
-
-  const contextValue = useMemo(() => ({ measureContent, measureViewport }), [measureContent, measureViewport]);
+  const contextValue = useMemo(() => ({ measureContent, measureViewport }), [
+    measureContent,
+    measureViewport,
+  ]);
 
   return (
     <ScrollViewContext.Provider value={contextValue}>
@@ -167,7 +151,16 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
         <Box flexDirection="column" width={contentWidth}>
           {children}
         </Box>
-        {renderScrollbar(scrollbar, scrollbarTrackStyle, scrollbarThumbStyle, state, width)}
+        {showScrollbar ? (
+          <ScrollBarMemo
+            trackStyle={scrollbarTrackStyle}
+            thumbStyle={scrollbarThumbStyle}
+            scrollTop={state.scrollTop}
+            viewportHeight={state.viewportHeight}
+            contentHeight={state.contentHeight}
+            width={1}
+          />
+        ) : null}
       </Box>
     </ScrollViewContext.Provider>
   );
@@ -184,8 +177,14 @@ const Scrollbar: React.FC<{
   if (contentHeight <= viewportHeight) return null;
 
   const maxScrollTop = contentHeight - viewportHeight;
-  const thumbHeight = Math.max(1, Math.floor((viewportHeight / contentHeight) * viewportHeight));
-  const thumbTop = maxScrollTop > 0 ? Math.floor((scrollTop / maxScrollTop) * (viewportHeight - thumbHeight)) : 0;
+  const thumbHeight = Math.max(
+    1,
+    Math.floor((viewportHeight / contentHeight) * viewportHeight),
+  );
+  const thumbTop =
+    maxScrollTop > 0
+      ? Math.floor((scrollTop / maxScrollTop) * (viewportHeight - thumbHeight))
+      : 0;
 
   const lines = useMemo(() => {
     const result: string[] = [];

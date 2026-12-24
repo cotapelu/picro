@@ -23,43 +23,30 @@ export interface InteractiveAppProps {
 
 /** Đảm bảo các method tuỳ chọn của seam luôn gọi được (test/mock có thể thiếu). */
 function withOptionalMethods(controller: InteractiveControllerLike): InteractiveControllerLike {
-  const c = controller as InteractiveControllerLike & {
-    getQueue?: () => { steering: string[]; followUp: string[] };
-    queueFollowUp?: (text: string) => Promise<void>;
-    restoreQueue?: () => number;
-    loadTranscript?: () => void;
-    updateSetting?: (id: string, value: string) => void;
-    getHistory?: () => readonly string[];
-    getTranscript?: () => unknown[];
-    runCommand?: (id: string, args?: string) => Promise<void>;
-    onOverlayRequest?: (cb: (r: unknown) => void) => void;
-    onOverlayClose?: (cb: () => void) => void;
-    onIndicator?: (cb: (s: unknown) => void) => void;
-    onShutdown?: (cb: () => void) => void;
-    onEditorCallbacks?: (hooks: { clear: () => void; read: () => string }) => void;
-    onMessage?: (cb: (m: unknown[]) => void) => void;
-    onStatusChange?: (cb: (s: unknown) => void) => void;
-    setTerminal?: (terminal: unknown) => void;
-    dispose?: () => void;
-  };
+  const c = controller as InteractiveControllerLike & Record<string, unknown>;
   const noop = () => {};
-  c.getQueue = c.getQueue ?? (() => ({ steering: [], followUp: [] }));
-  c.queueFollowUp = c.queueFollowUp ?? (async () => {});
-  c.restoreQueue = c.restoreQueue ?? (() => 0);
-  c.loadTranscript = c.loadTranscript ?? noop;
-  c.updateSetting = c.updateSetting ?? noop;
-  c.getHistory = c.getHistory ?? (() => []);
-  c.getTranscript = c.getTranscript ?? (() => []);
-  c.runCommand = c.runCommand ?? (async () => {});
-  c.onOverlayRequest = c.onOverlayRequest ?? noop;
-  c.onOverlayClose = c.onOverlayClose ?? noop;
-  c.onIndicator = c.onIndicator ?? noop;
-  c.onShutdown = c.onShutdown ?? noop;
-  c.onEditorCallbacks = c.onEditorCallbacks ?? noop;
-  c.onMessage = c.onMessage ?? noop;
-  c.onStatusChange = c.onStatusChange ?? noop;
-  c.setTerminal = c.setTerminal ?? noop;
-  c.dispose = c.dispose ?? noop;
+  const defaults: Record<string, () => unknown> = {
+    getQueue: () => ({ steering: [], followUp: [] }),
+    queueFollowUp: async () => {},
+    restoreQueue: () => 0,
+    loadTranscript: noop,
+    updateSetting: noop,
+    getHistory: () => [],
+    getTranscript: () => [],
+    runCommand: async () => {},
+    onOverlayRequest: noop,
+    onOverlayClose: noop,
+    onIndicator: noop,
+    onShutdown: noop,
+    onEditorCallbacks: noop,
+    onMessage: noop,
+    onStatusChange: noop,
+    setTerminal: noop,
+    dispose: noop,
+  };
+  for (const [key, fn] of Object.entries(defaults)) {
+    if (typeof c[key] !== "function") c[key] = fn;
+  }
   return controller;
 }
 

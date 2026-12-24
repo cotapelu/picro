@@ -321,6 +321,28 @@ export function isActivePath(allFlat: FlatNode[], id: string, leafId: string | n
   return path.has(id);
 }
 
+function prefixChar(
+  c: number,
+  flat: FlatNode,
+  connector: string,
+  connectorPos: number,
+  foldableIds: Set<string>,
+  folded: Set<string>,
+): string {
+  const level = Math.floor(c / TREE_INDENT_MULTIPLIER);
+  const posInLevel = c % TREE_INDENT_MULTIPLIER;
+  const gutter = flat.gutters.find((g) => g.position === level);
+  if (gutter) return posInLevel === 0 ? (gutter.show ? "│" : " ") : " ";
+  if (connector && level === connectorPos) {
+    if (posInLevel === 0) return flat.isLast ? "└" : "├";
+    if (posInLevel === TREE_CONNECTOR_OFFSET) {
+      return foldableIds.has(flat.node.entry.id) ? (folded.has(flat.node.entry.id) ? TREE_FOLD_ICON_CLOSED : TREE_FOLD_ICON_OPEN) : "─";
+    }
+    return " ";
+  }
+  return " ";
+}
+
 export function buildRowPrefix(
   flat: FlatNode,
   visible: FlatNode[],
@@ -328,23 +350,13 @@ export function buildRowPrefix(
   foldableIds: Set<string>,
   folded: Set<string>,
 ): string {
-  const entry = flat.node.entry;
   const displayIndent = visible.length > 0 && isMultiRoot(visible, allFlat) ? Math.max(0, flat.indent - 1) : flat.indent;
   const connector = flat.showConnector && !flat.isVirtualRootChild ? (flat.isLast ? "└─ " : "├─ ") : "";
   const connectorPos = connector ? displayIndent - 1 : -1;
   const totalChars = displayIndent * TREE_INDENT_MULTIPLIER;
   const prefix: string[] = [];
   for (let c = 0; c < totalChars; c++) {
-    const level = Math.floor(c / TREE_INDENT_MULTIPLIER);
-    const posInLevel = c % TREE_INDENT_MULTIPLIER;
-    const gutter = flat.gutters.find((g) => g.position === level);
-    if (gutter) prefix.push(posInLevel === 0 ? (gutter.show ? "│" : " ") : " ");
-    else if (connector && level === connectorPos) {
-      if (posInLevel === 0) prefix.push(flat.isLast ? "└" : "├");
-      else if (posInLevel === TREE_CONNECTOR_OFFSET) {
-        prefix.push(foldableIds.has(entry.id) ? (folded.has(entry.id) ? TREE_FOLD_ICON_CLOSED : TREE_FOLD_ICON_OPEN) : "─");
-      } else prefix.push(" ");
-    } else prefix.push(" ");
+    prefix.push(prefixChar(c, flat, connector, connectorPos, foldableIds, folded));
   }
   return prefix.join("");
 }

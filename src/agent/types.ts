@@ -4,7 +4,6 @@
  * Designed independently with a different structure from pi-agent-legacy.
  */
 
-import type { EventEmitter } from '../events/event-emitter.js';
 import type { Model, Usage, Message as LlmMessage } from '../llm/index.js';
 
 // ============================================================================

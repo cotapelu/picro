@@ -371,6 +371,108 @@ function handleTextInput(
   return false;
 }
 
+const LabelInputView: React.FC<{
+  t: ReturnType<typeof getTheme>;
+  labelInput: { id: string; value: string };
+  setLabelInput: (v: { id: string; value: string } | null) => void;
+  width: number;
+}> = ({ t, labelInput, setLabelInput, width }) => (
+  <Box flexDirection="column" width={width}>
+    <DynamicBorder />
+    <Text bold>{t.fg("accent", "  Cây phiên")}</Text>
+    <Text>{t.fg("muted", "  Nhãn (để trống để xóa):")}</Text>
+    <TextInput value={labelInput.value} onChange={(v) => setLabelInput({ ...labelInput, value: v })} width={width - 2} />
+    <Text>{t.fg("dim", "  Enter lưu · Esc hủy")}</Text>
+    <DynamicBorder />
+  </Box>
+);
+
+const TreeRow: React.FC<{
+  flat: import("../../../ui-shared/select/flattenTree.js").FlatNode;
+  index: number;
+  isSelected: boolean;
+  visible: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
+  allFlat: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
+  foldableIds: Set<string>;
+  folded: Set<string>;
+  toolCalls: Map<string, import("../../../ui-shared/select/flattenTree.js").ToolCallInfo>;
+  t: ReturnType<typeof getTheme>;
+  showTime: boolean;
+  currentLeafId: string | null;
+  width: number;
+}> = ({ flat, index, isSelected, visible, allFlat, foldableIds, folded, toolCalls, t, showTime, currentLeafId, width }) => {
+  const { cursor, body } = buildTreeRow(
+    flat,
+    visible,
+    allFlat,
+    foldableIds,
+    folded,
+    toolCalls,
+    isSelected,
+    t,
+    showTime,
+    currentLeafId,
+  );
+  const clipWidth = Math.max(4, width - 2);
+  return (
+    <Text key={`${flat.node.entry.id}-${index}`}>
+      {clipToWidth(`${cursor}${body}`, clipWidth)}
+    </Text>
+  );
+};
+
+const TreeBody: React.FC<{
+  t: ReturnType<typeof getTheme>;
+  visible: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
+  allFlat: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
+  toolCalls: Map<string, import("../../../ui-shared/select/flattenTree.js").ToolCallInfo>;
+  filterMode: FilterMode;
+  query: string;
+  folded: Set<string>;
+  foldableIds: Set<string>;
+  clamped: number;
+  start: number;
+  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
+  showTime: boolean;
+  currentLeafId: string | null;
+  width: number;
+}> = ({ t, visible, allFlat, toolCalls, filterMode, query, folded, foldableIds, clamped, start, rows, showTime, currentLeafId, width }) => (
+  <Box flexDirection="column" width={width}>
+    <DynamicBorder />
+    <Text bold>{t.fg("accent", "  Cây phiên")}</Text>
+    <Text>{t.fg("muted", "  ↑↓ di chuyển · ←→ trang · h/l gấp mở · y chép · L nhãn · t thời gian · Tab lọc · tìm bằng cách gõ")}</Text>
+    <Text>{t.fg("muted", `  ${query ? `Tìm: ${query}` : "Gõ để tìm:"} `)}</Text>
+    <DynamicBorder />
+    <Text> </Text>
+    {visible.length === 0 ? (
+      <Text>{t.fg("muted", "  Không có mục nào")}</Text>
+    ) : (
+      rows.map((flat, i) => {
+        const index = start + i;
+        return (
+          <TreeRow
+            key={`${flat.node.entry.id}-${index}`}
+            flat={flat}
+            index={index}
+            isSelected={index === clamped}
+            visible={visible}
+            allFlat={allFlat}
+            foldableIds={foldableIds}
+            folded={folded}
+            toolCalls={toolCalls}
+            t={t}
+            showTime={showTime}
+            currentLeafId={currentLeafId}
+            width={width}
+          />
+        );
+      })
+    )}
+    <Text>{t.fg("muted", `  (${clamped + 1}/${visible.length})${statusLabels(filterMode, showTime)}`)}</Text>
+    <DynamicBorder />
+  </Box>
+);
+
 export const TreeSelector: React.FC<TreeSelectorProps> = ({
   tree,
   currentLeafId,
@@ -430,54 +532,25 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
   });
 
   if (labelInput) {
-    return (
-      <Box flexDirection="column" width={width}>
-        <DynamicBorder />
-        <Text bold>{t.fg("accent", "  Cây phiên")}</Text>
-        <Text>{t.fg("muted", "  Nhãn (để trống để xóa):")}</Text>
-        <TextInput value={labelInput.value} onChange={(v) => setLabelInput({ ...labelInput, value: v })} width={width - 2} />
-        <Text>{t.fg("dim", "  Enter lưu · Esc hủy")}</Text>
-        <DynamicBorder />
-      </Box>
-    );
+    return <LabelInputView t={t} labelInput={labelInput} setLabelInput={setLabelInput} width={width} />;
   }
 
   return (
-    <Box flexDirection="column" width={width}>
-      <DynamicBorder />
-      <Text bold>{t.fg("accent", "  Cây phiên")}</Text>
-      <Text>{t.fg("muted", "  ↑↓ di chuyển · ←→ trang · h/l gấp mở · y chép · L nhãn · t thời gian · Tab lọc · tìm bằng cách gõ")}</Text>
-      <Text>{t.fg("muted", `  ${query ? `Tìm: ${query}` : "Gõ để tìm:"} `)}</Text>
-      <DynamicBorder />
-      <Text> </Text>
-      {visible.length === 0 ? (
-        <Text>{t.fg("muted", "  Không có mục nào")}</Text>
-      ) : (
-        rows.map((flat, i) => {
-          const index = start + i;
-          const isSelected = index === clamped;
-          const { cursor, body } = buildTreeRow(
-            flat,
-            visible,
-            allFlat,
-            foldableIds,
-            folded,
-            toolCalls,
-            isSelected,
-            t,
-            showTime,
-            currentLeafId,
-          );
-          const clipWidth = Math.max(4, width - 2);
-          return (
-            <Text key={`${flat.node.entry.id}-${index}`}>
-              {clipToWidth(`${cursor}${body}`, clipWidth)}
-            </Text>
-          );
-        })
-      )}
-      <Text>{t.fg("muted", `  (${clamped + 1}/${visible.length})${statusLabels(filterMode, showTime)}`)}</Text>
-      <DynamicBorder />
-    </Box>
+    <TreeBody
+      t={t}
+      visible={visible}
+      allFlat={allFlat}
+      toolCalls={toolCalls}
+      filterMode={filterMode}
+      query={query}
+      folded={folded}
+      foldableIds={foldableIds}
+      clamped={clamped}
+      start={start}
+      rows={rows}
+      showTime={showTime}
+      currentLeafId={currentLeafId}
+      width={width}
+    />
   );
 };

@@ -198,15 +198,15 @@ function handleSubmitKey(
   apply: (nextText: string, nextCursor: number) => void,
   onSubmit?: (value: string) => void,
 ): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.submit")) {
+  if (kb.matchesKeyId(keyId, "tui.input.submit")) {
     if (onSubmit) onSubmit(ref.current.text);
     return true;
   }
   return false;
 }
 
-function handleEscapeKey(keyId: string, kb: ReturnType<typeof getKeybindings>, onEscape?: () => void): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.escape")) {
+function handleEscapeKey(keyId: string, onEscape?: () => void): boolean {
+  if (keyId === "escape") {
     if (onEscape) onEscape();
     return true;
   }
@@ -254,11 +254,11 @@ function handleNavigationKey(
   kb: ReturnType<typeof getKeybindings>,
   onKey?: (data: string, isUp: boolean, isDown: boolean) => void,
 ): boolean {
-  if (kb.matchesKeyId(keyId, "tui.editor.up") || keyId === "up") {
+  if (kb.matchesKeyId(keyId, "tui.editor.cursorUp") || keyId === "up") {
     if (onKey) onKey(input, true, false);
     return true;
   }
-  if (kb.matchesKeyId(keyId, "tui.editor.down") || keyId === "down") {
+  if (kb.matchesKeyId(keyId, "tui.editor.cursorDown") || keyId === "down") {
     if (onKey) onKey(input, false, true);
     return true;
   }
@@ -274,6 +274,48 @@ function handleCursorMovement(keyId: string, kb: ReturnType<typeof getKeybinding
     kb.matchesKeyId(keyId, "tui.editor.cursorLineStart") ||
     kb.matchesKeyId(keyId, "tui.editor.cursorLineEnd")
   );
+}
+
+function printableForUndefinedKey(input: string, key: Key): string | undefined {
+  return decodePrintableKey(input) ??
+    (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE ? input : undefined);
+}
+
+function printableForDefinedKey(input: string, keyId: string): string | undefined {
+  const decoded = decodePrintableKey(input);
+  if (decoded !== undefined) return decoded;
+  if (keyId.length === 1 && keyId.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE) return keyId;
+  return undefined;
+}
+
+function dispatchKey(
+  keyId: string,
+  input: string,
+  key: Key,
+  kb: ReturnType<typeof getKeybindings>,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+  onSubmit?: (value: string) => void,
+  onEscape?: () => void,
+  onKey?: (data: string, isUp: boolean, isDown: boolean) => void,
+  onTab?: () => void,
+  onCtrlR?: () => void,
+  onCtrlS?: () => void,
+  onCtrlP?: () => void,
+  onCtrlN?: () => void,
+): boolean {
+  if (handleSubmitKey(keyId, kb, ref, apply, onSubmit)) return true;
+  if (handleEscapeKey(keyId, onEscape)) return true;
+  if (handleTabAndCtrlKeys(keyId, input, key, kb, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN)) return true;
+  if (handleNavigationKey(keyId, key, input, kb, onKey)) return true;
+  if (handleDeleteKeys(keyId, kb, ref, killRing, undoStack, lastAction, apply)) return true;
+  if (handleKillRingKeys(keyId, ref, killRing, lastAction, apply)) return true;
+  if (handleUndoKey(keyId, undoStack, ref, apply)) return true;
+  if (handleCursorMovement(keyId, kb)) return true;
+  return false;
 }
 
 function handleInput(
@@ -297,8 +339,7 @@ function handleInput(
   const keyId = inkKeyId(input, key);
 
   if (keyId === undefined) {
-    const printable = decodePrintableKey(input) ??
-      (input.length >= 1 && !key.ctrl && !key.meta && input.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE ? input : undefined);
+    const printable = printableForUndefinedKey(input, key);
     if (printable !== undefined) {
       insertAtCursor(printable, ref, undoStack, apply);
     }
@@ -308,19 +349,10 @@ function handleInput(
   const pasteResult = handleBracketedPaste(input);
   if (pasteResult.handled) return;
 
-  if (handleSubmitKey(keyId, kb, ref, apply, onSubmit)) return;
-  if (handleEscapeKey(keyId, kb, onEscape)) return;
-  if (handleTabAndCtrlKeys(keyId, input, key, kb, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN)) return;
-  if (handleNavigationKey(keyId, key, input, kb, onKey)) return;
-  if (handleDeleteKeys(keyId, kb, ref, killRing, undoStack, lastAction, apply)) return;
-  if (handleKillRingKeys(keyId, ref, killRing, lastAction, apply)) return;
-  if (handleUndoKey(keyId, undoStack, ref, apply)) return;
-  if (handleCursorMovement(keyId, kb)) return;
+  if (dispatchKey(keyId, input, key, kb, ref, undoStack, killRing, lastAction, apply,
+    onSubmit, onEscape, onKey, onTab, onCtrlR, onCtrlS, onCtrlP, onCtrlN)) return;
 
-  let printable = decodePrintableKey(input);
-  if (printable === undefined && keyId !== undefined && keyId.length === 1 && keyId.charCodeAt(0) >= MIN_PRINTABLE_CHAR_CODE) {
-    printable = keyId;
-  }
+  const printable = printableForDefinedKey(input, keyId);
   if (printable !== undefined) {
     insertAtCursor(printable, ref, undoStack, apply);
     return;

@@ -27,9 +27,9 @@ export interface GrepToolInput {
 const DEFAULT_LIMIT = 100;
 
 function buildRipgrepArgs(
-  input: GrepToolInput
+  input: Pick<GrepToolInput, "ignoreCase" | "literal" | "glob" | "context">
 ): string[] {
-  const { pattern, ignoreCase, literal, glob, context } = input;
+  const { ignoreCase, literal, glob, context } = input;
   const args = ["--json", "--line-number", "--color=never", "--hidden"];
   if (ignoreCase) args.push("--ignore-case");
   if (literal) args.push("--fixed-strings");
@@ -75,7 +75,7 @@ export async function grepTool(
     throw new Error(`Path not found: ${path}`);
   }
 
-  const args = buildRipgrepArgs({ pattern, ignoreCase, literal, glob, context });
+  const args = buildRipgrepArgs({ ignoreCase, literal, glob, context });
   args.push(pattern, searchPath);
 
   const child = spawn("rg", args, { stdio: ["ignore", "pipe", "pipe"] });

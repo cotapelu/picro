@@ -20,21 +20,26 @@ function defaultStatus(): FooterStatus {
   };
 }
 
-function buildStatus(runtime: AgentSessionRuntimeInterface): FooterStatus {
-  const cwd = runtime.cwd || ".";
+function buildModelInfo(runtime: AgentSessionRuntimeInterface): { model: string; sessionName: string } {
   const settings = runtime.settings || {};
   const defaultProvider = settings.getDefaultProvider?.() || "unknown";
   const defaultModel = settings.getDefaultModel?.() || "none";
+  const sessionName = settings.getSessionName?.() || "";
+  return { model: `${defaultProvider}/${defaultModel}`, sessionName };
+}
+
+function buildStatus(runtime: AgentSessionRuntimeInterface): FooterStatus {
+  const cwd = runtime.cwd || ".";
+  const { model, sessionName } = buildModelInfo(runtime);
 
   const usage = runtime.getActualContextUsage?.() ?? runtime.getContextUsage?.();
   const tokens = usage ? formatTokensUsage(usage) : "0/0";
   const contextPercent = usage ? formatContextPercent(usage.percent) : "0%";
   const contextWindow = usage?.contextWindow ?? 0;
-  const sessionName = settings.getSessionName?.() || "";
 
   return {
     cwd,
-    model: `${defaultProvider}/${defaultModel}`,
+    model,
     tokens,
     contextPercent,
     contextWindow,

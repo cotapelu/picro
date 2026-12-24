@@ -94,49 +94,52 @@ function transformMessage(
   return msg;
 }
 
+function transformThinkingBlock(block: any, isSameModel: boolean): any {
+  // Redacted thinking (encrypted) only valid for same model; drop for cross-model
+  if ((block as any).redacted) {
+    return isSameModel ? block : [];
+  }
+  // For same model: keep thinking blocks with signatures (needed for replay)
+  if (isSameModel && block.thinkingSignature) return block;
+  // Skip empty thinking blocks, convert others to plain text
+  const thinking = block.thinking;
+  if (!thinking || thinking.trim() === "") return [];
+  if (isSameModel) return block;
+  const maxPreview = 200;
+  const preview = thinking.length > maxPreview ? thinking.slice(0, maxPreview) + '...' : thinking;
+  return { type: "text" as const, text: `[Thinking: ${preview}]` };
+}
+
+function transformTextBlock(block: any, isSameModel: boolean): any {
+  if (isSameModel) return block;
+  return { type: "text" as const, text: block.text };
+}
+
+function transformToolCallBlock(block: any, isSameModel: boolean): any {
+  const toolCall = block;
+  let normalizedToolCall: ToolCall = toolCall;
+
+  // Remove thoughtSignature for cross-model
+  if (!isSameModel && toolCall.thoughtSignature) {
+    normalizedToolCall = { ...toolCall };
+    delete normalizedToolCall.thoughtSignature;
+  }
+
+  // Normalize tool call ID
+  if (!isSameModel && (toolCall.id.includes('|') || toolCall.id.length > MAX_TOOL_ID_LENGTH)) {
+    const normalizedId = normalizeToolId(toolCall.id);
+    if (normalizedId !== toolCall.id) {
+      normalizedToolCall = { ...normalizedToolCall, id: normalizedId };
+    }
+  }
+
+  return normalizedToolCall;
+}
+
 function transformContentBlock(block: any, isSameModel: boolean): any {
-  if (block.type === "thinking") {
-    // Redacted thinking (encrypted) only valid for same model; drop for cross-model
-    if ((block as any).redacted) {
-      return isSameModel ? block : [];
-    }
-    // For same model: keep thinking blocks with signatures (needed for replay)
-    if (isSameModel && block.thinkingSignature) return block;
-    // Skip empty thinking blocks, convert others to plain text
-    const thinking = block.thinking;
-    if (!thinking || thinking.trim() === "") return [];
-    if (isSameModel) return block;
-    const maxPreview = 200;
-    const preview = thinking.length > maxPreview ? thinking.slice(0, maxPreview) + '...' : thinking;
-    return { type: "text" as const, text: `[Thinking: ${preview}]` };
-  }
-
-  if (block.type === "text") {
-    if (isSameModel) return block;
-    return { type: "text" as const, text: block.text };
-  }
-
-  if (block.type === "toolCall") {
-    const toolCall = block;
-    let normalizedToolCall: ToolCall = toolCall;
-
-    // Remove thoughtSignature for cross-model
-    if (!isSameModel && toolCall.thoughtSignature) {
-      normalizedToolCall = { ...toolCall };
-      delete normalizedToolCall.thoughtSignature;
-    }
-
-    // Normalize tool call ID
-    if (!isSameModel && (toolCall.id.includes('|') || toolCall.id.length > MAX_TOOL_ID_LENGTH)) {
-      const normalizedId = normalizeToolId(toolCall.id);
-      if (normalizedId !== toolCall.id) {
-        normalizedToolCall = { ...normalizedToolCall, id: normalizedId };
-      }
-    }
-
-    return normalizedToolCall;
-  }
-
+  if (block.type === "thinking") return transformThinkingBlock(block, isSameModel);
+  if (block.type === "text") return transformTextBlock(block, isSameModel);
+  if (block.type === "toolCall") return transformToolCallBlock(block, isSameModel);
   return block;
 }
 
@@ -162,6 +165,54 @@ function getDefaultModel(): Model {
   };
 }
 
+interface TransformState {
+  result: Message[];
+  pendingToolCalls: ToolCall[];
+  existingToolResultIds: Set<string>;
+}
+
+function flushPendingToolCalls(state: TransformState): void {
+  if (state.pendingToolCalls.length === 0) return;
+  for (const tc of state.pendingToolCalls) {
+    if (!state.existingToolResultIds.has(tc.id)) {
+      state.result.push({
+        role: "toolResult",
+        toolCallId: tc.id,
+        toolName: tc.name,
+        content: [{ type: "text", text: "No result provided" }],
+        isError: true,
+        timestamp: Date.now(),
+      });
+    }
+  }
+  state.pendingToolCalls = [];
+  state.existingToolResultIds = new Set();
+}
+
+function handleAssistantMessage(msg: AssistantMessage, state: TransformState): void {
+  flushPendingToolCalls(state);
+  // Skip errored/aborted assistant messages
+  if (msg.stopReason === "error" || msg.stopReason === "aborted") return;
+  const toolCalls = msg.content.filter((b) => b.type === "toolCall");
+  if (toolCalls.length > 0) {
+    state.pendingToolCalls = toolCalls;
+    state.existingToolResultIds = new Set();
+  }
+  state.result.push(msg);
+}
+
+function handleToolResultMessage(msg: Message, state: TransformState): void {
+  // Drop orphaned tool results: a result whose tool_call_id has no
+  // matching pending assistant tool_call would make OpenAI-compatible
+  // providers reject the request with HTTP 400. This can happen after
+  // context truncation drops the assistant call but keeps its result.
+  const toolResult = msg as { toolCallId: string };
+  if (state.pendingToolCalls.some((tc) => tc.id === toolResult.toolCallId)) {
+    state.existingToolResultIds.add(toolResult.toolCallId);
+    state.result.push(msg);
+  }
+}
+
 export function transformMessages(messages: Message[], model?: Model): Message[] {
   if (!model) {
     model = getDefaultModel();
@@ -173,68 +224,19 @@ export function transformMessages(messages: Message[], model?: Model): Message[]
   const transformed = imageAwareMessages.map((msg) => transformMessage(msg, model, toolCallIdMap));
 
   // Second pass: insert synthetic empty tool results for orphaned tool calls
-  const result: Message[] = [];
-  let pendingToolCalls: ToolCall[] = [];
-  let existingToolResultIds = new Set<string>();
-
-  const insertSyntheticToolResults = () => {
-    if (pendingToolCalls.length > 0) {
-      for (const tc of pendingToolCalls) {
-        if (!existingToolResultIds.has(tc.id)) {
-          result.push({
-            role: "toolResult",
-            toolCallId: tc.id,
-            toolName: tc.name,
-            content: [{ type: "text", text: "No result provided" }],
-            isError: true,
-            timestamp: Date.now(),
-          });
-        }
-      }
-      pendingToolCalls = [];
-      existingToolResultIds = new Set();
-    }
-  };
-
-  for (let i = 0; i < transformed.length; i++) {
-    const msg = transformed[i];
-
-    if (msg.role === "assistant") {
-      insertSyntheticToolResults();
-
-      const assistantMsg = msg as AssistantMessage;
-      // Skip errored/aborted assistant messages
-      if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
-        continue;
-      }
-
-      const toolCalls = assistantMsg.content.filter((b) => b.type === "toolCall");
-      if (toolCalls.length > 0) {
-        pendingToolCalls = toolCalls;
-        existingToolResultIds = new Set();
-      }
-
-      result.push(msg);
-    } else if (msg.role === "toolResult") {
-      // Drop orphaned tool results: a result whose tool_call_id has no
-      // matching pending assistant tool_call would make OpenAI-compatible
-      // providers reject the request with HTTP 400. This can happen after
-      // context truncation drops the assistant call but keeps its result.
-      if (pendingToolCalls.some((tc) => tc.id === msg.toolCallId)) {
-        existingToolResultIds.add(msg.toolCallId);
-        result.push(msg);
-      }
-    } else if (msg.role === "user") {
-      insertSyntheticToolResults();
-      result.push(msg);
-    } else {
-      result.push(msg);
-    }
+  const state: TransformState = { result: [], pendingToolCalls: [], existingToolResultIds: new Set() };
+  for (const msg of transformed) {
+    if (msg.role === "assistant") handleAssistantMessage(msg as AssistantMessage, state);
+    else if (msg.role === "toolResult") handleToolResultMessage(msg, state);
+    else if (msg.role === "user") {
+      flushPendingToolCalls(state);
+      state.result.push(msg);
+    } else state.result.push(msg);
   }
 
-  insertSyntheticToolResults();
+  flushPendingToolCalls(state);
 
-  return result;
+  return state.result;
 }
 
 /**

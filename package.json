@@ -78,6 +78,8 @@
     "undici": "^7.28.0"
   },
   "dependencies": {
+    "@inkjs/ui": "^2.0.0",
+    "@tanstack/react-query": "^5.108.9",
     "@types/blessed": "^0.1.27",
     "@types/proper-lockfile": "^4.1.4",
     "ajv": "^8.20.0",
@@ -85,11 +87,18 @@
     "arabic-reshaper": "^1.1.0",
     "blessed": "^0.1.81",
     "ink": "^7.0.3",
+    "ink-big-text": "^2.0.0",
+    "ink-gradient": "^4.0.1",
+    "ink-markdown": "^1.0.4",
+    "ink-table": "^3.1.0",
     "openai": "^6.35.0",
     "partial-json": "^0.1.7",
+    "pino": "^10.4.0",
     "proper-lockfile": "^4.1.2",
     "react": "^19.2.6",
     "strip-ansi": "^7.2.0",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
   }
 }

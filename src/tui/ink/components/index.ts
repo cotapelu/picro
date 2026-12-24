@@ -83,3 +83,9 @@ export * from "./TrustSelector.js";
 export * from "./UserMessageSelector.js";
 export * from "./ConfigSelector.js";
 export * from "./TreeSelector.js";
+
+// --- Thành phần mới (full Ink capabilities) ---
+export * from "./VirtualScrollView.js";
+export * from "./MultiLineInput.js";
+export * from "./MouseHandler.js";
+export * from "./Table.js";

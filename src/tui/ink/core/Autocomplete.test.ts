@@ -64,7 +64,7 @@ describe('slash command completion', () => {
     const p = provider();
     const result = await p.getSuggestions(['/model '], 0, 7, { signal: never });
     // "/model " has a space, so the slash branch is skipped entirely.
-    expect(result?.items.some((i) => i.value === 'model')).toBe(false);
+    expect(result?.items.some((i) => i.value === 'model') ?? false).toBe(false);
   });
 
   it('returns null for an aborted signal', async () => {

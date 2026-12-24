@@ -5169,7 +5169,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 32768
+			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-vl-8b-instruct": {
 			id: "qwen/qwen3-vl-8b-instruct",
@@ -5517,7 +5517,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.029, output: 0.175, cacheRead: 0.00145, cacheWrite: 0 },
 			contextWindow: 1048576,
-			maxTokens: 65536
+			maxTokens: 235929
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen4-max": {
 			id: "qwen/qwen4-max",
@@ -5804,7 +5804,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.07, output: 0.281, cacheRead: 0.003, cacheWrite: 0 },
-			contextWindow: 1024000,
+			contextWindow: 262144,
 			maxTokens: 64000
 		} satisfies Model<"openai-completions">,
 		"tencent/hy4-preview": {
@@ -5816,6 +5816,18 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 0.834, output: 2.501, cacheRead: 0.042, cacheWrite: 0 },
+			contextWindow: 1024000,
+			maxTokens: 64000
+		} satisfies Model<"openai-completions">,
+		"tencent/hy4.1-flash": {
+			id: "tencent/hy4.1-flash",
+			name: "Tencent: Hy4.1 flash (new)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.07, output: 0.281, cacheRead: 0.003, cacheWrite: 0 },
 			contextWindow: 1024000,
 			maxTokens: 64000
 		} satisfies Model<"openai-completions">,
@@ -7037,7 +7049,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"hy4-flash-free": {
 			id: "hy4-flash-free",
-			name: "Hy4 flash Free",
+			name: "Hy4.1 flash Free",
 			api: "openai-completions",
 			provider: "opencode",
 			baseUrl: "https://opencode.ai/inference/openai/v1",
@@ -7339,7 +7351,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"hy4-flash": {
 			id: "hy4-flash",
-			name: "Hy4 flash",
+			name: "Hy4.1 flash",
 			api: "openai-completions",
 			provider: "opencode-go",
 			baseUrl: "https://opencode.ai/inference/go/openai/v1",
