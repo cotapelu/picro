@@ -37,7 +37,6 @@ function buildRipgrepArgs(
   if (context && context > 0) {
     args.push(`--context=${context}`);
   }
-  args.push(pattern);
   return args;
 }
 
@@ -120,6 +119,12 @@ export function createGrepToolDefinition(cwd: string) {
   return {
     name: "grep",
     description: "Search file contents for a pattern. Returns matching lines with file paths and line numbers.",
+    promptSnippet: "Search content with a pattern. Example: grep({ pattern: 'TODO', path: 'src' })",
+    promptGuides: [
+      "Use a regex pattern; wrap in quotes if it contains shell metacharacters",
+      "Use literal: true to treat the pattern as a literal string",
+      "If a path or pattern seems wrong, check the search path and glob filters first",
+    ],
     parameters: {
       type: "object",
       properties: {

@@ -29,8 +29,8 @@ describe('Grep Tool Definition', () => {
 
     expect(def.name).toBe('grep');
     expect(def.description).toContain('pattern');
-    expect(def.schema).toBeDefined();
-    expect(def.schema.required).toContain('pattern');
+    expect(def.parameters).toBeDefined();
+    expect(def.parameters.required).toContain('pattern');
     expect(def.execute).toBeDefined();
   });
 
@@ -47,22 +47,22 @@ describe('Grep Tool - Schema Validation', () => {
   it('should have required properties in schema', () => {
     const def = createGrepToolDefinition(tmpDir);
 
-    expect(def.schema.type).toBe('object');
-    expect(def.schema.properties).toBeDefined();
-    expect(def.schema.properties.pattern).toBeDefined();
-    expect(def.schema.properties.pattern.type).toBe('string');
-    expect(def.schema.properties.path).toBeDefined();
-    expect(def.schema.properties.path.type).toBe('string');
-    expect(def.schema.properties.glob).toBeDefined();
-    expect(def.schema.properties.glob.type).toBe('string');
-    expect(def.schema.properties.ignoreCase).toBeDefined();
-    expect(def.schema.properties.ignoreCase.type).toBe('boolean');
-    expect(def.schema.properties.literal).toBeDefined();
-    expect(def.schema.properties.literal.type).toBe('boolean');
-    expect(def.schema.properties.context).toBeDefined();
-    expect(def.schema.properties.context.type).toBe('number');
-    expect(def.schema.properties.limit).toBeDefined();
-    expect(def.schema.properties.limit.type).toBe('number');
+    expect(def.parameters.type).toBe('object');
+    expect(def.parameters.properties).toBeDefined();
+    expect(def.parameters.properties.pattern).toBeDefined();
+    expect(def.parameters.properties.pattern.type).toBe('string');
+    expect(def.parameters.properties.path).toBeDefined();
+    expect(def.parameters.properties.path.type).toBe('string');
+    expect(def.parameters.properties.glob).toBeDefined();
+    expect(def.parameters.properties.glob.type).toBe('string');
+    expect(def.parameters.properties.ignoreCase).toBeDefined();
+    expect(def.parameters.properties.ignoreCase.type).toBe('boolean');
+    expect(def.parameters.properties.literal).toBeDefined();
+    expect(def.parameters.properties.literal.type).toBe('boolean');
+    expect(def.parameters.properties.context).toBeDefined();
+    expect(def.parameters.properties.context.type).toBe('number');
+    expect(def.parameters.properties.limit).toBeDefined();
+    expect(def.parameters.properties.limit.type).toBe('number');
   });
 });
 

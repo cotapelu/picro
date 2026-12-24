@@ -73,6 +73,7 @@ function handleBooleanFlag(arg: string, result: Args): boolean {
     "--no-skills": "noSkills", "-ns": "noSkills",
     "--no-prompt-templates": "noPromptTemplates", "-np": "noPromptTemplates",
     "--no-themes": "noThemes",
+    "--no-extensions": "noExtensions", "-ne": "noExtensions",
     "--no-context-files": "noContextFiles", "-nc": "noContextFiles",
     "--verbose": "verbose",
     "--offline": "offline",
@@ -254,8 +255,8 @@ function processSingleArg(
     return { i, handled: true };
   }
   if (arg.startsWith("--")) {
-    handleLongFlag(arg, args, i, result);
-    return { i, handled: true };
+    const newI = handleLongFlag(arg, args, i, result);
+    return { i: newI, handled: true };
   }
   if (arg.startsWith("-") && !arg.startsWith("--")) {
     result.diagnostics.push({ type: "error", message: `Unknown option: ${arg}` });
@@ -269,20 +270,20 @@ function processSingleArg(
   return { i, handled: true };
 }
 
-function handleLongFlag(arg: string, args: string[], i: number, result: Args): void {
+function handleLongFlag(arg: string, args: string[], i: number, result: Args): number {
   const eqIndex = arg.indexOf("=");
   if (eqIndex !== -1) {
     result.unknownFlags.set(arg.slice(0, eqIndex), arg.slice(eqIndex + 1));
-  } else {
-    const flagName = arg;
-    const next = args[i + 1];
-    if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
-      result.unknownFlags.set(flagName, next);
-      i++;
-    } else {
-      result.unknownFlags.set(flagName, true);
-    }
+    return i;
   }
+  const flagName = arg;
+  const next = args[i + 1];
+  if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
+    result.unknownFlags.set(flagName, next);
+    return i + 1;
+  }
+  result.unknownFlags.set(flagName, true);
+  return i;
 }
 
 export function parseArgs(args: string[]): Args {
@@ -302,91 +303,70 @@ export function parseArgs(args: string[]): Args {
   return result;
 }
 
-function printUsage(): void {
-  console.log(`pi - AI coding assistant with read, bash, edit, write tools
-
-Usage:
-  pi [options] [@files...] [messages...]`);
-}
-
-function printCommands(): void {
-  console.log(`
-
-Commands:
-  pi install <source> [-l]     Install extension source and add to settings
-  pi remove <source> [-l]        Remove extension source from settings`);
-}
-
-function printOptions(): void {
-  console.log(`
-
-Options:
-  --provider <name>              Provider name (default: google)
-  --model <pattern>              Model pattern or ID (supports "provider/id" and ":<thinking>")
-  --api-key <key>               API key (defaults to env vars)
-  --system-prompt <text>         System prompt (default: coding assistant prompt)
-  --append-system-prompt <text>  Append text or file contents to system prompt
-
-  --continue, -c                Continue previous session
-  --resume, -r                   Select a session to resume
-  --session <path|id>             Use specific session file or partial UUID
-  --fork <path|id>              Fork specific session into a new session
-  --session-dir <dir>            Directory for session storage
-  --no-session                   Don't save session (ephemeral)
-  --models <patterns>            Comma-separated model patterns for cycling
-  --no-tools, -nt                Disable all tools
-  --no-builtin-tools, -nbt       Disable built-in tools
-  --tools, -t <tools>            Comma-separated allowlist of tool names
-  --thinking <level>             Set thinking level: off, minimal, low, medium, high, xhigh
-  --extension, -e <path>          Load an extension file
-  --no-extensions, -ne           Disable extension discovery
-  --skill <path>                 Load a skill file or directory
-  --no-skills, -ns               Disable skills discovery
-  --prompt-template <path>         Load a prompt template
-  --no-prompt-templates, -np       Disable prompt template discovery
-  --theme <path>                 Load a theme file
-  --no-themes                    Disable theme discovery
-  --no-context-files, -nc        Disable AGENTS.md and CLAUDE.md discovery
-  --export <file>                Export session file to HTML
-  --list-models [search]         List available models (with optional search)
-  --verbose                      Force verbose startup
-  --offline                      Disable startup network operations
-  --port <port>                  HTTP server port (default: 3000)
-  --host <host>                  HTTP server host (default: 0.0.0.0)
-  --mode <mode>                  Server mode: tty (default), http, rpc
-  --help, -h                     Show this help
-  --version, -v                  Show version number`);
-}
-
-function printEnvironmentVariables(): void {
-  console.log(`
-
-Environment Variables:
-  ANTHROPIC_API_KEY               - Anthropic Claude API key
-  OPENAI_API_KEY                - OpenAI GPT API key
-  GEMINI_API_KEY                - Google Gemini API key
-  GROQ_API_KEY                  - Groq API key
-  PI_AGENT_DIR                  - Session storage directory
-  PI_OFFLINE                    - Disable network operations`);
-}
-
-function printBuiltInTools(): void {
-  console.log(`
-
-Built-in Tool Names:
-  read   - Read file contents
-  bash   - Execute bash commands
-  edit   - Edit files with find/replace
-  write  - Write files (creates/overwrites)
-  grep   - Search file contents
-  find   - Find files by glob pattern
-  ls     - List directory contents`);
-}
-
 export function printHelp(): void {
-  printUsage();
-  printCommands();
-  printOptions();
-  printEnvironmentVariables();
-  printBuiltInTools();
+  const lines = [
+    'pi - AI coding assistant with read, bash, edit, write tools',
+    '',
+    'Usage:',
+    '  pi [options] [@files...] [messages...]',
+    '',
+    'Commands:',
+    '  pi install <source> [-l]     Install extension source and add to settings',
+    '  pi remove <source> [-l]        Remove extension source from settings',
+    '',
+    'Options:',
+    '  --provider <name>              Provider name (default: google)',
+    '  --model <pattern>              Model pattern or ID (supports "provider/id" and ":<thinking>")',
+    '  --api-key <key>               API key (defaults to env vars)',
+    '  --system-prompt <text>         System prompt (default: coding assistant prompt)',
+    '  --append-system-prompt <text>  Append text or file contents to system prompt',
+    '',
+    '  --continue, -c                Continue previous session',
+    '  --resume, -r                   Select a session to resume',
+    '  --session <path|id>             Use specific session file or partial UUID',
+    '  --fork <path|id>              Fork specific session into a new session',
+    '  --session-dir <dir>            Directory for session storage',
+    '  --no-session                   Don\'t save session (ephemeral)',
+    '  --models <patterns>            Comma-separated model patterns for cycling',
+    '  --no-tools, -nt                Disable all tools',
+    '  --no-builtin-tools, -nbt       Disable built-in tools',
+    '  --tools, -t <tools>            Comma-separated allowlist of tool names',
+    '  --thinking <level>             Set thinking level: off, minimal, low, medium, high, xhigh',
+    '  --extension, -e <path>          Load an extension file',
+    '  --no-extensions, -ne           Disable extension discovery',
+    '  --skill <path>                 Load a skill file or directory',
+    '  --no-skills, -ns               Disable skills discovery',
+    '  --prompt-template <path>         Load a prompt template',
+    '  --no-prompt-templates, -np       Disable prompt template discovery',
+    '  --theme <path>                 Load a theme file',
+    '  --no-themes                    Disable theme discovery',
+    '  --no-context-files, -nc        Disable AGENTS.md and CLAUDE.md discovery',
+    '  --export <file>                Export session file to HTML',
+    '  --list-models [search]         List available models (with optional search)',
+    '  --verbose                      Force verbose startup',
+    '  --offline                      Disable startup network operations',
+    '  --port <port>                  HTTP server port (default: 3000)',
+    '  --host <host>                  HTTP server host (default: 0.0.0.0)',
+    '  --mode <mode>                  Server mode: tty (default), http, rpc',
+    '  --help, -h                     Show this help',
+    '  --version, -v                  Show version number',
+    '',
+    'Environment Variables:',
+    '  ANTHROPIC_API_KEY               - Anthropic Claude API key',
+    '  OPENAI_API_KEY                - OpenAI GPT API key',
+    '  GEMINI_API_KEY                - Google Gemini API key',
+    '  GROQ_API_KEY                  - Groq API key',
+    '  PI_AGENT_DIR                  - Session storage directory',
+    '  PI_OFFLINE                    - Disable network operations',
+    '',
+    'Built-in Tool Names:',
+    '  read   - Read file contents',
+    '  bash   - Execute bash commands',
+    '  edit   - Edit files with find/replace',
+    '  write  - Write files (creates/overwrites)',
+    '  grep   - Search file contents',
+    '  find   - Find files by glob pattern',
+    '  ls     - List directory contents',
+  ];
+  console.log(lines.join('\n'));
 }

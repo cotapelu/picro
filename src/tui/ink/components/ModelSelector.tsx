@@ -314,7 +314,7 @@ function renderModelSelectorComponent(
       {visible.map((model, offset) => renderModelItem(model, start + offset, start, clamped, currentModel, fg))}
       {listLength === 0 ? <Text>{fg("muted", "  Không có mô hình")}</Text> : null}
       {start > 0 || end < listLength ? <Text>{fg("dim", `  (${clamped + 1}/${listLength})`)}</Text> : null}
-      {active !== undefined ? <> <Text> </Text><Text>{fg("muted", `  ${active.name ?? active.id}`)}</Text> </> : null}
+      {active !== undefined ? <><Text> </Text><Text>{fg("muted", `  ${active.name ?? active.id}`)}</Text></> : null}
       {renderRefreshStatus(refreshing, refreshError, refreshSuccess, fg)}
       <Text> </Text>
       <Text>{footerHints.map((h, i) => (i === 0 ? h : ` · ${h}`)).join("")}</Text>

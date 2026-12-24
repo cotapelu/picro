@@ -177,7 +177,7 @@ function renderHiddenAndTruncated({
   if (isTruncated && fullOutputPath !== undefined && fullOutputPath !== "") {
     parts.push(<Text key="truncated">{`${pad}  ${theme.fg("warning", `Đầu ra bị cắt. Toàn bộ: ${fullOutputPath}`)}`}</Text>);
   }
-  return <> {parts} </>;
+  return <>{parts}</>;
 }
 
 const BashExecutionInner: React.FC<BashExecutionProps> = ({

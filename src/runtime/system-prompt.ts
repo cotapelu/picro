@@ -134,6 +134,7 @@ ${guidelines}`;
 
 function buildActionProtocol(): string {
   return `
+
 Action Protocol:
 - IMMEDIATELY call tools when you need to perform actions. Do NOT describe actions in natural language first.
 - DO NOT output: "I will use X tool" or "Let me scan". Instead, directly call the tool.
@@ -148,6 +149,7 @@ function buildPiDocumentation(): string {
   const examplesPath = "examples/";
 
   return `
+
 Pi documentation (read only when the user asks about pi itself, its SDK, extensions, themes, skills, or TUI):
 - Main documentation: ${readmePath}
 - Additional docs: ${docsPath}
