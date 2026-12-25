@@ -33,7 +33,7 @@ import { ThinkingSelector } from "./components/ThinkingSelector.js";
 import { TreeSelector } from "./components/TreeSelector.js";
 import { UserMessageSelector } from "./components/UserMessageSelector.js";
 import { TrustSelector } from "./components/TrustSelector.js";
-import { TranscriptRow, transcriptLineCount, type TranscriptItem } from "./components/Transcript.js";
+import { sliceTranscript, TranscriptRow, transcriptLineCount, type TranscriptItem } from "./components/Transcript.js";
 import { SmoothTranscript } from "./components/SmoothTranscript.js";
 import { HelpBody } from "./components/HelpBody.js";
 import { LoginPanel } from "./components/LoginPanel.js";
@@ -299,11 +299,17 @@ export const App: React.FC<AppProps> = ({
   );
 
   /**
-   * Live region: hiển thị nguyên vẹn tất cả item đang thay đổi (stream/tool chạy).
-   * Terminal Linux tự scrollback khi nội dung vượt quá chiều cao màn hình —
-   * Ink không cần cắt dòng hay chèn placeholder "… (N dòng đã cuộn qua)".
+   * Live region bị chặn theo chiều cao viewport: tin đang stream dài hơn màn
+   * hình sẽ làm frame overflow → Ink clearTerminal mỗi commit → scrollback
+   * tràn bản snapshot giữa các frame (timeline loạn, "in đi in lại"). Chỉ
+   * hiển thị ĐUÔI cửa sổ viewport; toàn bộ message sẽ được ghi nguyên vẹn
+   * vào scrollback khi commit (message_end).
    */
-  const liveCapped = live;
+  const liveCapped = useMemo(() => {
+    const lines = transcriptLineCount(live, width);
+    if (lines <= viewportHeight) return live;
+    return sliceTranscript(live, width, viewportHeight, lines - viewportHeight).items;
+  }, [live, width, viewportHeight]);
 
   /**
    * KHÔNG remount Static khi reset phiên: Static của Ink tự xử lý co lại
