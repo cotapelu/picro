@@ -1246,3 +1246,34 @@ management, and OOM safeguards all ported and working.
 - **Verification**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files, 3 skipped — zero regression); `npm run build` pass; eslint: 0 errors (119 warnings, toàn bộ là warning không block).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Dispatch map thay switch-case lớn giúp giảm complexity dramatically và giữ method ngắn gọn. Các complexity errors còn lại (`refreshStatusFromSession` 30, `runCommand` 120, …) — nợ cho vòng sau.
+
+---
+
+### Iteration 49 (2026-12-17) — Refactor sendMessage complexity (ORDRE loop Round 2)
+
+- **Focus**: Giảm complexity `sendMessage` (20 → ~1) bằng cách tách thành helper nhỏ
+- **Tag**: **R** (Refactor)
+- **Tasks Completed**:
+  - `src/modes/interactive/interactive-controller.ts`: Tách `sendMessage` thành `handleSlashMessage`, `handleBashMessage`, `handleRegularMessage`, `ensureModelConfigured`, `ensureAuthConfigured` — mỗi hàm complexity ≤5
+  - Giữ nguyên 100% hành vi: slash `/`, bash `!`/`!!`, regular message, model/auth gate, try/catch prompt
+- **Verification**:
+  - `npm run typecheck`: 0 errors
+  - `npm run build`: pass
+  - `npm test`: 5179 passed | 3 skipped | 279 files (zero regression)
+  - `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút
+- **Lesson**: Tách early-return branches thành helper riêng giúp giảm complexity dramatically, dễ test hơn mỗi nhánh độc lập.
+
+### Iteration 49b (2026-12-17) — Refactor runCommand + refreshStatusFromSession (ORDRE loop Round 1 follow-up)
+
+- **Focus**: Hoàn tất giảm complexity God Object `interactive-controller.ts`
+- **Tag**: **R** (Refactor)
+- **Tasks Completed**:
+  - `runCommand`: switch 30+ case → dispatch map `COMMAND_DISPATCH` (complexity 120 → ~1)
+  - `refreshStatusFromSession`: tách thành 6 helper (`applyModelInfo`, `applySessionName`, `applyContextUsage`, `applySessionStats`, `calculateCacheHitPercent`) (complexity 30 → ≤10)
+  - `docs/TODO.md`: Tạo mới theo ORDRE §21.6, liệt kê full công việc còn lại
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5179 pass | `npm run lint`: 0 errors
+- **Commit**: `05c0c7b`
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
+- **Lesson**: Dispatch map thay switch-case lớn giúp giảm complexity dramatically. Nợ còn lại: `sendMessage` (20), `loadTranscriptFromSession` (18), `getTranscript` (18), `buildSettingRows` (11) → vòng sau.

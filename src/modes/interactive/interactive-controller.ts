@@ -1962,58 +1962,76 @@ export class InteractiveController {
     if (!trimmed) return;
 
     if (trimmed.startsWith('/')) {
-      this.addUserMessage(trimmed);
-      const spaceIndex = trimmed.indexOf(' ');
-      const commandId = spaceIndex === -1 ? trimmed.slice(1) : trimmed.slice(1, spaceIndex);
-      const args = spaceIndex === -1 ? undefined : trimmed.slice(spaceIndex + 1).trim();
-      await this.runCommand(commandId, args);
+      await this.handleSlashMessage(trimmed);
       return;
     }
 
     if (trimmed.startsWith('!')) {
-      this.addUserMessage(trimmed);
-      const excludeFromContext = trimmed.startsWith('!!');
-      const command = excludeFromContext ? trimmed.slice(2).trim() : trimmed.slice(1).trim();
-      if (!command) {
-        this.addToast('Thiếu lệnh bash sau "!".', 'info');
-        return;
-      }
-      await this.runBashCommand(command, excludeFromContext);
+      await this.handleBashMessage(trimmed);
       return;
     }
 
+    await this.handleRegularMessage(trimmed);
+  }
+
+  private async handleSlashMessage(trimmed: string): Promise<void> {
+    this.addUserMessage(trimmed);
+    const spaceIndex = trimmed.indexOf(' ');
+    const commandId = spaceIndex === -1 ? trimmed.slice(1) : trimmed.slice(1, spaceIndex);
+    const args = spaceIndex === -1 ? undefined : trimmed.slice(spaceIndex + 1).trim();
+    await this.runCommand(commandId, args);
+  }
+
+  private async handleBashMessage(trimmed: string): Promise<void> {
+    this.addUserMessage(trimmed);
+    const excludeFromContext = trimmed.startsWith('!!');
+    const command = excludeFromContext ? trimmed.slice(2).trim() : trimmed.slice(1).trim();
+    if (!command) {
+      this.addToast('Thiếu lệnh bash sau "!".', 'info');
+      return;
+    }
+    await this.runBashCommand(command, excludeFromContext);
+  }
+
+  private async handleRegularMessage(trimmed: string): Promise<void> {
     this.addUserMessage(trimmed);
     if (!this.history.includes(trimmed)) {
       this.history = [trimmed, ...this.history].slice(0, 100);
     }
 
-    // Kiểm tra model trước khi prompt: nếu chưa có model, mở overlay chọn model.
-    // Chỉ kiểm tra khi runtime có session (tránh làm hỏng unit test/mock runtime).
-    const session = this.runtime.session as any;
-    const currentModel = this.runtime.model ?? session?.model;
-    if (session && currentModel === undefined) {
-      this.addToast('Chưa có mô hình. Vui lòng chọn mô hình ở /model.', 'info');
-      this.requestOverlay({ kind: 'model', props: {} });
-      return;
-    }
-
-    // Kiểm tra auth: nếu model chưa cấu hình API key, mở overlay login.
-    // Chỉ chặn khi hasConfiguredAuth tồn tại và trả về false.
-    const authCheck = this.runtime.services?.modelRegistry?.hasConfiguredAuth;
-    if (typeof authCheck === 'function' && currentModel) {
-      const hasAuth = await authCheck.call(this.runtime.services.modelRegistry, currentModel);
-      if (!hasAuth) {
-        this.addToast('Chưa đăng nhập API key cho mô hình này. Vui lòng đăng nhập ở /login.', 'info');
-        this.requestOverlay({ kind: 'login', props: {} });
-        return;
-      }
-    }
+    if (!(await this.ensureModelConfigured())) return;
+    if (!(await this.ensureAuthConfigured())) return;
 
     try {
       await this.runtime.prompt(trimmed);
     } catch (err: any) {
       this.addToast(err.message || 'Unknown error', 'error');
     }
+  }
+
+  private async ensureModelConfigured(): Promise<boolean> {
+    const session = this.runtime.session as any;
+    const currentModel = this.runtime.model ?? session?.model;
+    if (session && currentModel === undefined) {
+      this.addToast('Chưa có mô hình. Vui lòng chọn mô hình ở /model.', 'info');
+      this.requestOverlay({ kind: 'model', props: {} });
+      return false;
+    }
+    return true;
+  }
+
+  private async ensureAuthConfigured(): Promise<boolean> {
+    const session = this.runtime.session as any;
+    const currentModel = this.runtime.model ?? session?.model;
+    const authCheck = this.runtime.services?.modelRegistry?.hasConfiguredAuth;
+    if (typeof authCheck !== 'function' || !currentModel) return true;
+    const hasAuth = await authCheck.call(this.runtime.services.modelRegistry, currentModel);
+    if (!hasAuth) {
+      this.addToast('Chưa đăng nhập API key cho mô hình này. Vui lòng đăng nhập ở /login.', 'info');
+      this.requestOverlay({ kind: 'login', props: {} });
+      return false;
+    }
+    return true;
   }
 
   /**

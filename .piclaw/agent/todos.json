@@ -3,62 +3,32 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "P0: Fix npm run check về 0 errors",
+      "name": "Round 1: Coverage",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Khám phá cấu trúc repo và package.json scripts",
-          "status": "in_progress"
+          "content": "Giảm complexity runCommand (120) → ~1 (dispatch map)",
+          "status": "completed"
         },
         {
           "id": "task-2",
-          "content": "Chạy npm run check để xem lỗi hiện tại",
-          "status": "pending"
+          "content": "Giảm complexity refreshStatusFromSession (30)",
+          "status": "completed"
         },
         {
           "id": "task-3",
-          "content": "Sửa no-magic-numbers (~141 errors)",
-          "status": "pending"
+          "content": "Cải thiện coverage branches từ 71% → ≥80%",
+          "status": "in_progress"
         },
         {
           "id": "task-4",
-          "content": "Sửa no-console (~131 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-5",
-          "content": "Sửa max-lines-per-function (~60 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-6",
-          "content": "Sửa no-control-regex (~38 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-7",
-          "content": "Sửa complexity (~31 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-8",
-          "content": "Sửa max-statements (~10 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-9",
-          "content": "Sửa eqeqeq (4 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-10",
-          "content": "Chạy lại npm run check xác nhận 0 errors",
+          "content": "Commit theo ORDRE §21.8",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 11,
+  "nextTaskId": 5,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-25T10:15:29.418Z"
+  "updatedAt": "2026-12-25T10:33:11.433Z"
 }
