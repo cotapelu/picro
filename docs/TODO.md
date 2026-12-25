@@ -104,7 +104,7 @@ Theo PROJECT_STATE.md: refactor 7 God Object class.
 | Task | Trạng thái |
 |------|-----------|
 | Thêm `/export` slash command (GDPR) | ⏳ Chưa làm |
-| Thêm `/delete` slash command (GDPR) | ⏳ Chưa làm |
+| Thêm `/delete` slash command (GDPR) | ✅ Done | ✅ confirm y/N qua platform.confirm, xóa file JSONL, reset session mới |
 | Document formal audit control mapping (SOC2) | ⏳ Chưa làm |
 
 ---

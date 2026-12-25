@@ -25,6 +25,7 @@ export const BUILTIN_SLASH_COMMANDS: SlashCommandInfo[] = [
   { name: "hotkeys", description: "Show all keyboard shortcuts" },
   { name: "fork", description: "Create a new fork from a previous user message" },
   { name: "clone", description: "Duplicate current session at current position" },
+  { name: "delete", description: "Delete current session file permanently (confirmation required)" },
   { name: "tree", description: "Navigate session tree (switch branches)" },
   { name: "login", description: "Configure provider authentication" },
   { name: "logout", description: "Remove provider authentication" },

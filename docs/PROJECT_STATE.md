@@ -47,11 +47,12 @@
 6. ✅ Fixed test parse error (vi.fn() in type annotation)
 7. ✅ Improved session-share.ts test coverage (added 4 tests)
 8. ✅ Improved grep-tool.ts definition/schema test coverage (added 4 tests)
+9. ✅ GDPR `/delete` slash command — xóa vĩnh viễn session file với confirmation `y/N` (ORDER.md §2 Blast Radius Guard)
 
 ### Metrics (post lint/config hardening — 2026-12-15)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 5181 pass | 0 fail (279 test files)
+- Tests: ✅ 5187 pass | 0 fail (279 test files)
 - Typecheck: ✅ `npm run typecheck` (tsrs --noEmit) — **0 errors**
 - Lint: ✅ `npm run check` — **0 errors** (giảm từ 2814), warnings chỉ còn `any`/non-null ở một số file legacy
   - Tất cả rule native oxlint bật lên `error`, không còn eslint plugin

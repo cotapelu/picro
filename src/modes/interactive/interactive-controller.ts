@@ -2270,6 +2270,45 @@ export class InteractiveController {
     this.addToast('Đã nhân bản phiên.', 'success');
   }
 
+  // ─── delete ──────────────────────────────────────────────────────────────
+
+  private async handleDelete(): Promise<void> {
+    const sessionManager = this.runtime.sessionManager as {
+      getSessionFile?: () => string | undefined;
+      getSessionId?: () => string;
+      deleteSession?: () => boolean;
+    } | undefined;
+    const sessionFile = sessionManager?.getSessionFile?.();
+    if (!sessionFile) {
+      this.addToast('Phiên hiện tại không có tệp trên đĩa (in-memory).', 'info');
+      return;
+    }
+    const sessionId = sessionManager?.getSessionId?.() ?? sessionFile;
+    const confirmed = await this.platform?.confirm?.(
+      `XÓA VĨNH VIẢN phiên "${sessionId}"? File JSONL sẽ bị xóa không khôi phục được. (y/N)`,
+    );
+    if (!confirmed) {
+      this.addToast('Đã hủy xóa phiên.', 'info');
+      return;
+    }
+    try {
+      const ok = sessionManager?.deleteSession?.();
+      if (!ok) {
+        this.addToast('Không thể xóa phiên.', 'error');
+        return;
+      }
+      // Reset trạng thái controller về session mới (in-memory).
+      this.messages = [];
+      this.resetTranscriptCaches();
+      this.onMessageCallback?.(this.messages);
+      this.history = [];
+      this.resubscribeToRuntime();
+      this.addToast(`Đã xóa phiên "${sessionId}".`, 'success');
+    } catch (err: any) {
+      this.addToast(`Xóa phiên thất bại: ${err?.message || String(err)}`, 'error');
+    }
+  }
+
   // ─── scoped-models ───────────────────────────────────────────────────────
 
   private async handleScopedModels(): Promise<void> {
@@ -2887,6 +2926,7 @@ export class InteractiveController {
     help: (self) => self.handleHelp(),
     copy: (self, args) => self.handleCopy(args),
     clone: (self) => self.handleClone(),
+    delete: (self) => self.handleDelete(),
     share: (self) => self.handleShareCommand(),
     bug: (self, args) => self.handleBugReportCommand(args),
     'scoped-models': (self) => self.handleScopedModels(),

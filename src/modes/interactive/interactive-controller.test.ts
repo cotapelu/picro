@@ -61,8 +61,10 @@ const createMockRuntime = (): AgentSessionRuntimeInterface => {
     sessionManager: {
       getEntries: () => [],
       getSessionId: () => 'test-session-123',
+      getSessionFile: () => '/test/cwd/sessions/test-session-123.jsonl',
       getCwd: () => '/test/cwd',
       setSessionName: async () => {},
+      deleteSession: () => true,
     },
     setThinkingLevel: async () => {},
     newSession: async () => ({ cancelled: false }),
@@ -293,6 +295,57 @@ describe('InteractiveController', () => {
     it('does not throw when disposed', () => {
       const controller = new InteractiveController({ runtime });
       expect(() => controller.dispose()).not.toThrow();
+    });
+  });
+
+  describe('delete command', () => {
+    it('deletes session when user confirms', async () => {
+      const controller = new InteractiveController({ runtime });
+      const sm = runtime.sessionManager as any;
+      let deleted = false;
+      sm.deleteSession = () => { deleted = true; return true; };
+      (controller as any).platform.confirm = vi.fn().mockResolvedValue(true);
+
+      const toasts: any[] = [];
+      controller.onToastCallback = (t: any) => toasts.push(t);
+
+      await controller.runCommand('delete');
+
+      expect(deleted).toBe(true);
+      expect(toasts.some((t) => t.message.includes('Đã xóa phiên'))).toBe(true);
+      controller.dispose();
+    });
+
+    it('cancels delete when user declines', async () => {
+      const controller = new InteractiveController({ runtime });
+      const sm = runtime.sessionManager as any;
+      let deleted = false;
+      sm.deleteSession = () => { deleted = true; return true; };
+      (controller as any).platform.confirm = vi.fn().mockResolvedValue(false);
+
+      const toasts: any[] = [];
+      controller.onToastCallback = (t: any) => toasts.push(t);
+
+      await controller.runCommand('delete');
+
+      expect(deleted).toBe(false);
+      expect(toasts.some((t) => t.message.includes('Đã hủy xóa phiên'))).toBe(true);
+      controller.dispose();
+    });
+
+    it('shows info when session has no file', async () => {
+      const controller = new InteractiveController({ runtime });
+      const sm = runtime.sessionManager as any;
+      sm.getSessionFile = () => undefined;
+      (controller as any).platform.confirm = vi.fn().mockResolvedValue(true);
+
+      const toasts: any[] = [];
+      controller.onToastCallback = (t: any) => toasts.push(t);
+
+      await controller.runCommand('delete');
+
+      expect(toasts.some((t) => t.message.includes('in-memory'))).toBe(true);
+      controller.dispose();
     });
   });
 });

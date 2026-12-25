@@ -41,6 +41,11 @@ export interface PlatformAdapter {
   /** Copy text ra clipboard; false nếu clipboard không khả dụng. */
   copyToClipboard(text: string): Promise<boolean>;
   /**
+   * Xác nhận một hành động phá hủy dữ liệu (vd. xóa session). Trả về true nếu
+   * người dùng đồng ý. Node impl dùng readline; Web impl có thể dùng confirm().
+   */
+  confirm(message: string): Promise<boolean>;
+  /**
    * Mở editor ngoài với nội dung. `command` do caller resolve sẵn từ env.
    * Impl mặc định (Node) KHÔNG sở hữu logic editor Ink — trả lỗi; Ink entry
    * inject bản thật (editInExternalEditor) để giữ nguyên hành vi.
@@ -80,6 +85,21 @@ export const nodePlatform: PlatformAdapter = {
     process.removeListener(signal as NodeJS.Signals, listener);
   },
   copyToClipboard: nodeCopyToClipboard,
+  confirm: async (message: string): Promise<boolean> => {
+    const { createInterface } = await import("node:readline");
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const ans = await new Promise<string>((resolve) => {
+        rl.question(`${message} (y/N): `, (ans: string) => {
+          rl.close();
+          resolve(ans.trim().toLowerCase());
+        });
+      });
+      return ans === "y" || ans === "yes";
+    } catch {
+      return false;
+    }
+  },
   // Editor Ink thuộc tầng UI: impl trung tính không sở hữu, trả lỗi rõ ràng.
   // main.ts inject openExternalEditor thật (editInExternalEditor).
   openExternalEditor: async (_content, opts) => ({

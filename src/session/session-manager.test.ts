@@ -525,4 +525,50 @@ describe('SessionManager - advanced scenarios', () => {
       expect(infos).toEqual([]);
     });
   });
+
+  describe('deleteSession()', () => {
+    it('deletes persisted session file and resets to in-memory', () => {
+      const dir = tempPath('sessions');
+      mkdirSync(dir, { recursive: true });
+      const path = join(dir, 'test-delete.jsonl');
+      const header: SessionHeader = {
+        type: 'session',
+        version: 3,
+        id: 'to-delete',
+        timestamp: new Date().toISOString(),
+        cwd: '/cwd',
+      };
+      writeSessionFile(path, header);
+      expect(existsSync(path)).toBe(true);
+
+      const manager = SessionManager.open(path, dir, '/cwd');
+      expect(manager.getSessionFile()).toBe(path);
+      expect(manager.getSessionId()).toBe('to-delete');
+
+      const result = manager.deleteSession();
+      expect(result).toBe(true);
+      expect(existsSync(path)).toBe(false);
+      // Reset to new session: old file gone, new file path not yet written to disk
+      expect(manager.getSessionFile()).toBeDefined();
+      expect(existsSync(manager.getSessionFile()!)).toBe(false);
+      expect(manager.getSessionId()).not.toBe('to-delete');
+    });
+
+    it('throws when deleting in-memory session', () => {
+      const manager = SessionManager.inMemory('/cwd');
+      expect(manager.isPersisted()).toBe(false);
+      expect(() => manager.deleteSession()).toThrow(/in-memory/);
+    });
+
+    it('throws when session has no file on disk', () => {
+      const dir = tempPath('sessions2');
+      mkdirSync(dir, { recursive: true });
+      const manager = SessionManager.create('/cwd', dir);
+      // create() gives a sessionFile path but file not written yet until first entry
+      expect(manager.getSessionFile()).toBeDefined();
+      // Session file not actually on disk until first append
+      expect(existsSync(manager.getSessionFile()!)).toBe(false);
+      expect(() => manager.deleteSession()).toThrow();
+    });
+  });
 });

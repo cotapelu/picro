@@ -243,6 +243,29 @@ export class SessionManager {
     return this.sessionFile;
   }
 
+  /**
+   * Xóa vĩnh viễn file session hiện tại (GDPR /delete). Sau khi xóa, reset về
+   * session in-memory mới trong cùng sessionDir. Nếu session không có file
+   * (in-memory) thì ném lỗi.
+   */
+  deleteSession(): boolean {
+    if (!this.persist || !this.sessionFile) {
+      throw new Error("Cannot delete an in-memory session (no file on disk)");
+    }
+    const file = this.sessionFile;
+    try {
+      unlinkSync(file);
+    } catch (err) {
+      throw new Error(
+        `Failed to delete session file "${file}": ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    // Reset về session mới trong cùng sessionDir (không ghi file ngay — sẽ ghi
+    // khi có entry đầu tiên qua _persist).
+    this.newSession();
+    return true;
+  }
+
   getLeafId(): string | null {
     return this.leafId;
   }

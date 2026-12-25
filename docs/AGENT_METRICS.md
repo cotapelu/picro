@@ -1307,3 +1307,20 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5181 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
 - **Lesson**: Wrap cache value with metadata (expiry) rather than changing Map key type; keeps LRU eviction logic intact.
+
+---
+
+### Iteration 52 (2026-12-17) — GDPR `/delete` slash command
+
+- **Focus**: Thêm lệnh `/delete` xóa vĩnh viễn session file (confirmation y/N)
+- **Tag**: **D** (Documentation) · **R** (Refactor) · **S** (Security - GDPR data deletion)
+- **Tasks Completed**:
+  - `src/modes/interactive/utils/platform.ts`: Thêm `confirm()` vào `PlatformAdapter` interface + impl Node (readline)
+  - `src/session/session-manager.ts`: Thêm `deleteSession()` — xóa file JSONL, reset session mới, throw nếu in-memory
+  - `src/modes/interactive/interactive-controller.ts`: Thêm case `'delete'` vào `COMMAND_DISPATCH` + `handleDelete()` (confirm → delete → reset messages/history/transcript → resubscribe)
+  - `src/runtime/slash-commands.ts`: Thêm `{ name: 'delete', description: '...' }` vào `BUILTIN_SLASH_COMMANDS`
+  - Tests: +3 test session-manager.deleteSession, +5 test slash-commands, +3 test controller.handleDelete
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5187 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Tuân thủ ORDER.md §2 Blast Radius Guard — không auto-delete, bắt buộc confirm `y/N` qua platform; rollback plan qua git commit trước khi xóa dữ liệu.
