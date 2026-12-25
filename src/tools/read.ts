@@ -3,8 +3,17 @@
  * Read tool - Read file contents
  */
 
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, statSync } from 'fs';
 import { resolveReadPath, validatePathWithinBase } from './path-utils.js';
+
+/**
+ * Hard cap for a single read. readFileSync loads the WHOLE file into memory
+ * before offset/maxLines are applied, so an unbounded read of a huge file
+ * (log dump, binary, dataset) OOMs the agent process. Files above the cap
+ * should be inspected with external tools (bash: head/sed/awk) or split reads
+ * are impossible without a streaming reader — fail loudly instead.
+ */
+const MAX_READ_FILE_BYTES = 10 * 1024 * 1024; // 10MB
 
 /**
  * Read tool input
@@ -35,6 +44,14 @@ async function executeReadTool(input: ReadToolInput, cwd: string): Promise<any> 
     throw new Error(`File not found: ${filePath}`);
   }
 
+  const stat = statSync(resolvedPath);
+  if (stat.size > MAX_READ_FILE_BYTES) {
+    throw new Error(
+      `File too large: ${filePath} is ${(stat.size / (1024 * 1024)).toFixed(1)}MB (limit ${MAX_READ_FILE_BYTES / (1024 * 1024)}MB). ` +
+      `Use bash with head/sed/awk to inspect portions of large files.`,
+    );
+  }
+
   let content = readFileSync(resolvedPath, 'utf8');
   const lines = content.split('\n');
 
@@ -61,6 +78,8 @@ export function createReadToolDefinition(cwd: string) {
   return {
     name: 'read',
     description: 'Read file contents. Use to examine source code, config files, or any text file.',
+    // Read-only: safe for tool-result caching (see ToolDefinition.readOnly).
+    readOnly: true,
     promptSnippet: 'Read a file. Example: read({ path: "src/agent/agent.ts" })',
     promptGuides: [
       'Always specify the full path relative to cwd',

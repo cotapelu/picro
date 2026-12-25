@@ -9,9 +9,9 @@
  * Reference: llm-context/coding-agent/core/tools/path-utils.ts
  */
 
-import { accessSync, constants } from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import * as os from 'node:os';
-import { isAbsolute, relative, resolve as resolvePath, sep } from 'node:path';
+import { isAbsolute, relative, resolve as resolvePath, sep, dirname } from 'node:path';
 
 // Unicode normalization for macOS screenshot paths
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
@@ -129,8 +129,12 @@ export function resolveReadPath(filePath: string, cwd: string): string {
  * Prevents directory traversal attacks.
  */
 export function validatePathWithinBase(resolvedPath: string, baseDir: string): boolean {
-  const normalizedResolved = resolvePath(resolvedPath);
-  const normalizedBase = resolvePath(baseDir);
+  // Resolve symlinks where possible: a lexical-only check lets a symlink inside
+  // cwd point outside it and escape containment. realpathSync fails for paths
+  // whose tail does not exist yet (new files), so walk up to the deepest
+  // existing ancestor, realpath that, and rejoin the missing tail.
+  const normalizedResolved = realpathWithExistingAncestor(resolvedPath);
+  const normalizedBase = realpathWithExistingAncestor(baseDir);
   // Bản cũ so chuỗi prefix với `base + '/'`, sai trên Windows (separator là \)
   // và khi base là gốc "/" (thành "//" nên không path nào khớp). relative()
   // xử lý cả hai, và kết quả bắt đầu bằng ".." (hoặc là path tuyệt đối ở
@@ -138,4 +142,52 @@ export function validatePathWithinBase(resolvedPath: string, baseDir: string): b
   if (normalizedResolved === normalizedBase) return true;
   const rel = relative(normalizedBase, normalizedResolved);
   return rel.length > 0 && !rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel);
+}
+
+/** Bound the ancestor walk (filesystem paths never nest this deep). */
+const MAX_REALPATH_ANCESTOR_DEPTH = 64;
+
+/**
+ * realpath the deepest existing ancestor of `p` and rejoin the missing tail.
+ * Falls back to the lexical resolve when even the ancestor cannot be resolved.
+ */
+function realpathWithExistingAncestor(p: string): string {
+  const resolved = resolvePath(p);
+  let candidate = resolved;
+  const missing: string[] = [];
+  // Walk up until an existing path is found (bounded by filesystem depth).
+  for (let i = 0; i < MAX_REALPATH_ANCESTOR_DEPTH; i++) {
+    try {
+      const real = realpathSync(candidate);
+      return missing.length > 0 ? joinPath(real, missing.reverse().join(sep)) : real;
+    } catch {
+      const parent = dirname(candidate);
+      if (parent === candidate) break;
+      missing.push(candidate.slice(parent.length + 1) || candidate);
+      candidate = parent;
+    }
+  }
+  return resolved;
+}
+
+function joinPath(base: string, tail: string): string {
+  if (!tail) return base;
+  return base.endsWith(sep) ? base + tail : base + sep + tail;
+}
+
+/**
+ * Resolve a search/tool path against cwd, requiring it to exist AND stay
+ * inside cwd. Containment matters for search tools (grep/find): absolute
+ * paths and `..` traversal used to be accepted there while the file tools
+ * (read/write/edit/ls) were contained.
+ */
+export function resolveContainedPath(filePath: string, cwd: string): string {
+  const resolved = resolvePath(cwd, filePath);
+  if (!existsSync(resolved)) {
+    throw new Error(`Path not found: ${filePath}`);
+  }
+  if (!validatePathWithinBase(resolved, cwd)) {
+    throw new Error(`Access denied: Path outside working directory (${filePath})`);
+  }
+  return resolved;
 }

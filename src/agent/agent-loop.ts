@@ -37,6 +37,18 @@ import { MessageQueue } from "./message-queue.js";
 import { FollowUpManager } from "./follow-up-manager.js";
 
 /**
+ * Stop reasons that mean "the response did NOT finish normally": tool calls
+ * carried by such a response must fail instead of execute (their arguments
+ * may be truncated/salvaged — see _processTurnWithTools).
+ */
+const GUARDED_STOP_REASONS = ["length", "error", "aborted"] as const;
+type GuardedStopReason = (typeof GUARDED_STOP_REASONS)[number];
+
+function isGuardedStopReason(value: unknown): value is GuardedStopReason {
+  return GUARDED_STOP_REASONS.some((reason) => reason === value);
+}
+
+/**
  * Manages the agent execution loop.
  * Separated from Agent class for cleaner architecture.
  */
@@ -1365,18 +1377,30 @@ export class AgentLoop {
    */
   private async failToolCallsFromTruncatedMessage(
     toolCalls: any[],
-    emit: (event: any) => Promise<void>
+    emit: (event: any) => Promise<void>,
+    stopReason: "length" | "error" | "aborted" = "length",
   ): Promise<{ messages: any[]; terminate: boolean }> {
     const messages: any[] = [];
-    // Surface the truncation itself as well as the per-tool failure, so a run
+    // Surface the failure reason itself as well as the per-tool failure, so a run
     // that only does this never ends without an explanation on screen.
+    const summary =
+      stopReason === "length"
+        ? `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
+          `lower the thinking level (/thinking) or split the request into smaller steps`
+        : stopReason === "error"
+          ? `[ERROR] Agent Turn - provider errored while streaming the response - the tool call(s) below were NOT executed because their arguments may be incomplete. Retry, or check provider status if it persists.`
+          : `[ERROR] Agent Turn - the request was aborted while streaming the response - the tool call(s) below were NOT executed.`;
     await emit({
       type: "error",
       timestamp: Date.now(),
-      message:
-        `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
-        `lower the thinking level (/thinking) or split the request into smaller steps`,
+      message: summary,
     });
+    const detail =
+      stopReason === "length"
+        ? "the response hit the output token limit, so its arguments may be truncated"
+        : stopReason === "error"
+          ? "the response ended with a provider error, so its arguments may be incomplete"
+          : "the response was aborted, so its arguments may be incomplete";
     for (const toolCall of toolCalls) {
       await emit({
         type: "tool_execution_start",
@@ -1387,7 +1411,7 @@ export class AgentLoop {
       const finalized = {
         toolCall,
         result: {
-          content: [{ type: "text", text: `Tool call "${toolCall.name}" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.` }],
+          content: [{ type: "text", text: `Tool call "${toolCall.name}" was not executed: ${detail}. Re-issue the tool call with complete arguments.` }],
           isError: true,
         },
         isError: true,
@@ -1558,11 +1582,20 @@ export class AgentLoop {
     followUpQueue: MessageQueue,
     roundStartTime: number,
   ): Promise<{ needNextTurn: boolean; finalResult?: AgentRunResult; toolExecutionTime: number }> {
-    // Check if the response was truncated (stopReason === "length")
-    // If so, fail all tool calls instead of executing them
+    // Fail tool calls when the response did not finish normally. A provider
+    // error mid-stream leaves salvaged/partial toolcall deltas behind
+    // (openai-compatible parses partial JSON incrementally); executing them
+    // runs half-formed commands (e.g. a bash command cut mid-string).
+    // "error"/"aborted" reach here through the non-streaming path
+    // (agent.resume(), session-level retry).
     const stopReason = isStreaming ? finalMessage?.stopReason : response?.stopReason;
-    if (stopReason === "length" && toolCalls.length > 0) {
-      const result = await this.failToolCallsFromTruncatedMessage(toolCalls, this.emitter.emit.bind(this.emitter));
+    const guardedStopReason = isGuardedStopReason(stopReason) ? stopReason : undefined;
+    if (guardedStopReason !== undefined && toolCalls.length > 0) {
+      const result = await this.failToolCallsFromTruncatedMessage(
+        toolCalls,
+        this.emitter.emit.bind(this.emitter),
+        guardedStopReason,
+      );
       // Add failed tool results to state
       for (const msg of result.messages) {
         this.state.history.push(msg);

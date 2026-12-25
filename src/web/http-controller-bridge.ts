@@ -507,6 +507,14 @@ export class HttpControllerBridge implements InteractiveControllerLike {
         this.statusListeners.forEach((fn) => fn(this.status));
         break;
       case "toast":
+        // Keep the getToasts() cache in sync with add/remove events, otherwise
+        // WebApp's periodic resync overwrites a correctly-appended list with a
+        // stale snapshot (toasts flicker/duplicate/never disappear).
+        if (msg.removed) {
+          this.toasts = this.toasts.filter((t) => t.id !== msg.toast?.id);
+        } else if (msg.toast && !this.toasts.some((t) => t.id === msg.toast.id)) {
+          this.toasts = [...this.toasts, msg.toast];
+        }
         this.toastListeners.forEach((fn) => fn(msg.toast, msg.removed));
         break;
       case "indicator":

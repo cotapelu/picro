@@ -37,7 +37,7 @@ function reqMethod(req: http.IncomingMessage): string {
   return req.method || "GET";
 }
 
-function isLoopbackHost(host: string | undefined): boolean {
+export function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return true;
   const h = host.replace(/^[["']+|["'\]]+$/g, "");
   return h === "localhost" || h === "::1" || h.startsWith("127.");
@@ -135,7 +135,9 @@ export class HttpServer {
         void this.handleHttpRequest(req, res);
       });
 
-      this.wss = new WebSocketServer({ server: this.server });
+      // Cap WS frame size like HTTP bodies: the ws default (100MiB) let a
+      // single huge frame spike memory past the HTTP MAX_BODY_BYTES bound.
+      this.wss = new WebSocketServer({ server: this.server, maxPayload: MAX_BODY_BYTES });
 
       this.wss.on("connection", (ws: WebSocket, req: http.IncomingMessage) => {
         // Xác thực qua query param ?token= trên handshake
@@ -167,8 +169,10 @@ export class HttpServer {
         // Cảnh báo nếu bind ra ngoài loopback
         if (!isLoopbackHost(bindHost)) {
           console.warn(
-            `[security] HTTP API is bound to ${bindHost} without authentication. ` +
-            `Anyone able to reach this port can run commands on this machine. ` +
+            `[security] HTTP API is bound to ${bindHost} (not loopback). ` +
+            `Requests still require the auth token, but the token — and any ?token= URLs — ` +
+            `can leak over the network (browser history, proxies, logs), and a leaked token ` +
+            `allows driving the agent (including its bash tool) on this machine. ` +
             `Bind to 127.0.0.1 or put it behind an authenticating reverse proxy.`
           );
         }

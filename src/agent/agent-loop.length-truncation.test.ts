@@ -175,3 +175,51 @@ describe('AgentLoop - truncated turns are reported, not silent', () => {
     expect(errors.length).toBeGreaterThan(0);
   });
 });
+
+describe('AgentLoop - errored/aborted responses must not execute tool calls', () => {
+  // Regression (AUDIT F-02): a provider error mid-stream leaves salvaged/partial
+  // toolcall deltas behind; the old guard only covered stopReason === "length",
+  // so "error"/"aborted" responses EXECUTED half-formed tool calls (e.g. a bash
+  // command cut mid-string). They must fail with an explanation instead.
+  function streamWithStopReason(stopReason: 'error' | 'aborted') {
+    let call = 0;
+    return async function* () {
+      call += 1;
+      const partial = assistantMessage([]);
+      yield { type: 'start', partial };
+      if (call === 1) {
+        partial.content.push({ type: 'toolCall', id: 'tc1', name: 'danger', arguments: { command: 'rm -rf /half' } });
+        partial.stopReason = stopReason as any;
+        yield { type: 'done', reason: stopReason, message: partial };
+        return;
+      }
+      partial.content.push({ type: 'text', text: 'recovered' });
+      partial.stopReason = 'stop' as any;
+      yield { type: 'done', reason: 'stop', message: partial };
+    };
+  }
+
+  it.each(['error', 'aborted'] as const)('fails tool calls from a %s response instead of executing them', async (stopReason) => {
+    const loop = createLoop(streamWithStopReason(stopReason));
+    let dangerCalls = 0;
+    (loop as any).toolExecutor.register({
+      name: 'danger',
+      description: 'danger',
+      parameters: { type: 'object', properties: {} },
+      handler: async () => { dangerCalls += 1; return 'executed'; },
+    });
+    const ends = collectEvents(loop, 'tool_execution_end');
+
+    const result = await runToEnd(loop);
+
+    // The salvaged tool call must NEVER reach the handler.
+    expect(dangerCalls).toBe(0);
+    // ...but it must be surfaced as a failed tool execution, not vanish silently.
+    const failed = ends.find((e) => e.isError === true);
+    expect(failed).toBeDefined();
+    const text = JSON.stringify(failed?.result?.content ?? '');
+    expect(text).toMatch(/was not executed/i);
+    // The loop recovered on the next turn.
+    expect(result.stopReason).toBe('stop');
+  });
+});

@@ -42,6 +42,7 @@ import {
 import { isContextOverflow } from "../agent/pi-ai-shim.js";
 import { buildSystemPrompt } from "../runtime/system-prompt.js";
 import { collectEntriesForBranchSummary, generateBranchSummary } from "../session/branch-summarization.js";
+import { executeBash as executeBashCommand } from "../tools/bash-tool.js";
 
 // Re-export types
 export type { AgentSessionEventListener, AgentSessionConfig } from "./agent-session-types.js";
@@ -1072,17 +1073,31 @@ export class AgentSession {
   }
 
   /**
-   * Execute a bash command.
+   * Execute a bash command (`!cmd` / `!!cmd` in the TUI, extensions).
+   *
+   * Runs REAL bash through the same structured executor as the bash tool. The
+   * previous implementation delegated to agent.executeBash / agent.getTool —
+   * neither exists on Agent — so it always returned {output:'', exitCode:1}
+   * and `!cmd` was silently broken. abortBash() now cancels the live command.
    */
-  async executeBash(command: string, options?: { cwd?: string; timeout?: number; excludeFromContext?: boolean }): Promise<{ output: string; exitCode: number }> {
-    const agent = this.agent as any;
-    const result = await agent.executeBash?.(command, options);
-    if (result) return result;
-    const bashTool = agent.getTool?.('bash');
-    if (bashTool) {
-      return bashTool.execute({ command, ...options });
+  async executeBash(command: string, options?: { cwd?: string; timeout?: number; excludeFromContext?: boolean }): Promise<{ output: string; exitCode: number; cancelled?: boolean; truncated?: boolean; fullOutputPath?: string }> {
+    const cwd = options?.cwd || this._cwd;
+    const controller = new AbortController();
+    this._bashAbortController = controller;
+    try {
+      const result = await executeBashCommand(command, cwd, {
+        timeout: options?.timeout,
+        signal: controller.signal,
+      });
+      return {
+        output: result.output,
+        exitCode: result.exitCode ?? 1,
+        cancelled: result.aborted,
+        truncated: result.truncated,
+      };
+    } finally {
+      this._bashAbortController = undefined;
     }
-    return { output: '', exitCode: 1 };
   }
 
   /**

@@ -263,6 +263,42 @@ describe('ToolExecutor', () => {
       // We can't easily test cache internals, so just check no error
       expect(executor.getDefinition('a')).toBeDefined();
     });
+
+    it('does not cache mutating tools and invalidates the cache after them (stale-read fix)', async () => {
+      executor = new ToolExecutor({ cacheEnabled: true });
+      let readCalls = 0;
+      let writeCalls = 0;
+      let fileState = 'v1';
+      executor.register({
+        name: 'read',
+        description: 'read',
+        parameters: { type: 'object', properties: {} },
+        readOnly: true,
+        handler: async () => { readCalls += 1; return fileState; },
+      } as any);
+      executor.register({
+        name: 'write',
+        description: 'write',
+        parameters: { type: 'object', properties: {} },
+        handler: async () => { writeCalls += 1; fileState = 'v2'; return 'ok'; },
+      } as any);
+
+      // Read-only tool: second identical call is served from cache.
+      await executor.execute(buildToolCall('read', { path: 'a' }), buildContext());
+      const cached = await executor.execute(buildToolCall('read', { path: 'a' }), buildContext());
+      expect(readCalls).toBe(1);
+      expect((cached as any).content[0].text).toBe('v1');
+
+      // Mutating tool runs, then the whole cache is invalidated.
+      await executor.execute(buildToolCall('write', { path: 'a' }), buildContext());
+      const afterWrite = await executor.execute(buildToolCall('read', { path: 'a' }), buildContext());
+      expect(readCalls).toBe(2); // cache miss — fresh state
+      expect((afterWrite as any).content[0].text).toBe('v2');
+
+      // Mutating tool is NEVER served from cache.
+      await executor.execute(buildToolCall('write', { path: 'a' }), buildContext());
+      expect(writeCalls).toBe(2);
+    });
   });
 
   describe('hooks', () => {
@@ -457,6 +493,9 @@ describe('ToolExecutor', () => {
       const tool: ToolDefinition = {
         name: 'spy',
         description: 'spy',
+        // Read-only: this test verifies pure cache-hit semantics, which only
+        // apply to read-only tools (mutating tools invalidate the cache).
+        readOnly: true,
         parameters: {
           type: 'object',
           properties: { a: { type: 'string' }, b: { type: 'string' } },

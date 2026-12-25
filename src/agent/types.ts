@@ -117,6 +117,13 @@ export interface ToolDefinition {
   prepareArguments?: (args: Record<string, unknown>, context: ToolContext) => Promise<Record<string, unknown>>;
   /** Optional per-tool execution mode override */
   executionMode?: ToolExecutionMode;
+  /**
+   * True khi tool CHỈ ĐỌC (read/ls/grep/find). Tool cache chỉ an toàn cho tool
+   * read-only: tool mutate (write/edit/bash...) phải invalidate cache sau khi
+   * chạy, nếu không lần read kế tiếp với cùng args sẽ nhận nội dung CŨ.
+   * Mặc định (undefined) = có thể mutate ⇒ cache bị invalidate sau khi execute.
+   */
+  readOnly?: boolean;
   /** Short description for system prompt (tool usage snippet) */
   promptSnippet?: string;
   /** Detailed usage guidelines for system prompt */

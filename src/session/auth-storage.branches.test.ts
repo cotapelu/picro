@@ -141,7 +141,9 @@ describe('AuthStorage branch tests', () => {
 
     it('reports environment source', () => {
       vi.stubEnv('OPENAI_API_KEY', 'env-key');
-      expect(storage.getAuthStatus(provider)).toEqual({ configured: false, source: 'environment', label: 'env-key' });
+      // label is the ENV VAR NAME, never the key value (the old code leaked the
+      // actual secret as `label`, which any UI rendering AuthStatus would show).
+      expect(storage.getAuthStatus(provider)).toEqual({ configured: false, source: 'environment', label: 'OPENAI_API_KEY' });
       vi.unstubAllEnvs();
     });
 

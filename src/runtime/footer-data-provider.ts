@@ -134,8 +134,12 @@ export async function getGitInfo(cwd: string = process.cwd()): Promise<GitInfo |
     if (revListResult.status === 0 && revListResult.stdout) {
       const parts = revListResult.stdout.trim().split('\t');
       if (parts.length === 2) {
-        ahead = parseInt(parts[0], 10) || 0;
-        behind = parseInt(parts[1], 10) || 0;
+        // `git rev-list --count --left-right @{upstream}...HEAD` prints
+        // "<behind>\t<ahead>": LEFT = commits only in @{upstream} (we are
+        // BEHIND), RIGHT = commits only in HEAD (we are AHEAD). The old code
+        // swapped the two, showing inverted counts in the footer.
+        behind = parseInt(parts[0], 10) || 0;
+        ahead = parseInt(parts[1], 10) || 0;
       }
     }
 

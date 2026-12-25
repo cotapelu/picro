@@ -76,6 +76,9 @@ export function createEditToolDefinition(cwd: string) {
   return {
     name: 'edit',
     description: 'Replace text in files. Use for refactoring, fixing typos, updating code patterns.',
+    // Mutating tool: never cache, and force sequential execution so parallel
+    // edit/write batches on the same file cannot lose updates (lost-update race).
+    executionMode: 'sequential',
     promptSnippet: 'Edit file by replacing old text with new. Example: edit({ path: "file.ts", oldString: "foo", newString: "bar" })',
     promptGuides: [
       'oldString must match exactly including whitespace',

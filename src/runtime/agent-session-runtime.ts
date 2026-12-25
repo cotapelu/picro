@@ -340,7 +340,10 @@ export class AgentSessionRuntime {
       const cwd = options?.cwdOverride ?? this._cwd;
       const newSessionManager = SessionManager.open(sessionPath, this._services.sessionDir, cwd);
       
-      // Create new session with same agent and services
+      // Dispose the previous session first: replacing _session without
+      // disposing leaked its listeners/subscriptions and left its abort
+      // controllers live after every switch.
+      this._disposeCurrentSession();
       this._session = await createAgentSessionFromServices({
         services: this._services,
         sessionManager: newSessionManager,
@@ -377,7 +380,8 @@ export class AgentSessionRuntime {
         await options.setup(newSessionManager);
       }
 
-      // Create new session with same agent and services
+      // Dispose the previous session first (see switchSession).
+      this._disposeCurrentSession();
       this._session = await createAgentSessionFromServices({
         services: this._services,
         sessionManager: newSessionManager,
@@ -479,7 +483,8 @@ export class AgentSessionRuntime {
         content
       );
 
-      // Create new session with same agent and services
+      // Dispose the previous session first (see switchSession).
+      this._disposeCurrentSession();
       this._session = await createAgentSessionFromServices({
         services: this._services,
         sessionManager: newSessionManager,
@@ -503,8 +508,17 @@ export class AgentSessionRuntime {
       this._beforeSessionInvalidate();
     }
 
-    this._session.dispose();
+    this._disposeCurrentSession();
     this._disposed = true;
+  }
+
+  /** Best-effort dispose of the current session (used before replacement and on shutdown). */
+  private _disposeCurrentSession(): void {
+    try {
+      this._session?.dispose();
+    } catch {
+      // dispose is best-effort; a broken old session must not block the switch
+    }
   }
 
   /**

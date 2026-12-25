@@ -127,6 +127,7 @@ export function migrateToCurrentVersion(entries: FileEntry[]): boolean {
 export function parseSessionEntries(content: string): FileEntry[] {
   const entries: FileEntry[] = [];
   const lines = content.trim().split("\n");
+  let skipped = 0;
 
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -135,7 +136,18 @@ export function parseSessionEntries(content: string): FileEntry[] {
       entries.push(entry);
     } catch {
       // Skip malformed lines
+      skipped++;
     }
+  }
+
+  // Silent skipping used to hide data loss (crash mid-write, disk full): the
+  // user never learned entries were dropped. Surface the count instead of
+  // pretending the file is complete.
+  if (skipped > 0) {
+    process.stderr.write(
+      `[session] Skipped ${skipped} malformed line(s) while parsing session file — ` +
+      `the session may be incomplete (crash during write, or disk corruption).\n`,
+    );
   }
 
   // Apply migrations if needed

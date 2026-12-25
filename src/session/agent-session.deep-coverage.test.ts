@@ -14,7 +14,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentSession, parseSkillBlock } from './agent-session.js';
@@ -777,23 +777,31 @@ describe('AgentSession deep branch coverage', () => {
   // =========================================================================
 
   describe('bash execution helpers', () => {
-    it('executeBash returns a failure payload when nothing can execute', async () => {
+    it('executeBash runs REAL bash and returns structured output', async () => {
+      // Regression: the old implementation delegated to agent.executeBash /
+      // agent.getTool — neither exists on Agent — so it ALWAYS returned
+      // {output:'', exitCode:1} and `!cmd` in the TUI was silently broken.
       const session = buildSession();
-      expect(await session.executeBash('ls')).toEqual({ output: '', exitCode: 1 });
+      const result = await session.executeBash('echo hello');
+      expect(result.exitCode).toBe(0);
+      expect(result.output).toContain('hello');
     });
 
-    it('executeBash prefers agent.executeBash when available', async () => {
-      const agent = makeAgent({ executeBash: vi.fn().mockResolvedValue({ output: 'O', exitCode: 0 }) });
-      const session = buildSession({ agent });
-      expect(await session.executeBash('ls', { cwd: '/x' })).toEqual({ output: 'O', exitCode: 0 });
+    it('executeBash reports non-zero exit codes and flags', async () => {
+      const session = buildSession();
+      const result = await session.executeBash('exit 3');
+      expect(result.exitCode).toBe(3);
+      expect(result.cancelled).toBe(false);
+      expect(result.truncated).toBe(false);
     });
 
-    it('executeBash falls back to the bash tool handler', async () => {
-      const agent = makeAgent({
-        getTool: vi.fn().mockReturnValue({ execute: vi.fn().mockResolvedValue({ output: 'T', exitCode: 2 }) }),
-      });
-      const session = buildSession({ agent });
-      expect(await session.executeBash('ls', { timeout: 5 })).toEqual({ output: 'T', exitCode: 2 });
+    it('executeBash honors the cwd option', async () => {
+      const session = buildSession();
+      const result = await session.executeBash('pwd', { cwd: process.cwd() });
+      expect(result.exitCode).toBe(0);
+      // bash `pwd` prints the physical path; compare realpath to stay
+      // symlink-safe (macOS tmpdir/home layouts differ).
+      expect(realpathSync(result.output.trim())).toBe(realpathSync(process.cwd()));
     });
 
     it('recordBashResult persists history when idle and buffers when streaming', () => {

@@ -197,6 +197,9 @@ describe('ToolExecutor branch coverage', () => {
       executor = createExecutor({ cacheEnabled: true, cacheSize: 10 });
       const handler = vi.fn().mockResolvedValue('cached value');
       const tool = makeTool('cached', handler);
+      // Only read-only tools are cached; mutating tools invalidate the whole
+      // cache after running (stale-read fix). This test verifies read caching.
+      tool.readOnly = true;
       executor.register(tool);
 
       await executor.execute(

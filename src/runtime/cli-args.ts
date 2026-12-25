@@ -28,6 +28,8 @@ export interface Args {
   help?: boolean;
   version?: boolean;
   noSession?: boolean;
+  /** Explicit opt-in for binding the HTTP API to a non-loopback host. */
+  allowRemote?: boolean;
   session?: string;
   fork?: string;
   sessionDir?: string;
@@ -67,6 +69,7 @@ function handleBooleanFlag(arg: string, result: Args): boolean {
     "--continue": "continue", "-c": "continue",
     "--resume": "resume", "-r": "resume",
     "--no-session": "noSession",
+    "--allow-remote": "allowRemote",
     "--no-tools": "noTools", "-nt": "noTools",
     "--no-builtin-tools": "noBuiltinTools", "-nbt": "noBuiltinTools",
     "--web": "mode",
@@ -345,7 +348,8 @@ const HELP_LINES = [
     '  --verbose                      Force verbose startup',
     '  --offline                      Disable startup network operations',
     '  --port <port>                  HTTP server port (default: 3000)',
-    '  --host <host>                  HTTP server host (default: 0.0.0.0)',
+    '  --host <host>                  HTTP server host (default: 127.0.0.1)',
+    '  --allow-remote                 Allow binding HTTP server to non-loopback hosts',
     '  --mode <mode>                  Server mode: tty (default), http, rpc',
     '  --help, -h                     Show this help',
     '  --version, -v                  Show version number',

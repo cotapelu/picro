@@ -25,6 +25,14 @@ const OUTPUT_SLACK_BYTES = 4096;
 const DEFAULT_TIMEOUT = 60;
 
 /**
+ * Timeout bounds in seconds. The LLM controls `timeout`, so it must be clamped:
+ * `timeout: 0`/NaN/negative used to disable the timeout entirely (`timeout > 0`
+ * guard) and an absurd value could pin a process for days.
+ */
+const MIN_TIMEOUT_SECONDS = 1;
+const MAX_TIMEOUT_SECONDS = 600;
+
+/**
  * Maximum output size in bytes
  */
 const MAX_OUTPUT_BYTES = 100 * 1024; // 100KB
@@ -116,9 +124,12 @@ export interface BashToolOptions {
 }
 
 /**
- * Execute bash command
+ * Execute bash command.
+ * Exported so AgentSession.executeBash (`!cmd` in the TUI) can run REAL bash
+ * with structured results instead of the dead agent.executeBash delegation
+ * that always returned {output:'', exitCode:1}.
  */
-async function executeBash(
+export async function executeBash(
   command: string,
   cwd: string,
   options: {
@@ -128,7 +139,11 @@ async function executeBash(
   } = {}
 ): Promise<{ output: string; exitCode: number | null; truncated: boolean; aborted: boolean; details: any }> {
   const { shell, args } = getShellConfig();
-  const timeout = options.timeout ?? DEFAULT_TIMEOUT;
+  const rawTimeout = options.timeout;
+  const timeout =
+    typeof rawTimeout === "number" && Number.isFinite(rawTimeout)
+      ? Math.min(Math.max(rawTimeout, MIN_TIMEOUT_SECONDS), MAX_TIMEOUT_SECONDS)
+      : DEFAULT_TIMEOUT;
   const maxBytes = options.maxBytes ?? MAX_OUTPUT_BYTES;
   
   if (!existsSync(cwd)) {

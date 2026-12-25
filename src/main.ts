@@ -63,7 +63,7 @@ import { startInteractiveApp } from "./tui/ink/interactive-app.js";
 import { InteractiveController } from "./modes/interactive/interactive-controller.js";
 import { nodePlatform } from "./modes/interactive/utils/platform.js";
 import { startHttpServer } from "./modes/http/index.js";
-import { HttpServer } from "./modes/http/http-server.js";
+import { HttpServer, isLoopbackHost } from "./modes/http/http-server.js";
 import { spawn } from "node:child_process";
 
 /**
@@ -466,6 +466,16 @@ async function main(): Promise<void> {
     const port = Number.isFinite(parsed.port) ? parsed.port : 3000;
     // Mặc định bind chỉ loopback để tránh RCE qua mạng
     const host = parsed.host || "127.0.0.1";
+    // Binding beyond loopback exposes the agent API (which can drive the bash
+    // tool) to the network. Require an explicit opt-in flag; a warning alone
+    // was easy to miss and the help text even claimed 0.0.0.0 was the default.
+    if (!isLoopbackHost(host) && !parsed.allowRemote) {
+      console.error(
+        `Refusing to bind to "${host}": non-loopback binds expose the agent API to the network. ` +
+        `Re-run with --allow-remote if you really intend this (token still required).`,
+      );
+      process.exit(1);
+    }
     // Sinh auth token ngẫu nhiên cho mỗi lần khởi động HTTP server
     const authToken = randomBytes(32).toString("hex");
     (globalThis as any).__PICRO_HTTP_AUTH_TOKEN__ = authToken;

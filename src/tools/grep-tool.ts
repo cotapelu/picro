@@ -11,8 +11,7 @@
 
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolveContainedPath } from "./path-utils.js";
 
 export interface GrepToolInput {
   pattern: string;
@@ -69,11 +68,8 @@ export async function grepTool(
   cwd: string
 ): Promise<{ content: Array<{ type: "text"; text: string }>; details: { matchCount: number } }> {
   const { pattern, path = ".", glob, ignoreCase, literal, context, limit = DEFAULT_LIMIT } = input;
-  const searchPath = resolve(cwd, path);
-
-  if (!existsSync(searchPath)) {
-    throw new Error(`Path not found: ${path}`);
-  }
+  // Exists + contained within cwd (absolute/.. paths rejected).
+  const searchPath = resolveContainedPath(path, cwd);
 
   const args = buildRipgrepArgs({ ignoreCase, literal, glob, context });
   args.push(pattern, searchPath);
@@ -119,6 +115,8 @@ export function createGrepToolDefinition(cwd: string) {
   return {
     name: "grep",
     description: "Search file contents for a pattern. Returns matching lines with file paths and line numbers.",
+    // Read-only: safe for tool-result caching (see ToolDefinition.readOnly).
+    readOnly: true,
     promptSnippet: "Search content with a pattern. Example: grep({ pattern: 'TODO', path: 'src' })",
     promptGuides: [
       "Use a regex pattern; wrap in quotes if it contains shell metacharacters",

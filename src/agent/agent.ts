@@ -126,6 +126,11 @@ export class Agent {
           executionMode: tool.executionMode,
           prepareArguments: anyTool.prepareArguments,
         };
+        // Preserve readOnly so the executor knows whether this tool's results
+        // are cache-safe (read-only) or must invalidate the cache (mutating).
+        if ((anyTool as any).readOnly !== undefined) {
+          (toolDef as any).readOnly = (anyTool as any).readOnly;
+        }
         this.toolExecutor.register(toolDef);
       }
     }

@@ -261,6 +261,7 @@ function wrapBuiltinTool(tool: any): ToolDefinition {
   if (tool.promptGuides) def.promptGuides = tool.promptGuides;
   if (tool.label) def.label = tool.label;
   if (tool.executionMode) def.executionMode = tool.executionMode;
+  if (tool.readOnly !== undefined) def.readOnly = tool.readOnly;
   return def;
 }
 

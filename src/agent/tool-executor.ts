@@ -321,21 +321,32 @@ export class ToolExecutor {
        }
      }
 
-     // Cache check (use prepared args for cache key)
-     if (this.config.cacheEnabled) {
-       const cacheKey = this.buildCacheKey(toolCall, actualArgs);
-       const cached = this.cache.get(cacheKey);
-       if (cached) {
-         return cached;
-       }
-     }
+      // Cache check (use prepared args for cache key)
+      if (this.config.cacheEnabled) {
+        const cacheKey = this.buildCacheKey(toolCall, actualArgs);
+        const cached = this.cache.get(cacheKey);
+        if (cached) {
+          // LRU touch: re-insert so eviction order reflects last-used, not
+          // first-inserted (Map iterates in insertion order).
+          this.cache.delete(cacheKey);
+          this.cache.set(cacheKey, cached);
+          return cached;
+        }
+      }
 
      try {
        // Emit tool call start
        await this.emitToolCallStart(metadata, context.round);
 
-       // Execute with retry, timeout, and signal (use prepared args)
-       const rawResult = await this._callWithRetry(
+        // Execute with retry, timeout, and signal (use prepared args).
+        // The executor timeout must ALSO abort the handler: rejecting the
+        // promise alone left spawned processes (bash) running orphaned after
+        // the model was already told "timeout". handlerContext carries a
+        // combined signal (external abort OR executor-timeout abort).
+        const handlerAbort = new AbortController();
+        const handlerSignal = this._combineSignals(signal, context?.signal, handlerAbort.signal);
+        const handlerContext = handlerSignal ? { ...context, signal: handlerSignal } : context;
+        const rawResult = await this._callWithRetry(
          async () =>
            this.executeWithTimeout(
              async () => {
@@ -351,11 +362,11 @@ export class ToolExecutor {
                      // We just call it for side effects
                      return;
                    };
-                   return await handler(actualArgs, context, onProgressWrapper);
-                 } else {
-                   // Tool handler doesn't accept onProgress, call it normally
-                   return await handler(actualArgs, context);
-                 }
+                    return await handler(actualArgs, handlerContext, onProgressWrapper);
+                  } else {
+                    // Tool handler doesn't accept onProgress, call it normally
+                    return await handler(actualArgs, handlerContext);
+                  }
                } catch (e: any) {
                  // Log thô chỉ khi bật PICRO_DEBUG_TOOLS: lỗi được rethrow và UI
                  // đã hiển thị (dòng ✗ trong transcript); console.error vô điều
@@ -365,13 +376,14 @@ export class ToolExecutor {
                  }
                  throw e;
                }
-             },
-             this.config.timeout,
-             signal
-           ),
-         signal,
-         this.config.toolMaxRetries,
-         this.config.toolRetryDelayMs
+              },
+              this.config.timeout,
+              signal,
+              () => handlerAbort.abort(),
+            ),
+          signal,
+          this.config.toolMaxRetries,
+          this.config.toolRetryDelayMs
        ).catch((err: any) => {
          // Xem ghi chú ở executeInner: chỉ log khi PICRO_DEBUG_TOOLS.
          if (process.env.PICRO_DEBUG_TOOLS) {
@@ -434,19 +446,27 @@ export class ToolExecutor {
          }
        }
 
-       // Cache if enabled (use the same key as cache check)
-       if (this.config.cacheEnabled) {
-         const cacheKey = this.buildCacheKey(toolCall, actualArgs);
-         // LRU eviction: remove oldest entry if at capacity
-         const maxSize = this.config.cacheSize ?? 1000;
-         if (maxSize !== 0 && this.cache.size >= maxSize) {
-           const firstKey = this.cache.keys().next().value;
-           if (firstKey !== undefined) {
-             this.cache.delete(firstKey);
-           }
-         }
-         this.cache.set(cacheKey, result);
-       }
+        // Cache if enabled (use the same key as cache check)
+        if (this.config.cacheEnabled) {
+          if (tool.readOnly === true) {
+            // Only read-only tools are cached. A mutating tool (write/edit/bash...)
+            // must never be served from cache — re-running it is the safe default.
+            const cacheKey = this.buildCacheKey(toolCall, actualArgs);
+            // LRU eviction: remove least-recently-used entry if at capacity
+            const maxSize = this.config.cacheSize ?? 1000;
+            if (maxSize !== 0 && this.cache.size >= maxSize) {
+              const firstKey = this.cache.keys().next().value;
+              if (firstKey !== undefined) {
+                this.cache.delete(firstKey);
+              }
+            }
+            this.cache.set(cacheKey, result);
+          } else {
+            // Mutating tool: invalidate the whole cache so any later read with
+            // identical args observes the NEW state, not the pre-mutation result.
+            this.cache.clear();
+          }
+        }
 
        // Store in idempotency store for deduplication on retry (only if key provided)
        if (idempotencyKey) {
@@ -584,6 +604,26 @@ export class ToolExecutor {
     return `${toolCall.name}:${JSON.stringify(actualArgs)}`;
   }
 
+  /**
+   * Combine multiple AbortSignals into one. Returns undefined when none are
+   * present, the single signal when only one exists (no wrapper overhead), or
+   * a controller-backed signal that fires when ANY input aborts.
+   */
+  private _combineSignals(...signals: Array<AbortSignal | undefined>): AbortSignal | undefined {
+    const present = signals.filter((s): s is AbortSignal => !!s);
+    if (present.length === 0) return undefined;
+    if (present.length === 1) return present[0];
+    const controller = new AbortController();
+    for (const s of present) {
+      if (s.aborted) {
+        controller.abort(s.reason);
+        break;
+      }
+      s.addEventListener("abort", () => controller.abort(s.reason), { once: true });
+    }
+    return controller.signal;
+  }
+
   private normalizeResult(result: unknown): string {
     if (result === undefined || result === null) {
       return '';
@@ -605,10 +645,12 @@ export class ToolExecutor {
   private async executeWithTimeout<T>(
     fn: () => Promise<T>,
     timeoutMs: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    onTimeout?: () => void
   ): Promise<T> {
     return new Promise((resolve, reject) => {
       const timeoutId = setTimeout(() => {
+        onTimeout?.();
         reject(new Error(`Execution timeout after ${timeoutMs}ms`));
       }, timeoutMs);
 

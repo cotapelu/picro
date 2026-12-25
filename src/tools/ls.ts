@@ -110,6 +110,8 @@ export function createLsToolDefinition(cwd: string) {
   return {
     name: 'ls',
     description: 'List directory contents with details (permissions, size, date). Use to explore project structure.',
+    // Read-only: safe for tool-result caching (see ToolDefinition.readOnly).
+    readOnly: true,
     promptSnippet: 'List files and directories in current location. Example: ls() or ls({ path: "src" })',
     promptGuides: [
       'Use ls() to see current directory',

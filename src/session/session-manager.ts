@@ -19,6 +19,8 @@ import {
   mkdirSync,
   readdirSync,
   writeFileSync,
+  renameSync,
+  unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { getAgentDir } from "../config.js";
@@ -201,7 +203,24 @@ export class SessionManager {
   private _rewriteFile(): void {
     if (!this.persist || !this.sessionFile) return;
     const content = `${this.fileEntries.map((e) => JSON.stringify(e)).join("\n")}\n`;
-    writeFileSync(this.sessionFile, content);
+    this._writeFileAtomic(this.sessionFile, content);
+  }
+
+  /**
+   * Atomic full-file write: write a temp file in the same directory, then
+   * rename(2) over the target. A plain writeFileSync truncates first — a crash
+   * (or a second process rewriting the same session file) mid-write destroyed
+   * the whole session. rename is atomic on POSIX and Windows.
+   */
+  private _writeFileAtomic(file: string, content: string): void {
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      writeFileSync(tmp, content);
+      renameSync(tmp, file);
+    } catch (err) {
+      try { if (existsSync(tmp)) unlinkSync(tmp); } catch { /* best effort */ }
+      throw err;
+    }
   }
 
   isPersisted(): boolean {
@@ -516,7 +535,7 @@ export class SessionManager {
     // Write to file if persist
     if (manager.persist && manager.sessionFile) {
       const content = entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
-      writeFileSync(manager.sessionFile, content);
+      manager._writeFileAtomic(manager.sessionFile, content);
     }
 
     return manager;

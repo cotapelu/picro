@@ -49,7 +49,12 @@ export const WebApp: React.FC<WebAppProps> = ({ bridge }) => {
     unsubs.push(bridge.onIndicator(setIndicator));
     unsubs.push(bridge.onMessage(bump));
     unsubs.push(bridge.onStatusChange(bump));
-    unsubs.push(bridge.onToast((toast) => setToasts((prev) => [...prev, toast])));
+    // Honor the `removed` flag: the backend tells us exactly which toast went
+    // away. Appending blindly made expired toasts re-appear and the list grow.
+    const handleToast = (toast: ToastLike, removed?: boolean): void => {
+      setToasts((prev) => (removed ? prev.filter((t) => t.id !== toast.id) : [...prev, toast]));
+    };
+    unsubs.push(bridge.onToast(handleToast));
     unsubs.push(bridge.onOverlayRequest(setOverlay));
     unsubs.push(bridge.onOverlayClose(() => setOverlay({ kind: "none" })));
     const timer = window.setInterval(() => {

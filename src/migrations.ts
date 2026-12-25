@@ -6,7 +6,7 @@
  */
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, typescript/strict-boolean-expressions */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { getAgentDir } from "./config.js";
 
@@ -25,6 +25,19 @@ export function migrateAuthToAuthJson(): string[] {
   const migrated: Record<string, unknown> = {};
   const providers: string[] = [];
 
+  /** Atomic write: temp file + rename, so a crash never leaves a half-written auth.json. */
+  const writeAuthAtomic = (data: Record<string, unknown>): void => {
+    mkdirSync(dirname(authPath), { recursive: true });
+    const tmp = `${authPath}.${process.pid}.tmp`;
+    try {
+      writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+      renameSync(tmp, authPath);
+    } catch (err) {
+      try { if (existsSync(tmp)) unlinkSync(tmp); } catch { /* best effort */ }
+      throw err;
+    }
+  };
+
   // Migrate oauth.json
   if (existsSync(oauthPath)) {
     try {
@@ -39,7 +52,11 @@ export function migrateAuthToAuthJson(): string[] {
     }
   }
 
-  // Migrate settings.json apiKeys
+  // Migrate settings.json apiKeys.
+  // ORDER MATTERS: auth.json must be written BEFORE apiKeys are removed from
+  // settings.json. The old order (delete → write auth.json) left a crash window
+  // where the keys existed in neither file.
+  let pendingSettingsKeys: Record<string, string> = {};
   if (existsSync(settingsPath)) {
     try {
       const content = readFileSync(settingsPath, "utf-8");
@@ -48,11 +65,10 @@ export function migrateAuthToAuthJson(): string[] {
         for (const [provider, key] of Object.entries(settings.apiKeys)) {
           if (!migrated[provider] && typeof key === "string") {
             migrated[provider] = { type: "api_key", key };
+            pendingSettingsKeys[provider] = key;
             providers.push(provider);
           }
         }
-        delete settings.apiKeys;
-        writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
       }
     } catch {
       // ignore errors
@@ -60,8 +76,21 @@ export function migrateAuthToAuthJson(): string[] {
   }
 
   if (Object.keys(migrated).length > 0) {
-    mkdirSync(dirname(authPath), { recursive: true });
-    writeFileSync(authPath, JSON.stringify(migrated, null, 2), { mode: 0o600 });
+    writeAuthAtomic(migrated);
+
+    // auth.json is safely on disk — now it is safe to strip apiKeys from settings.json.
+    if (Object.keys(pendingSettingsKeys).length > 0 && existsSync(settingsPath)) {
+      try {
+        const content = readFileSync(settingsPath, "utf-8");
+        const settings = JSON.parse(content);
+        delete settings.apiKeys;
+        writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+      } catch {
+        // Leaving apiKeys in settings.json is harmless: auth.json now wins and
+        // the next startup re-runs the migration (auth.json exists → skip only
+        // if it already contains them; keep keys as a fallback copy).
+      }
+    }
   }
 
   return providers;

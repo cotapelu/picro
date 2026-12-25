@@ -225,7 +225,9 @@ describe('getGitInfo', () => {
         return { status: 0, stdout: '', stderr: '' };
       })
       .mockImplementationOnce((cmd: string, args: string[]) => {
-        if (cmd === 'git' && args[0] === 'rev-list') return { status: 0, stdout: '3\t1', stderr: '' };
+        // Real git prints "<behind>\t<ahead>" for --left-right @{upstream}...HEAD:
+        // 1 commit only in upstream (behind), 3 commits only in HEAD (ahead).
+        if (cmd === 'git' && args[0] === 'rev-list') return { status: 0, stdout: '1\t3', stderr: '' };
         return { status: 0, stdout: '', stderr: '' };
       });
 

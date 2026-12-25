@@ -26,6 +26,8 @@ export function createWriteToolDefinition(cwd: string) {
   return {
     name: 'write',
     description: 'Create or overwrite files. Use for new files, updating existing files, or appending content.',
+    // Mutating: never cache; sequential avoids lost updates on parallel batches.
+    executionMode: 'sequential',
     promptSnippet: 'Write text to a file. Example: write({ path: "newFile.txt", content: "Hello World" })',
     promptGuides: [
       'Creates parent directories automatically (createDirs: true by default)',

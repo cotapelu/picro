@@ -9,8 +9,7 @@
 
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolveContainedPath } from "./path-utils.js";
 
 export interface FindToolInput {
   pattern: string;
@@ -68,11 +67,8 @@ export async function findTool(
   cwd: string,
 ): Promise<{ content: Array<{ type: "text"; text: string }>; details: { resultCount: number } | undefined }> {
   const { pattern, path = ".", limit = DEFAULT_LIMIT } = input;
-  const searchPath = resolve(cwd, path);
-
-  if (!existsSync(searchPath)) {
-    throw new Error(`Path not found: ${path}`);
-  }
+  // Exists + contained within cwd (absolute/.. paths rejected).
+  const searchPath = resolveContainedPath(path, cwd);
 
   const { output, resultCount } = await spawnFd(pattern, searchPath, limit);
 
@@ -113,6 +109,8 @@ export function createFindToolDefinition(cwd: string) {
   return {
     name: "find",
     description: "Find files by glob pattern. Returns matching paths.",
+    // Read-only: safe for tool-result caching (see ToolDefinition.readOnly).
+    readOnly: true,
     promptSnippet: 'Find files. Example: find({ pattern: "*.ts" })',
     promptGuides: [
       "pattern is a glob, matched against the whole path",

@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.034, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -3643,7 +3643,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.95, output: 4, cacheRead: 0.16, cacheWrite: 0 },
+			cost: { input: 0.95, output: 4, cacheRead: 0.19, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 262144
 		} satisfies Model<"openai-completions">,
@@ -3655,21 +3655,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.95, output: 4, cacheRead: 0.19, cacheWrite: 0 },
-			contextWindow: 256000,
-			maxTokens: 32768
-		} satisfies Model<"openai-completions">,
-		"moonshotai/kimi-k2.7-code-highspeed": {
-			id: "moonshotai/kimi-k2.7-code-highspeed",
-			name: "MoonshotAI: Kimi K2.7 Code High Speed",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 1.9, output: 8, cacheRead: 0.38, cacheWrite: 0 },
+			cost: { input: 0.63, output: 3.5, cacheRead: 0.15, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 32768
+			maxTokens: 262144
 		} satisfies Model<"openai-completions">,
 		"moonshotai/kimi-k3": {
 			id: "moonshotai/kimi-k3",

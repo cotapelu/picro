@@ -68,18 +68,22 @@ class FileAuthStorageBackend implements AuthStorageBackend {
     this.ensureParentDir();
     this.ensureFileExists();
 
+    // Only READ failures fall back to the empty view. The old catch wrapped
+    // EVERYTHING: an exception from fn() (or a failed write) silently re-ran
+    // fn(undefined), double-invoking side effects and hiding write errors.
+    let current: string | undefined;
     try {
-      const current = existsSync(this.authPath) ? readFileSync(this.authPath, "utf-8") : undefined;
-      const { result, next } = fn(current);
-      if (next !== undefined) {
-        writeFileSync(this.authPath, next, "utf-8");
-        chmodSync(this.authPath, 0o600);
-      }
-      return result;
+      current = existsSync(this.authPath) ? readFileSync(this.authPath, "utf-8") : undefined;
     } catch {
-      // Return empty on error
       return fn(undefined).result;
     }
+
+    const { result, next } = fn(current);
+    if (next !== undefined) {
+      writeFileSync(this.authPath, next, "utf-8");
+      chmodSync(this.authPath, 0o600);
+    }
+    return result;
   }
 }
 
@@ -98,6 +102,23 @@ class InMemoryAuthStorageBackend implements AuthStorageBackend {
 // ============================================================================
 // AuthStorage Class
 // ============================================================================
+
+/** Provider → env var name for API keys (single source of truth for lookup AND status labels). */
+const PROVIDER_ENV_VARS: Record<string, string> = {
+  anthropic: "ANTHROPIC_API_KEY",
+  openai: "OPENAI_API_KEY",
+  google: "GEMINI_API_KEY",
+  groq: "GROQ_API_KEY",
+  cerebras: "CEREBRAS_API_KEY",
+  xai: "XAI_API_KEY",
+  fireworks: "FIREWORKS_API_KEY",
+  openrouter: "OPENROUTER_API_KEY",
+  mistral: "MISTRAL_API_KEY",
+  minimax: "MINIMAX_API_KEY",
+  opencode: "OPENCODE_API_KEY",
+  kimi: "KIMI_API_KEY",
+  azure: "AZURE_OPENAI_API_KEY",
+};
 
 export class AuthStorage {
   private data: AuthStorageData = {};
@@ -181,6 +202,19 @@ export class AuthStorage {
     if (this.loadError) return;
 
     this.storage.withLock((current) => {
+      // Refuse to merge from a corrupt on-disk store: parseStorageData would
+      // return {} and writing that back silently DROPS every other provider's
+      // credential. Fail loudly instead — the file must be fixed manually.
+      if (current !== undefined) {
+        try {
+          JSON.parse(current);
+        } catch {
+          throw new Error(
+            "Refusing to persist auth changes: on-disk auth store is corrupt JSON. " +
+            "Fix or remove the file manually, then retry.",
+          );
+        }
+      }
       const currentData = this.parseStorageData(current);
       const merged: AuthStorageData = { ...currentData };
       if (credential) {
@@ -233,7 +267,10 @@ export class AuthStorage {
 
     const envKey = this.getEnvApiKey(provider);
     if (envKey) {
-      return { configured: false, source: "environment", label: envKey };
+      // Label is the ENV VAR NAME, never the key VALUE: the old code returned
+      // the actual secret as `label`, which any UI rendering AuthStatus would
+      // display (or log) verbatim.
+      return { configured: false, source: "environment", label: this.getEnvApiKeyVar(provider) };
     }
 
     if (this.fallbackResolver?.(provider)) {
@@ -288,34 +325,23 @@ export class AuthStorage {
     return undefined;
   }
 
-  private getEnvApiKey(provider: string): string | undefined {
-    const envVars: Record<string, string> = {
-      anthropic: "ANTHROPIC_API_KEY",
-      openai: "OPENAI_API_KEY",
-      google: "GEMINI_API_KEY",
-      groq: "GROQ_API_KEY",
-      cerebras: "CEREBRAS_API_KEY",
-      xai: "XAI_API_KEY",
-      fireworks: "FIREWORKS_API_KEY",
-      openrouter: "OPENROUTER_API_KEY",
-      mistral: "MISTRAL_API_KEY",
-      minimax: "MINIMAX_API_KEY",
-      opencode: "OPENCODE_API_KEY",
-      kimi: "KIMI_API_KEY",
-      azure: "AZURE_OPENAI_API_KEY",
-    };
-
-    const envVar = envVars[provider.toLowerCase()];
+  private getEnvApiKeyVar(provider: string): string | undefined {
+    const envVar = PROVIDER_ENV_VARS[provider.toLowerCase()];
     if (envVar && process.env[envVar]) {
-      return process.env[envVar];
+      return envVar;
     }
 
     // Try generic pattern
     const genericKey = `${provider.toUpperCase()}_API_KEY`;
     if (process.env[genericKey]) {
-      return process.env[genericKey];
+      return genericKey;
     }
 
     return undefined;
+  }
+
+  private getEnvApiKey(provider: string): string | undefined {
+    const envVar = this.getEnvApiKeyVar(provider);
+    return envVar ? process.env[envVar] : undefined;
   }
 }
