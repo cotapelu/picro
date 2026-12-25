@@ -26,8 +26,7 @@ Từ ARCH.md §10.3 (3 rào cản kiến trúc):
 - ✅ Login overlay thật cho cả 2 UI
 
 **Còn lại Web:**
-- [ ] Ảnh Kitty/iTerm2, alt-screen search trên Web
-- [ ] Ảnh Kitty/iTerm2, alt-screen search trên Web
+- [~] Ảnh Kitty/iTerm2, alt-search trên Web — alt-search logic (✅ pure functions + tests, ⏳ Web UI integration)
 - [✅] OSC52 clipboard (pure functions + tests + PlatformAdapter.wire)
 - [ ] Markdown renderer nâng cấp (table, task list, syntax highlight)
 - [ ] Controller còn 2 import tui/ink (getTheme, ProgramStatusReporter)

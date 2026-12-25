@@ -51,11 +51,12 @@
 10. ✅ HTTP `/metrics` endpoint (Prometheus text format, auth required)
 11. ✅ Model Catalog Auto-Refresh — fixed `onUpdate` always reporting (0,0) (countModelDiff before merge)
 12. ✅ OSC52 clipboard — pure functions + `PlatformAdapter.copyToClipboard` fallback chain (clipboardy → native → OSC52) with 21 tests total
+13. ✅ Alt-screen search pure logic — `highlightSearch(lines, query)` combining `buildCorpus`+`searchCorpus`, 10 tests
 
 ### Metrics (post lint/config hardening — 2026-12-15)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 5203 pass | 0 fail (279 test files)
+- Tests: ✅ 5213 pass | 0 fail (279 test files)
 - Typecheck: ✅ `npm run typecheck` (tsrs --noEmit) — **0 errors**
 - Lint: ✅ `npm run check` — **0 errors** (giảm từ 2814), warnings chỉ còn `any`/non-null ở một số file legacy
   - Tất cả rule native oxlint bật lên `error`, không còn eslint plugin

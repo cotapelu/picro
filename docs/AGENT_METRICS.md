@@ -1380,3 +1380,17 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5203 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút
 - **Lesson**: Fallback chain (clipboardy → native → OSC52) đảm bảo clipboard hoạt động trên mọi terminal, kể cả khi không có clipboardy.
+
+---
+
+### Iteration 57 (2026-12-17) — Alt-screen search pure logic
+
+- **Focus**: Tách logic tìm kiếm alt-screen thành pure function testable (dùng được cả Ink TUI và Web UI)
+- **Tag**: **P** (Performance) · **T** (Testing) · **U** (UX)
+- **Tasks Completed**:
+  - `src/ui-shared/search/highlightSearch.ts`: Hàm `highlightSearch(lines, query)` kết hợp `buildCorpus` + `searchCorpus`, trả về `[{row, startCol, endCol}]`
+  - `src/ui-shared/search/highlightSearch.test.ts`: +10 tests (empty query, single/multi match, multi-line, case-insensitive, no match, unicode, word-boundary separator, line boundary)
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5213 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
+- **Lesson**: Pure function tách biệt khỏi React/Ink component → Web UI có thể reuse trực tiếp, test đơn giản không cần mock DOM.
