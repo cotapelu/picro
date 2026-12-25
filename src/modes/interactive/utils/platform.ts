@@ -61,7 +61,10 @@ export interface PlatformAdapter {
 /** Copy text qua clipboard tiện ích sẵn có (không thuộc tầng UI/Ink). */
 async function nodeCopyToClipboard(text: string): Promise<boolean> {
   const { writeClipboardText } = await import("../../../utils/clipboard.js");
-  return writeClipboardText(text);
+  if (await writeClipboardText(text)) return true;
+  // Fallback OSC52 cho terminal hỗ trợ (ví dụ Ink TUI trên terminal hiện đại).
+  const { writeClipboardTextOSC52 } = await import("../../../utils/clipboard.js");
+  return writeClipboardTextOSC52(text);
 }
 
 /** Impl mặc định cho Node (test/headless; Ink override phần editor/theme). */

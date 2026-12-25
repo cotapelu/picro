@@ -27,7 +27,8 @@ Từ ARCH.md §10.3 (3 rào cản kiến trúc):
 
 **Còn lại Web:**
 - [ ] Ảnh Kitty/iTerm2, alt-screen search trên Web
-- [~] OSC52 clipboard logic (✅ pure functions + tests, ⏳ Web UI integration)
+- [ ] Ảnh Kitty/iTerm2, alt-screen search trên Web
+- [✅] OSC52 clipboard (pure functions + tests + PlatformAdapter.wire)
 - [ ] Markdown renderer nâng cấp (table, task list, syntax highlight)
 - [ ] Controller còn 2 import tui/ink (getTheme, ProgramStatusReporter)
 - [ ] `ws` transitive dep chưa khai báo trong package.json (đã thêm trong Iteration 38, kiểm tra lại)

@@ -1366,3 +1366,17 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5199 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~25 phút
 - **Lesson**: Pure functions (encode/decode) testable không cần mock stdout/stdin; wrapper functions (write/read) mock process.stdout/process.stdin trong test.
+
+---
+
+### Iteration 56 (2026-12-17) — OSC52 Web UI integration
+
+- **Focus**: Wire OSC52 clipboard into PlatformAdapter.copyToClipboard (Web UI integration)
+- **Tag**: **U** (UX) · **P** (Performance)
+- **Tasks Completed**:
+  - `src/modes/interactive/utils/platform.ts`: `nodeCopyToClipboard` fallback sang `writeClipboardTextOSC52` khi `writeClipboardText` thất bại
+  - `src/modes/interactive/utils/platform.test.ts`: +4 tests (writeClipboardText success, OSC52 fallback, both fail)
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5203 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút
+- **Lesson**: Fallback chain (clipboardy → native → OSC52) đảm bảo clipboard hoạt động trên mọi terminal, kể cả khi không có clipboardy.
