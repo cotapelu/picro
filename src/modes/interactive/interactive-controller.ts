@@ -849,38 +849,62 @@ export class InteractiveController {
   /** Cập nhật status (model/tokens) từ session sau khi đổi model/thinking. */
   private refreshStatusFromSession(): void {
     const session = this.runtime.session as any;
+    this.applyModelInfo(session);
+    this.applySessionName();
+    this.applyContextUsage();
+    this.applySessionStats();
+    this.onStatusChangeCallback?.(this.status);
+  }
+
+  private applyModelInfo(session: any): void {
     const model = session?.model;
-    // Bản cũ hiển thị model mặc định của SETTINGS; phải là model của PHIÊN đang
-    // chạy (có thể đã đổi bằng /model hoặc Ctrl+P).
     this.status.model = model ? `${model.provider}/${model.id}` : this.status.model;
     this.status.thinkingLevel = session?.thinkingLevel ?? this.status.thinkingLevel ?? 'off';
-    const routed = (this.runtime.session as any)?.routedModel;
-    this.status.routedModel = routed?.model ? `${routed.model.provider}/${routed.model.id}` : undefined;
+    const routed = session?.routedModel;
+    this.status.routedModel = routed?.model
+      ? `${routed.model.provider}/${routed.model.id}`
+      : undefined;
+  }
+
+  private applySessionName(): void {
+    const sessionManager = this.runtime.sessionManager as {
+      getSessionName?: () => string;
+    } | undefined;
     this.status.sessionName =
-      (this.runtime.sessionManager as { getSessionName?: () => string } | undefined)?.getSessionName?.() ??
-      this.status.sessionName;
+      sessionManager?.getSessionName?.() ?? this.status.sessionName;
+  }
+
+  private applyContextUsage(): void {
     const usage =
-      (this.runtime as any).getActualContextUsage?.() ?? (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
-    if (usage) {
-      this.status.contextPercent = formatContextPercent(usage.percent);
-      this.status.tokens = formatTokensUsage(usage);
-    }
-    // Thống kê phiên: input/output/cache/cost cho footer (pi-mono tính một lần
-    // rồi cache; ở đây đọc lại mỗi lần đổi trạng thái nên không đắt).
+      (this.runtime as any).getActualContextUsage?.() ??
+      (this.runtime as any).getContextUsage?.() ??
+      (this.runtime.session as any)?.getContextUsage?.();
+    if (!usage) return;
+    this.status.contextPercent = formatContextPercent(usage.percent);
+    this.status.tokens = formatTokensUsage(usage);
+  }
+
+  private applySessionStats(): void {
     const stats = (this.runtime as any).getSessionStats?.();
-    if (stats) {
-      const tokens = stats.tokens ?? {};
-      const latest = tokens.cacheRead + tokens.cacheWrite;
-      this.status.usage = {
-        input: tokens.input ?? 0,
-        output: tokens.output ?? 0,
-        cacheRead: tokens.cacheRead ?? 0,
-        cacheWrite: tokens.cacheWrite ?? 0,
-        cost: stats.cost ?? 0,
-        cacheHitPercent: latest > 0 ? ((tokens.cacheRead ?? 0) / latest) * 100 : undefined,
-      };
-    }
-    this.onStatusChangeCallback?.(this.status);
+    if (!stats) return;
+    const tokens = stats.tokens ?? {};
+    const latest = (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0);
+    this.status.usage = {
+      input: tokens.input ?? 0,
+      output: tokens.output ?? 0,
+      cacheRead: tokens.cacheRead ?? 0,
+      cacheWrite: tokens.cacheWrite ?? 0,
+      cost: stats.cost ?? 0,
+      cacheHitPercent: this.calculateCacheHitPercent(tokens, latest),
+    };
+  }
+
+  private calculateCacheHitPercent(
+    tokens: Record<string, unknown>,
+    latest: number,
+  ): number | undefined {
+    const cacheRead = tokens.cacheRead ?? 0;
+    return latest > 0 ? (Number(cacheRead) / latest) * 100 : undefined;
   }
 
   /** Mở SessionSelector với cây phiên đã xử lý sẵn. */
@@ -2038,372 +2062,359 @@ export class InteractiveController {
   }
 
   async runCommand(commandId: string, args?: string): Promise<void> {
-    switch (commandId) {
-      case 'quit':
-      case 'exit':
-        // Thoát an toàn: dừng phiên rồi mới exit (pi-mono dùng
-        // shutdownHandler thay vì thoát trần để session file được flush).
-        void this.shutdown();
-        return;
+    const handler = InteractiveController.COMMAND_DISPATCH[commandId];
+    if (handler) {
+      await handler(this, args);
+      return;
+    }
+    this.addToast(`Command "/${commandId}" not yet implemented`, 'info');
+  }
 
-      case 'tree': {
-        const tree = (this.runtime as any).getTree?.() ?? [];
-        if (!tree || tree.length === 0) {
-          this.addToast('Phiên chưa có mục nào.', 'info');
-          return;
+  // ─── quit / exit ─────────────────────────────────────────────────────────
+
+  private async handleQuitExit(): Promise<void> {
+    void this.shutdown();
+  }
+
+  // ─── tree ────────────────────────────────────────────────────────────────
+
+  private async handleTree(): Promise<void> {
+    const tree = (this.runtime as any).getTree?.() ?? [];
+    if (!tree || tree.length === 0) {
+      this.addToast('Phiên chưa có mục nào.', 'info');
+      return;
+    }
+    this.requestOverlay({
+      kind: 'tree',
+      props: { tree, currentLeafId: (this.runtime as any).getLeafId?.() ?? null },
+    });
+  }
+
+  // ─── fork ────────────────────────────────────────────────────────────────
+
+  private async handleFork(): Promise<void> {
+    const userMessages = (this.runtime as any).getUserMessagesForForking?.() ?? [];
+    if (userMessages.length === 0) {
+      this.addToast('Không có tin nhắn người dùng để fork.', 'info');
+      return;
+    }
+    this.requestOverlay({
+      kind: 'fork',
+      props: {
+        messages: userMessages,
+        initialSelectedId: userMessages[userMessages.length - 1]?.entryId,
+      },
+    });
+  }
+
+  // ─── trust ───────────────────────────────────────────────────────────────
+
+  private async handleTrust(): Promise<void> {
+    this.requestOverlay({ kind: 'trust', props: {} });
+  }
+
+  // ─── login / logout ──────────────────────────────────────────────────────
+
+  private async handleLoginLogout(mode: string): Promise<void> {
+    this.requestOverlay({
+      kind: 'login',
+      props: { mode, providers: this.getAuthProviders() },
+    });
+  }
+
+  // ─── thinking ────────────────────────────────────────────────────────────
+
+  private async handleThinking(args?: string): Promise<void> {
+    const valid = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
+    if (args && valid.includes(args)) {
+      this.runtime.setThinkingLevel(args as any);
+      this.refreshStatusFromSession();
+      this.addToast(`Cấp độ suy nghĩ: ${args}`, 'success');
+      return;
+    }
+    this.requestOverlay({
+      kind: 'thinking',
+      props: {
+        current: this.getCurrentThinkingLevel(),
+        levels: this.getAvailableThinkingLevels(),
+      },
+    });
+  }
+
+  // ─── help ────────────────────────────────────────────────────────────────
+
+  private async handleHelp(): Promise<void> {
+    this.requestOverlay({ kind: 'help' });
+  }
+
+  // ─── copy ────────────────────────────────────────────────────────────────
+
+  private async handleCopy(args?: string): Promise<void> {
+    if (args === 'all') {
+      const conversation = this.messages.map((m) => {
+        const role =
+          m.role === 'user' ? 'You' : m.role === 'assistant' ? 'Assistant' : 'Tool';
+        return `${role}: ${m.content}`;
+      }).join('\n\n');
+      await this.copyText(conversation, 'Đã copy cả hội thoại');
+      return;
+    }
+    const last = [...this.messages].reverse().find((m) => m.role === 'assistant');
+    if (last) await this.copyText(last.content, 'Đã copy tin nhắn cuối');
+    else this.addToast('Không có tin nhắn trợ lý để copy', 'info');
+  }
+
+  // ─── clone ───────────────────────────────────────────────────────────────
+
+  private async handleClone(): Promise<void> {
+    const sessionFile = (this.runtime.sessionManager as any)?.getSessionFilePath?.();
+    if (!sessionFile) {
+      this.addToast('Phiên hiện tại chưa có tệp để nhân bản.', 'error');
+      return;
+    }
+    const result = await (this.runtime as any).switchSession?.(sessionFile, {
+      reason: 'fork',
+    });
+    if (result?.cancelled) {
+      this.addToast('Đã hủy nhân bản phiên.', 'info');
+      return;
+    }
+    this.loadTranscript();
+    this.resubscribeToRuntime();
+    this.addToast('Đã nhân bản phiên.', 'success');
+  }
+
+  // ─── scoped-models ───────────────────────────────────────────────────────
+
+  private async handleScopedModels(): Promise<void> {
+    const session = this.runtime.session as any;
+    const scoped: any[] = session?._scopedModels ?? session?.scopedModels ?? [];
+    if (scoped.length === 0) {
+      this.addToast('Không có mô hình nào bị giới hội.', 'info');
+      return;
+    }
+    const models = scoped.map((m: any) => ({
+      id: m.id,
+      provider: m.provider,
+      name: m.name,
+    }));
+    this.requestOverlay({ kind: 'model', props: { current: session?.model?.id, models } });
+  }
+
+  // ─── changelog ───────────────────────────────────────────────────────────
+
+  private async handleChangelog(): Promise<void> {
+    try {
+      const fs = this.fs;
+      if (!fs.dirname || !fs.fileUrlToPath)
+        throw new Error('fs adapter lacks dirname/fileUrlToPath');
+      const here = fs.dirname(fs.fileUrlToPath(import.meta.url));
+      const changelogPath = fs.resolve(here, '../../CHANGELOG.md');
+      const text = await fs.readFile(changelogPath);
+      this.addToast(text.split('\n').slice(0, 40).join('\n'), 'info');
+    } catch {
+      this.addToast('Chưa có changelog trong bản build này.', 'info');
+    }
+  }
+
+  // ─── resume ──────────────────────────────────────────────────────────────
+
+  private async handleResume(): Promise<void> {
+    await this.openSessionSelector();
+  }
+
+  // ─── new ─────────────────────────────────────────────────────────────────
+
+  private async handleNew(): Promise<void> {
+    const result = await this.runtime.newSession();
+    if (result.cancelled) {
+      this.addToast('New session cancelled', 'info');
+      return;
+    }
+    this.messages = [];
+    this.resetTranscriptCaches();
+    this.onMessageCallback?.(this.messages);
+    this.resubscribeToRuntime();
+    this.addToast('New session created', 'success');
+  }
+
+  // ─── settings ────────────────────────────────────────────────────────────
+
+  private async handleSettings(): Promise<void> {
+    this.requestOverlay({
+      kind: 'settings',
+      props: { settings: this.buildSettingRows() },
+    });
+  }
+
+  // ─── model ───────────────────────────────────────────────────────────────
+
+  private async handleModel(args?: string): Promise<void> {
+    const session = this.runtime.session;
+    const registry =
+      (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
+    if (args) {
+      const [provider, ...rest] = args.split('/');
+      const id = rest.join('/');
+      const match = (registry?.getAll?.() ?? []).find(
+        (m: any) => m.id === id && (m.provider ?? provider) === (provider || m.provider),
+      );
+      if (!match) {
+        this.addToast(`Không tìm thấy mô hình: ${args}`, 'error');
+        return;
+      }
+      if (typeof session?.setModel === 'function') {
+        await session.setModel(match);
+      } else if (typeof (this.runtime as any).setModel === 'function') {
+        await (this.runtime as any).setModel(match);
+      } else {
+        this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
+        return;
+      }
+      this.refreshStatusFromSession();
+      this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
+      this.loadTranscript();
+      return;
+    }
+    const all: any[] = registry?.getAll?.() || [];
+    const models = all.map((m: any) => ({
+      id: m.id,
+      provider: m.provider,
+      name: m.name,
+    }));
+    this.requestOverlay({
+      kind: 'model',
+      props: { current: session?.model?.id || 'none', models },
+    });
+  }
+
+  // ─── sessions ────────────────────────────────────────────────────────────
+
+  private async handleSessions(args?: string): Promise<void> {
+    const sessionMgr = this.runtime.sessionManager as
+      | {
+          getEntries?: () => any[];
+          getSessionId?: () => string;
+          getCwd?: () => string;
         }
-        this.requestOverlay({
-          kind: 'tree',
-          props: { tree, currentLeafId: (this.runtime as any).getLeafId?.() ?? null },
-        });
-        return;
+      | undefined;
+    const entries = sessionMgr?.getEntries?.() || [];
+    const currentId = sessionMgr?.getSessionId?.() || '';
+    const currentCwd = sessionMgr?.getCwd?.() || this.runtime.cwd;
+
+    if (!args) {
+      let msg = 'Sessions:\n';
+      for (const entry of entries) {
+        const marker = entry.id === currentId ? ' (current)' : '';
+        msg += `  • ${entry.id}${marker}\n`;
       }
+      msg += `\nCurrent cwd: ${currentCwd}`;
+      msg += '\nUsage: /sessions <session-id> to switch';
+      this.addToast(msg, 'info');
+      return;
+    }
 
-      case 'fork': {
-        const userMessages = (this.runtime as any).getUserMessagesForForking?.() ?? [];
-        if (userMessages.length === 0) {
-          this.addToast('Không có tin nhắn người dùng để fork.', 'info');
-          return;
-        }
-        this.requestOverlay({
-          kind: 'fork',
-          props: {
-            messages: userMessages,
-            initialSelectedId: userMessages[userMessages.length - 1]?.entryId,
-          },
-        });
-        return;
-      }
+    const targetId = args.trim();
+    const sessions = typeof this.runtime.listSessions === 'function'
+      ? await this.runtime.listSessions()
+      : [];
+    const target = sessions.find(
+      (s: any) => s.id === targetId || s.id.startsWith(targetId),
+    );
+    if (!target) {
+      this.addToast(`Session not found: ${targetId}`, 'error');
+      return;
+    }
 
-      case 'trust': {
-        this.requestOverlay({ kind: 'trust', props: {} });
-        return;
-      }
-
-      case 'login':
-      case 'logout': {
-        // Props mang DANH SÁCH PROVIDER THẬT (JSON-serializable) — cả 2 UI
-        // render cùng một dữ liệu; không còn overlay rỗng "chưa khả dụng".
-        this.requestOverlay({
-          kind: 'login',
-          props: { mode: commandId, providers: this.getAuthProviders() },
-        });
-        return;
-      }
-
-      case 'name':
-      case 'session': {
-        await this.handleNameCommand(args);
-        return;
-      }
-
-      case 'hotkeys': {
-        this.showHotkeys();
-        return;
-      }
-
-      case 'debug': {
-        this.showDebugInfo();
-        return;
-      }
-
-      case 'export': {
-        await this.handleExportCommand(args);
-        return;
-      }
-
-      case 'import': {
-        await this.handleImportCommand(args);
-        return;
-      }
-
-      case 'compact': {
-        await this.handleCompactCommand(args);
-        return;
-      }
-
-      case 'reload': {
-        await this.handleReloadCommand();
-        return;
-      }
-
-      case 'thinking': {
-        const valid = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
-        if (args && valid.includes(args)) {
-          this.runtime.setThinkingLevel(args as any);
-          this.refreshStatusFromSession();
-          this.addToast(`Cấp độ suy nghĩ: ${args}`, 'success');
-        } else {
-          // Bản cũ truyền this.status.model làm "current" nên hộp thoại hiển thị
-          // MÃ MÔ HÌNH ở chỗ phải là CẤP ĐỘ SUY NGHĨ.
-          this.requestOverlay({
-            kind: 'thinking',
-            props: {
-              current: this.getCurrentThinkingLevel(),
-              levels: this.getAvailableThinkingLevels(),
-            },
-          });
-        }
-        return;
-      }
-
-      case 'help':
-        this.requestOverlay({ kind: 'help' });
-        return;
-
-      case 'copy': {
-        // /copy [all]: copy tin nhắn trợ lý cuối hoặc cả hội thoại (pi-mono handleCopyCommand).
-        if (args === 'all') {
-          const conversation = this.messages.map((m) => {
-            const role = m.role === 'user' ? 'You' : m.role === 'assistant' ? 'Assistant' : 'Tool';
-            return `${role}: ${m.content}`;
-          }).join('\n\n');
-          await this.copyText(conversation, 'Đã copy cả hội thoại');
-          return;
-        }
-        const last = [...this.messages].reverse().find((m) => m.role === 'assistant');
-        if (last) await this.copyText(last.content, 'Đã copy tin nhắn cuối');
-        else this.addToast('Không có tin nhắn trợ lý để copy', 'info');
-        return;
-      }
-
-      case 'clone': {
-        // /clone: nhân bản phiên hiện tại (pi-mono handleCloneCommand).
-        const sessionFile = (this.runtime.sessionManager as any)?.getSessionFilePath?.();
-        if (!sessionFile) {
-          this.addToast('Phiên hiện tại chưa có tệp để nhân bản.', 'error');
-          return;
-        }
-        const result = await (this.runtime as any).switchSession?.(sessionFile, { reason: 'fork' });
-        if (result?.cancelled) {
-          this.addToast('Đã hủy nhân bản phiên.', 'info');
-          return;
-        }
-        this.loadTranscript();
+    const sessionFile = target.path;
+    if (sessionFile && this.runtime.switchSession) {
+      const result = await this.runtime.switchSession(sessionFile);
+      if (result?.cancelled) {
+        this.addToast('Session switch cancelled', 'info');
+      } else {
+        this.loadTranscriptFromSession();
         this.resubscribeToRuntime();
-        this.addToast('Đã nhân bản phiên.', 'success');
-        return;
+        this.refreshStatusFromSession();
+        this.addToast(`Switched to session: ${target.id}`, 'success');
       }
+    } else {
+      this.addToast('Session switch not supported', 'error');
+    }
+  }
 
-      case 'share': {
-        await this.handleShareCommand();
-        return;
-      }
+  // ─── clear ───────────────────────────────────────────────────────────────
 
-      case 'bug': {
-        await this.handleBugReportCommand(args);
-        return;
-      }
+  private async handleClear(): Promise<void> {
+    this.messages = [];
+    this.resetTranscriptCaches();
+    this.onMessageCallback?.(this.messages);
+    this.addToast('Screen cleared', 'info');
+  }
 
-      case 'scoped-models': {
-        const session = this.runtime.session as any;
-        const scoped: any[] = session?._scopedModels ?? session?.scopedModels ?? [];
-        if (scoped.length === 0) {
-          this.addToast('Không có mô hình nào bị giới hội.', 'info');
-          return;
-        }
-        const models = scoped.map((m: any) => ({ id: m.id, provider: m.provider, name: m.name }));
-        this.requestOverlay({ kind: 'model', props: { current: session?.model?.id, models } });
-        return;
-      }
+  // ─── history ─────────────────────────────────────────────────────────────
 
-      case 'changelog': {
-        try {
-          const fs = this.fs;
-          if (!fs.dirname || !fs.fileUrlToPath) throw new Error('fs adapter lacks dirname/fileUrlToPath');
-          const here = fs.dirname(fs.fileUrlToPath(import.meta.url));
-          const changelogPath = fs.resolve(here, '../../CHANGELOG.md');
-          const text = await fs.readFile(changelogPath);
-          this.addToast(text.split('\n').slice(0, 40).join('\n'), 'info');
-        } catch {
-          this.addToast('Chưa có changelog trong bản build này.', 'info');
-        }
-        return;
-      }
+  private async handleHistory(): Promise<void> {
+    if (this.messages.length === 0) {
+      this.addToast('No command history', 'info');
+      return;
+    }
+    let msg = 'Command history:\n';
+    const recent = this.messages.slice(-10);
+    for (const m of recent) {
+      const role =
+        m.role === 'user' ? '>' : m.role === 'assistant' ? '<' : '!';
+      const content =
+        typeof m.content === 'string' ? m.content : String(m.content || '');
+      msg += `  ${role} ${content.slice(0, 60)}${content.length > 60 ? '...' : ''}\n`;
+    }
+    this.addToast(msg, 'info');
+  }
 
-      case 'resume':
-        await this.openSessionSelector();
-        return;
+  // ─── theme ───────────────────────────────────────────────────────────────
 
-      case 'new': {
-        const result = await this.runtime.newSession();
-        if (result.cancelled) {
-          this.addToast('New session cancelled', 'info');
-        } else {
-          this.messages = [];
-          this.resetTranscriptCaches();
-          this.onMessageCallback?.(this.messages);
-          // The runtime swapped the AgentSession: re-attach to the new one.
-          this.resubscribeToRuntime();
-          this.addToast('New session created', 'success');
-        }
-        return;
-      }
+  private async handleTheme(args?: string): Promise<void> {
+    const settings = this.runtime.settings;
+    if (!args) {
+      this.requestOverlay({
+        kind: 'theme',
+        props: {
+          current: settings.getTheme?.() || 'dark',
+          themes: ['dark', 'light'],
+        },
+      });
+      return;
+    }
+    if (settings.setTheme) {
+      settings.setTheme(args);
+    }
+    void this.applyTheme(args);
+  }
 
-      case 'settings':
-        this.requestOverlay({ kind: 'settings', props: { settings: this.buildSettingRows() } });
-        return;
+  // ─── tools ───────────────────────────────────────────────────────────────
 
-      case 'model': {
-        // Có tham số -> đổi model ngay (pi-mono handleModelCommand: tìm đúng mô hình
-        // theo provider/id rồi chuyển). Bản cũ BỎ QUA args và luôn mở lại selector,
-        // nên chọn model trong overlay chỉ mở lại selector vô hạn.
-        const session = this.runtime.session;
-        const registry = (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
-        if (args) {
-          const [provider, ...rest] = args.split('/');
-          const id = rest.join('/');
-          const match = (registry?.getAll?.() ?? []).find(
-            (m: any) => m.id === id && (m.provider ?? provider) === (provider || m.provider),
-          );
-          if (!match) {
-            this.addToast(`Không tìm thấy mô hình: ${args}`, 'error');
-            return;
-          }
-          if (typeof session?.setModel === 'function') {
-            await session.setModel(match);
-          } else if (typeof (this.runtime as any).setModel === 'function') {
-            await (this.runtime as any).setModel(match);
-          } else {
-            this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
-            return;
-          }
-          this.refreshStatusFromSession();
-          this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
-          this.loadTranscript();
-          return;
-        }
-        const all: any[] = registry?.getAll?.() || [];
-        const models = all.map((m: any) => ({ id: m.id, provider: m.provider, name: m.name }));
-        this.requestOverlay({
-          kind: 'model',
-          props: { current: session?.model?.id || 'none', models },
-        });
-        return;
-      }
-
-      // `compact` và `login`/`logout` đã có case ở trên; hai case trùng ở đây là
-      // code chết (switch chỉ chạy case khớp ĐẦU TIÊN) nên đã bỏ.
-      case 'sessions': {
-        // sessionManager có thể không có (runtime tối giản/mock): dùng optional
-        // chaining trên CẢ ĐỐI TƯỢNG — bản cũ `sessionMgr.getEntries?.()` với
-        // sessionMgr undefined vẫn ném TypeError và `/sessions` crash toàn bộ.
-        const sessionMgr = this.runtime.sessionManager as
-          | { getEntries?: () => any[]; getSessionId?: () => string; getCwd?: () => string }
-          | undefined;
-        const entries = sessionMgr?.getEntries?.() || [];
-        const currentId = sessionMgr?.getSessionId?.() || '';
-        const currentCwd = sessionMgr?.getCwd?.() || this.runtime.cwd;
-
-        if (!args) {
-          let msg = 'Sessions:\n';
-          for (const entry of entries) {
-            const marker = entry.id === currentId ? ' (current)' : '';
-            msg += `  • ${entry.id}${marker}\n`;
-          }
-          msg += `\nCurrent cwd: ${currentCwd}`;
-          msg += '\nUsage: /sessions <session-id> to switch';
-          this.addToast(msg, 'info');
-          return;
-        }
-
-        const targetId = args.trim();
-        // SessionEntry has no `path`; the switchable list comes from the runtime,
-        // which resolves session files across projects.
-        const sessions = typeof this.runtime.listSessions === 'function'
-          ? await this.runtime.listSessions()
-          : [];
-        const target = sessions.find((s: any) => s.id === targetId || s.id.startsWith(targetId));
-        if (!target) {
-          this.addToast(`Session not found: ${targetId}`, 'error');
-          return;
-        }
-
-        const sessionFile = target.path;
-        if (sessionFile && this.runtime.switchSession) {
-          const result = await this.runtime.switchSession(sessionFile);
-          if (result.cancelled) {
-            this.addToast('Session switch cancelled', 'info');
-          } else {
-            // Đổi phiên xong phải NẠP LẠI transcript của phiên mới: bản cũ chỉ
-            // xoá danh sách nên người dùng thấy màn hình trống dù phiên có nội dung.
-            this.loadTranscriptFromSession();
-            this.resubscribeToRuntime();
-            this.refreshStatusFromSession();
-            this.addToast(`Switched to session: ${target.id}`, 'success');
-          }
-        } else {
-          this.addToast('Session switch not supported', 'error');
-        }
-        return;
-      }
-
-      case 'clear':
-        this.messages = [];
-        this.resetTranscriptCaches();
-        this.onMessageCallback?.(this.messages);
-        this.addToast('Screen cleared', 'info');
-        return;
-
-      case 'history': {
-        if (this.messages.length === 0) {
-          this.addToast('No command history', 'info');
-          return;
-        }
-        let msg = 'Command history:\n';
-        const recent = this.messages.slice(-10);
-        for (const m of recent) {
-          const role = m.role === 'user' ? '>' : m.role === 'assistant' ? '<' : '!';
-          const content = typeof m.content === 'string' ? m.content : String(m.content || '');
-          msg += `  ${role} ${content.slice(0, 60)}${content.length > 60 ? '...' : ''}\n`;
-        }
-        this.addToast(msg, 'info');
-        return;
-      }
-
-      case 'theme': {
-        const settings = this.runtime.settings;
-        if (!args) {
-          this.requestOverlay({
-            kind: 'theme',
-            props: { current: settings.getTheme?.() || 'dark', themes: ['dark', 'light'] },
-          });
-          return;
-        }
-        if (settings.setTheme) {
-          settings.setTheme(args);
-        }
-        void this.applyTheme(args);
-        return;
-      }
-
-      case 'tools': {
-        const settings = this.runtime.settings;
-        if (!args) {
-          const disabled = settings.getDisabledTools?.() || [];
-          const active = (this.runtime.session as any).getActiveTools?.() || [];
-          this.addToast(`Active: ${active.join(', ') || 'none'}. Disabled: ${disabled.join(', ') || 'none'}`, 'info');
-          return;
-        }
-        const parts = args.split(' ');
-        const action = parts[0];
-        const toolName = parts.slice(1).join(' ');
-        if (!action || !toolName) {
-          this.addToast('Usage: /tools enable|disable <tool-name>', 'info');
-          return;
-        }
-        if (settings.setToolDisabled) {
-          settings.setToolDisabled(toolName, action === 'disable');
-          this.addToast(`Tool ${toolName} ${action}d`, 'success');
-        } else {
-          this.addToast('Tool management not supported', 'error');
-        }
-        return;
-      }
-
-      default:
-        this.addToast(`Command "/${commandId}" not yet implemented`, 'info');
-        return;
+  private async handleTools(args?: string): Promise<void> {
+    const settings = this.runtime.settings;
+    if (!args) {
+      const disabled = settings.getDisabledTools?.() || [];
+      const active = (this.runtime.session as any).getActiveTools?.() || [];
+      this.addToast(
+        `Active: ${active.join(', ') || 'none'}. Disabled: ${disabled.join(', ') || 'none'}`,
+        'info',
+      );
+      return;
+    }
+    const parts = args.split(' ');
+    const action = parts[0];
+    const toolName = parts.slice(1).join(' ');
+    if (!action || !toolName) {
+      this.addToast('Usage: /tools enable|disable <tool-name>', 'info');
+      return;
+    }
+    if (settings.setToolDisabled) {
+      settings.setToolDisabled(toolName, action === 'disable');
+      this.addToast(`Tool ${toolName} ${action}d`, 'success');
+    } else {
+      this.addToast('Tool management not supported', 'error');
     }
   }
 
@@ -2765,6 +2776,45 @@ export class InteractiveController {
     }
     return out;
   }
+
+  // Command dispatch table (replaces 30+ case switch → complexity ~1).
+  private static readonly COMMAND_DISPATCH: Record<
+    string,
+    (self: InteractiveController, args?: string) => Promise<void> | void
+  > = {
+    quit: (self) => self.handleQuitExit(),
+    exit: (self) => self.handleQuitExit(),
+    tree: (self) => self.handleTree(),
+    fork: (self) => self.handleFork(),
+    trust: (self) => self.handleTrust(),
+    login: (self) => self.handleLoginLogout('login'),
+    logout: (self) => self.handleLoginLogout('logout'),
+    name: (self, args) => self.handleNameCommand(args),
+    session: (self, args) => self.handleNameCommand(args),
+    hotkeys: (self) => self.showHotkeys(),
+    debug: (self) => self.showDebugInfo(),
+    export: (self, args) => self.handleExportCommand(args),
+    import: (self, args) => self.handleImportCommand(args),
+    compact: (self, args) => self.handleCompactCommand(args),
+    reload: (self) => self.handleReloadCommand(),
+    thinking: (self, args) => self.handleThinking(args),
+    help: (self) => self.handleHelp(),
+    copy: (self, args) => self.handleCopy(args),
+    clone: (self) => self.handleClone(),
+    share: (self) => self.handleShareCommand(),
+    bug: (self, args) => self.handleBugReportCommand(args),
+    'scoped-models': (self) => self.handleScopedModels(),
+    changelog: (self) => self.handleChangelog(),
+    resume: (self) => self.handleResume(),
+    new: (self) => self.handleNew(),
+    settings: (self) => self.handleSettings(),
+    model: (self, args) => self.handleModel(args),
+    sessions: (self, args) => self.handleSessions(args),
+    clear: (self) => self.handleClear(),
+    history: (self) => self.handleHistory(),
+    theme: (self, args) => self.handleTheme(args),
+    tools: (self, args) => self.handleTools(args),
+  };
 
   dispose(): void {
     const unsub = (this as any)._unsub as (() => void) | undefined;
