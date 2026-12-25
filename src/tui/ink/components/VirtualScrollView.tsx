@@ -2,8 +2,6 @@
 // Ink không có scrollable <Box> tích hợp → component này tự tính toán đoạn hiển
 // thị dựa trên useWindowSize và trạng thái cuộn.
 
-/* eslint-disable max-lines-per-function, max-lines, no-magic-numbers */
-
 import React, { useRef, useState, useEffect } from "react";
 import { Box, Text, useWindowSize } from "ink";
 import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";

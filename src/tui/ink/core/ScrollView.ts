@@ -1,5 +1,4 @@
 // ScrollView - virtual scrolling với follow mode
-/* eslint-disable no-control-regex */
 // Bắt chước nguyên tắc pi-tui scroll-view.ts:
 //   - Virtual rendering: chỉ render visible lines
 //   - follow: "end" | "start" | "none"
@@ -13,6 +12,7 @@ const WHEEL_SCROLL_UP = -3;
 const WHEEL_SCROLL_DOWN = 3;
 
 import { Component, ScrollViewOptions, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
+import { visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 
 interface LineInfo {
   content: string;
@@ -153,9 +153,9 @@ export class ScrollView implements Component {
   }
 
   private padToWidth(text: string, width: number): string {
-    const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
-    if (plain.length >= width) return text;
-    return text + " ".repeat(width - plain.length);
+    const plainWidth = visibleWidth(text);
+    if (plainWidth >= width) return text;
+    return text + " ".repeat(width - plainWidth);
   }
 
   handleInput(data: string): void {
