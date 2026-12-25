@@ -6,7 +6,7 @@
 // phép đo dòng của transcriptLineCount → frame cao hơn terminal → Ink bị
 // terminal scroll, fragment cũ kẹt trên màn hình. Xem test
 // transcript-measure.test.tsx (drift phải bằng 0).
-// Port sang Ink TSX, khon copy code truc iep.
+// Port sang Ink TSX, không copy code trực tiếp.
 
 import React, { useMemo } from "react";
 import { Box } from "ink";
@@ -45,6 +45,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({
         transform={transform}
         paddingX={outputPad}
         color="userMessageText"
+        bgColor="userMessageBg"
       />
     </Box>
   );

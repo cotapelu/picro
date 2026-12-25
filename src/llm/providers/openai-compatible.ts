@@ -331,6 +331,7 @@ export async function stream(
       let currentBlock: any = null;
       const blocks = output.content;
       let chunkUsage: any = null;
+      let sawFinishReason = false;
 
       for await (const chunk of responseStream) {
         if (!chunk) continue;
@@ -342,6 +343,7 @@ export async function stream(
         if (!choice) continue;
 
         if (choice.finish_reason) {
+          sawFinishReason = true;
           const res = mapFinishReason(choice.finish_reason);
           output.stopReason = res.reason;
           if (res.message) output.errorMessage = res.message;
@@ -410,6 +412,16 @@ export async function stream(
       }
 
       if (chunkUsage) output.usage = calcUsage(chunkUsage, model);
+
+      // Nếu provider đóng stream mà KHÔNG bao giờ gửi finish_reason, phản hồi
+      // chưa hoàn tất — KHÔNG được coi là 'stop' (dẫn đến agent về ready sớm
+      // với văn bản bị cắt giữa chừng). Đánh dấu lỗi để agent-loop có thể
+      // xử lý retry/tiếp tục thay vì im lặng trả về câu trả lời chưa xong.
+      if (!sawFinishReason && output.stopReason === 'stop') {
+        output.stopReason = 'error';
+        output.errorMessage = 'Stream ended without a finish_reason — response may be incomplete.';
+      }
+
       if (output.stopReason === 'aborted') throw new Error('Request aborted');
       if (output.stopReason === 'error') throw new Error(output.errorMessage || 'Provider error');
 

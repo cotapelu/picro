@@ -1700,10 +1700,21 @@ export class AgentLoop {
     // let the run resume where it stopped. Capped so a model that endlessly
     // spends its whole budget on reasoning cannot loop forever.
     const truncated = stopReason === "length";
-    if (truncated && this.truncationContinuations < this.MAX_TRUNCATION_CONTINUATIONS) {
+    // Provider closed the stream without sending a finish_reason (e.g. local
+    // harness cutting the connection early). The reply is incomplete — treat it
+    // like truncation so the agent can resume instead of landing on `ready`
+    // with a half-finished answer.
+    const streamCutEarly =
+      stopReason === "error" &&
+      typeof errorMessage === "string" &&
+      errorMessage.includes("Stream ended without a finish_reason");
+
+    const canContinue =
+      (truncated || streamCutEarly) && this.truncationContinuations < this.MAX_TRUNCATION_CONTINUATIONS;
+    if (canContinue) {
       this.truncationContinuations += 1;
       const hint =
-        "[System notice: your previous reply was cut off by the output token limit. " +
+        "[System notice: your previous reply was cut off before finishing. " +
         "Continue exactly from where you stopped — do NOT repeat yourself. " +
         "If you were about to call a tool, re-issue the tool call with complete arguments.]";
       this.state.history.push({
@@ -1720,15 +1731,18 @@ export class AgentLoop {
       } as any);
       return { needNextTurn: true };
     }
-    if (!truncated) {
+    if (!truncated && !streamCutEarly) {
       this.truncationContinuations = 0;
     }
-    const truncationError = truncated
-      ? `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
-        `lower the thinking level (/thinking) or split the request into smaller steps`
+    const streamEndedEarly = truncated || streamCutEarly;
+    const truncationError = streamEndedEarly
+      ? `[ERROR] Agent Turn - model output was cut off before finishing. ` +
+        (streamCutEarly
+          ? "The provider closed the stream without a finish_reason. Retry, or check provider status if it persists."
+          : "lower the thinking level (/thinking) or split the request into smaller steps.")
       : undefined;
 
-    if (truncated) {
+    if (streamEndedEarly) {
       await this.emitter.emit({
         type: "error",
         timestamp: Date.now(),
@@ -1745,7 +1759,7 @@ export class AgentLoop {
         totalToolCalls: this.state.totalToolCalls,
         totalTokens: this.state.totalTokens,
         toolResults: this.state.toolResults,
-        success: !truncated,
+        success: !streamEndedEarly,
         stopReason: stopReason || "stop",
         error: truncated ? truncationError : errorMessage,
         finalState: { ...this.state },

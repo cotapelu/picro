@@ -31,6 +31,8 @@ export interface MarkdownRendererProps {
   italic?: boolean;
   /** Token màu chữ cho cả khối. */
   color?: string;
+  /** Token màu nền cho từng dòng (dùng cho user message). */
+  bgColor?: string;
 }
 
 /** Đệm dây đủ chiều rộng để viền khối đều nhau. */
@@ -401,21 +403,38 @@ export function markdownToLines(
   return out;
 }
 
-export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, width = MARKDOWN_DEFAULT_WRAP_WIDTH, transform, paddingX = 0, italic = false, color }) => {
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
+  content,
+  width = MARKDOWN_DEFAULT_WRAP_WIDTH,
+  transform,
+  paddingX = 0,
+  italic = false,
+  color,
+  bgColor,
+}) => {
   const rendered = useMemo(
     () => markdownToLines(content, width, transform, paddingX, italic),
     [content, width, transform, paddingX, italic],
   );
 
   const left = " ".repeat(paddingX);
+  const contentWidth = Math.max(20, width - paddingX * 2);
 
   return (
     <Box flexDirection="column">
-      {rendered.map((line, i) => (
+      {rendered.map((line, i) => {
+        let styled = line === "" ? " " : `${left}${line}`;
+        if (color) styled = fg(color, styled);
+        if (bgColor) {
+          // Pad mỗi dòng đến cùng chiều rộng khung nhìn trước khi tô nền,
+          // để background hiện cả hàng chứ không chỉ đến hết chữ.
+          const pad = " ".repeat(Math.max(0, contentWidth - visibleWidth(styled)));
+          styled = theme.bg(bgColor, styled + pad);
+        }
         // Ink bỏ hoàn toàn <Text></Text> nên dòng trống phải là một dấu cách,
         // nếu không mọi đoạn văn liền mạch không có phân cách.
-        <Text key={`md-${i}`}>{line === "" ? " " : `${left}${color ? fg(color, line) : line}`}</Text>
-      ))}
+        return <Text key={`md-${i}`}>{styled}</Text>;
+      })}
     </Box>
   );
 }
