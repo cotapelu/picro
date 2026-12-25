@@ -113,7 +113,7 @@ Theo PROJECT_STATE.md: refactor 7 God Object class.
 
 | Task | Trạng thái |
 |------|-----------|
-| Cache TTL cho ToolExecutor (hiện chỉ LRU) | ⏳ Chưa làm |
+| Cache TTL cho ToolExecutor (hiện chỉ LRU) | ✅ Done | ✅ cacheTtlMs config + expiry check |
 | Model Catalog Auto-Refresh (ETag caching, 24h periodic) | ⏳ Chưa làm |
 | Auto-compaction earlier trigger (BLOCKED: 4 settings-manager test files hard-assert 16384) | 🚫 BLOCKED |
 | `/metrics` HTTP endpoint (Prometheus) | ⏳ Chưa làm |

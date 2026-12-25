@@ -1292,3 +1292,18 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5179 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
 - **Lesson**: Tách dispatcher thành các handler riêng theo case giúp giảm complexity dramatically, mỗi helper testable độc lập.
+
+---
+
+### Iteration 51 (2026-12-17) — Cache TTL for ToolExecutor (anti-pattern #11)
+
+- **Focus**: Add TTL-based expiration to ToolExecutor cache (was LRU-only, unbounded by time)
+- **Tag**: **P** (Performance) · **R** (Refactor)
+- **Tasks Completed**:
+  - `src/agent/types-config.ts`: Add `cacheTtlMs?: number` to `ToolExecutorConfig`
+  - `src/agent/tool-executor.ts`: Cache entry now `{ result, expiryMs }`; `_isCacheEntryExpired()` + `_computeExpiryMs()` helpers; expired entries dropped on get; new entries stamped with expiry
+  - `src/agent/tool-executor.test.ts`: +2 tests (TTL expiry, no-TTL keeps cache)
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5181 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
+- **Lesson**: Wrap cache value with metadata (expiry) rather than changing Map key type; keeps LRU eviction logic intact.

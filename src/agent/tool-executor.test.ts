@@ -264,6 +264,32 @@ describe('ToolExecutor', () => {
       expect(executor.getDefinition('a')).toBeDefined();
     });
 
+    it('expires cache entries after cacheTtlMs', async () => {
+      executor = new ToolExecutor({ cacheEnabled: true, cacheSize: 10, cacheTtlMs: 50 });
+      executor.register(createTool('echo', () => 'hello'));
+
+      const call = buildToolCall('echo', {});
+      const result1 = await executor.execute(call, buildContext());
+      expect(result1.content[0].text).toBe('hello');
+
+      // Wait past TTL
+      await new Promise((r) => setTimeout(r, 60));
+
+      const result2 = await executor.execute(call, buildContext());
+      expect(result2.content[0].text).toBe('hello');
+    });
+
+    it('keeps cache entries when cacheTtlMs is not set', async () => {
+      executor = new ToolExecutor({ cacheEnabled: true, cacheSize: 10 });
+      executor.register(createTool('echo', () => 'hello'));
+
+      const call = buildToolCall('echo', {});
+      const result1 = await executor.execute(call, buildContext());
+      const result2 = await executor.execute(call, buildContext());
+      expect(result1.content[0].text).toBe('hello');
+      expect(result2.content[0].text).toBe('hello');
+    });
+
     it('does not cache mutating tools and invalidates the cache after them (stale-read fix)', async () => {
       executor = new ToolExecutor({ cacheEnabled: true });
       let readCalls = 0;

@@ -59,7 +59,8 @@ function capToolText(text: string, maxChars: number = MAX_TOOL_TEXT_CHARS): stri
 export class ToolExecutor {
   private tools: Map<string, ToolDefinition> = new Map();
   private config: ToolExecutorConfig;
-  private cache: Map<string, ToolResult> = new Map();
+  /** Cache entry wraps the result with an optional absolute expiry timestamp. */
+  private cache: Map<string, { result: ToolResult; expiryMs: number | undefined }> = new Map();
   /** Idempotency store: maps idempotencyKey -> ToolResult */
   private idempotencyStore: Map<string, ToolResult> = new Map();
   private emitter?: EventEmitter;
@@ -69,6 +70,7 @@ export class ToolExecutor {
        timeout: config?.timeout ?? 30000, // eslint-disable-line no-magic-numbers
        cacheEnabled: config?.cacheEnabled ?? false,
       cacheSize: config?.cacheSize ?? 1000,
+       cacheTtlMs: config?.cacheTtlMs,
        toolExecutionStrategy: config?.toolExecutionStrategy ?? 'parallel',
        emitter: config?.emitter,
        beforeToolCall: config?.beforeToolCall,
@@ -236,6 +238,25 @@ export class ToolExecutor {
     return this.getDefinition(name);
   }
 
+  /**
+   * TTL helper: returns true when a cache entry has passed its absolute expiry.
+   * Returns false when the entry has no TTL (expiryMs === undefined).
+   */
+  private _isCacheEntryExpired(entry: { result: ToolResult; expiryMs: number | undefined }): boolean {
+    if (entry.expiryMs === undefined) return false;
+    return Date.now() >= entry.expiryMs;
+  }
+
+  /**
+   * Build the absolute expiry timestamp for a new cache entry, or undefined
+   * when caching is TTL-less.
+   */
+  private _computeExpiryMs(): number | undefined {
+    const ttl = this.config.cacheTtlMs;
+    if (!ttl || ttl <= 0) return undefined;
+    return Date.now() + ttl;
+  }
+
    /**
     * Execute a single tool call.
     */
@@ -324,13 +345,17 @@ export class ToolExecutor {
       // Cache check (use prepared args for cache key)
       if (this.config.cacheEnabled) {
         const cacheKey = this.buildCacheKey(toolCall, actualArgs);
-        const cached = this.cache.get(cacheKey);
-        if (cached) {
+        const cachedEntry = this.cache.get(cacheKey);
+        if (cachedEntry && !this._isCacheEntryExpired(cachedEntry)) {
           // LRU touch: re-insert so eviction order reflects last-used, not
           // first-inserted (Map iterates in insertion order).
           this.cache.delete(cacheKey);
-          this.cache.set(cacheKey, cached);
-          return cached;
+          this.cache.set(cacheKey, cachedEntry);
+          return cachedEntry.result;
+        }
+        if (cachedEntry) {
+          // Expired: drop so it doesn't accumulate / block the key.
+          this.cache.delete(cacheKey);
         }
       }
 
@@ -460,7 +485,7 @@ export class ToolExecutor {
                 this.cache.delete(firstKey);
               }
             }
-            this.cache.set(cacheKey, result);
+            this.cache.set(cacheKey, { result, expiryMs: this._computeExpiryMs() });
           } else {
             // Mutating tool: invalidate the whole cache so any later read with
             // identical args observes the NEW state, not the pre-mutation result.

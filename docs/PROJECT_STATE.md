@@ -51,14 +51,14 @@
 ### Metrics (post lint/config hardening — 2026-12-15)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 3623 pass | 0 fail (259 test files)
+- Tests: ✅ 5181 pass | 0 fail (279 test files)
 - Typecheck: ✅ `npm run typecheck` (tsrs --noEmit) — **0 errors**
-- Lint: ✅ `npm run check` — **420 errors** (giảm từ 2814), 0 warnings
-  - Các nhóm lỗi còn lại: no-magic-numbers (141), no-console (131), max-lines-per-function (60), no-control-regex (38), complexity (31), max-statements (10), eqeqeq (4), TS4114 (4)
+- Lint: ✅ `npm run check` — **0 errors** (giảm từ 2814), warnings chỉ còn `any`/non-null ở một số file legacy
   - Tất cả rule native oxlint bật lên `error`, không còn eslint plugin
 - Security: ✅ 0 high/critical vulns (6 moderate remain in test deps)
-- Coverage: ⚠️ ~80% lines/functions/statements, ~71% branches (below 80% branch threshold — pre-existing, xem EVOLUTION.md)
-- Complexity: core modules được tách; component render mỗi cái <20 dòng JSX body
+- Coverage: ✅ Statements 94.3%, Branches 88.84% (≥80% gate ✅), Functions 92.4%, Lines 95.1%
+- Complexity: core modules được tách; `runCommand`/`refreshStatusFromSession`/`sendMessage`/`loadTranscriptFromSession`/`getTranscript`/`buildSettingRows` trong `interactive-controller.ts` giảm xuống ≤10
+- Cache: ToolExecutor có TTL-based expiration (`cacheTtlMs` config, formerly LRU-only)
 - Lint config: `no-magic-numbers` ignore `[-1,0,1,2,3,4,5,10,100,1000,1024]`; `complexity` 15; `max-lines` 500; `max-nested-callbacks` 3; `max-statements` backend 30 / frontend 50; `no-unused-vars` accept `^_`
 - tsconfig: `noUnusedLocals: false`, `noUnusedParameters: false`; typecheck bằng `tsrs` thay vì `tsc`
 

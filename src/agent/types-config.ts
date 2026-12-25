@@ -33,6 +33,7 @@ export interface ToolExecutorConfig {
    timeout: number;
    cacheEnabled: boolean;
    cacheSize?: number; // Max cache entries (0 = unlimited, default 1000)
+   cacheTtlMs?: number; // TTL in ms for cache entries (undefined = no expiry)
    toolExecutionStrategy: ToolExecutionStrategy;
    emitter?: EventEmitter;
    beforeToolCall?: BeforeToolHook;
