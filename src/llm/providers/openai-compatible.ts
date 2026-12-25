@@ -17,7 +17,7 @@ interface OpenAICompatOptions extends StreamOptions {
   reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 }
 
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
 
 /**
  * Hard cap on a single tool result's text before it goes into the LLM request.
@@ -420,6 +420,25 @@ export async function stream(
       if (!sawFinishReason && output.stopReason === 'stop') {
         output.stopReason = 'error';
         output.errorMessage = 'Stream ended without a finish_reason — response may be incomplete.';
+      }
+
+      if (output.stopReason === 'aborted') {
+        eventStream.push({ type: 'error', reason: 'aborted', error: output });
+        eventStream.end();
+        return;
+      }
+
+      // Nếu provider đóng stream mà KHÔNG bao giờ gửi finish_reason, phản hồi
+      // chưa hoàn tất — KHÔNG được coi là 'stop' (dẫn đến agent về ready sớm
+      // với văn bản bị cắt giữa chừng). Không throw: để agent-loop xử lý
+      // (streamCutEarly trong _processTurnWithoutTools) thay vì kết thúc ngay
+      // lập tức → agent không bị "khựng" khi provider đóng stream sớm mà không
+      // gửi finish_reason. Các lỗi thực sự (content_filter, reason lạ…) vẫn
+      // throw như trước để agent-loop có cơ chế retry/circuit-breaker.
+      if (!sawFinishReason && output.stopReason === 'error') {
+        eventStream.push({ type: 'done', reason: output.stopReason, message: output });
+        eventStream.end();
+        return;
       }
 
       if (output.stopReason === 'aborted') throw new Error('Request aborted');

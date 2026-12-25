@@ -95,7 +95,7 @@ describe('AgentLoop - truncated turns are reported, not silent', () => {
     expect(result.success).toBe(false);
     expect(result.stopReason).toBe('length');
     expect(typeof result.error).toBe('string');
-    expect(result.error).toMatch(/token|length|truncat/i);
+    expect(result.error).toMatch(/token|length|truncat|cut off/i);
   });
 
   it('emits an error event so the UI can surface it', async () => {
@@ -106,7 +106,7 @@ describe('AgentLoop - truncated turns are reported, not silent', () => {
 
     expect(errors.length).toBeGreaterThan(0);
     const message = String(errors[0].message ?? errors[0].error ?? '');
-    expect(message).toMatch(/token|length|truncat/i);
+    expect(message).toMatch(/token|length|truncat|cut off/i);
   });
 
   it('emits agent:end so the UI leaves the processing state', async () => {

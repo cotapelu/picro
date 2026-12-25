@@ -4,7 +4,7 @@
  * AgentLoop: core loop execution.
  * Different from pi-agent-legacy: class-based, simpler flow.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { randomUUID } from "node:crypto";
 import { ConversationTurn, AgentRuntimeState, AgentConfig, AgentRunResult, LLMResponse, ToolCallData, ToolResult, ToolContext, LoopStrategy, AgentTool, StopReason, ToolTurn, AssistantTurn, SystemTurn, AgentContext, TextBlock, ImageBlock, ThinkingBlock, ToolCallBlock, ContentBlock, SuccessfulToolResult, FailedToolResult, SessionMetrics, createSessionMetrics } from "./types.js";
