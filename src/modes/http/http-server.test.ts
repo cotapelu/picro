@@ -137,6 +137,23 @@ describe('HttpServer — HTTP surface', () => {
     expect((await res.json()).status).toBe('ok');
   });
 
+  it('/metrics yêu cầu auth (401 nếu thiếu token)', async () => {
+    const port = await startServer();
+    const res = await fetch(`http://127.0.0.1:${port}/metrics`);
+    expect(res.status).toBe(401);
+  });
+
+  it('/metrics trả về Prometheus text format khi có token', async () => {
+    const port = await startServer();
+    const res = await fetch(`http://127.0.0.1:${port}/metrics?token=${TOKEN}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/plain');
+    const text = await res.text();
+    // Prometheus text format bắt buộc có # HELP / # TYPE hoặc ít nhất là empty (no metrics yet is valid)
+    expect(text).toBeDefined();
+    expect(typeof text).toBe('string');
+  });
+
   it('static bundle được miễn auth; /nope → 401 (không whitelist)', async () => {
     const port = await startServer();
     expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200);

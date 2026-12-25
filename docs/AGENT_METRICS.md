@@ -1324,3 +1324,17 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5187 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Tuân thủ ORDER.md §2 Blast Radius Guard — không auto-delete, bắt buộc confirm `y/N` qua platform; rollback plan qua git commit trước khi xóa dữ liệu.
+
+---
+
+### Iteration 53 (2026-12-17) — `/metrics` HTTP endpoint (Prometheus)
+
+- **Focus**: Thêm endpoint `/metrics` trả về Prometheus text format (observability NON-NEGOTIABLE ORDRE §11)
+- **Tag**: **O** (Observability)
+- **Tasks Completed**:
+  - `src/modes/http/http-server.ts`: Import `globalRetryMetrics` từ retry-policy; thêm route GET `/metrics` (auth required, Content-Type `text/plain; version=0.0.4; charset=utf-8`)
+  - `src/modes/http/http-server.test.ts`: +2 tests (401 khi thiếu token; 200 + text format khi có token)
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5189 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút
+- **Lesson**: `/metrics` reuse `globalRetryMetrics` đã có từ retry-policy, không cần tạo collector mới; auth tái dùng `checkAuth` hiện có.

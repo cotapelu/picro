@@ -10,6 +10,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
 import type { InteractiveControllerLike, SessionScope, SessionSortMode, SessionNameFilter } from "../interactive/controller-bridge.js";
+import { globalRetryMetrics } from "../../agent/retry-policy.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -320,6 +321,17 @@ export class HttpServer {
     if (path === "/health" && method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: "ok", timestamp: Date.now() }));
+      return;
+    }
+
+    // Prometheus metrics (text format) — auth required (system info).
+    if (path === "/metrics" && method === "GET") {
+      if (!this.checkAuth(req)) {
+        this.sendUnauthorized(res);
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+      res.end(globalRetryMetrics.toTextFormat());
       return;
     }
 
