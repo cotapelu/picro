@@ -49,6 +49,7 @@
 8. ✅ Improved grep-tool.ts definition/schema test coverage (added 4 tests)
 9. ✅ GDPR `/delete` slash command — xóa vĩnh viễn session file với confirmation `y/N` (ORDER.md §2 Blast Radius Guard)
 10. ✅ HTTP `/metrics` endpoint (Prometheus text format, auth required)
+11. ✅ Model Catalog Auto-Refresh — fixed `onUpdate` always reporting (0,0) (countModelDiff before merge)
 
 ### Metrics (post lint/config hardening — 2026-12-15)
 

@@ -73,6 +73,8 @@ function updateRemoteCatalog(
   models: Record<string, Model>,
   response: Response,
   options: ModelCatalogOptions,
+  added: number,
+  updated: number,
 ) {
   state.remoteCatalogs.set(provider, {
     models,
@@ -81,7 +83,6 @@ function updateRemoteCatalog(
     fetchedAt: Date.now(),
   });
 
-  const { added, updated } = countModelDiff(state.localModels[provider], models);
   options.onUpdate?.(provider, added, updated);
 }
 
@@ -194,12 +195,18 @@ export class ModelCatalog {
 
       const data = await response.json() as Record<string, Model>;
       const models = this.normalizeModels(provider, data);
-      
+
+      // Tính added/updated TRƯỚC khi merge vào localModels, nếu không
+      // countModelDiff() sẽ thấy merged (đã chứa models) ⇒ added/updated luôn
+      // bằng 0 ⇒ onUpdate chỉ báo (provider, 0, 0) mãi mãi.
+      const previous = this.state.localModels[provider];
+      const { added, updated } = countModelDiff(previous, models);
+
       // Merge with local models (local overrides)
-      const merged = { ...this.state.localModels[provider], ...models };
+      const merged = { ...previous, ...models };
       this.state.localModels[provider] = merged;
 
-      updateRemoteCatalog(this.state, provider, models, response, this.options);
+      updateRemoteCatalog(this.state, provider, models, response, this.options, added, updated);
     } catch (error) {
       handleRefreshError(provider, error, this.options.onError);
     }

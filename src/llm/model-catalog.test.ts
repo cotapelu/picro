@@ -288,16 +288,13 @@ describe('ModelCatalog - remote fetch', () => {
     expect(catalog.getModel('other-provider', 'other/id')).toBeUndefined();
   });
 
-  // BUG (reported, not fixed): `added`/`updated` are computed AFTER the remote
-  // models were merged into `localModels`, so both conditions are always false
-  // and onUpdate can only ever report (provider, 0, 0).
-  it('always reports zero added/updated counts because they are computed after merging', async () => {
+  it('now reports correct added/updated counts (computed before merge)', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ 'kilo/brand-new': { name: 'Brand New' } }));
 
     await catalog.refreshProviders([provider]);
 
     expect(catalog.getModel(provider, 'kilo/brand-new')).toBeDefined();
-    expect(onUpdate).toHaveBeenCalledWith(provider, 0, 0);
+    expect(onUpdate).toHaveBeenCalledWith(provider, 1, 0);
   });
 
   it('sends If-None-Match / If-Modified-Since once a remote entry is cached', async () => {

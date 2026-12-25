@@ -1338,3 +1338,17 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5189 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút
 - **Lesson**: `/metrics` reuse `globalRetryMetrics` đã có từ retry-policy, không cần tạo collector mới; auth tái dùng `checkAuth` hiện có.
+
+---
+
+### Iteration 54 (2026-12-17) — Fix Model Catalog added/updated bug (ETag auto-refresh)
+
+- **Focus**: Fix `onUpdate` always reporting `(provider, 0, 0)` in Model Catalog auto-refresh
+- **Tag**: **R** (Refactor) · **T** (Testing)
+- **Tasks Completed**:
+  - `src/llm/model-catalog.ts`: Tính `added`/`updated` qua `countModelDiff()` TRƯỚC khi merge vào `localModels` (trước đó tính sau ⇒ luôn 0/0). Truyền `added`/`updated` vào `updateRemoteCatalog()` thay vì để nó tự tính lại.
+  - `src/llm/model-catalog.test.ts`: Đổi test "always reports zero..." → "now reports correct added/updated counts" với expectation `(provider, 1, 0)`.
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5189 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~10 phút
+- **Lesson**: Luôn tính diff trước khi mutate state; test expectation ghi "BUG (reported, not fixed)" là tín hiệu rõ ràng cần fix.
