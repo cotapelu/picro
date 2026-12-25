@@ -3,27 +3,62 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Sửa lỗi stream LLM cắt sớm về ready",
+      "name": "P0: Fix npm run check về 0 errors",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Thêm cờ sawFinishReason vào stream() trong openai-compatible.ts; nếu stream đóng mà không có finish_reason → đánh báo lỗi thay vì 'stop'",
+          "content": "Khám phá cấu trúc repo và package.json scripts",
           "status": "in_progress"
         },
         {
           "id": "task-2",
-          "content": "Sửa agent-loop.ts để tự động tiếp tục (needNextTurn) khi stream bị cắt sớm không rõ lý do, tương tự như truncated_continue",
+          "content": "Chạy npm run check để xem lỗi hiện tại",
           "status": "pending"
         },
         {
           "id": "task-3",
-          "content": "Verify thay đổi bằng cách đọc lại các file đã sửa",
+          "content": "Sửa no-magic-numbers (~141 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-4",
+          "content": "Sửa no-console (~131 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-5",
+          "content": "Sửa max-lines-per-function (~60 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-6",
+          "content": "Sửa no-control-regex (~38 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-7",
+          "content": "Sửa complexity (~31 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-8",
+          "content": "Sửa max-statements (~10 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-9",
+          "content": "Sửa eqeqeq (4 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-10",
+          "content": "Chạy lại npm run check xác nhận 0 errors",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 4,
+  "nextTaskId": 11,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-25T07:20:33.331Z"
+  "updatedAt": "2026-12-25T10:15:29.418Z"
 }
