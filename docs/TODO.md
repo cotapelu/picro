@@ -52,9 +52,9 @@ Theo PROJECT_STATE.md: các nhóm lỗi còn lại:
 | `src/modes/interactive/interactive-controller.ts` | `runCommand` complexity 120 | ✅ Done | ✅ ~1 (dispatch map) |
 | `src/modes/interactive/interactive-controller.ts` | `refreshStatusFromSession` complexity 30 | ✅ Done | ✅ ≤10 (6 helpers) |
 | `src/modes/interactive/interactive-controller.ts` | `sendMessage` complexity 20 | ✅ Done | ✅ ~1 (5 helpers) |
-| `src/modes/interactive/interactive-controller.ts` | `loadTranscriptFromSession` complexity 18 | ⏳ Chưa làm | |
-| `src/modes/interactive/interactive-controller.ts` | `getTranscript` complexity 18 | ⏳ Chưa làm | |
-| `src/modes/interactive/interactive-controller.ts` | `buildSettingRows` complexity 11 | ⏳ Chưa làm | |
+| `src/modes/interactive/interactive-controller.ts` | `loadTranscriptFromSession` complexity 18 | ✅ Done | ✅ ≤10 (3 helpers) |
+| `src/modes/interactive/interactive-controller.ts` | `getTranscript` complexity 18 | ✅ Done | ✅ ≤10 (4 item helpers) |
+| `src/modes/interactive/interactive-controller.ts` | `buildSettingRows` complexity 11 | ✅ Done | ✅ ≤10 (8 group helpers + pick/boolLabel) |
 | `src/modes/interactive/interactive-controller.ts` | `loadTranscriptFromSession` complexity 18 | ⚠️ Trung bình | ⏳ Chưa làm |
 | `src/modes/interactive/interactive-controller.ts` | `getTranscript` complexity 18 | ⚠️ Trung bình | ⏳ Chưa làm |
 | `src/modes/interactive/interactive-controller.ts` | `buildSettingRows` complexity 11 | ⚠️ Thấp | ⏳ Chưa làm |

@@ -1277,3 +1277,18 @@ management, and OOM safeguards all ported and working.
 - **Commit**: `05c0c7b`
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
 - **Lesson**: Dispatch map thay switch-case lớn giúp giảm complexity dramatically. Nợ còn lại: `sendMessage` (20), `loadTranscriptFromSession` (18), `getTranscript` (18), `buildSettingRows` (11) → vòng sau.
+
+---
+
+### Iteration 50 (2026-12-17) — Refactor loadTranscriptFromSession/getTranscript/buildSettingRows complexity
+
+- **Focus**: Giảm complexity còn lại trong `interactive-controller.ts` (18 → ≤10)
+- **Tag**: **R** (Refactor)
+- **Tasks Completed**:
+  - `loadTranscriptFromSession` (18): tách thành `resolveSessionMessages`, `convertSessionMessage`, `buildUserHistory` (mỗi hàm ≤6)
+  - `getTranscript`/`buildFreshTranscriptItem` (18): tách thành `buildUserItem`, `buildToolItem`, `buildBashItem`, `buildAssistantItem` (mỗi hàm ≤5)
+  - `buildSettingRows` (11): tách thành 8 group helpers (`buildGeneralSettingRows`, `buildModelSettingRows`, ..., `buildMiscSettingRows`) + `pickSetting` + `boolLabel` (mỗi hàm ≤5)
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5179 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
+- **Lesson**: Tách dispatcher thành các handler riêng theo case giúp giảm complexity dramatically, mỗi helper testable độc lập.

@@ -312,35 +312,48 @@ export class InteractiveController {
    */
   private loadTranscriptFromSession(): void {
     const session = this.runtime.session as any;
-    const raw: any[] = Array.isArray(session?.messages)
-      ? session.messages
-      : Array.isArray(session?.state?.messages)
-        ? session.state.messages
-        : [];
+    const raw = this.resolveSessionMessages(session);
     const loaded: ChatMessage[] = [];
     for (const message of raw) {
-      const role = message?.role;
-      if (role !== 'user' && role !== 'assistant' && role !== 'system' && role !== 'tool') continue;
-      const content = message?.content;
-      const text = Array.isArray(content)
-        ? content.filter((c: any) => c?.type === 'text').map((c: any) => c?.text ?? '').join('\n')
-        : String(content ?? '');
-      if (!text.trim()) continue;
-      loaded.push({
-        id: `msg-${loaded.length}-${text.length}-${text.slice(0, 8)}`,
-        role,
-        content: text,
-        timestamp: typeof message?.timestamp === 'number' ? message.timestamp : Date.now(),
-        // Tin nạp từ phiên đều đã hoàn tất: thiếu stopReason (session cũ) thì
-        // mặc định 'stop' để view không coi là đang stream.
-        ...(role === 'assistant' ? { stopReason: message?.stopReason ?? 'stop' } : {}),
-      });
+      const converted = this.convertSessionMessage(message, loaded.length);
+      if (converted) loaded.push(converted);
     }
     this.messages = loaded;
     this.resetTranscriptCaches();
     this.emitMessages();
-    // Lịch sử cho editor: các tin nhắn người dùng, mới nhất trước.
-    this.history = loaded.filter((m) => m.role === 'user').map((m) => m.content).reverse();
+    this.history = this.buildUserHistory(loaded);
+  }
+
+  private resolveSessionMessages(session: any): any[] {
+    return Array.isArray(session?.messages)
+      ? session.messages
+      : Array.isArray(session?.state?.messages)
+        ? session.state.messages
+        : [];
+  }
+
+  private convertSessionMessage(message: any, index: number): ChatMessage | null {
+    const role = message?.role;
+    if (role !== 'user' && role !== 'assistant' && role !== 'system' && role !== 'tool') return null;
+    const content = message?.content;
+    const text = Array.isArray(content)
+      ? content.filter((c: any) => c?.type === 'text').map((c: any) => c?.text ?? '').join('\n')
+      : String(content ?? '');
+    if (!text.trim()) return null;
+    return {
+      id: `msg-${index}-${text.length}-${text.slice(0, 8)}`,
+      role,
+      content: text,
+      timestamp: typeof message?.timestamp === 'number' ? message.timestamp : Date.now(),
+      ...(role === 'assistant' ? { stopReason: message?.stopReason ?? 'stop' } : {}),
+    };
+  }
+
+  private buildUserHistory(loaded: ChatMessage[]): string[] {
+    return loaded
+      .filter((m) => m.role === 'user')
+      .map((m) => m.content)
+      .reverse();
   }
 
   /** Phát lại danh sách tin nhắn cho view. */
@@ -1211,43 +1224,94 @@ export class InteractiveController {
   private buildSettingRows(): SettingRow[] {
     const settings = this.runtime.settings;
     const levels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
-    const pick = (fn: (() => unknown) | undefined, fallback: string | boolean | number): string => {
-      try {
-        const value = fn?.();
-        if (value === undefined || value === null || value === '') return String(fallback);
-        return typeof value === 'string' ? value : JSON.stringify(value);
-      } catch {
-        return String(fallback);
-      }
-    };
-
-    const rows: SettingRow[] = [
-      { id: 'theme', label: 'Chủ đề', value: pick(settings.getTheme, 'dark'), description: 'Màu của transcript và viền', values: ['dark', 'light'] },
-      { id: 'defaultThinkingLevel', label: 'Cấp độ suy nghĩ mặc định', value: pick(settings.getDefaultThinkingLevel, 'off'), description: 'Mức suy luận cho mô hình mới', values: levels },
-      { id: 'hideThinkingBlock', label: 'Ẩn khối thinking', value: pick(settings.getHideThinkingBlock, false) === 'true' ? 'bật' : 'tắt', description: 'Thu gọn toàn bộ reasoning khi hiện', values: ['tắt', 'bật'] },
-      { id: 'defaultProvider', label: 'Provider mặc định', value: pick(settings.getDefaultProvider, '(theo cấu hình)') },
-      { id: 'defaultModel', label: 'Model mặc định', value: pick(settings.getDefaultModel, '(theo cấu hình)') },
-      { id: 'steeringMode', label: 'Chế độ steer', value: pick(settings.getSteeringMode, 'all'), description: 'Đưa tin nhắn vào giữa lượt', values: ['all', 'one-at-a-time'] },
-      { id: 'followUpMode', label: 'Chế độ follow-up', value: pick(settings.getFollowUpMode, 'all'), description: 'Tin nhắn xếp hàng sau lượt', values: ['all', 'one-at-a-time'] },
-      { id: 'compactionEnabled', label: 'Tự động nén ngữ cảnh', value: pick(settings.getCompactionEnabled, true) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'compactionSummarize', label: 'Nén ngữ cảnh bằng LLM', value: pick(settings.getCompactionSummarize, true) === 'true' ? 'bật' : 'tắt', description: 'Gọi LLM thật để tóm tắt (tắt = dùng bản tóm tắt stub)', values: ['tắt', 'bật'] },
-      { id: 'retryEnabled', label: 'Tự động thử lại', value: pick(settings.getRetryEnabled, true) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'showImages', label: 'Hiện ảnh trong kết quả tool', value: pick(settings.getShowImages, true) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'showTerminalProgress', label: 'Thanh tiến độ terminal', value: pick(settings.getShowTerminalProgress, true) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'quietStartup', label: 'Khởi động im lặng', value: pick(settings.getQuietStartup, false) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'doubleEscapeAction', label: 'Nhấn Esc 2 lần', value: pick(settings.getDoubleEscapeAction, 'tree'), description: 'Ô nhập rỗng: mở cây phiên hoặc fork', values: ['tree', 'fork', 'none'] },
-      { id: 'editorPaddingX', label: 'Đệm ngang ô nhập', value: pick(settings.getEditorPaddingX, 1) },
-      { id: 'autocompleteMaxVisible', label: 'Số dòng gợi ý tối đa', value: pick(settings.getAutocompleteMaxVisible, 8) },
-      { id: 'autocompleteProvider', label: 'Nguồn gợi ý đường dẫn', value: pick(settings.getAutocompleteProvider, 'fd') },
-      { id: 'shellPath', label: 'Đường dẫn shell', value: pick(settings.getShellPath, '(mặc định)') },
-      { id: 'shellCommandPrefix', label: 'Tiền tố lệnh shell', value: pick(settings.getShellCommandPrefix, '(không)') },
-      { id: 'enableSkillCommands', label: 'Bật lệnh skill', value: pick(settings.getEnableSkillCommands, true) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'transport', label: 'Transport', value: pick(settings.getTransport, 'sse'), values: ['sse', 'websocket', 'polling'] },
-      { id: 'imageWidthCells', label: 'Chiều rộng ảnh (cells)', value: pick(settings.getImageWidthCells, 60) },
-      { id: 'clearOnShrink', label: 'Xóa màn hình khi thu nhỏ', value: pick(settings.getClearOnShrink, true) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
-      { id: 'showHardwareCursor', label: 'Con trỏ phần cứng', value: pick(settings.getShowHardwareCursor, false) === 'true' ? 'bật' : 'tắt', values: ['tắt', 'bật'] },
+    return [
+      ...this.buildGeneralSettingRows(settings),
+      ...this.buildModelSettingRows(settings),
+      ...this.buildSteeringSettingRows(settings, levels),
+      ...this.buildCompactionSettingRows(settings),
+      ...this.buildRetrySettingRows(settings),
+      ...this.buildEditorSettingRows(settings),
+      ...this.buildShellSettingRows(settings),
+      ...this.buildMiscSettingRows(settings),
     ];
-    return rows;
+  }
+
+  private buildGeneralSettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'theme', label: 'Chủ đề', value: this.pickSetting(settings.getTheme, 'dark'), description: 'Màu của transcript và viền', values: ['dark', 'light'] },
+      { id: 'hideThinkingBlock', label: 'Ẩn khối thinking', value: this.boolLabel(settings.getHideThinkingBlock, false), description: 'Thu gọn toàn bộ reasoning khi hiện', values: ['tắt', 'bật'] },
+    ];
+  }
+
+  private buildModelSettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'defaultThinkingLevel', label: 'Cấp độ suy nghĩ mặc định', value: this.pickSetting(settings.getDefaultThinkingLevel, 'off'), description: 'Mức suy luận cho mô hình mới', values: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'] },
+      { id: 'defaultProvider', label: 'Provider mặc định', value: this.pickSetting(settings.getDefaultProvider, '(theo cấu hình)') },
+      { id: 'defaultModel', label: 'Model mặc định', value: this.pickSetting(settings.getDefaultModel, '(theo cấu hình)') },
+    ];
+  }
+
+  private buildSteeringSettingRows(settings: any, levels: string[]): SettingRow[] {
+    return [
+      { id: 'steeringMode', label: 'Chế độ steer', value: this.pickSetting(settings.getSteeringMode, 'all'), description: 'Đưa tin nhắn vào giữa lượt', values: ['all', 'one-at-a-time'] },
+      { id: 'followUpMode', label: 'Chế độ follow-up', value: this.pickSetting(settings.getFollowUpMode, 'all'), description: 'Tin nhắn xếp hàng sau lượt', values: ['all', 'one-at-a-time'] },
+    ];
+  }
+
+  private buildCompactionSettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'compactionEnabled', label: 'Tự động nén ngữ cảnh', value: this.boolLabel(settings.getCompactionEnabled, true), values: ['tắt', 'bật'] },
+      { id: 'compactionSummarize', label: 'Nén ngữ cảnh bằng LLM', value: this.boolLabel(settings.getCompactionSummarize, true), description: 'Gọi LLM thật để tóm tắt (tắt = dùng bản tóm tắt stub)', values: ['tắt', 'bật'] },
+    ];
+  }
+
+  private buildRetrySettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'retryEnabled', label: 'Tự động thử lại', value: this.boolLabel(settings.getRetryEnabled, true), values: ['tắt', 'bật'] },
+    ];
+  }
+
+  private buildEditorSettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'showImages', label: 'Hiện ảnh trong kết quả tool', value: this.boolLabel(settings.getShowImages, true), values: ['tắt', 'bật'] },
+      { id: 'editorPaddingX', label: 'Đệm ngang ô nhập', value: this.pickSetting(settings.getEditorPaddingX, 1) },
+      { id: 'autocompleteMaxVisible', label: 'Số dòng gợi ý tối đa', value: this.pickSetting(settings.getAutocompleteMaxVisible, 8) },
+      { id: 'autocompleteProvider', label: 'Nguồn gợi ý đường dẫn', value: this.pickSetting(settings.getAutocompleteProvider, 'fd') },
+    ];
+  }
+
+  private buildShellSettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'shellPath', label: 'Đường dẫn shell', value: this.pickSetting(settings.getShellPath, '(mặc định)') },
+      { id: 'shellCommandPrefix', label: 'Tiền tố lệnh shell', value: this.pickSetting(settings.getShellCommandPrefix, '(không)') },
+    ];
+  }
+
+  private buildMiscSettingRows(settings: any): SettingRow[] {
+    return [
+      { id: 'showTerminalProgress', label: 'Thanh tiến độ terminal', value: this.boolLabel(settings.getShowTerminalProgress, true), values: ['tắt', 'bật'] },
+      { id: 'quietStartup', label: 'Khởi động im lặng', value: this.boolLabel(settings.getQuietStartup, false), values: ['tắt', 'bật'] },
+      { id: 'doubleEscapeAction', label: 'Nhấn Esc 2 lần', value: this.pickSetting(settings.getDoubleEscapeAction, 'tree'), description: 'Ô nhập rỗng: mở cây phiên hoặc fork', values: ['tree', 'fork', 'none'] },
+      { id: 'enableSkillCommands', label: 'Bật lệnh skill', value: this.boolLabel(settings.getEnableSkillCommands, true), values: ['tắt', 'bật'] },
+      { id: 'transport', label: 'Transport', value: this.pickSetting(settings.getTransport, 'sse'), values: ['sse', 'websocket', 'polling'] },
+      { id: 'imageWidthCells', label: 'Chiều rộng ảnh (cells)', value: this.pickSetting(settings.getImageWidthCells, 60) },
+      { id: 'clearOnShrink', label: 'Xóa màn hình khi thu nhỏ', value: this.boolLabel(settings.getClearOnShrink, true), values: ['tắt', 'bật'] },
+      { id: 'showHardwareCursor', label: 'Con trỏ phần cứng', value: this.boolLabel(settings.getShowHardwareCursor, false), values: ['tắt', 'bật'] },
+    ];
+  }
+
+  private pickSetting(fn: (() => unknown) | undefined, fallback: string | boolean | number): string {
+    try {
+      const value = fn?.();
+      if (value === undefined || value === null || value === '') return String(fallback);
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    } catch {
+      return String(fallback);
+    }
+  }
+
+  private boolLabel(fn: (() => unknown) | undefined, fallback: boolean): string {
+    return this.pickSetting(fn, fallback) === 'true' ? 'bật' : 'tắt';
   }
 
   /** Detach from the old session and attach to the current one. */
@@ -1361,64 +1425,68 @@ export class InteractiveController {
   /** Build TranscriptItem mới từ message (không cache). */
   private buildFreshTranscriptItem(message: ChatMessage, index: number): TranscriptItem | null {
     const base: TranscriptItem = { id: message.id, kind: "system", index, text: message.content };
-    if (message.role === "user") {
-      return { ...base, kind: "user" };
-    }
-    if (message.role === "tool" || message.tool) {
-      // Tool call: dùng struct đã giữ thay vì đoán lại từ content.
-      const tool = message.tool;
-      if (tool) {
-        return {
-          ...base,
-          kind: "tool",
-          text: tool.output ?? "",
-          toolName: tool.name,
-          toolArgs: tool.args ?? {},
-          toolResult: tool.output !== undefined
-            ? { content: [{ type: "text", text: tool.output }], isError: tool.isError ?? false, durationMs: tool.durationMs }
-            : undefined,
-          toolPartial: tool.partial ?? false,
-        };
-      }
-      // Message tool cũ (không có struct): đoán từ chuỗi.
-      const toolInfo = this.parseToolLine(message.content);
-      if (toolInfo) {
-        return {
-          ...base,
-          kind: "tool",
-          text: toolInfo.detail,
-          toolName: toolInfo.name,
-          toolArgs: {},
-          toolResult: {
-            content: [{ type: "text", text: toolInfo.detail }],
-            isError: toolInfo.isError,
-            durationMs: toolInfo.durationMs,
-          },
-          toolPartial: false,
-        };
-      }
-      return base;
-    }
-    if (message.role === "bash" && message.bash) {
+    if (message.role === "user") return this.buildUserItem(base);
+    if (message.role === "tool" || message.tool) return this.buildToolItem(base, message);
+    if (message.role === "bash" && message.bash) return this.buildBashItem(base, message);
+    if (message.role === "assistant") return this.buildAssistantItem(base, message);
+    return base;
+  }
+
+  private buildUserItem(base: TranscriptItem): TranscriptItem {
+    return { ...base, kind: "user" };
+  }
+
+  private buildToolItem(base: TranscriptItem, message: ChatMessage): TranscriptItem {
+    const tool = message.tool;
+    if (tool) {
       return {
         ...base,
-        kind: "bash",
-        command: message.bash.command,
-        output: message.bash.output,
-        exitCode: message.bash.exitCode,
-        excludeFromContext: message.bash.excludeFromContext,
+        kind: "tool",
+        text: tool.output ?? "",
+        toolName: tool.name,
+        toolArgs: tool.args ?? {},
+        toolResult: tool.output !== undefined
+          ? { content: [{ type: "text", text: tool.output }], isError: tool.isError ?? false, durationMs: tool.durationMs }
+          : undefined,
+        toolPartial: tool.partial ?? false,
       };
     }
-    if (message.role === "assistant") {
-      const thinking = message.thinking ?? this.thinkingById.get(message.id);
-      // Bỏ qua message rỗng (chưa có content và thinking): agent tạo assistant
-      // message rỗng lúc stream bắt đầu; render nó chỉ tạo khoảng trống thừa.
-      const hasContent = (message.content && message.content.trim()) || thinking;
-      if (!hasContent) return null;
-      // stopReason(undefined = đang stream) là tín hiệu cho view tách Static/live.
-      return { ...base, kind: "assistant", thinking, text: message.content, stopReason: message.stopReason };
+    const toolInfo = this.parseToolLine(message.content);
+    if (toolInfo) {
+      return {
+        ...base,
+        kind: "tool",
+        text: toolInfo.detail,
+        toolName: toolInfo.name,
+        toolArgs: {},
+        toolResult: {
+          content: [{ type: "text", text: toolInfo.detail }],
+          isError: toolInfo.isError,
+          durationMs: toolInfo.durationMs,
+        },
+        toolPartial: false,
+      };
     }
     return base;
+  }
+
+  private buildBashItem(base: TranscriptItem, message: ChatMessage): TranscriptItem {
+    if (!message.bash) return base;
+    return {
+      ...base,
+      kind: "bash",
+      command: message.bash.command,
+      output: message.bash.output,
+      exitCode: message.bash.exitCode,
+      excludeFromContext: message.bash.excludeFromContext,
+    };
+  }
+
+  private buildAssistantItem(base: TranscriptItem, message: ChatMessage): TranscriptItem | null {
+    const thinking = message.thinking ?? this.thinkingById.get(message.id);
+    const hasContent = (message.content && message.content.trim()) || thinking;
+    if (!hasContent) return null;
+    return { ...base, kind: "assistant", thinking, text: message.content, stopReason: message.stopReason };
   }
 
   /** Tách một dòng tool "⚙ name: detail" / "✓ …" / "✗ …" thành struct. */
