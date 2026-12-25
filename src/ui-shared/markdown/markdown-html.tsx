@@ -177,6 +177,37 @@ function renderParagraph(lines: string[], i: number, key: number): { node: React
   };
 }
 
+function renderBlock(
+  lines: string[],
+  i: number,
+  key: number,
+): { nodes: React.ReactNode[]; next: number } {
+  const line = lines[i];
+
+  if (line.trimStart().startsWith("```")) {
+    const { node, next } = renderCodeBlock(lines, i, key);
+    return { nodes: [node], next };
+  }
+  if (/^(#{1,4})\s/.test(line)) {
+    const { node, next } = renderHeading(lines, i, key);
+    return { nodes: [node], next };
+  }
+  if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+    const { node, next } = renderHR(lines, i, key);
+    return { nodes: node ? [node] : [], next };
+  }
+  if (/^\s*>\s?/.test(line)) {
+    const { node, next } = renderBlockquote(lines, i, key);
+    return { nodes: [node], next };
+  }
+  if (/^\s*([-*+]\s|\d+\.\s)/.test(line)) {
+    const { node, next } = renderList(lines, i, key);
+    return { nodes: [node], next };
+  }
+  const { node, next } = renderParagraph(lines, i, key);
+  return { nodes: node ? [node] : [], next };
+}
+
 /** Render toàn bộ markdown thành React nodes. */
 export function markdownToReact(markdown: string): React.ReactNode[] {
   const lines = markdown.split("\n");
@@ -184,52 +215,10 @@ export function markdownToReact(markdown: string): React.ReactNode[] {
   let i = 0, key = 0;
 
   while (i < lines.length) {
-    const line = lines[i];
-
-    if (line.trimStart().startsWith("```")) {
-      const { node, next } = renderCodeBlock(lines, i, key);
-      out.push(node);
-      key++;
-      i = next;
-      continue;
-    }
-
-    if (/^(#{1,4})\s/.test(line)) {
-      const { node, next } = renderHeading(lines, i, key);
-      out.push(node);
-      key++;
-      i = next;
-      continue;
-    }
-
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
-      const { node, next } = renderHR(lines, i, key);
-      if (node) out.push(node);
-      key++;
-      i = next;
-      continue;
-    }
-
-    if (/^\s*>\s?/.test(line)) {
-      const { node, next } = renderBlockquote(lines, i, key);
-      out.push(node);
-      key++;
-      i = next;
-      continue;
-    }
-
-    if (/^\s*([-*+]\s|\d+\.\s)/.test(line)) {
-      const { node, next } = renderList(lines, i, key);
-      out.push(node);
-      key++;
-      i = next;
-      continue;
-    }
-
-    const { node, next } = renderParagraph(lines, i, key);
-    if (node) out.push(node);
+    const block = renderBlock(lines, i, key);
+    out.push(...block.nodes);
     key++;
-    i = next;
+    i = block.next;
   }
   return out;
 }

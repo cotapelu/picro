@@ -303,8 +303,7 @@ export function parseArgs(args: string[]): Args {
   return result;
 }
 
-export function printHelp(): void {
-  const lines = [
+const HELP_LINES = [
     'pi - AI coding assistant with read, bash, edit, write tools',
     '',
     'Usage:',
@@ -368,5 +367,7 @@ export function printHelp(): void {
     '  find   - Find files by glob pattern',
     '  ls     - List directory contents',
   ];
-  console.log(lines.join('\n'));
+
+export function printHelp(): void {
+  console.log(HELP_LINES.join('\n'));
 }

@@ -10,13 +10,11 @@
 // Port sang Ink TSX, không copy code trực tiếp.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Box, Text, useInput } from "ink";
+import { useInput } from "ink";
 import { getTheme } from "../theme/index.js";
-import { DynamicBorder } from "./DynamicBorder.js";
-import { TextInput } from "./TextInput.js";
+import { LabelInputView, TreeBody } from "./TreeSelectorViews.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
-import { clipToWidth } from "../../../ui-shared/select/clipToWidth.js";
 import { flattenTree } from "../../../ui-shared/select/flattenTree.js";
 import {
   DEFAULT_TERMINAL_WIDTH,
@@ -25,14 +23,12 @@ import {
 import { isPrintableText } from "../core/input-chunk.js";
 import {
   FilterMode,
-  statusLabels,
   computeFoldableIds,
   filterVisibleNodes,
   buildToolCallsMap,
   getSelectedIndex,
   computeVisibleRows,
   copyTextOf,
-  buildTreeRow,
 } from "./TreeSelectorHelpers.js";
 
 export interface TreeSelectorProps {
@@ -371,158 +367,21 @@ function handleTextInput(
   return false;
 }
 
-const LabelInputView: React.FC<{
-  t: ReturnType<typeof getTheme>;
-  labelInput: { id: string; value: string };
-  setLabelInput: (v: { id: string; value: string } | null) => void;
-  width: number;
-}> = ({ t, labelInput, setLabelInput, width }) => (
-  <Box flexDirection="column" width={width}>
-    <DynamicBorder />
-    <Text bold>{t.fg("accent", "  Cây phiên")}</Text>
-    <Text>{t.fg("muted", "  Nhãn (để trống để xóa):")}</Text>
-    <TextInput value={labelInput.value} onChange={(v) => setLabelInput({ ...labelInput, value: v })} width={width - 2} />
-    <Text>{t.fg("dim", "  Enter lưu · Esc hủy")}</Text>
-    <DynamicBorder />
-  </Box>
-);
-
-const TreeRow: React.FC<{
-  flat: import("../../../ui-shared/select/flattenTree.js").FlatNode;
-  index: number;
-  isSelected: boolean;
-  visible: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
-  allFlat: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
-  foldableIds: Set<string>;
-  folded: Set<string>;
-  toolCalls: Map<string, import("../../../ui-shared/select/flattenTree.js").ToolCallInfo>;
-  t: ReturnType<typeof getTheme>;
-  showTime: boolean;
-  currentLeafId: string | null;
-  width: number;
-}> = ({ flat, index, isSelected, visible, allFlat, foldableIds, folded, toolCalls, t, showTime, currentLeafId, width }) => {
-  const { cursor, body } = buildTreeRow(
-    flat,
-    visible,
-    allFlat,
-    foldableIds,
-    folded,
-    toolCalls,
-    isSelected,
-    t,
-    showTime,
-    currentLeafId,
-  );
-  const clipWidth = Math.max(4, width - 2);
-  return (
-    <Text key={`${flat.node.entry.id}-${index}`}>
-      {clipToWidth(`${cursor}${body}`, clipWidth)}
-    </Text>
-  );
-};
-
-const TreeBody: React.FC<{
-  t: ReturnType<typeof getTheme>;
-  visible: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
-  allFlat: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
-  toolCalls: Map<string, import("../../../ui-shared/select/flattenTree.js").ToolCallInfo>;
-  filterMode: FilterMode;
-  query: string;
-  folded: Set<string>;
-  foldableIds: Set<string>;
-  clamped: number;
-  start: number;
-  rows: import("../../../ui-shared/select/flattenTree.js").FlatNode[];
-  showTime: boolean;
-  currentLeafId: string | null;
-  width: number;
-}> = ({ t, visible, allFlat, toolCalls, filterMode, query, folded, foldableIds, clamped, start, rows, showTime, currentLeafId, width }) => (
-  <Box flexDirection="column" width={width}>
-    <DynamicBorder />
-    <Text bold>{t.fg("accent", "  Cây phiên")}</Text>
-    <Text>{t.fg("muted", "  ↑↓ di chuyển · ←→ trang · h/l gấp mở · y chép · L nhãn · t thời gian · Tab lọc · tìm bằng cách gõ")}</Text>
-    <Text>{t.fg("muted", `  ${query ? `Tìm: ${query}` : "Gõ để tìm:"} `)}</Text>
-    <DynamicBorder />
-    <Text> </Text>
-    {visible.length === 0 ? (
-      <Text>{t.fg("muted", "  Không có mục nào")}</Text>
-    ) : (
-      rows.map((flat, i) => {
-        const index = start + i;
-        return (
-          <TreeRow
-            key={`${flat.node.entry.id}-${index}`}
-            flat={flat}
-            index={index}
-            isSelected={index === clamped}
-            visible={visible}
-            allFlat={allFlat}
-            foldableIds={foldableIds}
-            folded={folded}
-            toolCalls={toolCalls}
-            t={t}
-            showTime={showTime}
-            currentLeafId={currentLeafId}
-            width={width}
-          />
-        );
-      })
-    )}
-    <Text>{t.fg("muted", `  (${clamped + 1}/${visible.length})${statusLabels(filterMode, showTime)}`)}</Text>
-    <DynamicBorder />
-  </Box>
-);
-
-export const TreeSelector: React.FC<TreeSelectorProps> = ({
-  tree,
-  currentLeafId,
-  terminalHeight = DEFAULT_TERMINAL_HEIGHT,
-  onSelect,
-  onCancel,
-  onLabelChange,
-  onCopy,
-  initialSelectedId,
-  initialFilterMode = "default",
-  width = DEFAULT_TERMINAL_WIDTH,
-}) => {
+function useTreeSelector(props: TreeSelectorProps) {
+  const { onSelect, onCancel, onLabelChange, onCopy } = props;
+  const state = useTreeState(props);
   const {
-    t,
-    allFlat,
-    toolCalls,
-    filterMode,
-    setFilterMode,
-    query,
-    setQuery,
-    folded,
-    setFolded,
-    selected,
-    setSelected,
-    showTime,
-    setShowTime,
-    labelInput,
-    setLabelInput,
-    visible,
-    foldableIds,
-    clamped,
-    start,
-    rows,
-    maxVisible,
-  } = useTreeState({
-    tree,
-    currentLeafId,
-    terminalHeight,
-    initialSelectedId,
-    initialFilterMode,
-    width,
-    onSelect,
-    onCancel,
-    onLabelChange,
-    onCopy,
-  });
+    setSelected, selected, clamped, visible,
+    labelInput, setLabelInput,
+    filterMode, setFilterMode, query, setQuery,
+    folded, setFolded,
+    showTime, setShowTime,
+    start, rows, maxVisible, foldableIds,
+  } = state;
 
   useEffect(() => {
     if (clamped !== selected) setSelected(clamped);
-  }, [clamped, selected]);
+  }, [clamped, selected, setSelected]);
 
   useInput((data, key) => {
     if (handleLabelInput(labelInput, key, data, onLabelChange, setLabelInput)) return;
@@ -530,6 +389,28 @@ export const TreeSelector: React.FC<TreeSelectorProps> = ({
     if (handleActions(key, data, clamped, start, rows, foldableIds, folded, setFolded, setSelected, setFilterMode, filterMode, setShowTime, showTime, onLabelChange, onCopy, setLabelInput)) return;
     handleTextInput(data, key, setQuery);
   });
+
+  return state;
+}
+
+export const TreeSelector: React.FC<TreeSelectorProps> = (props) => {
+  const {
+    t,
+    allFlat,
+    toolCalls,
+    filterMode,
+    query,
+    folded,
+    foldableIds,
+    clamped,
+    start,
+    rows,
+    showTime,
+    labelInput,
+    setLabelInput,
+    visible,
+  } = useTreeSelector(props);
+  const { currentLeafId, width = DEFAULT_TERMINAL_WIDTH } = props;
 
   if (labelInput) {
     return <LabelInputView t={t} labelInput={labelInput} setLabelInput={setLabelInput} width={width} />;

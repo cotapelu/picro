@@ -56,10 +56,7 @@ function detectItemChanges(
   // the whole displayed list. MUST assign lastItemsRef directly — flushNow()
   // returns early on an empty buffer, so routing an empty `items` through it
   // would leave STALE rows.
-  const isReset =
-    items.length < prev.length ||
-    (prev.length > 0 && items.length > 0 && (prev[0]?.id ?? null) !== (items[0]?.id ?? null));
-  if (isReset) {
+  if (isNeedsReset(items, lastItemsRef)) {
     bufferRef.current = [];
     lastItemsRef.current = [...items];
     setTick((t) => t + 1);
@@ -78,13 +75,10 @@ function detectItemChanges(
     const item = items[n]!;
     const id = item.id ?? `idx-${n}`;
     const prevItem = prevById.get(id);
-    if (!prevItem) {
-      bufferRef.current.push(item);
-      hasNew = true;
-    } else if (prevItem !== item && !itemsEqual(prevItem, item)) {
-      bufferRef.current.push(item);
-      hasNew = true;
-    }
+    if (prevItem && prevItem === item) continue;
+    if (prevItem && itemsEqual(prevItem, item)) continue;
+    bufferRef.current.push(item);
+    hasNew = true;
   }
 
   if (hasNew && scheduleFlush) {

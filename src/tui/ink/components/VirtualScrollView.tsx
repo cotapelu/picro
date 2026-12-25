@@ -4,7 +4,7 @@
 
 /* eslint-disable max-lines-per-function, max-lines, no-magic-numbers */
 
-import React, { useCallback, useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { Box, Text, useWindowSize } from "ink";
 import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
@@ -45,6 +45,85 @@ function computeMaxScroll(
   return Math.max(0, itemCount - visibleCount);
 }
 
+function nextScrollState(
+  prev: ScrollState,
+  itemCount: number,
+  effectiveItemHeight: number,
+  itemHeight: number,
+  gap: number,
+): ScrollState {
+  const contentHeight = itemCount * effectiveItemHeight;
+  const maxScroll = computeMaxScroll(itemCount, prev.viewportHeight, itemHeight, gap);
+  let scrollTop = prev.scrollTop;
+  let followingEnd = prev.followingEnd;
+
+  if (followingEnd) {
+    scrollTop = maxScroll;
+  } else {
+    scrollTop = Math.min(scrollTop, maxScroll);
+    followingEnd = scrollTop >= maxScroll && maxScroll > 0;
+  }
+
+  return {
+    ...prev,
+    contentHeight,
+    scrollTop,
+    followingEnd,
+  };
+}
+
+function useScrollState(
+  itemCount: number,
+  effectiveItemHeight: number,
+  itemHeight: number,
+  gap: number,
+  height: number,
+  initialFollow: boolean,
+  follow: "none" | "end",
+): ScrollState {
+  const [state, setState] = useState<ScrollState>(() => ({
+    scrollTop: 0,
+    followingEnd: initialFollow || follow === "end",
+    viewportHeight: height,
+    contentHeight: itemCount * effectiveItemHeight,
+  }));
+
+  useEffect(() => {
+    setState((prev) => nextScrollState(prev, itemCount, effectiveItemHeight, itemHeight, gap));
+  }, [itemCount, effectiveItemHeight, itemHeight, gap]);
+
+  return state;
+}
+
+function useScrollChangeNotifier(
+  scrollTop: number,
+  followingEnd: boolean,
+  onScrollChange: ((scrollTop: number, followingEnd: boolean) => void) | undefined,
+): void {
+  const prevScrollTopRef = useRef(scrollTop);
+  const prevFollowingEndRef = useRef(followingEnd);
+
+  useEffect(() => {
+    if (!onScrollChange) return;
+    if (prevScrollTopRef.current === scrollTop && prevFollowingEndRef.current === followingEnd) return;
+    prevScrollTopRef.current = scrollTop;
+    prevFollowingEndRef.current = followingEnd;
+    onScrollChange(scrollTop, followingEnd);
+  }, [scrollTop, followingEnd, onScrollChange]);
+}
+
+function computeVisibleItems(
+  items: React.ReactNode[],
+  state: ScrollState,
+  visibleCount: number,
+  itemHeight: number,
+  maxScroll: number,
+): React.ReactNode[] {
+  const visibleStart = state.followingEnd ? maxScroll : Math.min(state.scrollTop, maxScroll);
+  const visibleEnd = Math.min(visibleStart + visibleCount, items.length);
+  return items.slice(visibleStart * itemHeight, visibleEnd * itemHeight);
+}
+
 export const VirtualScrollView: React.FC<VirtualScrollViewProps> = ({
   items,
   itemHeight = DEFAULT_ITEM_HEIGHT,
@@ -62,59 +141,11 @@ export const VirtualScrollView: React.FC<VirtualScrollViewProps> = ({
   const effectiveItemHeight = Math.max(1, itemHeight + gap);
   const visibleCount = Math.max(1, Math.floor(height / effectiveItemHeight));
 
-  const [state, setState] = useState<ScrollState>({
-    scrollTop: 0,
-    followingEnd: initialFollow || follow === "end",
-    viewportHeight: height,
-    contentHeight: items.length * effectiveItemHeight,
-  });
-
-  const updateScrollState = useCallback(() => {
-    setState((prev) => {
-      const contentHeight = items.length * effectiveItemHeight;
-      const maxScroll = computeMaxScroll(items.length, prev.viewportHeight, itemHeight, gap);
-      let scrollTop = prev.scrollTop;
-      let followingEnd = prev.followingEnd;
-
-      if (followingEnd) {
-        scrollTop = maxScroll;
-      } else {
-        scrollTop = Math.min(scrollTop, maxScroll);
-        followingEnd = scrollTop >= maxScroll && maxScroll > 0;
-      }
-
-      return {
-        ...prev,
-        contentHeight,
-        scrollTop,
-        followingEnd,
-      };
-    });
-  }, [items.length, itemHeight, gap, height]);
-
-  useEffect(() => {
-    updateScrollState();
-  }, [items.length, updateScrollState]);
-
-  const prevScrollTopRef = useRef(state.scrollTop);
-  const prevFollowingEndRef = useRef(state.followingEnd);
-
-  useEffect(() => {
-    if (
-      onScrollChange &&
-      (prevScrollTopRef.current !== state.scrollTop ||
-        prevFollowingEndRef.current !== state.followingEnd)
-    ) {
-      prevScrollTopRef.current = state.scrollTop;
-      prevFollowingEndRef.current = state.followingEnd;
-      onScrollChange(state.scrollTop, state.followingEnd);
-    }
-  }, [state.scrollTop, state.followingEnd, onScrollChange]);
+  const state = useScrollState(items.length, effectiveItemHeight, itemHeight, gap, height, initialFollow, follow);
+  useScrollChangeNotifier(state.scrollTop, state.followingEnd, onScrollChange);
 
   const maxScroll = computeMaxScroll(items.length, state.viewportHeight, itemHeight, gap);
-  const visibleStart = state.followingEnd ? maxScroll : Math.min(state.scrollTop, maxScroll);
-  const visibleEnd = Math.min(visibleStart + visibleCount, items.length);
-  const visibleItems = items.slice(visibleStart * itemHeight, visibleEnd * itemHeight);
+  const visibleItems = computeVisibleItems(items, state, visibleCount, itemHeight, maxScroll);
 
   const scrollbarTrack = scrollbarTrackStyle ?? ((t: string) => `\x1b[90m${t}\x1b[39m`);
   const scrollbarThumb = scrollbarThumbStyle ?? ((t: string) => `\x1b[37m${t}\x1b[39m`);

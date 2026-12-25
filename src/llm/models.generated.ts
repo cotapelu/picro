@@ -3163,7 +3163,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.05, output: 0.08, cacheRead: 0.025, cacheWrite: 0 },
+			cost: { input: 0.02, output: 0.04, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 4096
 		} satisfies Model<"openai-completions">,
@@ -3481,7 +3481,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"mistralai/mistral-5-flash": {
 			id: "mistralai/mistral-5-flash",
-			name: "Mistral: Mistral 5 Flash (new)",
+			name: "Mistral: Mistral 5 Flash",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -3493,7 +3493,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"mistralai/mistral-5-nano": {
 			id: "mistralai/mistral-5-nano",
-			name: "Mistral: Mistral 5 Nano (new)",
+			name: "Mistral: Mistral 5 Nano",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -3739,7 +3739,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 1.85, output: 9.5, cacheRead: 0.140045, cacheWrite: 0 },
+			cost: { input: 2.3, output: 12, cacheRead: 0.17411, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
@@ -3757,7 +3757,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"nex-agi/nex-ic": {
 			id: "nex-agi/nex-ic",
-			name: "Nex AGI: Nex-IC (new)",
+			name: "Nex AGI: Nex-IC",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -5071,7 +5071,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.1, output: 0.3, cacheRead: 0.1, cacheWrite: 0 },
+			cost: { input: 0.09, output: 0.3, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
@@ -5169,7 +5169,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 16384
+			maxTokens: 32768
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-vl-8b-instruct": {
 			id: "qwen/qwen3-vl-8b-instruct",
@@ -5421,7 +5421,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.5, output: 3, cacheRead: 0.1, cacheWrite: 0 },
 			contextWindow: 1000000,
-			maxTokens: 262144
+			maxTokens: 262143
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.8-27b:tee": {
 			id: "qwen/qwen3.8-27b:tee",
@@ -5900,8 +5900,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.45, output: 1.2, cacheRead: 0.1, cacheWrite: 0 },
-			contextWindow: 524288,
-			maxTokens: 262144
+			contextWindow: 1000000,
+			maxTokens: 1000000
 		} satisfies Model<"openai-completions">,
 		"upstage/solar-mini-4-5": {
 			id: "upstage/solar-mini-4-5",
@@ -6583,7 +6583,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 1.85, output: 9.5, cacheRead: 0.140045, cacheWrite: 0 },
+			cost: { input: 2.3, output: 12, cacheRead: 0.17411, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
@@ -7210,7 +7210,7 @@ export const MODELS = {
 			provider: "opencode",
 			baseUrl: "https://opencode.ai/inference/openai/v1",
 			reasoning: true,
-			input: ["text", "image"],
+			input: ["text"],
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 131072

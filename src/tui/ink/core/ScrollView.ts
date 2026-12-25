@@ -80,6 +80,22 @@ export class ScrollView implements Component {
     this.viewportHeight = viewportHeight;
     this.contentHeight = this.lineCache.length;
 
+    this.updateScrollPosition(viewportHeight);
+
+    // Get visible lines
+    const start = Math.floor(this.scrollOffset);
+    const end = Math.min(start + viewportHeight, this.contentHeight);
+    const visibleLines = this.lineCache.slice(start, end).map((l) => l.content);
+
+    const lines = this.shouldShowScrollbar(viewportHeight)
+      ? this.renderWithScrollbar(visibleLines, viewportHeight, width)
+      : visibleLines.map((line) => this.padToWidth(line, width));
+
+    this.lastRenderedLines = lines;
+    return lines;
+  }
+
+  private updateScrollPosition(viewportHeight: number): void {
     // Auto-follow to end
     if (this.options.follow === "end" && !this.scrollbarDragging) {
       this.scrollOffset = Math.max(0, this.contentHeight - viewportHeight);
@@ -89,48 +105,32 @@ export class ScrollView implements Component {
     const maxOffset = Math.max(0, this.contentHeight - viewportHeight);
     this.scrollOffset = Math.max(0, Math.min(this.scrollOffset + this.overscrollOffset, maxOffset));
     this.overscrollOffset = 0;
+  }
 
-    // Get visible lines
-    const start = Math.floor(this.scrollOffset);
-    const end = Math.min(start + viewportHeight, this.contentHeight);
-    const visibleLines = this.lineCache.slice(start, end).map((l) => l.content);
-
-    // Build scrollbar
-    const showScrollbar = this.shouldShowScrollbar(viewportHeight);
+  private renderWithScrollbar(visibleLines: string[], viewportHeight: number, width: number): string[] {
+    const trackStyle = this.options.scrollbarTrackStyle;
+    const thumbStyle = this.options.scrollbarThumbStyle;
+    const contentWidth = width - 1;
     const lines: string[] = [];
 
-    if (showScrollbar) {
-      const trackStyle = this.options.scrollbarTrackStyle;
-      const thumbStyle = this.options.scrollbarThumbStyle;
-      const scrollbarWidth = 1;
-      const contentWidth = width - scrollbarWidth;
-
-      for (let i = 0; i < viewportHeight; i++) {
-        const contentLine = i < visibleLines.length ? visibleLines[i] : "";
-        const padded = this.padToWidth(contentLine, contentWidth);
-
-        // Scrollbar track/thumb
-        let scrollbarChar = " ";
-        if (this.contentHeight > viewportHeight) {
-          const thumbHeight = Math.max(1, Math.floor((viewportHeight * viewportHeight) / this.contentHeight));
-          const thumbTop = Math.floor((this.scrollOffset / (this.contentHeight - viewportHeight)) * (viewportHeight - thumbHeight));
-          if (i >= thumbTop && i < thumbTop + thumbHeight) {
-            scrollbarChar = thumbStyle("█");
-          } else {
-            scrollbarChar = trackStyle("│");
-          }
-        }
-
-        lines.push(padded + scrollbarChar);
-      }
-    } else {
-      for (const line of visibleLines) {
-        lines.push(this.padToWidth(line, width));
-      }
+    for (let i = 0; i < viewportHeight; i++) {
+      const contentLine = i < visibleLines.length ? visibleLines[i] : "";
+      const padded = this.padToWidth(contentLine, contentWidth);
+      lines.push(padded + this.scrollbarCharAt(i, viewportHeight, trackStyle, thumbStyle));
     }
-
-    this.lastRenderedLines = lines;
     return lines;
+  }
+
+  private scrollbarCharAt(
+    row: number,
+    viewportHeight: number,
+    trackStyle: (t: string) => string,
+    thumbStyle: (t: string) => string,
+  ): string {
+    if (this.contentHeight <= viewportHeight) return " ";
+    const thumbHeight = Math.max(1, Math.floor((viewportHeight * viewportHeight) / this.contentHeight));
+    const thumbTop = Math.floor((this.scrollOffset / (this.contentHeight - viewportHeight)) * (viewportHeight - thumbHeight));
+    return row >= thumbTop && row < thumbTop + thumbHeight ? thumbStyle("█") : trackStyle("│");
   }
 
   private rebuildLineCache(width: number): void {

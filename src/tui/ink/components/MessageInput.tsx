@@ -56,64 +56,87 @@ export interface MessageInputProps {
   getCwd?: () => string;
 }
 
-function renderMessageInput(
-  ref: React.Ref<EditorHandle>,
-  editorRef: React.MutableRefObject<EditorHandle | null>,
-  value: string,
-  setValue: React.Dispatch<React.SetStateAction<string>>,
-  submit: (text: string) => void,
+type MessageInputViewProps = Omit<
+  MessageInputProps,
+  "onSubmit" | "onScroll" | "getCwd" | "disabled" | "width" | "bashMode" | "history" | "slashCommands" | "promptTemplates" | "extensionCommands" | "skillCommands" | "enablePathCompletion"
+> & {
+  ref: React.Ref<EditorHandle>;
+  editorRef: React.MutableRefObject<EditorHandle | null>;
+  value: string;
+  setValue: React.Dispatch<React.SetStateAction<string>>;
+  submit: (text: string) => void;
   handleKey: (
     data: string,
     keys: { up: boolean; down: boolean; pageUp: boolean; pageDown: boolean },
-  ) => void,
-  disabled: boolean,
-  onQueue: ((text: string) => void) | undefined,
-  onToggleExpand: (() => void) | undefined,
-  onAppAction: ((action: EditorAppAction) => void) | undefined,
-  width: number,
-  bashMode: boolean,
-  history: readonly string[],
-  slashCommands: readonly SlashCommand[],
-  promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>,
-  extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => any }>,
-  skillCommands: Array<{ name: string; description?: string }>,
-  searchActive: boolean,
-  onSearchChange: ((query: string) => void) | undefined,
-  onHeightChange: ((lines: number) => void) | undefined,
-  onSearchSubmit: (() => void) | undefined,
-  onSearchCancel: (() => void) | undefined,
-  enablePathCompletion: boolean,
-  pathSuggestions: ((baseDir: string, prefix: string) => Promise<Array<{ value: string; label: string }>>) | undefined,
-): React.ReactNode {
+  ) => void;
+  disabled: boolean;
+  bashMode: boolean;
+  width: number;
+  history: readonly string[];
+  slashCommands: readonly SlashCommand[];
+  promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }>;
+  extensionCommands: Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => any }>;
+  skillCommands: Array<{ name: string; description?: string }>;
+  enablePathCompletion: boolean;
+};
+
+function renderMessageInput({
+  ref,
+  editorRef,
+  value,
+  setValue,
+  submit,
+  handleKey,
+  ...rest
+}: MessageInputViewProps): React.ReactNode {
   return (
     <Box flexDirection="column" flexShrink={0}>
       <MessageEditor
+        {...rest}
         ref={ref ?? editorRef}
         value={value}
         onChange={setValue}
         onSubmit={submit}
-        onQueue={onQueue}
-        onToggleExpand={onToggleExpand}
-        onAppAction={onAppAction}
-        disabled={disabled}
         onKey={handleKey}
-        width={width}
-        bashMode={bashMode}
-        history={history}
-        slashCommands={slashCommands}
-        promptTemplates={promptTemplates}
-        extensionCommands={extensionCommands}
-        skillCommands={skillCommands}
-        searchActive={searchActive}
-        onSearchChange={onSearchChange}
-        onHeightChange={onHeightChange}
-        onSearchSubmit={onSearchSubmit}
-        onSearchCancel={onSearchCancel}
-        enablePathCompletion={enablePathCompletion}
-        pathSuggestions={pathSuggestions}
       />
     </Box>
   );
+}
+
+function useSubmitAndScroll(
+  disabled: boolean,
+  onSubmit: (text: string) => void,
+  onScroll: MessageInputProps["onScroll"],
+  valueRef: React.MutableRefObject<string>,
+  setValue: React.Dispatch<React.SetStateAction<string>>,
+) {
+  const submit = useCallback(
+    (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || disabled) return;
+      setValue("");
+      onSubmit(trimmed);
+    },
+    [disabled, onSubmit, setValue],
+  );
+
+  const handleKey = useCallback(
+    (
+      data: string,
+      keys: { up: boolean; down: boolean; pageUp: boolean; pageDown: boolean },
+    ) => {
+      if (!onScroll) return;
+      const empty = valueRef.current.length === 0;
+      if (!empty) return;
+      if (keys.pageUp) onScroll("up", true);
+      else if (keys.pageDown) onScroll("down", true);
+      else if (keys.up) onScroll("up", false);
+      else if (keys.down) onScroll("down", false);
+    },
+    [onScroll, valueRef],
+  );
+
+  return { submit, handleKey };
 }
 
 const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
@@ -147,58 +170,15 @@ const MessageInputInner = React.forwardRef<EditorHandle, MessageInputProps>(
   const valueRef = useRef(value);
   valueRef.current = value;
 
-  const submit = useCallback(
-    (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed || disabled) return;
-      setValue("");
-      onSubmit(trimmed);
-    },
-    [disabled, onSubmit],
-  );
+  const { submit, handleKey } = useSubmitAndScroll(disabled, onSubmit, onScroll, valueRef, setValue);
 
-  const handleKey = useCallback(
-    (
-      data: string,
-      keys: { up: boolean; down: boolean; pageUp: boolean; pageDown: boolean },
-    ) => {
-      if (!onScroll) return;
-      const empty = valueRef.current.length === 0;
-      if (!empty) return;
-      if (keys.pageUp) onScroll("up", true);
-      else if (keys.pageDown) onScroll("down", true);
-      else if (keys.up) onScroll("up", false);
-      else if (keys.down) onScroll("down", false);
-    },
-    [onScroll],
-  );
-
-  return renderMessageInput(
-    ref,
-    editorRef,
-    value,
-    setValue,
-    submit,
-    handleKey,
-    disabled,
-    onQueue,
-    onToggleExpand,
-    onAppAction,
-    width,
-    bashMode,
-    history,
-    slashCommands,
-    promptTemplates,
-    extensionCommands,
-    skillCommands,
-    searchActive,
-    onSearchChange,
-    onHeightChange,
-    onSearchSubmit,
-    onSearchCancel,
-    enablePathCompletion,
-    pathSuggestions,
-  );
+  return renderMessageInput({
+    ref, editorRef, value, setValue, submit, handleKey,
+    disabled, onQueue, onToggleExpand, onAppAction, width, bashMode,
+    history, slashCommands, promptTemplates, extensionCommands, skillCommands,
+    searchActive, onSearchChange, onHeightChange, onSearchSubmit, onSearchCancel,
+    enablePathCompletion, pathSuggestions,
+  });
   },
 );
 

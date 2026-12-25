@@ -34,22 +34,34 @@ describe('Transcript', () => {
     expect(total).toBeGreaterThan(items.length);
   });
 
-  it('slices from the top and keeps a marker', () => {
+  it('slices from the top and drops items without marker', () => {
     const items = makeItems();
-    // The viewport only fits the first item plus part of the second one, so the
-    // last rendered row must be the "more lines" marker.
     const { items: kept } = sliceTranscript(items, 60, 2, 0);
     expect(kept.length).toBeLessThan(items.length);
-    const tail = kept[kept.length - 1];
-    expect(tail?.kind).toBe('system');
-    expect(strip(tail?.text)).toContain('dòng nữa');
+    // Không được có placeholder text 'dòng nữa' (không chèn '… dòng nữa').
+    for (const item of kept) {
+      expect(strip(item.text)).not.toContain('dòng nữa');
+    }
+    // Các item được giữ phải là subset của items gốc (không bị tạo mới).
+    const keptIds = new Set(kept.map((i) => i.id));
+    for (const id of keptIds) {
+      expect(items.some((i) => i.id === id)).toBe(true);
+    }
   });
 
-  it('slices from the bottom and marks skipped lines', () => {
+  it('slices from the bottom and drops skipped lines without marker', () => {
     const items = makeItems();
     const { items: kept } = sliceTranscript(items, 60, 3, 4);
-    // First kept item carries the "scrolled past" marker.
-    expect(strip(kept[0]?.text)).toContain('đã cuộn qua');
+    // Không được có placeholder 'đã cuộn qua'.
+    for (const item of kept) {
+      expect(strip(item.text)).not.toContain('đã cuộn qua');
+      expect(item.kind).not.toBe('system');
+    }
+    // Các item được giữ phải là subset của items gốc.
+    const keptIds = new Set(kept.map((i) => i.id));
+    for (const id of keptIds) {
+      expect(items.some((i) => i.id === id)).toBe(true);
+    }
   });
 
   it('returns nothing when the viewport has no lines', () => {

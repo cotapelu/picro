@@ -327,13 +327,6 @@ export function sliceTranscript(
   let skipped = 0;
   let dropped = 0;
 
-  /** Tạo placeholder và trả về số dòng thực tế. */
-  const makePlaceholder = (item: TranscriptItem, text: string): { item: TranscriptItem; placeholderLines: number } => {
-    const placeholder: TranscriptItem = { ...item, kind: "system", text };
-    const placeholderLines = itemToLines(placeholder, width).length;
-    return { item: placeholder, placeholderLines };
-  };
-
   for (const item of items) {
     const lines = itemLineCount(item, width);
     if (skipped < skipLines) {
@@ -343,10 +336,8 @@ export function sliceTranscript(
         dropped++;
         continue;
       }
-      // Mục bị cắt một phần: giữ lại placeholder (đo số dòng thực tế).
-      const { item: placeholder, placeholderLines } = makePlaceholder(item, `… (${lines - take} dòng đã cuộn qua)`);
-      kept.push(placeholder);
-      used += placeholderLines;
+      // Mục bị cắt một phần: bỏ qua hoàn toàn, KHÔNG chèn placeholder.
+      dropped++;
       continue;
     }
     if (used + lines > maxLines) {
@@ -355,10 +346,8 @@ export function sliceTranscript(
         dropped++;
         continue;
       }
-      // Cắt cuối: placeholder cho phần còn lại (đo số dòng thực tế).
-      const { item: placeholder, placeholderLines } = makePlaceholder(item, `… (${lines - room} dòng nữa)`);
-      kept.push(placeholder);
-      used += placeholderLines;
+      // Cắt cuối: bỏ qua mục còn lại, KHÔNG chèn placeholder.
+      dropped++;
       continue;
     }
     kept.push(item);
