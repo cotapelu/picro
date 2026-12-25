@@ -89,4 +89,65 @@ export async function writeClipboardText(text: string): Promise<boolean> {
   return false;
 }
 
+// ============================================================================
+// OSC52 clipboard (terminal-based read/write)
+// ============================================================================
+
+const OSC = "\x1b]";
+const BEL = "\x07";
+
+/** Thời gian chờ phản hồi OSC52 đọc clipboard (ms). */
+const OSC52_READ_TIMEOUT_MS = 2000;
+
+/** Mã hóa text thành chuỗi OSC52 ghi clipboard (pure function, testable). */
+export function osc52Encode(text: string): string {
+  const base64 = Buffer.from(text, "utf8").toString("base64");
+  return `${OSC}52;;${base64}${BEL}`;
+}
+
+/** Giải mã phản hồi OSC52 đọc clipboard từ terminal (pure function, testable). */
+export function osc52Decode(response: string): string | undefined {
+  // eslint-disable-next-line no-control-regex
+  const match = response.match(/\x1b\]52;;([A-Za-z0-9+/=]+)(?:\x07|\x1b\\)/);
+  if (!match) return undefined;
+  try {
+    return Buffer.from(match[1], "base64").toString("utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/** Ghi text vào clipboard qua OSC52 escape sequence (stdout). Trả về true nếu đã ghi. */
+export function writeClipboardTextOSC52(text: string): boolean {
+  try {
+    process.stdout.write(osc52Encode(text));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Đọc text từ clipboard qua OSC52 (gửi request đọc, đọc phản hồi từ stdin). */
+export async function readClipboardTextOSC52(): Promise<string | undefined> {
+  process.stdout.write(`${OSC}52;?${BEL}`);
+  return new Promise((resolve) => {
+    let data = "";
+    const onData = (chunk: Buffer | string): void => {
+      data += typeof chunk === "string" ? chunk : chunk.toString();
+    };
+    const onEnd = (): void => {
+      process.stdin.removeListener("data", onData);
+      process.stdin.removeListener("end", onEnd);
+      resolve(osc52Decode(data));
+    };
+    process.stdin.on("data", onData);
+    process.stdin.once("end", onEnd);
+    setTimeout(() => {
+      process.stdin.removeListener("data", onData);
+      process.stdin.removeListener("end", onEnd);
+      resolve(undefined);
+    }, OSC52_READ_TIMEOUT_MS);
+  });
+}
+
 export { readClipboardImage, detectImageMimeType, extensionForImageMimeType, type ClipboardImageResult } from "./clipboard-image.js";

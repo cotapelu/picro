@@ -50,11 +50,12 @@
 9. ✅ GDPR `/delete` slash command — xóa vĩnh viễn session file với confirmation `y/N` (ORDER.md §2 Blast Radius Guard)
 10. ✅ HTTP `/metrics` endpoint (Prometheus text format, auth required)
 11. ✅ Model Catalog Auto-Refresh — fixed `onUpdate` always reporting (0,0) (countModelDiff before merge)
+12. ✅ OSC52 clipboard logic — pure functions `osc52Encode`/`osc52Decode` + `writeClipboardTextOSC52`/`readClipboardTextOSC52` with 17 tests (Web UI integration còn lại)
 
 ### Metrics (post lint/config hardening — 2026-12-15)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 5189 pass | 0 fail (279 test files)
+- Tests: ✅ 5199 pass | 0 fail (279 test files)
 - Typecheck: ✅ `npm run typecheck` (tsrs --noEmit) — **0 errors**
 - Lint: ✅ `npm run check` — **0 errors** (giảm từ 2814), warnings chỉ còn `any`/non-null ở một số file legacy
   - Tất cả rule native oxlint bật lên `error`, không còn eslint plugin

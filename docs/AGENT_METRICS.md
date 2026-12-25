@@ -1352,3 +1352,17 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5189 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~10 phút
 - **Lesson**: Luôn tính diff trước khi mutate state; test expectation ghi "BUG (reported, not fixed)" là tín hiệu rõ ràng cần fix.
+
+---
+
+### Iteration 55 (2026-12-17) — OSC52 clipboard logic (part 1 of Web UI)
+
+- **Focus**: Thêm logic OSC52 clipboard thuần, testable vào clipboard.ts
+- **Tag**: **P** (Performance) · **T** (Testing) · **U** (UX)
+- **Tasks Completed**:
+  - `src/utils/clipboard.ts`: Thêm `osc52Encode()`, `osc52Decode()`, `writeClipboardTextOSC52()`, `readClipboardTextOSC52()`; named constant `OSC52_READ_TIMEOUT_MS`
+  - `src/utils/clipboard.test.ts`: +7 tests (encode format, empty string, BEL/ST terminator, invalid input, unicode round-trip, write to stdout, read+decode+timeout)
+- **Verification**:
+  - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5199 pass | `npm run lint`: 0 errors
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~25 phút
+- **Lesson**: Pure functions (encode/decode) testable không cần mock stdout/stdin; wrapper functions (write/read) mock process.stdout/process.stdin trong test.
