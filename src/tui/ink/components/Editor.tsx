@@ -35,6 +35,8 @@ import { readClipboardText, readClipboardImage } from "../../../utils/clipboard.
 export interface EditorProps {
   /** Báo chiều cao THỰC TẾ của editor lên cha để cha trừ vào khung nhìn transcript. */
   onHeightChange?: (lines: number) => void;
+  /** Lịch sử lệnh đã gửi (mới nhất trước) để du lịch bằng mũi tên lên/xuống. */
+  history?: readonly string[];
   value?: string;
   /** Nhà cung cấp gợi ý (lệnh slash + đường dẫn). Không truyền = tắt autocomplete. */
   autocompleteProvider?: AutocompleteProvider;
@@ -287,6 +289,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       onSearchChange,
       onSearchSubmit,
       onSearchCancel,
+      history: historyProp,
     },
     ref,
   ) => {
@@ -297,7 +300,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
   }));
   const [pastes, setPastes] = useState<Map<number, string>>(new Map());
   const [pasteCounter, setPasteCounter] = useState(0);
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>([...(historyProp ?? [])]);
   /** historyRef giữ giá trị mới nhất cho handle addToHistory không bị stale. */
   const historyRef = useRef(history);
   historyRef.current = history;
@@ -343,6 +346,18 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
   pastesRef.current = pastes;
   const counterRef = useRef(pasteCounter);
   counterRef.current = pasteCounter;
+
+  // Sync lịch sử từ prop (controller) vào local state để du lịch bằng mũi tên
+  // lên/xuống. Chỉ set khi nội dung thực sự thay đổi để tránh infinite loop.
+  useEffect(() => {
+    const next = historyProp ?? [];
+    if (
+      next.length !== history.length ||
+      next.some((h: string, i: number) => history[i] !== h)
+    ) {
+      setHistory([...next]);
+    }
+  }, [historyProp, history]);
 
   const undoStack = useRef(new UndoStack<EditorSnapshot>());
   const killRing = useRef(new KillRing());

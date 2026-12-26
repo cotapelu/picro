@@ -215,7 +215,7 @@ const MessageEditor = React.forwardRef<
     pathSuggestions?: (baseDir: string, prefix: string) => Promise<Array<{ value: string; label: string }>>;
     getCwd?: () => string;
   }
->(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion, pathSuggestions, getCwd }, ref) => {
+>(({ value, onChange, onSubmit, onQueue, onToggleExpand, onAppAction, disabled, onKey, width, slashCommands, promptTemplates, extensionCommands, skillCommands, searchActive, onSearchChange, onSearchSubmit, onSearchCancel, onHeightChange, enablePathCompletion, pathSuggestions, getCwd, history }, ref) => {
   // Shift+Enter (byte \n) xếp hàng thay vì xuống dòng: giống pi-mono
   // app.message.followUp (Ink không phân biệt được Alt+Enter).
   const handleQueue = React.useCallback(
@@ -258,6 +258,7 @@ const MessageEditor = React.forwardRef<
       onHeightChange={onHeightChange}
       data-testid="message-input-searchActive"
       getCwd={getCwd}
+      history={history}
     />
   );
 });
