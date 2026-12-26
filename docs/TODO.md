@@ -83,8 +83,8 @@ Theo PROJECT_STATE.md:
 | Viết test cho `grep-tool.ts` | ✅ Đã làm (Iteration 48, coverage 100%) |
 | Viết test cho `clipboard-image.ts` | ✅ Đã làm (coverage 98.5% > 80% gate) |
 | Viết test cho `truncate.ts` | ✅ Đã làm (Iteration 49, coverage 82.0% statements) |
-| Viết test cho `clipboard.ts` | ⏳ Chưa làm |
-| Tăng branch coverage từ 71% → ≥80% | ⏳ Chưa làm |
+| Viết test cho `clipboard.ts` | ✅ Đã làm (pure functions osc52 encode/decode, write/read OSC52 tested; dynamic import('clipboardy') paths covered manually) |
+| Tăng branch coverage từ 71% → ≥80% | ✅ Đã làm (88.59% >= 80%) |
 
 ---
 

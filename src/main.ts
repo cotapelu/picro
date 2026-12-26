@@ -60,9 +60,9 @@ import { handleConfigCommand } from "./package-manager-cli.js";
 import { runMigrations, showDeprecationWarnings } from "./migrations.js";
 import type { Model } from "./llm/index.js";
 import { startInteractiveApp } from "./tui/ink/interactive-app.js";
+import { getTheme } from "./tui/ink/theme/theme.js";
 import { InteractiveController } from "./modes/interactive/interactive-controller.js";
-import { nodePlatform } from "./modes/interactive/utils/platform.js";
-import { startHttpServer } from "./modes/http/index.js";
+import { nodePlatform } from "./modes/interactive/utils/platform.js";import { startHttpServer } from "./modes/http/index.js";
 import { HttpServer, isLoopbackHost } from "./modes/http/http-server.js";
 import { spawn } from "node:child_process";
 
@@ -436,6 +436,14 @@ async function main(): Promise<void> {
       setThemeInstance(loadBuiltinTheme(name));
       const { requestRenderBus } = await import("./tui/ink/core/RenderBus.js");
       requestRenderBus.publish();
+    },
+    themeProvider: () => {
+      try {
+        return getTheme();
+      } catch {
+        // Theme chưa load → controller dùng DEFAULT_THEME (identity, không tô màu)
+        return undefined;
+      }
     },
     platform: {
       ...nodePlatform,

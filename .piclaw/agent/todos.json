@@ -3,32 +3,48 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Round 1: Coverage",
+      "name": "Fix controller tui/ink imports (ARCH §10.3)",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Giảm complexity runCommand (120) → ~1 (dispatch map)",
-          "status": "completed"
+          "content": "Add ThemeLike, ProgramStatus, BlockedStatus, StatusEvent types to types.ts",
+          "status": "completed",
+          "details": "Neutral types để controller không phụ thuộc tui/ink"
         },
         {
           "id": "task-2",
-          "content": "Giảm complexity refreshStatusFromSession (30)",
-          "status": "completed"
+          "content": "Create neutral program-status.ts in src/modes/interactive/utils/",
+          "status": "completed",
+          "details": "ProgramStatusReporter class không import tui/ink"
         },
         {
           "id": "task-3",
-          "content": "Cải thiện coverage branches từ 71% → ≥80%",
-          "status": "in_progress"
+          "content": "Update interactive-controller.ts: remove tui/ink imports, add themeProvider, use neutral types",
+          "status": "in_progress",
+          "details": "Thay getTheme() bằng themeProvider callback, thay ProgramStatusReporter bằng neutral version"
         },
         {
           "id": "task-4",
-          "content": "Commit theo ORDRE §21.8",
-          "status": "pending"
+          "content": "Update main.ts: pass themeProvider to controller",
+          "status": "pending",
+          "details": "Import theme từ tui/ink ở main (UI layer, được phép)"
+        },
+        {
+          "id": "task-5",
+          "content": "Verify: typecheck, check, test, build all pass",
+          "status": "pending",
+          "details": "npm run typecheck, check, test, build"
+        },
+        {
+          "id": "task-6",
+          "content": "Commit changes",
+          "status": "pending",
+          "details": "git add -A, git commit theo convention"
         }
       ]
     }
   ],
-  "nextTaskId": 5,
+  "nextTaskId": 7,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-25T10:33:11.433Z"
+  "updatedAt": "2026-12-26T12:19:23.785Z"
 }

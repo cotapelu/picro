@@ -127,6 +127,36 @@ export interface SettingRow {
   values?: string[];
 }
 
+/** Giao diện chủ đề tối thiểu controller cần để tô màu (không phụ thuộc tui/ink). */
+export interface ThemeLike {
+  fg(token: string, text: string): string;
+  bg(token: string, text: string): string;
+  bold(text: string): string;
+  getThinkingBorderColor(level: string): (text: string) => string;
+  getBashModeBorderColor(): (text: string) => string;
+  appearance: "dark" | "light";
+}
+
+/** Trạng thái chương trình báo lên terminal qua OSC 7501 (không phụ thuộc tui/ink). */
+export interface ProgramStatus {
+  state: "idle" | "working" | "blocked" | "done" | "error" | "clear";
+  app?: string;
+  kind?: "permission" | "question" | "auth";
+  message?: string;
+}
+
+/** Trạng thái hộp thoại chờ (blocked). */
+export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };
+
+/** Sự kiện phiên tối thiểu cần cho báo cáo trạng thái. */
+export interface StatusEvent {
+  type: string;
+  message?: { role?: string; stopReason?: string; errorMessage?: string };
+  aborted?: boolean;
+  errorMessage?: string;
+  reason?: string;
+}
+
 /**
  * Terminal tối thiểu mà controller cần — chỉ để báo cáo trạng thái OSC 7501.
  * Không tham chiếu tui/ink: cả terminal thật (Ink) lẫn no-op (test/headless/Web)

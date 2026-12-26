@@ -3,13 +3,11 @@
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, no-magic-numbers, no-unused-private-class-members */
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow, SessionTreeNode, FlatSessionNode, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
+import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, ProgramStatus, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeNode, FlatSessionNode, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
 import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { createMermaidMarkdownTransformer } from './renderers/mermaid.js';
-import { getTheme } from '../../tui/ink/theme/theme.js';
-import { ProgramStatusReporter, type BlockedStatus } from '../../tui/ink/core/ProgramStatusReporter.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
 import { clearCrashLog } from '../../session/crash-log.js';
@@ -27,6 +25,7 @@ import {
   buildToolsStatus,
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
+import { ProgramStatusReporter } from './utils/program-status.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv, type EnvReader } from './utils/env.js';
@@ -187,6 +186,11 @@ export interface InteractiveControllerOptions {
    * trung tính khỏi phụ thuộc tui/ink. Không set (test/Web) → applyTheme no-op.
    */
   themeApplier?: (name: string) => void | Promise<void>;
+  /**
+   * Cung cấp ThemeLike để tô màu trong mermaid transformer và các chỗ cần theme.
+   * Không set (test/Web) → dùng default theme không tô màu (identity).
+   */
+  themeProvider?: () => ThemeLike | undefined;
 }
 
 /**
@@ -211,6 +215,21 @@ const OVERLAY_BLOCKED_STATUS: Partial<Record<OverlayRequest['kind'], BlockedStat
   trust: { kind: 'permission', message: 'Tin tưởng dự án' },
 };
 
+/** Chủ đề mặc định không tô màu (dùng khi test/Web không cung cấp themeProvider). */
+const DEFAULT_THEME: ThemeLike = {
+  fg: (_token: string, text: string) => text,
+  bg: (_token: string, text: string) => text,
+  bold: (text: string) => text,
+  getThinkingBorderColor: () => (text: string) => text,
+  getBashModeBorderColor: () => (text: string) => text,
+  appearance: 'dark',
+};
+
+/** Trả về theme hiện tại (DEFAULT_THEME nếu provider không set hoặc trả undefined). */
+function currentTheme(themeProvider: (() => ThemeLike | undefined) | undefined): ThemeLike {
+  return themeProvider?.() ?? DEFAULT_THEME;
+}
+
 export class InteractiveController {
   private runtime: AgentSessionRuntimeInterface;
   /** Đọc env/cwd — mặc định Node; Web/test inject khác. */
@@ -221,6 +240,8 @@ export class InteractiveController {
   private readonly platform: PlatformAdapter;
   /** Ink wiring cho /theme; undefined = applyTheme no-op. */
   private readonly themeApplier?: (name: string) => void | Promise<void>;
+  /** Cung cấp ThemeLike để tô màu; undefined → dùng DEFAULT_THEME (không tô màu). */
+  private readonly themeProvider?: () => ThemeLike | undefined;
   private messages: ChatMessage[] = [];
   private status: RuntimeStatus;
   private modal: ModalState = { type: 'none' };
@@ -274,6 +295,7 @@ export class InteractiveController {
     this.fs = options.fs ?? nodeFs;
     this.platform = options.platform ?? nodePlatform;
     this.themeApplier = options.themeApplier;
+    this.themeProvider = options.themeProvider;
     this.status = {
       model: 'unknown',
       tokens: '0/0',
@@ -1681,10 +1703,10 @@ export class InteractiveController {
   private readonly mermaidMarkdownTransformer: MarkdownTransformer = createMermaidMarkdownTransformer({
     getMode: () => (this.runtime.session?.settingsManager?.getMermaidRenderingMode?.() ?? 'off'),
     theme: {
-      border: getTheme().fg('border', '│'),
-      text: getTheme().fg('text', 'text'),
-      edge: getTheme().fg('accent', 'edge'),
-      title: getTheme().bold(getTheme().fg('mdHeading', 'title')),
+      border: currentTheme(this.themeProvider).fg('border', '│'),
+      text: currentTheme(this.themeProvider).fg('text', 'text'),
+      edge: currentTheme(this.themeProvider).fg('accent', 'edge'),
+      title: currentTheme(this.themeProvider).bold(currentTheme(this.themeProvider).fg('mdHeading', 'title')),
     },
   });
 
