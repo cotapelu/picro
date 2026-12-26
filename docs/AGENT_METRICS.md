@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 43 (2026-12-17) — God Object refactor bước 1: agent-loop.ts
+
+- **Focus**: Giảm kích thước God Object agent-loop.ts (1770 lines), tách pure helpers ra file riêng
+- **Tasks Completed**:
+  - **agent-loop-pure.ts**: Thêm 3 pure helpers: `combineSignals`, `getResultText`, `turnsToText` (side-effect free, không phụ thuộc instance state)
+  - **agent-loop.ts**: 3 instance methods delegate sang helpers; `this.combineSignals` → `pureCombineSignals`; xóa 2 method private (getResultText, turnsToText); `-~30 lines`
+  - **Sửa 3 test files**: agent-loop.test.ts, agent-loop.coverage.test.ts, agent-loop.branches.test.ts gọi helper trực tiếp thay vì `(loop as any).privateMethod()`
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; agent tests 624/624 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~45 phút (extract + update 3 test files + verify full agent suite)
+
 ### Iteration 42 (2026-12-17) — God Object refactor bước 2: interactive-controller.ts
 
 - **Focus**: Tiếp tục giảm kích thước God Object interactive-controller.ts (~2937 → ~2927 lines), tách help/history ra helpers, xóa magic numbers

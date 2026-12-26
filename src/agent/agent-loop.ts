@@ -35,6 +35,11 @@ import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { MessageQueue } from "./message-queue.js";
 import { FollowUpManager } from "./follow-up-manager.js";
+import {
+  combineSignals as pureCombineSignals,
+  getResultText as pureGetResultText,
+  turnsToText as pureTurnsToText,
+} from "./agent-loop-pure.js";
 
 /**
  * Stop reasons that mean "the response did NOT finish normally": tool calls
@@ -456,7 +461,7 @@ export class AgentLoop {
   ): AbortSignal {
     this.abortController = new AbortController();
     const combinedSignal = signal
-      ? this.combineSignals(signal, this.abortController.signal)
+      ? pureCombineSignals(signal, this.abortController.signal)
       : this.abortController.signal;
 
     // A new execution must never inherit a stale cancel flag: resume() (and any
@@ -1232,27 +1237,6 @@ export class AgentLoop {
     };
   }
 
-  private combineSignals(...signals: (AbortSignal | undefined)[]): AbortSignal {
-    const validSignals = signals.filter((s): s is AbortSignal => Boolean(s));
-    if (validSignals.length === 0) {
-      const controller = new AbortController();
-      return controller.signal;
-    }
-    if (validSignals.length === 1) {
-      return validSignals[0];
-    }
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    for (const s of validSignals) {
-      if (s.aborted) {
-        controller.abort();
-        break;
-      }
-      s.addEventListener("abort", abort, { once: true });
-    }
-    return controller.signal;
-  }
-
   /** Get accumulated session metrics */
   public async getMetrics(): Promise<SessionMetrics> {
     return this.metrics;
@@ -1264,35 +1248,9 @@ export class AgentLoop {
     this.metrics.compactionTokensSaved += tokensSaved;
   }
 
-  private getResultText(result: ToolResult): string { // eslint-disable-line no-unused-private-class-members
-    if ("error" in result) return result.error;
-    const successful = result;
-    if (typeof successful.content === "string") return successful.content;
-    return successful.content
-      .filter((b) => b.type === "text")
-      .map((b) => (b).text)
-      .join("\n");
-  }
-
   /**
    * Collect follow-up turns from queue (can be extended with config hook)
    */
-
-  /**
-   * Convert turns to plain text for currentPrompt
-   */
-  private turnsToText(turns: ConversationTurn[]): string { // eslint-disable-line no-unused-private-class-members
-    const parts: string[] = [];
-    for (const turn of turns) {
-      for (const block of turn.content) {
-        if (block.type === "text") {
-          parts.push(block.text);
-        }
-      }
-    }
-    return parts.join("\n");
-  }
-
 
 
   private _allToolsTerminate(toolResults: ToolResult[]): boolean {

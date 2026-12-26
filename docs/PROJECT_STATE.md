@@ -283,3 +283,12 @@
 ---
 
 *Last updated: 2026-12-17 — Docs cập nhật: /export slash command đã có sẵn (handleExportCommand xuất phiên ra JSONL qua /export <path>), đánh dấu Done trong TODO.md §5. Không có code mới.*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 1 (agent-loop.ts):
+- Tạo agent-loop-pure.ts với 3 pure helpers: combineSignals, getResultText, turnsToText (side-effect free, không phụ thuộc instance state)
+- agent-loop.ts: 3 instance methods delegate sang helpers; `this.combineSignals` → `pureCombineSignals`; xóa 2 method private (getResultText, turnsToText)
+- Cập nhật 3 test files (agent-loop.test.ts, agent-loop.coverage.test.ts, agent-loop.branches.test.ts) gọi helper trực tiếp thay vì truy cập private
+- agent-loop ~1740 lines (giảm từ 1770), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), agent tests 624/624 pass, build pass*

@@ -5,6 +5,7 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { AgentLoop } from "./agent-loop.js";
+import { combineSignals, getResultText } from "./agent-loop-pure.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { EventEmitter } from "../events/event-emitter.js";
@@ -849,7 +850,7 @@ describe("AgentLoop", () => {
       );
       const ctrl1 = new AbortController();
       const ctrl2 = new AbortController();
-      const combined = (loop as any).combineSignals(ctrl1.signal, ctrl2.signal);
+      const combined = combineSignals(ctrl1.signal, ctrl2.signal);
       const abortPromise = new Promise((resolve) =>
         combined.addEventListener("abort", resolve, { once: true }),
       );
@@ -874,7 +875,7 @@ describe("AgentLoop", () => {
       );
       const ctrl = new AbortController();
       ctrl.abort();
-      const combined = (loop as any).combineSignals(ctrl.signal, undefined);
+      const combined = combineSignals(ctrl.signal, undefined);
       expect(combined.aborted).toBe(true);
     });
   });
@@ -2445,7 +2446,7 @@ describe("AgentLoop", () => {
         mimeType: "image/png",
       });
       // getResultText should include text parts only
-      const text = loop["getResultText"](toolTurn as any); // private access hack
+      const text = getResultText(toolTurn as any);
       expect(text).toContain("here is an image:");
     });
   });

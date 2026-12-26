@@ -5,6 +5,7 @@
 
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { AgentLoop } from "./agent-loop.js";
+import { combineSignals } from "./agent-loop-pure.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { EventEmitter } from "../events/event-emitter.js";
@@ -566,7 +567,7 @@ describe("AgentLoop Branch Coverage", () => {
         undefined,
         [],
       );
-      const combined = (loop as any).combineSignals(undefined, undefined);
+      const combined = combineSignals(undefined, undefined);
       expect(combined.aborted).toBe(false);
     });
 
@@ -584,7 +585,7 @@ describe("AgentLoop Branch Coverage", () => {
       );
       const ctrl = new AbortController();
       ctrl.abort();
-      const combined = (loop as any).combineSignals(ctrl.signal, undefined);
+      const combined = combineSignals(ctrl.signal, undefined);
       expect(combined.aborted).toBe(true);
     });
   });

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { AgentLoop } from "./agent-loop.js";
+import { turnsToText, getResultText } from "./agent-loop-pure.js";
 import { ToolExecutor } from "./tool-executor.js";
 import { ContextBuilder } from "./context-manager.js";
 import { EventEmitter } from "../events/event-emitter.js";
@@ -1082,38 +1083,25 @@ describe("AgentLoop Coverage", () => {
   // Text helpers
   // ==========================================================================
   describe("text helpers", () => {
-    function bareLoop() {
-      return new AgentLoop(
-        defaultConfig(),
-        emitter,
-        toolExecutor,
-        null,
-        stopAfterOne,
-        async () => ({}) as any,
-        idleStream,
-        [],
-      );
-    }
-
     it("getResultText prefers the error text of a failed result", () => {
-      const text = (bareLoop() as any).getResultText({ error: "boom" });
+      const text = getResultText({ error: "boom" });
       expect(text).toBe("boom");
     });
 
     it("getResultText returns string content verbatim", () => {
-      const text = (bareLoop() as any).getResultText({ content: "plain" });
+      const text = getResultText({ content: "plain" });
       expect(text).toBe("plain");
     });
 
     it("getResultText joins only the text blocks of structured content", () => {
-      const text = (bareLoop() as any).getResultText({
+      const text = getResultText({
         content: [{ type: "text", text: "a" }, { type: "image", data: "x", mimeType: "image/png" }],
       });
       expect(text).toBe("a");
     });
 
     it("turnsToText concatenates only text blocks across turns", () => {
-      const text = (bareLoop() as any).turnsToText([
+      const text = turnsToText([
         {
           role: "user",
           content: [{ type: "text", text: "one" }, { type: "image", data: "x", mimeType: "image/png" }],
@@ -1124,7 +1112,7 @@ describe("AgentLoop Coverage", () => {
     });
 
     it("turnsToText returns an empty string for no turns", () => {
-      expect((bareLoop() as any).turnsToText([])).toBe("");
+      expect(turnsToText([])).toBe("");
     });
   });
 
