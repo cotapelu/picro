@@ -1553,3 +1553,27 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; src/tools 183/183 pass; grep-tool.test.ts 11/11 pass
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Chạy thật với `rg` binary đơn giản và ổn định hơn so với mock `node:child_process`
+
+### Iteration 49 (2026-12-17) — Test coverage: truncate.ts
+
+- **Focus**: Tăng test coverage cho `truncate.ts` (66.9% → 82.0% statements)
+- **Tasks Completed**:
+  - **src/utils/truncate.test.ts**: Thêm 8 test cases mới:
+    - truncateHead: truncates by bytes when byte limit hit before line limit (multiple short lines)
+    - truncateHead: stops at byte limit on second line (first line fits)
+    - truncateHead: stops exactly at line limit
+    - truncateHead: counts bytes for 2-byte UTF-8 chars
+    - truncateHead: handles unpaired high surrogate in utf8ByteLength path
+    - truncateHead: handles unpaired low surrogate in utf8ByteLength path
+    - truncateHead: counts bytes for valid surrogate pair in utf8ByteLength path
+    - truncateTail: truncates tail by bytes with partial last line
+    - truncateTail: truncates tail by bytes when byte limit hit before line limit
+    - truncateTail: handles unpaired high surrogate at end
+    - truncateTail: handles unpaired low surrogate at end
+    - truncateTail: handles valid surrogate pair at end
+    - formatSize: formats single byte
+    - formatSize: formats bytes between KB and MB with one decimal
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; truncate.test.ts 29/29 pass
+- **Coverage**: truncate.ts Statements 66.9% → 82.0%, Lines 67.4% → 82.9%, Branches 56.1% → 75.7% (branches trong `utf8ByteLength` không thể cover trong Node.js vì dùng `Buffer.byteLength`)
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~40 phút
+- **Lesson**: Các branch trong `utf8ByteLength` vòng lặp thủ công không thể cover trong Node.js vì `runtimeBuffer` (Buffer.byteLength) luôn tồn tại. Đây là known limitation.

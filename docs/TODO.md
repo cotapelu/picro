@@ -79,10 +79,10 @@ Theo PROJECT_STATE.md:
 
 | Task | Trạng thái |
 |------|-----------|
-| Viết test cho `find-tool.ts` | ⏳ Chưa làm |
-| Viết test cho `grep-tool.ts` | ⏳ Chưa làm |
-| Viết test cho `clipboard-image.ts` | ⏳ Chưa làm |
-| Viết test cho `truncate.ts` | ⏳ Chưa làm |
+| Viết test cho `find-tool.ts` | ✅ Đã làm (Iteration 47, coverage 100%) |
+| Viết test cho `grep-tool.ts` | ✅ Đã làm (Iteration 48, coverage 100%) |
+| Viết test cho `clipboard-image.ts` | ✅ Đã làm (coverage 98.5% > 80% gate) |
+| Viết test cho `truncate.ts` | ✅ Đã làm (Iteration 49, coverage 82.0% statements) |
 | Viết test cho `clipboard.ts` | ⏳ Chưa làm |
 | Tăng branch coverage từ 71% → ≥80% | ⏳ Chưa làm |
 

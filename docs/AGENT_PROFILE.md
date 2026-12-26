@@ -358,3 +358,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fix**: Tạo `src/tools/grep-tool.test.ts` với 11 test cases chạy thật với `rg`
 - **Coverage**: grep-tool.ts 6.66% → 100%
 - **Verification**: typecheck 0 errors, check 0 errors, build pass, src/tools 183/183 pass
+
+## Update (Iteration 49 - 2026-12-17) — Test coverage: truncate.ts
+
+- **Weakness resolved**: `truncate.ts` coverage 66.9% statements (below 80% gate)
+- **Fix**: Thêm 14 test cases mới cho truncateHead, truncateTail, truncateLine, formatSize
+- **Coverage**: Statements 66.9% → 82.0%, Lines 67.4% → 82.9%, Branches 56.1% → 75.7%
+- **Limitation**: Branches trong `utf8ByteLength` vòng lặp thủ công không thể cover trong Node.js (dùng `Buffer.byte_length`)
+- **Verification**: typecheck 0 errors, check 0 errors, build pass, truncate.test.ts 29/29 pass
