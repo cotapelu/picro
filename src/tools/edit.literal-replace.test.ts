@@ -31,7 +31,9 @@ describe('edit tool - literal replacement', () => {
     const tool = createEditToolDefinition(cwd);
     const result = await tool.execute({ path: 'a.txt', oldString: 'PRICE', newString: 'cost: $&' });
 
-    expect(result.changed).toBe(true);
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.changed).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('cost: $&');
   });
 
@@ -41,8 +43,13 @@ describe('edit tool - literal replacement', () => {
 
     const tool = createEditToolDefinition(cwd);
     const replacement = ["$`", "and", "$'"].join(' ');
-    await tool.execute({ path: 'b.txt', oldString: 'XX', newString: replacement });
+    const result = await tool.execute({
+      path: 'b.txt',
+      oldString: 'XX',
+      newString: replacement,
+    });
 
+    expect(result.ok).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe("$` and $'");
   });
 
@@ -51,8 +58,13 @@ describe('edit tool - literal replacement', () => {
     writeFileSync(file, 'XX');
 
     const tool = createEditToolDefinition(cwd);
-    await tool.execute({ path: 'c.txt', oldString: 'XX', newString: 'a$1b$2c' });
+    const result = await tool.execute({
+      path: 'c.txt',
+      oldString: 'XX',
+      newString: 'a$1b$2c',
+    });
 
+    expect(result.ok).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('a$1b$2c');
   });
 
@@ -61,8 +73,9 @@ describe('edit tool - literal replacement', () => {
     writeFileSync(file, 'x x x');
 
     const tool = createEditToolDefinition(cwd);
-    await tool.execute({ path: 'd.txt', oldString: 'x', newString: 'y' });
+    const result = await tool.execute({ path: 'd.txt', oldString: 'x', newString: 'y' });
 
+    expect(result.ok).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('y x x');
   });
 
@@ -73,7 +86,9 @@ describe('edit tool - literal replacement', () => {
     const tool = createEditToolDefinition(cwd);
     const result = await tool.execute({ path: 'e.txt', oldString: 'zzz', newString: 'q' });
 
-    expect(result.changed).toBe(false);
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.changed).toBe(false);
     expect(readFileSync(file, 'utf8')).toBe('abc');
   });
 
@@ -82,9 +97,16 @@ describe('edit tool - literal replacement', () => {
     writeFileSync(file, 'abc');
 
     const tool = createEditToolDefinition(cwd);
-    const result = await tool.execute({ path: 'f.txt', oldString: 'abc', newString: 'xyz', dryRun: true });
+    const result = await tool.execute({
+      path: 'f.txt',
+      oldString: 'abc',
+      newString: 'xyz',
+      dryRun: true,
+    });
 
-    expect(result.dryRun).toBe(true);
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.dryRun).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('abc');
   });
 });

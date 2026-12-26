@@ -244,7 +244,16 @@ function wrapBuiltinTool(tool: any): ToolDefinition {
     handler = tool.handler;
   } else if (tool.execute) {
     handler = async (args: Record<string, unknown>, context: ToolContext) => {
-      return tool.execute(args, context);
+      const result = await tool.execute(args, context.signal);
+      // Unwrap Result<T, E> returned by tools built under AGENTS.md discipline.
+      // Non-Result tools (e.g. read) pass through unchanged.
+      if (result && typeof result === 'object' && 'ok' in result) {
+        if (!result.ok) {
+          throw new Error((result as any).error?.message ?? 'Tool execution failed');
+        }
+        return (result as any).value;
+      }
+      return result;
     };
   } else {
     throw new Error(`Tool ${tool.name} has no handler or execute method`);

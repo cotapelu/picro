@@ -1,74 +1,273 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * Write tool - Write content to file
+ *
+ * Built under rustc-grade TypeScript discipline (AGENTS.md):
+ * - No `any`, no `null`, no `throw` for recoverable failures.
+ * - Every async I/O carries and propagates an AbortSignal.
+ * - File writes are serialised per path to avoid lost updates on parallel batches.
+ * - All results are returned as `Result<T, E>`; callers must consume them.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import { mkdir, writeFile } from 'fs/promises';
 import { dirname } from 'path';
 import { resolveToCwd, validatePathWithinBase } from './path-utils.js';
 
-/**
- * Write tool input
- */
-export interface WriteToolInput {
-  path: string;
-  content: string;
-  append?: boolean;
-  createDirs?: boolean;
-}
+/* ------------------------------------------------------------------ */
+/* Result type                                                        */
+/* ------------------------------------------------------------------ */
 
 /**
- * Create write tool definition
- *
- * @param cwd - Working directory to resolve relative paths against
+ * Discriminated union for fallible operations.
+ * Recoverable I/O / domain failures are returned, never thrown.
  */
-export function createWriteToolDefinition(cwd: string) {
+export type Result<T, E> =
+  | { ok: true; value: T }
+  | { ok: false; error: E };
+
+/* ------------------------------------------------------------------ */
+/* Domain types                                                       */
+/* ------------------------------------------------------------------ */
+
+export interface WriteToolInput {
+  readonly path: string;
+  readonly content: string;
+  readonly append?: boolean;
+  readonly createDirs?: boolean;
+}
+
+export interface WriteToolOutput {
+  readonly success: true;
+  readonly path: string;
+  readonly bytesWritten: number;
+}
+
+export interface WriteToolError {
+  readonly code: 'path-outside-cwd' | 'io-failure' | 'aborted';
+  readonly message: string;
+  readonly cause?: unknown;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pluggable file-system operations                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Pluggable file-system operations for the write tool.
+ * Kept separate so the tool can be tested or redirected (e.g. to SSH)
+ * without touching the orchestration logic.
+ */
+export interface WriteOperations {
+  readonly mkdir: (dir: string) => Promise<void>;
+  readonly writeFile: (
+    absolutePath: string,
+    content: string,
+    flag: 'w' | 'a',
+  ) => Promise<void>;
+}
+
+const defaultWriteOperations: WriteOperations = {
+  mkdir: async (dir: string): Promise<void> => {
+    await mkdir(dir, { recursive: true });
+  },
+  writeFile: async (
+    absolutePath: string,
+    content: string,
+    flag: 'w' | 'a',
+  ): Promise<void> => {
+    await writeFile(absolutePath, content, { flag, encoding: 'utf8' });
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Per-path mutation queue                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Serialises file mutations per absolute path so concurrent writes to
+ * the same file cannot overwrite each other (lost update).
+ */
+export class FileMutationQueue {
+  private readonly locks = new Map<string, Promise<unknown>>();
+
+  enqueue<T, E>(
+    absolutePath: string,
+    action: () => Promise<Result<T, E>>,
+  ): Promise<Result<T, E>> {
+    const previous = this.locks.get(absolutePath) ?? Promise.resolve();
+    // Recover from a previous failure on this path so the queue is not poisoned.
+    const recovered = previous.catch(() => undefined);
+    const next = recovered.then(() => action());
+    this.locks.set(absolutePath, next);
+    return next;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Tool definition                                                    */
+/* ------------------------------------------------------------------ */
+
+export function createWriteToolDefinition(
+  cwd: string,
+  options?: { readonly operations?: WriteOperations },
+): {
+  readonly name: 'write';
+  readonly description: string;
+  readonly executionMode: 'sequential';
+  readonly promptSnippet: string;
+  readonly promptGuides: readonly string[];
+  readonly parameters: {
+    readonly type: 'object';
+    readonly properties: {
+      readonly path: { readonly type: 'string'; readonly description: string };
+      readonly content: { readonly type: 'string'; readonly description: string };
+      readonly append: { readonly type: 'boolean'; readonly description: string };
+      readonly createDirs: { readonly type: 'boolean'; readonly description: string };
+    };
+    readonly required: readonly ['path', 'content'];
+  };
+  readonly execute: (
+    input: WriteToolInput,
+    signal?: AbortSignal,
+  ) => Promise<Result<WriteToolOutput, WriteToolError>>;
+} {
+  const ops = options?.operations ?? defaultWriteOperations;
+  const queue = new FileMutationQueue();
+
+  const isAborted = (signal?: AbortSignal): boolean => signal?.aborted ?? false;
+
+  const resolveAndValidate = (
+    filePath: string,
+  ): Result<string, WriteToolError> => {
+    const resolvedPath = resolveToCwd(filePath, cwd);
+    if (!validatePathWithinBase(resolvedPath, cwd)) {
+      return {
+        ok: false,
+        error: {
+          code: 'path-outside-cwd',
+          message: 'Access denied: Path outside working directory',
+        },
+      };
+    }
+    return { ok: true, value: resolvedPath };
+  };
+
+  const createDirectories = async (
+    dir: string,
+    signal?: AbortSignal,
+  ): Promise<Result<void, WriteToolError>> => {
+    if (isAborted(signal)) {
+      return { ok: false, error: { code: 'aborted', message: 'Operation aborted' } };
+    }
+
+    // Idempotent: no pre-check, avoids TOCTOU race.
+    try {
+      await ops.mkdir(dir);
+    } catch (cause) {
+      return { ok: false, error: { code: 'io-failure', message: 'Failed to create directories', cause } };
+    }
+
+    if (isAborted(signal)) {
+      return { ok: false, error: { code: 'aborted', message: 'Operation aborted' } };
+    }
+
+    return { ok: true, value: undefined };
+  };
+
+  const performWrite = async (
+    resolvedPath: string,
+    reportPath: string,
+    content: string,
+    flag: 'w' | 'a',
+    signal?: AbortSignal,
+  ): Promise<Result<WriteToolOutput, WriteToolError>> => {
+    if (isAborted(signal)) {
+      return { ok: false, error: { code: 'aborted', message: 'Operation aborted' } };
+    }
+
+    try {
+      await ops.writeFile(resolvedPath, content, flag);
+    } catch (cause) {
+      return { ok: false, error: { code: 'io-failure', message: 'Failed to write file', cause } };
+    }
+
+    if (isAborted(signal)) {
+      return { ok: false, error: { code: 'aborted', message: 'Operation aborted' } };
+    }
+
+    return {
+      ok: true,
+      value: {
+        success: true,
+        path: reportPath,
+        bytesWritten: Buffer.byteLength(content, 'utf8'),
+      },
+    };
+  };
+
   return {
     name: 'write',
-    description: 'Create or overwrite files. Use for new files, updating existing files, or appending content.',
-    // Mutating: never cache; sequential avoids lost updates on parallel batches.
+    description:
+      'Create or overwrite files. Use for new files, updating existing files, or appending content.',
     executionMode: 'sequential',
-    promptSnippet: 'Write text to a file. Example: write({ path: "newFile.txt", content: "Hello World" })',
+    promptSnippet:
+      'Write text to a file. Example: write({ path: "newFile.txt", content: "Hello World" })',
     promptGuides: [
       'Creates parent directories automatically (createDirs: true by default)',
       'Use append: true to add to end of file without overwriting',
       'Always use UTF-8 encoding',
     ],
     parameters: {
-      type: "object",
+      type: 'object',
       properties: {
-        path: { type: "string", description: "File path to write" },
-        content: { type: "string", description: "Content to write" },
-        append: { type: "boolean", description: "Append instead of overwrite" },
-        createDirs: { type: "boolean", description: "Create parent directories if missing" }
+        path: { type: 'string', description: 'File path to write' },
+        content: { type: 'string', description: 'Content to write' },
+        append: { type: 'boolean', description: 'Append instead of overwrite' },
+        createDirs: { type: 'boolean', description: 'Create parent directories if missing' },
       },
-      required: ["path", "content"]
+      required: ['path', 'content'],
     },
-    async execute(input: WriteToolInput): Promise<any> {
+    async execute(
+      input: WriteToolInput,
+      signal?: AbortSignal,
+    ): Promise<Result<WriteToolOutput, WriteToolError>> {
+      if (isAborted(signal)) {
+        return {
+          ok: false,
+          error: { code: 'aborted', message: 'Operation aborted' },
+        };
+      }
+
       const { path: filePath, content, append = false, createDirs = true } = input;
 
-      // Resolve path safely within cwd
-      const resolvedPath = resolveToCwd(filePath, cwd);
-
-      // Validate the resolved path is within cwd (security)
-      if (!validatePathWithinBase(resolvedPath, cwd)) {
-        throw new Error(`Access denied: Path outside working directory`);
+      const resolution = resolveAndValidate(filePath);
+      if (!resolution.ok) {
+        return resolution;
       }
+      const resolvedPath = resolution.value;
 
-      if (createDirs) {
-        const dir = dirname(resolvedPath);
-        if (!existsSync(dir)) {
-          mkdirSync(dir, { recursive: true });
+      const flag = append ? 'a' : 'w';
+
+      const action = async (): Promise<
+        Result<WriteToolOutput, WriteToolError>
+      > => {
+        if (isAborted(signal)) {
+          return { ok: false, error: { code: 'aborted', message: 'Operation aborted' } };
         }
-      }
 
-      writeFileSync(resolvedPath, content, append ? { flag: 'a' } : { flag: 'w' });
+        if (createDirs) {
+          const dir = dirname(resolvedPath);
+          const mkdirResult = await createDirectories(dir, signal);
+          if (!mkdirResult.ok) {
+            return mkdirResult;
+          }
+        }
 
-      return {
-        success: true,
-        path: filePath,
-        bytesWritten: Buffer.byteLength(content, 'utf8'),
+        return performWrite(resolvedPath, filePath, content, flag, signal);
       };
+
+      const result = await queue.enqueue(resolvedPath, action);
+      return result;
     },
   };
 }

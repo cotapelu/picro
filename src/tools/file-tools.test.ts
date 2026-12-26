@@ -125,10 +125,12 @@ describe('Write Tool', () => {
     const writeTool = createWriteToolDefinition(testCwd);
     const result = await writeTool.execute({ path: 'newfile.txt', content: 'New content' });
 
-    expect(result.success).toBe(true);
-    expect(result.path).toBe('newfile.txt');
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.success).toBe(true);
+    expect(value.path).toBe('newfile.txt');
     // 'New content' = 11 bytes
-    expect(result.bytesWritten).toBe(11);
+    expect(value.bytesWritten).toBe(11);
 
     const fullPath = join(testCwd, 'newfile.txt');
     expect(existsSync(fullPath)).toBe(true);
@@ -137,7 +139,9 @@ describe('Write Tool', () => {
 
   it('should append to existing file', async () => {
     const writeTool = createWriteToolDefinition(testCwd);
-    await writeTool.execute({ path: 'file1.txt', content: ' Appended', append: true });
+    const result = await writeTool.execute({ path: 'file1.txt', content: ' Appended', append: true });
+
+    expect(result.ok).toBe(true);
 
     const fullPath = join(testCwd, 'file1.txt');
     expect(readFileSync(fullPath, 'utf8')).toBe('Hello World Appended');
@@ -147,20 +151,34 @@ describe('Write Tool', () => {
     const writeTool = createWriteToolDefinition(testCwd);
     const result = await writeTool.execute({ path: 'newdir/subdir/file.txt', content: 'Deep content' });
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.success).toBe(true);
     const fullPath = join(testCwd, 'newdir', 'subdir', 'file.txt');
     expect(existsSync(fullPath)).toBe(true);
   });
 
   it('should reject path traversal', async () => {
     const writeTool = createWriteToolDefinition(testCwd);
-    await expect(writeTool.execute({ path: '../outside.txt', content: 'bad' })).rejects.toThrow('Access denied');
+    const result = await writeTool.execute({ path: '../outside.txt', content: 'bad' });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('path-outside-cwd');
+      expect(result.error.message).toContain('Access denied');
+    }
   });
 
   it('should reject write to file outside cwd', async () => {
     const writeTool = createWriteToolDefinition(testCwd);
     const outsidePath = join(testCwd, '..', 'outside.txt');
-    await expect(writeTool.execute({ path: outsidePath, content: 'bad' })).rejects.toThrow('Access denied');
+    const result = await writeTool.execute({ path: outsidePath, content: 'bad' });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('path-outside-cwd');
+      expect(result.error.message).toContain('Access denied');
+    }
   });
 });
 
@@ -179,9 +197,11 @@ describe('Edit Tool', () => {
     const editTool = createEditToolDefinition(testCwd);
     const result = await editTool.execute({ path: 'file1.txt', oldString: 'World', newString: 'Universe' });
 
-    expect(result.success).toBe(true);
-    expect(result.changed).toBe(true);
-    expect(result.path).toBe('file1.txt');
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.success).toBe(true);
+    expect(value.changed).toBe(true);
+    expect(value.path).toBe('file1.txt');
 
     const fullPath = join(testCwd, 'file1.txt');
     expect(readFileSync(fullPath, 'utf8')).toBe('Hello Universe');
@@ -191,17 +211,20 @@ describe('Edit Tool', () => {
     const editTool = createEditToolDefinition(testCwd);
     const result = await editTool.execute({ path: 'file1.txt', oldString: 'Nonexistent', newString: 'New' });
 
-    expect(result.success).toBe(false);
-    expect(result.changed).toBe(false);
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.changed).toBe(false);
   });
 
   it('should support dry run', async () => {
     const editTool = createEditToolDefinition(testCwd);
     const result = await editTool.execute({ path: 'file1.txt', oldString: 'World', newString: 'Universe', dryRun: true });
 
-    expect(result.success).toBe(true);
-    expect(result.changed).toBe(true);
-    expect(result.dryRun).toBe(true);
+    expect(result.ok).toBe(true);
+    const value = result.value;
+    expect(value.success).toBe(true);
+    expect(value.changed).toBe(true);
+    expect(value.dryRun).toBe(true);
 
     // File should be unchanged
     const fullPath = join(testCwd, 'file1.txt');
@@ -210,7 +233,13 @@ describe('Edit Tool', () => {
 
   it('should reject path traversal', async () => {
     const editTool = createEditToolDefinition(testCwd);
-    await expect(editTool.execute({ path: '../file1.txt', oldString: 'World', newString: 'X' })).rejects.toThrow('Access denied');
+    const result = await editTool.execute({ path: '../file1.txt', oldString: 'World', newString: 'X' });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('path-outside-cwd');
+      expect(result.error.message).toContain('Access denied');
+    }
   });
 });
 
