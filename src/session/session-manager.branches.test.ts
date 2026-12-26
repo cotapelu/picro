@@ -15,6 +15,7 @@ import {
   type SessionHeader,
   type SessionEntry,
 } from './session-manager.js';
+import { encryptSessionText, decryptSessionText } from './session-manager-helpers.js';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, utimesSync } from 'fs';
@@ -1058,19 +1059,17 @@ describe('SessionManager branch tests', () => {
 
   describe('encryption helpers', () => {
     it('round trips a password of every length, including empty', () => {
-      const manager = SessionManager.inMemory(tempDir);
       for (const password of ['', 'a', 'a-longer-password-than-thirty-two-characters!!']) {
-        const encrypted = (manager as any)._encrypt('secret payload', password);
+        const encrypted = encryptSessionText('secret payload', password);
         expect(typeof encrypted).toBe('string');
         expect(encrypted).not.toContain('secret');
-        expect(SessionManager['_decrypt'](encrypted, password)).toBe('secret payload');
+        expect(decryptSessionText(encrypted, password)).toBe('secret payload');
       }
     });
 
     it('produces different ciphertext for different passwords', () => {
-      const manager = SessionManager.inMemory(tempDir);
-      const one = (manager as any)._encrypt('same text', 'one');
-      const two = (manager as any)._encrypt('same text', 'two');
+      const one = encryptSessionText('same text', 'one');
+      const two = encryptSessionText('same text', 'two');
       expect(one).not.toBe(two);
     });
   });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
 /**
  * Session Manager - Quản lý conversation sessions
  *
@@ -36,6 +36,8 @@ import {
   getDefaultSessionDir,
   buildSessionInfo,
   buildSessionContext,
+  encryptSessionText,
+  decryptSessionText,
 } from "./session-manager-helpers.js";
 export * from "./session-manager-helpers.js";
 
@@ -88,9 +90,6 @@ export type {
 // ============================================================================
 // SessionManager Class
 // ============================================================================
-
-/** Độ dài mục tiêu của mảng khóa XOR (băm mật khẩu). */
-const KEY_TARGET_LENGTH = 32;
 
 export class SessionManager {
   private sessionId: string = "";
@@ -258,6 +257,7 @@ export class SessionManager {
     } catch (err) {
       throw new Error(
         `Failed to delete session file "${file}": ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
       );
     }
     // Reset về session mới trong cùng sessionDir (không ghi file ngay — sẽ ghi
@@ -519,7 +519,7 @@ export class SessionManager {
 
     if (encrypt && password) {
       // Simple XOR-based encryption (use webcrypto in production)
-      const encrypted = this._encrypt(json, password);
+      const encrypted = encryptSessionText(json, password);
       return JSON.stringify({ v: 1, alg: 'xor', data: encrypted });
     }
 
@@ -608,7 +608,7 @@ export class SessionManager {
     if (!password) {
       throw new Error("Password required for encrypted session");
     }
-    const decrypted = SessionManager._decrypt(wrapper.data as string, password);
+    const decrypted = decryptSessionText(wrapper.data as string, password);
     try {
       const parsed = JSON.parse(decrypted);
       if (
@@ -697,43 +697,6 @@ export class SessionManager {
     // Ghi lại file để import trở thành phiên bản lưu được (không chỉ đọc).
     manager._rewriteFile();
     return manager;
-  }
-
-  /**
-   * XOR-based encryption (simple). Use WebCrypto in production.
-   */
-  private _encrypt(text: string, password: string): string {
-    const key = SessionManager._hashPassword(password);
-    const result: number[] = [];
-    for (let i = 0; i < text.length; i++) {
-      result.push(text.charCodeAt(i) ^ key[i % key.length]);
-    }
-    return Buffer.from(result).toString('base64');
-  }
-
-  private static _decrypt(encrypted: string, password: string): string {
-    const key = SessionManager._hashPassword(password);
-    const buffer = Buffer.from(encrypted, 'base64');
-    let result = '';
-    for (let i = 0; i < buffer.length; i++) {
-      result += String.fromCharCode(buffer[i] ^ key[i % key.length]);
-    }
-    return result;
-  }
-
-  private static _hashPassword(password: string): number[] {
-    const key: number[] = [];
-    for (let i = 0; i < password.length; i++) {
-      key.push(password.charCodeAt(i));
-    }
-    // Vòng lặp cũ dùng `key.slice(0, min(32-len, len))` — với key RỖNG (password
-    // rỗng) `min(32,0)` là 0 nên không bao giờ đẩy thêm ký tự vào: treo vô hạn.
-    // Nhân bản cả mảng khóa cho tới khi đủ KEY_TARGET_LENGTH ký tự.
-    if (key.length === 0) key.push(0);
-    while (key.length < KEY_TARGET_LENGTH) {
-      key.push(...key.slice(0, Math.min(KEY_TARGET_LENGTH - key.length, key.length)));
-    }
-    return key;
   }
 
   getHeader(): SessionHeader | null {

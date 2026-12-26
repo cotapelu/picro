@@ -430,3 +430,44 @@ export function buildSessionContext(
   const convertedMessages = convertSessionMessagesToLlm(messages);
   return { messages: convertedMessages, thinkingLevel, model };
 }
+
+// ============================================================================
+// Session encryption (XOR-based, extracted from SessionManager)
+// ============================================================================
+
+/** Độ dài mục tiêu của mảng khóa XOR (băm mật khẩu). */
+export const SESSION_KEY_TARGET_LENGTH = 32;
+
+/** Băm mật khẩu thành mảng số dài SESSION_KEY_TARGET_LENGTH (lặp khóa nếu ngắn). */
+export function hashSessionPassword(password: string): number[] {
+  const key: number[] = [];
+  for (let i = 0; i < password.length; i++) {
+    key.push(password.charCodeAt(i));
+  }
+  if (key.length === 0) key.push(0);
+  while (key.length < SESSION_KEY_TARGET_LENGTH) {
+    key.push(...key.slice(0, Math.min(SESSION_KEY_TARGET_LENGTH - key.length, key.length)));
+  }
+  return key;
+}
+
+/** Mã hóa XOR text bằng password, trả về base64. */
+export function encryptSessionText(text: string, password: string): string {
+  const key = hashSessionPassword(password);
+  const result: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    result.push(text.charCodeAt(i) ^ key[i % key.length]);
+  }
+  return Buffer.from(result).toString('base64');
+}
+
+/** Giải mã base64 XOR bằng password. */
+export function decryptSessionText(encrypted: string, password: string): string {
+  const key = hashSessionPassword(password);
+  const buffer = Buffer.from(encrypted, 'base64');
+  let result = '';
+  for (let i = 0; i < buffer.length; i++) {
+    result += String.fromCharCode(buffer[i] ^ key[i % key.length]);
+  }
+  return result;
+}
