@@ -145,7 +145,7 @@ function itemToLines(item: TranscriptItem, width: number): string[] {
  */
 const lineCountByWidth = new Map<number, WeakMap<TranscriptItem, number>>();
 
-function itemLineCount(item: TranscriptItem, width: number): number {
+export function itemLineCount(item: TranscriptItem, width: number): number {
   let byItem = lineCountByWidth.get(width);
   if (!byItem) {
     byItem = new WeakMap();
@@ -314,6 +314,14 @@ export function transcriptLineCount(items: TranscriptItem[], width: number): num
   return items.reduce((sum, item) => sum + itemLineCount(item, width), 0);
 }
 
+/** Item đang stream/chạy — không được drop khỏi cửa sổ trượt cuối. */
+function isMutableItem(item: TranscriptItem): boolean {
+  if (item.kind === "assistant" && !item.stopReason) return true;
+  if (item.kind === "tool" && item.toolPartial) return true;
+  if (item.kind === "bash" && item.running === true) return true;
+  return false;
+}
+
 /** Cắt các mục theo `skipLines`/`maxLines` dòng hiển thị. */
 export function sliceTranscript(
   items: TranscriptItem[],
@@ -327,7 +335,16 @@ export function sliceTranscript(
   let skipped = 0;
   let dropped = 0;
 
-  for (const item of items) {
+  // Xác định nhóm mutable cuối cùng (đang stream/chạy) — luôn giữ để không mất
+  // block trả lời cuối cùng (assistant, tool, bash đang chạy).
+  let mutableTailStart = items.length;
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (!isMutableItem(items[i]!)) break;
+    mutableTailStart = i;
+  }
+
+  for (let n = 0; n < items.length; n++) {
+    const item = items[n]!;
     const lines = itemLineCount(item, width);
     if (skipped < skipLines) {
       const take = Math.min(skipLines - skipped, lines);
@@ -340,14 +357,18 @@ export function sliceTranscript(
       dropped++;
       continue;
     }
+    const isLast = n === items.length - 1;
+    const isMutableTail = n >= mutableTailStart;
     if (used + lines > maxLines) {
-      const room = maxLines - used;
-      if (room <= 0) {
+      // Luôn giữ item cuối cùng (đang stream hoặc vừa xong) và nhóm mutable cuối
+      // cùng dù vượt viewportHeight. Terminal sẽ tự cuộn scrollback để xem phần
+      // còn lại của block reasoning/thinking + text chính thức.
+      if (isLast || isMutableTail) {
+        kept.push(item);
+        used += lines;
+      } else {
         dropped++;
-        continue;
       }
-      // Cắt cuối: bỏ qua mục còn lại, KHÔNG chèn placeholder.
-      dropped++;
       continue;
     }
     kept.push(item);

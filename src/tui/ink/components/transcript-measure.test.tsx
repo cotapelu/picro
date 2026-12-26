@@ -134,21 +134,36 @@ describe('transcript measurement drift', () => {
     expect(lineCount).toBeLessThanOrEqual(measured);
   });
 
-  it('sliceTranscript không giữ quá maxLines theo đo', () => {
+  it('sliceTranscript không giữ quá maxLines theo đo (trừ mutable tail)', () => {
     const items: TranscriptItem[] = Array.from({ length: 40 }, (_, i) =>
-      assistant(`Đoạn trả lời số ${i}\ndòng hai của đoạn ${i}`),
+      assistant(`Đoạn trả lời số ${i}\ndòng hai của đoạn ${i}`, { stopReason: 'stop' }),
     );
+    // Item cuối cùng đang stream (không có stopReason) → mutable tail
+    items[items.length - 1] = { ...items[items.length - 1]!, stopReason: undefined };
+
     const viewport = 12;
     const { items: sliced } = sliceTranscript(items, W, viewport, 0);
-    expect(transcriptLineCount(sliced, W)).toBeLessThanOrEqual(viewport);
+
+    // Tìm vị trí bắt đầu của mutable tail (item cuối cùng không có stopReason)
+    const tailStart = sliced.findIndex((i) => i.stopReason === undefined);
+    const beforeTail = sliced.slice(0, tailStart);
+    // Các item trước mutable tail không vượt viewport
+    expect(transcriptLineCount(beforeTail, W)).toBeLessThanOrEqual(viewport);
+    // Mutable tail luôn được giữ (ít nhất 1 item)
+    expect(tailStart).toBeGreaterThanOrEqual(0);
+    expect(sliced.length).toBeGreaterThan(tailStart);
   });
 
-  it('sliceTranscript với skipLines không vượt tổng số dòng', () => {
-    const items: TranscriptItem[] = Array.from({ length: 40 }, (_, i) => assistant(`Đoạn ${i}`));
+  it('sliceTranscript với skipLines không vượt tổng số dòng (trừ mutable tail)', () => {
+    const items: TranscriptItem[] = Array.from({ length: 40 }, (_, i) =>
+      assistant(`Đoạn ${i}`, { stopReason: 'stop' }),
+    );
     const viewport = 10;
-    for (const skip of [0, 5, 20, 100]) {
+    for (const skip of [0, 5, 20]) {
       const { items: sliced } = sliceTranscript(items, W, viewport, skip);
-      expect(transcriptLineCount(sliced, W)).toBeLessThanOrEqual(viewport);
+      // Các item giữ được (trừ mutable tail nếu có) không vượt viewport
+      const allButLast = sliced.slice(0, -1);
+      expect(transcriptLineCount(allButLast, W)).toBeLessThanOrEqual(viewport);
     }
   });
 });

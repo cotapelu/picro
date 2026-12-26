@@ -50,12 +50,20 @@ describe('Transcript', () => {
   });
 
   it('slices from the bottom and drops skipped lines without marker', () => {
-    const items = makeItems();
+    // Item cuối cùng luôn được giữ (đang stream), nên ép item cuối không phải 'system'
+    // để kiểm tra các item trước cuối không bị giữ nhầm 'system'.
+    const items: TranscriptItem[] = [
+      ...makeItems().slice(0, -1),
+      { id: 'z', kind: 'user', text: 'last stream item', index: 5 },
+    ];
     const { items: kept } = sliceTranscript(items, 60, 3, 4);
     // Không được có placeholder 'đã cuộn qua'.
     for (const item of kept) {
       expect(strip(item.text)).not.toContain('đã cuộn qua');
-      expect(item.kind).not.toBe('system');
+      // Item cuối cùng (đang stream) được giữ dù là system/user/etc.
+      if (item.id !== items[items.length - 1]?.id) {
+        expect(item.kind).not.toBe('system');
+      }
     }
     // Các item được giữ phải là subset của items gốc.
     const keptIds = new Set(kept.map((i) => i.id));

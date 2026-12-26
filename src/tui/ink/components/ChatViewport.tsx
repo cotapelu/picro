@@ -33,6 +33,8 @@ export interface ChatViewportProps {
   initialFollow?: ScrollViewFollow;
   /** Callback when scroll position or follow state changes */
   onScroll?: (scrollTop: number, followingEnd: boolean) => void;
+  /** Tắt ScrollView: render transcript thẳng ra terminal, để terminal tự cuộn scrollback. */
+  useScrollView?: boolean;
 }
 
 /**
@@ -47,7 +49,19 @@ function renderTranscript(
   initialFollow: ScrollViewFollow | undefined,
   width: number,
   onScroll: ((scrollTop: number, followingEnd: boolean) => void) | undefined,
+  useScrollView: boolean,
 ): React.ReactNode {
+  const transcriptBox = (
+    <Box
+      flexDirection="column"
+      flexGrow={useScrollView ? 0 : 1}
+      flexShrink={1}
+      minHeight={1}
+    >
+      {transcript}
+    </Box>
+  );
+  if (!useScrollView) return transcriptBox;
   return (
     <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
       <ScrollView
@@ -56,7 +70,7 @@ function renderTranscript(
         width={width}
         onScroll={onScroll}
       >
-        {transcript}
+        {transcriptBox}
       </ScrollView>
     </Box>
   );
@@ -96,6 +110,7 @@ const ChatViewportInner: React.FC<ChatViewportProps> = ({
   scrollViewOptions = {},
   initialFollow,
   onScroll,
+  useScrollView = true,
 }) => {
   // Default ScrollView options matching pi-mono: follow=end, primary=true, overscroll=chain
   const mergedOptions = useMemo<ScrollViewOptions>(() => ({
@@ -107,8 +122,8 @@ const ChatViewportInner: React.FC<ChatViewportProps> = ({
   }), [scrollViewOptions]);
 
   return (
-    <Box flexDirection="column">
-      {renderTranscript(transcript, mergedOptions, initialFollow, width, onScroll)}
+    <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
+      {renderTranscript(transcript, mergedOptions, initialFollow, width, onScroll, useScrollView)}
       {renderDock(pendingMessages, status, widgetsAbove, editor, widgetsBelow, footer)}
     </Box>
   );

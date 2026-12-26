@@ -33,7 +33,7 @@ import { ThinkingSelector } from "./components/ThinkingSelector.js";
 import { TreeSelector } from "./components/TreeSelector.js";
 import { UserMessageSelector } from "./components/UserMessageSelector.js";
 import { TrustSelector } from "./components/TrustSelector.js";
-import { sliceTranscript, TranscriptRow, transcriptLineCount, type TranscriptItem } from "./components/Transcript.js";
+import { TranscriptRow, transcriptLineCount, type TranscriptItem } from "./components/Transcript.js";
 import { SmoothTranscript } from "./components/SmoothTranscript.js";
 import { HelpBody } from "./components/HelpBody.js";
 import { LoginPanel } from "./components/LoginPanel.js";
@@ -199,9 +199,6 @@ export const App: React.FC<AppProps> = ({
   const [queue, setQueue] = useState<{ steering: string[]; followUp: string[] }>(() =>
     controller.getQueue ? controller.getQueue() : { steering: [], followUp: [] },
   );
-  // Ref to track followingEnd without stale closure
-  const followingEndRef = useRef(true);
-  useEffect(() => { followingEndRef.current = true; }, []);
   /** Nhánh git của thư mục làm việc (dòng 1 của footer). */
   const [gitBranch, setGitBranch] = useState<string | undefined>(undefined);
   /** Dữ liệu footer từ backend qua contract (git, extension, session, custom). */
@@ -225,6 +222,11 @@ export const App: React.FC<AppProps> = ({
 
   const { columns, rows } = useWindowSize();
   const width = columns || 80;
+  /** Số dòng terminal dành cho transcript (trừ chrome header/dock/footer). */
+  const viewportHeight = useMemo(
+    () => Math.max(MIN_TRANSCRIPT_LINES, (rows || 24) - CHROME_LINES),
+    [rows],
+  );
 
   const [transcript, setTranscript] = useState<TranscriptItem[]>(() => controller.getTranscript());
   const [status, setStatus] = useState(() => controller.getStatus());
@@ -235,18 +237,6 @@ export const App: React.FC<AppProps> = ({
    * cao hơn terminal → Ink bị terminal scroll (fragment kẹt, giãn cách).
    */
   const [editorLines, setEditorLines] = useState(1);
-  const viewportHeight = useMemo(
-    () =>
-      Math.max(
-        MIN_TRANSCRIPT_LINES,
-        (rows || 24) - CHROME_LINES - Math.max(0, editorLines - EDITOR_BASE_LINES),
-      ),
-    [rows, editorLines],
-  );
-
-  /** Scroll state for transcript rendering (updated via onScroll from ScrollView). */
-  const [follow, setFollow] = useState<"none" | "end">("end");
-  const [scrollTop, setScrollTop] = useState(0);
 
   /** Đọc lại transcript + status từ controller. */
   const refresh = useCallback(() => {
@@ -255,41 +245,7 @@ export const App: React.FC<AppProps> = ({
     if (controller.getQueue) setQueue(controller.getQueue());
   }, [controller]);
 
-  const handleChatViewportScroll = useCallback((newScrollTop: number, followingEnd: boolean) => {
-    setScrollTop(newScrollTop);
-    // follow KHÔNG được cập nhật ở đây để tránh feedback loop với ScrollView.
-    // follow chỉ thay đổi qua hành động rõ ràng: submit ("end"), scroll up ("none"), jump ("none").
-  }, []);
-
-  // Total lines for scroll model (based on FULL transcript)
-  const totalLines = useMemo(
-    () => transcriptLineCount(transcript, width),
-    [transcript, width],
-  );
-
-  // Max scrollTop: từ đầu (0) đến cuối (maxScroll)
-  const maxScroll = useMemo(
-    () => Math.max(0, totalLines - viewportHeight),
-    [totalLines, viewportHeight],
-  );
-
-  /**
-   * Kiến trúc chống nháy (bằng chứng từ node_modules/ink/build/ink.js):
-   * Ink 7 xóa TOÀN BỘ màn hình (clearTerminal) và vẽ lại mọi thứ mỗi commit
-   * khi frame cao hơn terminal (shouldClearTerminalForFrame: wasOverflowing ||
-   * isOverflowing) → nháy tăng tỉ lệ với độ dài transcript.
-   *
-   * Giải pháp (nguyên tắc pi-mono TuiMainScreen: dòng không đổi không bao giờ
-   * vẽ lại):
-   *   - Item đã hoàn tất → <Static>: ghi vào scrollback MỘT LẦN, không bao giờ
-   *     erase/vẽ lại. Lịch sử = scrollback terminal tự nhiên.
-   *   - Chỉ phần đang thay đổi (tin đang stream, tool đang chạy) nằm trong live
-   *     region — luôn nhỏ hơn màn hình → đường diff thông thường, không
-   *     clearTerminal.
-   */
   const { committed, live } = useMemo(() => splitTranscript(transcript), [transcript]);
-  void follow;
-  void scrollTop;
 
   /** Mảng Static: banner một lần + lịch sử đã xong. Reference ổn định khi
    * committed không đổi để Static không re-render thừa. */
@@ -299,17 +255,12 @@ export const App: React.FC<AppProps> = ({
   );
 
   /**
-   * Live region bị chặn theo chiều cao viewport: tin đang stream dài hơn màn
-   * hình sẽ làm frame overflow → Ink clearTerminal mỗi commit → scrollback
-   * tràn bản snapshot giữa các frame (timeline loạn, "in đi in lại"). Chỉ
-   * hiển thị ĐUÔI cửa sổ viewport; toàn bộ message sẽ được ghi nguyên vẹn
-   * vào scrollback khi commit (message_end).
+   * Live region: toàn bộ item đang mutable (streaming/tool chạy/bash chạy)
+   * được đùn thẳng ra terminal, không cắt lát. Terminal tự cuộn scrollback
+   * khi nội dung vượt khung nhìn. Không dùng sliceTranscript để tránh drop
+   * block reasoning/thinking hoặc text trả lời cuối cùng.
    */
-  const liveCapped = useMemo(() => {
-    const lines = transcriptLineCount(live, width);
-    if (lines <= viewportHeight) return live;
-    return sliceTranscript(live, width, viewportHeight, lines - viewportHeight).items;
-  }, [live, width, viewportHeight]);
+  const liveCapped = live;
 
   /**
    * KHÔNG remount Static khi reset phiên: Static của Ink tự xử lý co lại
@@ -359,23 +310,6 @@ export const App: React.FC<AppProps> = ({
   const searchCountRef = useRef(0);
   searchCountRef.current = searchCount;
 
-  /**
-   * Nhảy tới kết quả đang chọn: cuộn transcript tới dòng khớp.
-   * Khớp thứ i nằm ở dòng `segments[0].row` của `searchableLines`; đổi sang
-   * toạ độ cuộn bằng cách đặt `scrollLines` và tắt follow-end.
-   */
-  useEffect(() => {
-    if (!search.active || searchIndex < 0) return;
-    const match = searchMatches[searchIndex];
-    const row = match?.segments[0]?.row;
-    if (row === undefined) return;
-    // Đặt vị trí cuộn để dòng khớp nằm trong khung nhìn (cách mép trên 1/3).
-    // scrollTop tính từ TOP, nên target = row - offset.
-    const target = Math.max(0, Math.min(maxScroll, row - Math.floor(viewportHeight / 3)));
-    setFollow("none");
-    setScrollTop(target);
-  }, [searchIndex, searchMatches, search.active, viewportHeight, maxScroll]);
-
   // Đăng ký callback của controller (một lần).
   useEffect(() => {
     // Throttle refresh during streaming to ~20fps (50ms) to prevent choppy re-renders
@@ -388,13 +322,6 @@ export const App: React.FC<AppProps> = ({
       if (now - lastRefresh >= THROTTLE_MS) {
         lastRefresh = now;
         refresh();
-        if (followingEndRef.current) {
-          setFollow("end");
-          // Do NOT set scrollTop=0 here. When follow="end", ScrollView internally
-          // keeps scrollTop at maxScroll. Setting 0 would make visibleTranscript
-          // slice from TOP (showing "N dòng đã cuộn qua" placeholder).
-          // The handleChatViewportScroll callback will receive the actual scrollTop.
-        }
       } else if (!refreshScheduled) {
         refreshScheduled = true;
         setTimeout(() => {
@@ -460,28 +387,9 @@ export const App: React.FC<AppProps> = ({
     return unsubscribeFooter;
   }, [controller]);
 
-  const handleScroll = useCallback(
-    (direction: "up" | "down", page: boolean) => {
-      const step = page ? Math.max(1, viewportHeight - PAGE_OVERLAP) : 1;
-      setFollow("none");
-      setScrollTop((prev) => {
-        // scrollTop: 0 = top of content, maxScroll = bottom of content
-        // PageUp (direction="up"): move towards top = DECREASE scrollTop
-        // PageDown (direction="down"): move towards bottom = INCREASE scrollTop
-        const delta = direction === "up" ? -step : step;
-        const next = Math.max(0, Math.min(maxScroll, prev + delta));
-        if (next >= maxScroll) setFollow("end");
-        return next;
-      });
-    },
-    [maxScroll, viewportHeight],
-  );
   const handleSubmit = useCallback(
     (text: string) => {
       void controller.sendMessage(text);
-      setFollow("end");
-      // Do NOT set scrollTop=0 when follow="end". 
-      // ScrollView auto-scrolls to bottom; handleChatViewportScroll will sync actual position.
       setQueue({ steering: [], followUp: [] });
     },
     [controller],
@@ -590,7 +498,7 @@ export const App: React.FC<AppProps> = ({
 
   return (
     <MouseHandler onMouse={handleMouse}>
-      <Box flexDirection="column" width={width}>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1} width={width}>
         {/**
          * Toast nằm TRÊN vùng hội thoại chứ không phải dưới footer: pi-mono đặt
        * lỗi/cảnh báo (showError/showWarning) vào chatContainer nên người dùng
@@ -643,23 +551,22 @@ export const App: React.FC<AppProps> = ({
       </Static>
       <ChatViewport
         width={width}
+        useScrollView={false}
         transcript={
           /**
-           * Live region: chỉ chứa item đang thay đổi (stream/tool chạy) —
-           * luôn nhỏ hơn màn hình nên Ink dùng đường diff thường, không
-           * clearTerminal. totalLines/viewportHeight không truyền: ScrollView
-           * đo từ chính vùng live.
+           * Live region: toàn bộ item đang mutable (stream/tool chạy/bash chạy)
+           * được đùn thẳng ra terminal, không cắt lát. Terminal tự cuộn
+           * scrollback khi nội dung vượt khung nhìn.
            */
           <SmoothTranscript
             items={liveCapped}
             width={width}
+            viewportHeight={viewportHeight}
             toolsExpanded={toolsExpanded}
             hideThinkingBlock={hideThinkingBlock}
             markdownTransformers={controller.getMarkdownTransformers?.() ?? NO_MARKDOWN_TRANSFORMERS}
           />
         }
-        initialFollow="end"
-        onScroll={handleChatViewportScroll}
         pendingMessages={
           queue.steering.length > 0 || queue.followUp.length > 0 ? (
             <PendingQueue queue={queue} width={width} />
@@ -675,7 +582,6 @@ export const App: React.FC<AppProps> = ({
               onToggleExpand={() => controller.toggleToolExpansion?.()}
               disabled={status.isProcessing}
               onHeightChange={setEditorLines}
-              onScroll={handleScroll}
               width={width}
               bashMode={bashMode}
               searchActive={search.active}

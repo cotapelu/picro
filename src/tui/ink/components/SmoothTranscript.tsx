@@ -3,15 +3,14 @@
 //   - Differential rendering: chỉ vẽ phần thay đổi, không vẽ toàn bộ
 //   - Debounce render khi streaming (50ms)
 //   - Component reuse (React.memo trên mỗi row)
-//   - Ink render batch trong một frame (synchronized output equivalent)
+//   - Ink render batch trong một frame
 
-import React, { useContext, useEffect, useMemo, useRef } from "react";
+import React from "react";
 import { Box } from "ink";
 import { useSmoothTranscript } from "./useSmoothTranscript.js";
 import { SmoothTranscriptRow } from "./SmoothTranscriptRow.js";
-import { transcriptLineCount, type TranscriptItem } from "./Transcript.js";
+import { itemLineCount, type TranscriptItem } from "./Transcript.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";
-import { ScrollViewContext } from "./ScrollView.js";
 import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
 
 interface SmoothTranscriptProps {
@@ -22,21 +21,56 @@ interface SmoothTranscriptProps {
   hideThinkingBlock?: boolean;
   hiddenThinkingLabel?: string;
   markdownTransformers?: readonly MarkdownTransformer[];
-  totalLines?: number;
-  viewportHeight?: number;
   /** Bật streaming mode (debounce ngắn hơn). */
   streaming?: boolean;
   /** Callback khi flush items mới. */
   onItemsChange?: (items: TranscriptItem[]) => void;
+  /** Số dòng terminal (viewport). Nếu truyền, chỉ render cửa sổ nhìn thấy từ cuối lên. */
+  viewportHeight?: number;
 }
 
 /**
- * Transcript mượt mà:
- * - Dùng useSmoothTranscript để debounce khi streaming
- * - Mỗi item render qua SmoothTranscriptRow (React.memo)
- * - Chỉ re-render row khi nội dung item đó thực sự thay đổi
- * - Khi không streaming: render ngay (IDLE_DEBOUNCE_MS = 0)
+ * Cắt text chỉ lấy n dòng cuối (split theo "\n"). Xấp xỉ số dòng hiển thị,
+ * đủ dùng để tránh item cuối cùng quá dài làm overflow terminal → nháy.
  */
+function truncateTextToLines(text: string, maxLines: number): string {
+  const lines = text.split("\n");
+  if (lines.length <= maxLines) return text;
+  return lines.slice(-maxLines).join("\n");
+}
+
+/**
+ * Cắt lấy đoạn cuối của items sao cho tổng số dòng <= maxLines.
+ * Luôn giữ item cuối cùng (đang stream) dù vượt maxLines, nhưng cắt text
+ * của item đó nếu quá dài để không overflow terminal.
+ * Các item trước đó bị đẩy ra khỏi box — để terminal lo cuộn scrollback.
+ */
+function sliceViewportEnd(
+  items: TranscriptItem[],
+  width: number,
+  maxLines: number,
+): TranscriptItem[] {
+  if (maxLines <= 0 || items.length === 0) return [];
+  const kept: TranscriptItem[] = [];
+  let used = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]!;
+    const lines = itemLineCount(item, width);
+    if (kept.length > 0 && used + lines > maxLines) {
+      break;
+    }
+    let finalItem = item;
+    // Item cuối cùng (đang stream) quá dài: cắt text chỉ giữ phần cuối đủ chỗ.
+    if (i === items.length - 1 && lines > maxLines && item.text) {
+      finalItem = { ...item, text: truncateTextToLines(item.text, maxLines) };
+    }
+    kept.unshift(finalItem);
+    used += itemLineCount(finalItem, width);
+    if (used >= maxLines) break; // Đủ viewport, dừng sớm, không duyệt toàn bộ mảng
+  }
+  return kept;
+}
+
 function isStreamingActive(
   streaming: boolean,
   lastItem: TranscriptItem | undefined,
@@ -54,6 +88,7 @@ function areEqual(prev: SmoothTranscriptProps, next: SmoothTranscriptProps): boo
   if (prev.hideThinkingBlock !== next.hideThinkingBlock) return false;
   if (prev.hiddenThinkingLabel !== next.hiddenThinkingLabel) return false;
   if (prev.streaming !== next.streaming) return false;
+  if (prev.viewportHeight !== next.viewportHeight) return false;
   if (prev.items.length !== next.items.length) return false;
   for (let i = 0; i < prev.items.length; i++) {
     const a = prev.items[i];
@@ -92,43 +127,6 @@ function renderRows(
   );
 }
 
-function flushOnFirstRender(isFirstRenderRef: React.MutableRefObject<boolean>, flush: () => void): void {
-  useEffect(() => {
-    if (isFirstRenderRef.current) {
-      isFirstRenderRef.current = false;
-      flush();
-    }
-  }, [flush]);
-}
-
-function measureScrollView(
-  scrollView: React.ContextType<typeof ScrollViewContext> | undefined,
-  totalLines: number,
-  visibleLines: number,
-): void {
-  useEffect(() => {
-    scrollView?.measureContent(totalLines);
-    scrollView?.measureViewport(visibleLines);
-  }, [scrollView, totalLines, visibleLines]);
-}
-
-function createSmoothTranscript(
-  items: TranscriptItem[],
-  width: number,
-  streaming: boolean,
-  onItemsChange: ((merged: TranscriptItem[]) => void) | undefined,
-): { stableItems: TranscriptItem[]; flush: () => void; forceRender: () => void } {
-  const isCurrentlyStreaming = isStreamingActive(streaming, items[items.length - 1]);
-  return useSmoothTranscript({
-    items,
-    width,
-    streaming: isCurrentlyStreaming,
-    onItemsChange: (merged) => {
-      onItemsChange?.(merged);
-    },
-  });
-}
-
 export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
   items,
   width = DEFAULT_TERMINAL_WIDTH,
@@ -136,38 +134,25 @@ export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
   hideThinkingBlock = false,
   hiddenThinkingLabel = "Thinking...",
   markdownTransformers = [],
-  totalLines: totalLinesProp,
-  viewportHeight: viewportHeightProp,
   streaming = false,
   onItemsChange,
+  viewportHeight,
 }: SmoothTranscriptProps) {
-  const scrollView = useContext(ScrollViewContext);
-  const isFirstRenderRef = useRef(true);
-
-  const { stableItems, flush, forceRender: _forceRender } = createSmoothTranscript(
+  const { stableItems } = useSmoothTranscript({
     items,
     width,
-    streaming,
+    streaming: isStreamingActive(streaming, items[items.length - 1]),
     onItemsChange,
-  );
+  });
 
-  flushOnFirstRender(isFirstRenderRef, flush);
-
-  // Report total lines & viewport to ScrollView
-  const totalLines = useMemo(() => {
-    return totalLinesProp ?? transcriptLineCount(stableItems, width);
-  }, [totalLinesProp, stableItems, width]);
-
-  const visibleLines = useMemo(() => {
-    return viewportHeightProp ?? Math.max(1, totalLines);
-  }, [viewportHeightProp, totalLines]);
-
-  measureScrollView(scrollView, totalLines, visibleLines);
-
-  // Tạo stable key cho mỗi item (dùng id nếu có, fallback index)
+  // Chỉ render cửa sổ nhìn thấy từ cuối lên (viewport dòng cuối).
+  // Các dòng cũ bị đẩy ra khỏi box — terminal lo cuộn scrollback.
+  const itemsToRender = viewportHeight
+    ? sliceViewportEnd(stableItems, width, viewportHeight)
+    : stableItems;
 
   return renderRows(
-    stableItems,
+    itemsToRender,
     width,
     toolsExpanded,
     hideThinkingBlock,
