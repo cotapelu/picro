@@ -317,3 +317,12 @@
 - **Root cause**: Provider đóng stream không gửi `finish_reason` → `output.stopReason` stays `'stop'`, agent-loop nhận là xong bình thường
 - **Fix**: `openai-compatible.ts` set `output._streamCutEarly = true`, `stopReason = 'error'`, `errorMessage` chứa "Stream ended without a finish_reason"; `agent-loop.ts` kiểm tra marker này để inject system notice và tiếp tục vòng (tối đa 3 lần)
 - **Verification**: typecheck 0 errors, check 0 errors, build pass, llm 428/428 pass, agent+session 1638/1638 pass
+
+---
+
+## Update (Iteration 47 - 2026-12-17) — Test coverage: find-tool.ts
+
+- **Issue**: `find-tool.ts` coverage 10.71% (too low, below 80% gate)
+- **Fix**: Tạo `src/tools/find-tool.test.ts` với 8 test cases chạy thật với `fd` binary
+- **Coverage**: find-tool.ts 10.71% → 100%
+- **Verification**: typecheck 0 errors, check 0 errors, build pass, src/tools 186/186 pass

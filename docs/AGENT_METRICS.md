@@ -1514,3 +1514,22 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; src/llm 428/428 pass; src/agent + src/session 1638/1638 pass
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
 - **Lesson**: Marker `_streamCutEarly` là backup quan trọng khi chuỗi chuỗi lỗi không khớp exact string; cần cả 2 điều kiện (stopReason === 'error' + marker/string) để agent-loop xử lý đúng
+
+### Iteration 47 (2026-12-17) — Test coverage: find-tool.ts
+
+- **Focus**: Tăng test coverage cho `find-tool.ts` (10.71% → 100%)
+- **Tasks Completed**:
+  - **src/tools/find-tool.test.ts**: Tạo mới 8 test cases chạy thật với `fd` binary:
+    - returns matching files for a glob pattern
+    - returns "No files found" when pattern matches nothing
+    - limits results to `limit`
+    - defaults path to "." when not provided
+    - finds files in subdirectories
+    - createFindToolDefinition returns definition with name "find"
+    - execute calls findTool
+    - execute returns empty when no match
+  - Mock `resolveContainedPath` từ `./path-utils.js` để isolate test
+  - Mock `node:child_process` spawn (đã bỏ, chạy thật với `fd`)
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; src/tools 186/186 pass; find-tool.test.ts 8/8 pass
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Viết test chạy thật với `fd` binary đơn giản hơn nhiều so với mock `node:child_process` (vitest mock module này gặp vấn đề với `default` export)

@@ -344,3 +344,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fix**: `openai-compatible.ts` set `_streamCutEarly = true` + `stopReason = 'error'` + `errorMessage` chứa "Stream ended without a finish_reason"; `agent-loop.ts` kiểm tra marker này để inject system notice và tiếp tục vòng (tối đa 3 lần)
 - **Verification**: typecheck 0 errors, check 0 errors, build pass, llm 428/428 pass, agent+session 1638/1638 pass
 - **Residual**: `MAX_TRUNCATION_CONTINUATIONS = 3` — nếu provider cắt stream 3 lần liên tiếp, agent sẽ về ready. Cân nhắc tăng hoặc làm configurable nếu cần.
+
+## Update (Iteration 47 - 2026-12-17) — Test coverage: find-tool.ts
+
+- **Weakness resolved**: `find-tool.ts` coverage 10.71% (too low)
+- **Fix**: Tạo `src/tools/find-tool.test.ts` với 8 test cases chạy thật với `fd` binary
+- **Coverage**: find-tool.ts 10.71% → 100%
+- **Verification**: typecheck 0 errors, check 0 errors, build pass, src/tools 186/186 pass
