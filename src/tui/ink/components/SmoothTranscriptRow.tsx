@@ -40,7 +40,19 @@ function areEqual(prev: SmoothTranscriptRowProps, next: SmoothTranscriptRowProps
   for (const field of itemFields) {
     if (a[field] !== b[field]) return false;
   }
-  return JSON.stringify(a.toolResult ?? null) === JSON.stringify(b.toolResult ?? null);
+  // So sánh toolResult bằng từng trường thay vì JSON.stringify (tránh tốn kém
+  // và sai do thứ tự key khác nhau).
+  const trA = a.toolResult ?? null;
+  const trB = b.toolResult ?? null;
+  if (trA === trB) return true;
+  if (!trA || !trB) return false;
+  const keysA = Object.keys(trA);
+  const keysB = Object.keys(trB);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    if ((trA as Record<string, unknown>)[k] !== (trB as Record<string, unknown>)[k]) return false;
+  }
+  return true;
 }
 
 export const SmoothTranscriptRow = memo(function SmoothTranscriptRowComponent({

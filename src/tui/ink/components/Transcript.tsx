@@ -7,7 +7,7 @@
 //   - summary/custom: khối customMessageBg
 // Đơn vị cuộn là DÒNG HIỂN THỊ: mỗi tin nhắn được "đo" trước rồi mới cắt theo
 // khung nhìn, đúng như ScrollView của pi-mono (không cuộn theo số tin nhắn).
-// Port sang Ink TSX, khong copy code truc iep.
+// Port sang Ink TSX, không copy code trực tiếp.
 /* eslint-disable complexity, max-lines-per-function, max-statements, max-depth, no-magic-numbers, max-lines */
 
 import React, { useContext, useEffect, useMemo } from "react";
@@ -159,7 +159,7 @@ export function itemLineCount(item: TranscriptItem, width: number): number {
 }
 
 /** Render một mục transcript. */
-export const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpanded: boolean; hideThinkingBlock?: boolean; hiddenThinkingLabel?: string; markdownTransformers?: readonly MarkdownTransformer[] }> = ({
+const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpanded: boolean; hideThinkingBlock?: boolean; hiddenThinkingLabel?: string; markdownTransformers?: readonly MarkdownTransformer[] }> = ({
   item,
   width,
   toolsExpanded,
@@ -256,6 +256,8 @@ export const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; tool
   }
 };
 
+export { TranscriptRow };
+
 /**
  * Transcript: vùng hội thoại có cuộn theo dòng.
  *
@@ -263,7 +265,6 @@ export const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; tool
  * truyền skipLines; component này chỉ render các mục còn lại. Cách này giữ được
  * "cuộn theo dòng" mà không cần một bộ layout engine như pi-mono.
  */
-/** Transcript: vùng hội thoại có cuộn theo dòng. */
 export const Transcript = React.memo(function TranscriptComponent({
   items,
   width = TRANSCRIPT_MAX_LINE_LENGTH,
@@ -275,23 +276,23 @@ export const Transcript = React.memo(function TranscriptComponent({
   viewportHeight: viewportHeightProp,
 }: TranscriptProps) {
   const scrollView = useContext(ScrollViewContext);
-  
+
   // Report total lines to ScrollView for follow-end tracking.
   // If totalLinesProp is provided (from App's full transcript), use that.
   // Otherwise compute from items (for backward compat).
-  const totalLines = totalLinesProp ?? useMemo(() => 
+  const totalLines = totalLinesProp ?? useMemo(() =>
     items.reduce((sum, item) => sum + itemLineCount(item, width), 0),
     [items, width]
   );
-  
+
   // Report actual viewport height (number of displayable lines) for ScrollView's maxScroll calculation.
   const visibleLines = viewportHeightProp ?? Math.floor((items.reduce((sum, item) => sum + itemLineCount(item, width), 0) || 1));
-  
+
   useEffect(() => {
     scrollView?.measureContent(totalLines);
     scrollView?.measureViewport(visibleLines);
   }, [scrollView, totalLines, visibleLines]);
-  
+
   return (
     <Box flexDirection="column">
       {items.map((item) => (

@@ -67,9 +67,15 @@ export const Footer: React.FC<FooterProps> = ({ runtime }) => {
 
   useEffect(() => {
     if (!runtime) return;
+    let lastStatus: FooterStatus | null = null;
     const update = () => {
       try {
-        setStatus(buildStatus(runtime));
+        const next = buildStatus(runtime);
+        if (lastStatus && JSON.stringify(next) === JSON.stringify(lastStatus)) {
+          return;
+        }
+        lastStatus = next;
+        setStatus(next);
       } catch {
         setStatus(defaultStatus());
       }
