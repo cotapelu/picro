@@ -17,8 +17,6 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
-  writeFileSync,
-  renameSync,
   unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
@@ -63,6 +61,9 @@ import {
   sessionManagerList as factoryList,
   sessionManagerListAll as factoryListAll,
 } from "./session-manager-factory.js";
+import {
+  rewriteJsonlFile as ioRewriteJsonlFile,
+} from "./session-manager-io.js";
 
 // ============================================================================
 // Types (re-exported for consumers)
@@ -224,25 +225,7 @@ export class SessionManager {
 
   private _rewriteFile(): void {
     if (!this.persist || !this.sessionFile) return;
-    const content = `${this.fileEntries.map((e) => JSON.stringify(e)).join("\n")}\n`;
-    this._writeFileAtomic(this.sessionFile, content);
-  }
-
-  /**
-   * Atomic full-file write: write a temp file in the same directory, then
-   * rename(2) over the target. A plain writeFileSync truncates first — a crash
-   * (or a second process rewriting the same session file) mid-write destroyed
-   * the whole session. rename is atomic on POSIX and Windows.
-   */
-  private _writeFileAtomic(file: string, content: string): void {
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-    try {
-      writeFileSync(tmp, content);
-      renameSync(tmp, file);
-    } catch (err) {
-      try { if (existsSync(tmp)) unlinkSync(tmp); } catch { /* best effort */ }
-      throw err;
-    }
+    ioRewriteJsonlFile(this.sessionFile, this.fileEntries);
   }
 
   isPersisted(): boolean {
@@ -531,8 +514,7 @@ export class SessionManager {
 
     // Write to file if persist
     if (manager.persist && manager.sessionFile) {
-      const content = entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
-      manager._writeFileAtomic(manager.sessionFile, content);
+      ioRewriteJsonlFile(manager.sessionFile, entries);
     }
 
     return manager;

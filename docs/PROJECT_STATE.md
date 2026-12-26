@@ -255,3 +255,11 @@
 - session-manager.ts: static create/open/continueRecent/inMemory/list/listAll delegate sang factory helpers; thêm public static createInstance() để factory tạo instance qua private constructor; xóa unused imports (getAgentDir, getDefaultSessionDir, findMostRecentSession, buildSessionInfo, loadEntriesFromFile chưa dùng, readdirSync)
 - session-manager giảm ~50 lines (~550 lines), giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 6 (session-manager.ts):
+- Tạo session-manager-io.ts với 3 pure I/O helpers: atomicWriteJsonl, serializeJsonl, rewriteJsonlFile (side-effectful chỉ qua node:fs, không business logic)
+- session-manager.ts: _rewriteFile delegate sang ioRewriteJsonlFile; xóa _writeFileAtomic method (~25 lines); xóa unused imports writeFileSync/renameSync
+- session-manager giảm ~25 lines (~500 lines), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*

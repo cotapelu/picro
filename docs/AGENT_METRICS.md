@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 40 (2026-12-17) — God Object refactor bước 6: session-manager.ts
+
+- **Focus**: Giảm kích thước God Object session-manager.ts (~550 → ~500 lines), tách I/O atomic write ra helpers
+- **Tasks Completed**:
+  - **session-manager-io.ts**: Thêm 3 pure I/O helpers: `atomicWriteJsonl`, `serializeJsonl`, `rewriteJsonlFile` (side-effectful chỉ qua node:fs, không business logic)
+  - **session-manager.ts**: `_rewriteFile` delegate sang `ioRewriteJsonlFile`; xóa `_writeFileAtomic` method (~25 lines); xóa unused imports `writeFileSync`/`renameSync`
+  - **Sửa lỗi**: `serializeJsonl` param type `readonly FileEntry[]` (không phải SessionEntry); `importSession` dùng `ioRewriteJsonlFile` thay `_writeFileAtomic` đã xóa
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; session tests 175 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~40 phút (extract + fix type errors + verify)
+
 ### Iteration 39 (2026-12-17) — God Object refactor bước 5: session-manager.ts
 
 - **Focus**: Giảm kích thước God Object session-manager.ts (~600 → ~550 lines), tách static factories ra helpers
