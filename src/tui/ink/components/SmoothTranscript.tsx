@@ -31,7 +31,7 @@ interface SmoothTranscriptProps {
 
 /**
  * Cắt text chỉ lấy n dòng cuối (split theo "\n"). Xấp xỉ số dòng hiển thị,
- * đủ dùng để tránh item cuối cùng quá dài làm overflow terminal → nháy.
+ * đủ dùng để tránh item quá dài làm overflow terminal → nháy.
  */
 function truncateTextToLines(text: string, maxLines: number): string {
   const lines = text.split("\n");
@@ -40,10 +40,49 @@ function truncateTextToLines(text: string, maxLines: number): string {
 }
 
 /**
+ * Cắt một TranscriptItem xuống chỉ còn maxLines dòng (xấp xỉ).
+ * Ưu tiên giữ phần cuối của text/thinking. Dùng cho item quá dài làm overflow
+ * terminal → nháy. Không drop hoàn toàn item như sliceTranscript cũ.
+ */
+function truncateItemToLines(item: TranscriptItem, width: number, maxLines: number): TranscriptItem {
+  if (itemLineCount(item, width) <= maxLines) return item;
+
+  const result = { ...item };
+
+  if (item.kind === "assistant") {
+    const thinkingLines = item.thinking ? item.thinking.split("\n").length : 0;
+    const textLines = item.text ? item.text.split("\n").length : 0;
+
+    if (thinkingLines > 0 && textLines > 0) {
+      // Có cả thinking và text: giữ toàn bộ text, cắt thinking xuống phần còn lại.
+      const remainingForThinking = maxLines - textLines;
+      if (remainingForThinking > 0) {
+        result.thinking = truncateTextToLines(item.thinking!, remainingForThinking);
+      } else {
+        result.thinking = undefined;
+      }
+    } else if (thinkingLines > 0) {
+      result.thinking = truncateTextToLines(item.thinking!, maxLines);
+    } else if (textLines > 0) {
+      result.text = truncateTextToLines(item.text!, maxLines);
+    }
+  } else if (item.text) {
+    result.text = truncateTextToLines(item.text!, maxLines);
+  } else if (item.command) {
+    result.command = truncateTextToLines(item.command!, maxLines);
+  } else if (item.output) {
+    result.output = truncateTextToLines(item.output!, maxLines);
+  }
+
+  return result;
+}
+
+/**
  * Cắt lấy đoạn cuối của items sao cho tổng số dòng <= maxLines.
- * Luôn giữ item cuối cùng (đang stream) dù vượt maxLines, nhưng cắt text
+ * Luôn giữ item cuối cùng (đang stream) dù vượt maxLines, nhưng cắt text/thinking
  * của item đó nếu quá dài để không overflow terminal.
- * Các item trước đó bị đẩy ra khỏi box — để terminal lo cuộn scrollback.
+ * Item trước đó nếu quá dài cũng bị cắt (không drop hoàn toàn như sliceTranscript cũ).
+ * Các dòng cũ bị đẩy ra khỏi box — để terminal lo cuộn scrollback.
  */
 function sliceViewportEnd(
   items: TranscriptItem[],
@@ -57,15 +96,15 @@ function sliceViewportEnd(
     const item = items[i]!;
     const lines = itemLineCount(item, width);
     if (kept.length > 0 && used + lines > maxLines) {
+      // Cắt item này để chỉ còn (maxLines - used) dòng, rồi dừng.
+      const remaining = maxLines - used;
+      if (remaining > 0) {
+        kept.unshift(truncateItemToLines(item, width, remaining));
+      }
       break;
     }
-    let finalItem = item;
-    // Item cuối cùng (đang stream) quá dài: cắt text chỉ giữ phần cuối đủ chỗ.
-    if (i === items.length - 1 && lines > maxLines && item.text) {
-      finalItem = { ...item, text: truncateTextToLines(item.text, maxLines) };
-    }
-    kept.unshift(finalItem);
-    used += itemLineCount(finalItem, width);
+    kept.unshift(item);
+    used += lines;
     if (used >= maxLines) break; // Đủ viewport, dừng sớm, không duyệt toàn bộ mảng
   }
   return kept;
