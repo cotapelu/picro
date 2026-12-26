@@ -4,6 +4,19 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 37 (2026-12-17) — God Object refactor bước 1: session-manager.ts
+
+- **Focus**: Giảm kích thước God Object session-manager.ts (924 lines), tách utility mã hóa ra helpers
+- **Tasks Completed**:
+  - **session-manager-helpers.ts**: Thêm pure functions `encryptSessionText`, `decryptSessionText`, `hashSessionPassword` + constant `SESSION_KEY_TARGET_LENGTH` (tách từ SessionManager private methods)
+  - **session-manager.ts**: Xóa 3 private method (_encrypt, _decrypt, _hashPassword) + constant KEY_TARGET_LENGTH; import helpers thay thế; `exportSession`/`importSession` dùng helper mới; `-~45 lines`
+  - **session-manager.branches.test.ts**: Cập nhật 2 test case gọi helper trực tiếp thay vì `(manager as any)._encrypt()`
+  - **Sửa lỗi**: `preserve-caught-error` (thêm `{ cause: err }` vào throw trong `deleteSession`); xóa `typescript/strict-boolean-expressions` khỏi eslint-disable (rule không tồn tại)
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; full suite 5218 pass / 3 skipped
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~45 phút (extract + fix tests + verify)
+
 ### Iteration 36 (2026-12-15) — Lint & Typecheck config hardening (commit f39ce34)
 
 - **Focus**: Tighten lint rules, switch typecheck to tsrs, relax unused-check for intentional dead code

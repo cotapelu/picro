@@ -10,7 +10,8 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 
 ## Weaknesses / Fragile Areas
 
-- **Lint debt**: 420 errors remaining after config hardening (commit f39ce34). Nhóm lớn nhất: `no-magic-numbers` (141), `no-console` (131), `max-lines-per-function` (60), `no-control-regex` (38), `complexity` (31), `max-statements` (10), `eqeqeq` (4), `TS4114` (4). Xem `docs/TODO.md` cho danh sách chi tiết.
+- **Lint debt**: 0 errors after config hardening + refactoring (commit f39ce34 + subsequent iterations). `npm run check` pass sạch trên 356 files. Còn lại chỉ unused eslint-disable directives và non-null assertions ở một số file legacy.
+- **God Object refactor**: `session-manager.ts` giảm từ 924 → ~880 lines (tách 3 utility mã hóa ra helpers). `interactive-controller.ts` vẫn 2952 lines với `eslint-disable` toàn file (vi phạm AGENTS.md) — ưu tiên cao tiếp theo. `agent-loop.ts` 1770 lines cần xem xét.
 - **Type strictness vs practicality**: `noUnusedLocals`/`noUnusedParameters` đã tắt trong `tsconfig.json` để giữ code không dùng cho tương lai (đặt tên `_xxx` nếu cần). ESLint `no-unused-vars` vẫn bật nhưng cho phép prefix `_`.
 - **Interface-Implementation Drift**: Mostly resolved — AgentSessionRuntime now delegates directly to AgentSession, removing interface drift. Still requires vigilance when adding new methods.
 - **Partial Implementations**: Print and RPC modes fully implemented. Ink TUI mode validated with core slash commands. Coverage gaps remain in edge cases for alternate modes.

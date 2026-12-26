@@ -60,8 +60,8 @@ Theo PROJECT_STATE.md: các nhóm lỗi còn lại:
 | `src/modes/interactive/interactive-controller.ts` | `getTranscript` complexity 18 | ⚠️ Trung bình | ⏳ Chưa làm |
 | `src/modes/interactive/interactive-controller.ts` | `buildSettingRows` complexity 11 | ⚠️ Thấp | ⏳ Chưa làm |
 | `src/modes/interactive/interactive-controller.ts` | File-level max-lines 2646 > 300 | ❌ God Object | ⏳ Chưa làm |
-| `src/session/session-manager.ts` | ~25 warnings (any/complexity/non-null/strict-boolean-expressions) | ⚠️ Trung bình | ⏳ Chưa làm |
-| `src/session/session-manager.ts` | File-level max-lines 881 > 300 | ⚠️ God Object | ⏳ Chưa làm |
+| `src/session/session-manager.ts` | ~25 warnings (any/complexity/non-null/strict-boolean-expressions) | ⚠️ Trung bình | ⏳ Đang làm (bước 1: tách 3 utility mã hóa → session-manager-helpers, -45 lines) |
+| `src/session/session-manager.ts` | File-level max-lines ~924 → ~880 > 300 | ⚠️ God Object | ⏳ Đang làm |
 
 ---
 
@@ -94,9 +94,9 @@ Theo PROJECT_STATE.md: refactor 7 God Object class.
 
 | File | Dòng | Methods | Trạng thái |
 |------|------|---------|------------|
-| `src/modes/interactive/interactive-controller.ts` | 2646 | >10 | ⏳ Chưa làm |
-| `src/session/session-manager.ts` | 881 | >10 | ⏳ Đã tách thành 3 file (Iteration 44-45), còn ~25 warnings |
-| `src/agent/agent-loop.ts` | 1756 | >10 | ⏳ Cần xem xét |
+| `src/modes/interactive/interactive-controller.ts` | 2952 | >10 | ⏳ Chưa làm (có `eslint-disable` toàn file — vi phạm AGENTS.md) |
+| `src/session/session-manager.ts` | ~880 | >10 | ⏳ Đang làm (bước 1: tách 3 utility mã hóa, -45 lines; còn ~25 warnings) |
+| `src/agent/agent-loop.ts` | 1770 | >10 | ⏳ Cần xem xét |
 
 ---
 

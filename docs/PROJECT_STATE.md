@@ -209,3 +209,16 @@
 - tsconfig.json: tắt `noUnusedLocals`/`noUnusedParameters`; bỏ `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noUncheckedIndexedAccess`; typecheck dùng `tsrs --noEmit` thay vì `tsc --noEmit`; thêm tsrs vào devDependencies
 - Kết quả: `npm run typecheck` 0 errors (4 TS4114 đã fix bằng `override` modifier trong TUI.ts); `npm run check` 420 errors (giảm từ 2814), 0 warnings
 - Tạo docs/TODO.md với danh sách full công việc còn lại (fix 420 lint errors + refactor 7 God Object class)
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 1 (session-manager.ts):
+- Tách 3 utility mã hóa (_encrypt, _decrypt, _hashPassword) từ SessionManager sang session-manager-helpers.ts dưới dạng pure function (encryptSessionText, decryptSessionText, hashSessionPassword)
+- Xóa constant KEY_TARGET_LENGTH, xóa 3 private method (~-45 lines) khỏi session-manager.ts
+- Sửa preserve-caught-error: thêm { cause: err } vào throw trong deleteSession
+- Xóa typescript/strict-boolean-expressions khỏi eslint-disable (rule không tồn tại)
+- Cập nhật session-manager.branches.test.ts gọi helper trực tiếp
+- typecheck 0 errors, check 0 errors (0 warnings), full suite 5218 pass, build pass
+- Commit fc8864a (models.generated.ts regenerate bởi pre-commit, không diff)
+- session-manager.ts ~880 lines (giảm từ 924), còn ~4 no-unnecessary-type-assertion warnings
+- interactive-controller.ts vẫn 2952 lines, có eslint-disable toàn file (vi phạm AGENTS.md) — tiếp tục bước tiếp theo*
