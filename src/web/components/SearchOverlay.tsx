@@ -3,7 +3,11 @@
 // trong transcript. Giống Ink TUI AltScreenSearch nhưng render DOM.
 import React, { useMemo, useState } from "react";
 import type { HttpControllerBridge } from "../http-controller-bridge.js";
+import type { TranscriptItem } from "../../modes/interactive/controller-bridge.js";
 import { highlightSearch } from "../../ui-shared/search/highlightSearch.js";
+
+const hasText = (item: TranscriptItem): item is TranscriptItem & { text: string } =>
+  item.text !== undefined;
 
 const WRAPPER_STYLE: React.CSSProperties = {
   position: "fixed",
@@ -115,10 +119,7 @@ export const SearchOverlay: React.FC<{
   const transcript = bridge.getTranscript();
 
   const lines = useMemo(
-    () =>
-      transcript
-        .filter((item) => item.text !== undefined)
-        .map((item) => item.text!),
+    () => transcript.filter(hasText).map((item) => item.text),
     [transcript],
   );
 
