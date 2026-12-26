@@ -70,7 +70,7 @@ Theo PROJECT_STATE.md: các nhóm lỗi còn lại:
 Theo PROJECT_STATE.md:
 - Coverage: Statements ~80%, Branches ~71% (dưới ngưỡng 80%)
 - Target files coverage thấp:
-  - `find-tool.ts` (10.71%)
+  - `find-tool.ts` (10.71%) — ✅ Đã làm (Iteration 47, coverage 100%)
   - `grep-tool.ts` (6.66%)
   - `session-share.ts` (29.48%) — đã cải thiện trong Iteration 26
   - `clipboard-image.ts` (28.78%)
