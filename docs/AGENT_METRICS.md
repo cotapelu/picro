@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 42 (2026-12-17) — God Object refactor bước 2: interactive-controller.ts
+
+- **Focus**: Tiếp tục giảm kích thước God Object interactive-controller.ts (~2937 → ~2927 lines), tách help/history ra helpers, xóa magic numbers
+- **Tasks Completed**:
+  - **slash-command-helpers.ts**: Thêm 2 pure helpers: `buildHelpOverlayRequest`, `buildHistoryText`; thêm named constants `HISTORY_PREVIEW_MAX_CHARS=60`, `HISTORY_RECENT_COUNT=10` (tránh magic numbers)
+  - **interactive-controller.ts**: handleHelp/handleHistory delegate sang helpers; xóa magic numbers; `-~10 lines`
+  - **Sửa lỗi**: magic number `60` và `-10` trong buildHistoryText (vi phạm AGENTS §4 no-magic-numbers)
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; interactive-controller tests 24 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~35 phút (extract + fix magic numbers + verify)
+
 ### Iteration 41 (2026-12-17) — God Object refactor bước 1: interactive-controller.ts
 
 - **Focus**: Giảm kích thước God Object interactive-controller.ts (2952 lines), tách slash-command overlay helpers ra file riêng, xóa as any assertions

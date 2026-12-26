@@ -271,3 +271,11 @@
 - interactive-controller.ts: handleTree/handleFork/handleTrust delegate sang helpers; xóa as any assertions (thay bằng type guard hasEntryId trong helper)
 - interactive-controller giảm ~15 lines (~2937 lines), giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), interactive-controller tests 24 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 2 (interactive-controller.ts):
+- Thêm 2 pure helpers vào slash-command-helpers.ts: buildHelpOverlayRequest, buildHistoryText (+ named constants HISTORY_PREVIEW_MAX_CHARS=60, HISTORY_RECENT_COUNT=10 để tránh magic numbers)
+- interactive-controller.ts: handleHelp/handleHistory delegate sang helpers; xóa magic numbers; `-~10 lines`
+- interactive-controller ~2927 lines, giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), interactive-controller tests 24 pass, build pass*

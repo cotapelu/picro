@@ -7,7 +7,13 @@
  * controller.
  */
 
-import type { OverlayRequest } from './types.js';
+import type { ChatMessageLike, OverlayRequest } from './types.js';
+
+/** Số ký tự tối đa hiển thị cho mỗi dòng lịch sử lệnh. */
+const HISTORY_PREVIEW_MAX_CHARS = 60;
+
+/** Số tin nhắn gần nhất hiển thị trong lịch sử lệnh. */
+const HISTORY_RECENT_COUNT = 10;
 
 /**
  * Build overlay request for /tree command.
@@ -56,4 +62,29 @@ function hasEntryId(x: unknown): x is { entryId: string } {
  */
 export function buildTrustOverlayRequest(): OverlayRequest {
   return { kind: 'trust', props: {} };
+}
+
+/**
+ * Build overlay request for /help command.
+ */
+export function buildHelpOverlayRequest(): OverlayRequest {
+  return { kind: 'help' };
+}
+
+/**
+ * Build formatted command-history text from the last 10 messages.
+ * Pure: returns string only, side effect (addToast) stays in controller.
+ */
+export function buildHistoryText(messages: readonly ChatMessageLike[]): string {
+  if (messages.length === 0) return 'No command history';
+  let msg = 'Command history:\n';
+  const recent = messages.slice(-HISTORY_RECENT_COUNT);
+  for (const m of recent) {
+    const role =
+      m.role === 'user' ? '>' : m.role === 'assistant' ? '<' : '!';
+    const content =
+      typeof m.content === 'string' ? m.content : String(m.content || '');
+    msg += `  ${role} ${content.slice(0, HISTORY_PREVIEW_MAX_CHARS)}${content.length > HISTORY_PREVIEW_MAX_CHARS ? '...' : ''}\n`;
+  }
+  return msg;
 }

@@ -94,7 +94,7 @@ Theo PROJECT_STATE.md: refactor 7 God Object class.
 
 | File | Dòng | Methods | Trạng thái |
 |------|------|---------|------------|
-| `src/modes/interactive/interactive-controller.ts` | ~2937 | >10 | ⏳ Đang làm (bước 1: tách tree/fork/trust → slash-command-helpers.ts, -15 lines, xóa as any) |
+| `src/modes/interactive/interactive-controller.ts` | ~2927 | >10 | ⏳ Đang làm (bước 2: tách help/history → slash-command-helpers.ts, -10 lines, xóa magic numbers) |
 | `src/session/session-manager.ts` | ~500 | >10 | ✅ Hoàn tất (6 bước, 924 → ~500 lines, 5 helper files) |
 | `src/agent/agent-loop.ts` | 1770 | >10 | ⏳ Cần xem xét |
 

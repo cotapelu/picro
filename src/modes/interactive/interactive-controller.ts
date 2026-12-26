@@ -18,6 +18,8 @@ import {
   buildTreeOverlayRequest,
   buildForkOverlayRequest,
   buildTrustOverlayRequest,
+  buildHelpOverlayRequest,
+  buildHistoryText,
 } from './slash-command-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
@@ -2231,7 +2233,7 @@ export class InteractiveController {
   // ─── help ────────────────────────────────────────────────────────────────
 
   private async handleHelp(): Promise<void> {
-    this.requestOverlay({ kind: 'help' });
+    this.requestOverlay(buildHelpOverlayRequest());
   }
 
   // ─── copy ────────────────────────────────────────────────────────────────
@@ -2484,16 +2486,7 @@ export class InteractiveController {
       this.addToast('No command history', 'info');
       return;
     }
-    let msg = 'Command history:\n';
-    const recent = this.messages.slice(-10);
-    for (const m of recent) {
-      const role =
-        m.role === 'user' ? '>' : m.role === 'assistant' ? '<' : '!';
-      const content =
-        typeof m.content === 'string' ? m.content : String(m.content || '');
-      msg += `  ${role} ${content.slice(0, 60)}${content.length > 60 ? '...' : ''}\n`;
-    }
-    this.addToast(msg, 'info');
+    this.addToast(buildHistoryText(this.messages), 'info');
   }
 
   // ─── theme ───────────────────────────────────────────────────────────────
