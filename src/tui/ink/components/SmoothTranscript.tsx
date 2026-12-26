@@ -111,7 +111,7 @@ function renderRows(
   markdownTransformers: readonly MarkdownTransformer[],
 ): React.ReactNode {
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" flexGrow={1} flexShrink={1} minHeight={1}>
       {stableItems.map((item, index) => (
         <SmoothTranscriptRow
           key={getItemKey(item, index)}

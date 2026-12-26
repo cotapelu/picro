@@ -1434,11 +1434,16 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
     }
     if (hit("tui.editor.cursorUp")) {
       const { lines, cursorLine, cursorCol } = stateRef.current;
-      // Ô rỗng: ủy quyền mũi tên lên cho cha (cuộn transcript), như pi-mono cho
-      // CustomEditor. Có nội dung thì vào lịch sử như bình thường.
-      if (lines.length === 1 && lines[0] === "" && onKey) {
-        onKey(data, { up: true, down: false, pageUp: false, pageDown: false });
-        return;
+      // Ô rỗng: ưu tiên du lịch lịch sử lệnh (RAM), nếu không có thì cuộn transcript qua cha.
+      if (lines.length === 1 && lines[0] === "") {
+        if (historyRef.current.length > 0) {
+          navigateHistory(-1);
+          return;
+        }
+        if (onKey) {
+          onKey(data, { up: true, down: false, pageUp: false, pageDown: false });
+          return;
+        }
       }
       const isFirstVisual = buildVisualLineMap(lastWidth.current).length > 0 && findVisualLineAt(buildVisualLineMap(lastWidth.current), cursorLine, cursorCol) === 0;
       if (isFirstVisual && (lines.length === 1 && lines[0] === "") || historyIndexRef.current > -1) {
@@ -1452,9 +1457,16 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
     }
     if (hit("tui.editor.cursorDown")) {
       const { cursorLine, cursorCol } = stateRef.current;
-      if (onKey && stateRef.current.lines.length === 1 && stateRef.current.lines[0] === "") {
-        onKey(data, { up: false, down: true, pageUp: false, pageDown: false });
-        return;
+      // Ô rỗng: ưu tiên du lịch lịch sử lệnh (RAM), nếu không có thì cuộn transcript qua cha.
+      if (stateRef.current.lines.length === 1 && stateRef.current.lines[0] === "") {
+        if (historyRef.current.length > 0) {
+          navigateHistory(1);
+          return;
+        }
+        if (onKey) {
+          onKey(data, { up: false, down: true, pageUp: false, pageDown: false });
+          return;
+        }
       }
       const map = buildVisualLineMap(lastWidth.current);
       const isLastVisual = findVisualLineAt(map, cursorLine, cursorCol) === map.length - 1;
