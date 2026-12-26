@@ -1533,3 +1533,23 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; src/tools 186/186 pass; find-tool.test.ts 8/8 pass
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
 - **Lesson**: Viết test chạy thật với `fd` binary đơn giản hơn nhiều so với mock `node:child_process` (vitest mock module này gặp vấn đề với `default` export)
+
+### Iteration 48 (2026-12-17) — Test coverage: grep-tool.ts
+
+- **Focus**: Tăng test coverage cho `grep-tool.ts` (6.66% → 100%)
+- **Tasks Completed**:
+  - **src/tools/grep-tool.test.ts**: Tạo mới 11 test cases chạy thật với `rg` (ripgrep):
+    - returns matching lines for a pattern
+    - returns "No matches found" when nothing matches
+    - limits results to `limit`
+    - defaults path to "." when not provided
+    - supports ignoreCase
+    - supports literal search
+    - supports glob filter
+    - supports context lines
+    - createGrepToolDefinition returns definition with name "grep"
+    - execute calls grepTool
+    - execute returns empty when no match
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; src/tools 183/183 pass; grep-tool.test.ts 11/11 pass
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~30 phút
+- **Lesson**: Chạy thật với `rg` binary đơn giản và ổn định hơn so với mock `node:child_process`

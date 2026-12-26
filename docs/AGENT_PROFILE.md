@@ -351,3 +351,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fix**: Tạo `src/tools/find-tool.test.ts` với 8 test cases chạy thật với `fd` binary
 - **Coverage**: find-tool.ts 10.71% → 100%
 - **Verification**: typecheck 0 errors, check 0 errors, build pass, src/tools 186/186 pass
+
+## Update (Iteration 48 - 2026-12-17) — Test coverage: grep-tool.ts
+
+- **Weakness resolved**: `grep-tool.ts` coverage 6.66% (too low)
+- **Fix**: Tạo `src/tools/grep-tool.test.ts` với 11 test cases chạy thật với `rg`
+- **Coverage**: grep-tool.ts 6.66% → 100%
+- **Verification**: typecheck 0 errors, check 0 errors, build pass, src/tools 183/183 pass
