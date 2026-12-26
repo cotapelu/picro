@@ -420,6 +420,10 @@ export async function stream(
       if (!sawFinishReason && output.stopReason === 'stop') {
         output.stopReason = 'error';
         output.errorMessage = 'Stream ended without a finish_reason — response may be incomplete.';
+        // Đánh dấu stream bị cắt sớm để agent-loop biết đây không phải lỗi thực
+        // sự, mà là provider đóng kết nối trước khi xong phản hồi. Agent sẽ
+        // inject system notice và tiếp tục vòng vòng thay vì về ready sớm.
+        output._streamCutEarly = true;
       }
 
       if (output.stopReason === 'aborted') {

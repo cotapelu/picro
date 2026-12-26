@@ -1596,8 +1596,9 @@ export class AgentLoop {
     // with a half-finished answer.
     const streamCutEarly =
       stopReason === "error" &&
-      typeof errorMessage === "string" &&
-      errorMessage.includes("Stream ended without a finish_reason");
+      (typeof errorMessage === "string" &&
+        errorMessage.includes("Stream ended without a finish_reason") ||
+        (response as any)?._streamCutEarly === true);
 
     const canContinue =
       (truncated || streamCutEarly) && this.truncationContinuations < this.MAX_TRUNCATION_CONTINUATIONS;
