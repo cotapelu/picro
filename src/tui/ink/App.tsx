@@ -312,10 +312,10 @@ export const App: React.FC<AppProps> = ({
 
   // Đăng ký callback của controller (một lần).
   useEffect(() => {
-    // Throttle refresh during streaming to ~20fps (50ms) to prevent choppy re-renders
+    // Throttle refresh during streaming to ~10fps (100ms) to prevent choppy re-renders
     let refreshScheduled = false;
     let lastRefresh = 0;
-    const THROTTLE_MS = 50;
+    const THROTTLE_MS = 100;
     
     const throttledRefresh = () => {
       const now = Date.now();
