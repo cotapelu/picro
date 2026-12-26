@@ -279,3 +279,7 @@
 - interactive-controller.ts: handleHelp/handleHistory delegate sang helpers; xóa magic numbers; `-~10 lines`
 - interactive-controller ~2927 lines, giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), interactive-controller tests 24 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — Docs cập nhật: /export slash command đã có sẵn (handleExportCommand xuất phiên ra JSONL qua /export <path>), đánh dấu Done trong TODO.md §5. Không có code mới.*
