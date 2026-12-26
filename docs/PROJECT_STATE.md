@@ -263,3 +263,11 @@
 - session-manager.ts: _rewriteFile delegate sang ioRewriteJsonlFile; xóa _writeFileAtomic method (~25 lines); xóa unused imports writeFileSync/renameSync
 - session-manager giảm ~25 lines (~500 lines), giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 1 (interactive-controller.ts):
+- Tạo slash-command-helpers.ts với 3 pure helpers: buildTreeOverlayRequest, buildForkOverlayRequest, buildTrustOverlayRequest (side-effect free, trả về OverlayRequest hoặc null)
+- interactive-controller.ts: handleTree/handleFork/handleTrust delegate sang helpers; xóa as any assertions (thay bằng type guard hasEntryId trong helper)
+- interactive-controller giảm ~15 lines (~2937 lines), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), interactive-controller tests 24 pass, build pass*

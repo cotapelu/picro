@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 41 (2026-12-17) — God Object refactor bước 1: interactive-controller.ts
+
+- **Focus**: Giảm kích thước God Object interactive-controller.ts (2952 lines), tách slash-command overlay helpers ra file riêng, xóa as any assertions
+- **Tasks Completed**:
+  - **slash-command-helpers.ts**: Thêm 3 pure helpers: `buildTreeOverlayRequest`, `buildForkOverlayRequest`, `buildTrustOverlayRequest` (side-effect free, trả về `OverlayRequest | null` hoặc `OverlayRequest`); thêm type guard `hasEntryId` (x is { entryId: string })
+  - **interactive-controller.ts**: handleTree/handleFork/handleTrust delegate sang helpers; xóa `as any` assertions trong 3 method; `-~15 lines`
+  - **Sửa lỗi**: `buildForkOverlayRequest` param typed `readonly unknown[]` + type guard thay vì blind assertion
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; interactive-controller tests 24 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~40 phút (extract + fix type guard + verify)
+
 ### Iteration 40 (2026-12-17) — God Object refactor bước 6: session-manager.ts
 
 - **Focus**: Giảm kích thước God Object session-manager.ts (~550 → ~500 lines), tách I/O atomic write ra helpers

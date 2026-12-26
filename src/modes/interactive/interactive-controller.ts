@@ -1,6 +1,6 @@
 // InteractiveController - Thuần TypeScript, không dùng React/Ink
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, no-magic-numbers, no-unused-private-class-members, typescript/strict-boolean-expressions, unicorn/no-useless-spread, unicorn/no-array-for-each */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, no-magic-numbers, no-unused-private-class-members */
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
 import type { ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, TranscriptItem, SettingRow, SessionTreeNode, FlatSessionNode, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
@@ -14,6 +14,11 @@ import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-r
 import { shareSession } from '../../session/session-share.js';
 import { clearCrashLog } from '../../session/crash-log.js';
 import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from '../../utils/context-usage.js';
+import {
+  buildTreeOverlayRequest,
+  buildForkOverlayRequest,
+  buildTrustOverlayRequest,
+} from './slash-command-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv, type EnvReader } from './utils/env.js';
@@ -2165,38 +2170,34 @@ export class InteractiveController {
   // ─── tree ────────────────────────────────────────────────────────────────
 
   private async handleTree(): Promise<void> {
-    const tree = (this.runtime as any).getTree?.() ?? [];
-    if (!tree || tree.length === 0) {
+    const request = buildTreeOverlayRequest(
+      (this.runtime as any).getTree?.(),
+      (this.runtime as any).getLeafId?.() ?? null
+    );
+    if (!request) {
       this.addToast('Phiên chưa có mục nào.', 'info');
       return;
     }
-    this.requestOverlay({
-      kind: 'tree',
-      props: { tree, currentLeafId: (this.runtime as any).getLeafId?.() ?? null },
-    });
+    this.requestOverlay(request);
   }
 
   // ─── fork ────────────────────────────────────────────────────────────────
 
   private async handleFork(): Promise<void> {
-    const userMessages = (this.runtime as any).getUserMessagesForForking?.() ?? [];
-    if (userMessages.length === 0) {
+    const request = buildForkOverlayRequest(
+      (this.runtime as any).getUserMessagesForForking?.() ?? []
+    );
+    if (!request) {
       this.addToast('Không có tin nhắn người dùng để fork.', 'info');
       return;
     }
-    this.requestOverlay({
-      kind: 'fork',
-      props: {
-        messages: userMessages,
-        initialSelectedId: userMessages[userMessages.length - 1]?.entryId,
-      },
-    });
+    this.requestOverlay(request);
   }
 
   // ─── trust ───────────────────────────────────────────────────────────────
 
   private async handleTrust(): Promise<void> {
-    this.requestOverlay({ kind: 'trust', props: {} });
+    this.requestOverlay(buildTrustOverlayRequest());
   }
 
   // ─── login / logout ──────────────────────────────────────────────────────
