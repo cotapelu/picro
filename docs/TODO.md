@@ -95,7 +95,7 @@ Theo PROJECT_STATE.md: refactor 7 God Object class.
 | File | Dòng | Methods | Trạng thái |
 |------|------|---------|------------|
 | `src/modes/interactive/interactive-controller.ts` | 2952 | >10 | ⏳ Chưa làm (có `eslint-disable` toàn file — vi phạm AGENTS.md) |
-| `src/session/session-manager.ts` | ~880 | >10 | ⏳ Đang làm (bước 1: tách 3 utility mã hóa, -45 lines; còn ~25 warnings) |
+| `src/session/session-manager.ts` | ~600 | >10 | ⏳ Đang làm (bước 4: tách Append & Entry builders → session-manager-append.ts, -120 lines) |
 | `src/agent/agent-loop.ts` | 1770 | >10 | ⏳ Cần xem xét |
 
 ---

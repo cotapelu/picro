@@ -222,3 +222,28 @@
 - Commit fc8864a (models.generated.ts regenerate bởi pre-commit, không diff)
 - session-manager.ts ~880 lines (giảm từ 924), còn ~4 no-unnecessary-type-assertion warnings
 - interactive-controller.ts vẫn 2952 lines, có eslint-disable toàn file (vi phạm AGENTS.md) — tiếp tục bước tiếp theo*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 2 (session-manager.ts):
+- Tạo session-manager-search.ts với 3 pure functions: findByLabel, findByTypes, searchMessages (side-effect free, in-memory only)
+- session-manager.ts: 3 instance methods delegate sang pure helpers, giữ public API không đổi
+- session-manager giảm ~30 lines (~850 lines)
+- typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass
+- Commit d4a6c76*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 3 (session-manager.ts):
+- Tạo session-manager-branch.ts với 4 pure functions: buildTree, walkBranch, findLatestCompactionEntry, createBranchSummaryEntry
+- session-manager.ts: getBranch, buildSessionContext, getLatestCompactionEntry, getTree, branch, resetLeaf, branchWithSummary delegate sang helpers
+- session-manager giảm ~90 lines (~760 lines), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 4 (session-manager.ts):
+- Tạo session-manager-append.ts với 8 pure entry builders: buildMessageEntry, buildThinkingLevelChangeEntry, buildModelChangeEntry, buildCompactionEntry, buildCustomEntry, buildSessionInfoEntry, buildCustomMessageEntry, buildLabelEntry
+- session-manager.ts: appendMessage, appendThinkingLevelChange, appendModelChange, appendCompaction, appendCustomEntry, appendSessionInfo, appendCustomMessageEntry, appendLabelChange delegate sang builders + this._appendEntry
+- session-manager giảm ~120 lines (~600 lines), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*

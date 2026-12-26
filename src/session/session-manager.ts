@@ -27,7 +27,6 @@ import { getAgentDir } from "../config.js";
 import {
   CURRENT_SESSION_VERSION,
   createSessionId,
-  generateId,
   migrateToCurrentVersion,
   parseSessionEntries,
   loadEntriesFromFile,
@@ -45,6 +44,22 @@ import {
   findByTypes as searchFindByTypes,
   searchMessages as searchSearchMessages,
 } from "./session-manager-search.js";
+import {
+  buildTree as branchBuildTree,
+  walkBranch as branchWalkBranch,
+  findLatestCompactionEntry as branchFindLatestCompactionEntry,
+  createBranchSummaryEntry as branchCreateBranchSummaryEntry,
+} from "./session-manager-branch.js";
+import {
+  buildMessageEntry as appendBuildMessageEntry,
+  buildThinkingLevelChangeEntry as appendBuildThinkingLevelChangeEntry,
+  buildModelChangeEntry as appendBuildModelChangeEntry,
+  buildCompactionEntry as appendBuildCompactionEntry,
+  buildCustomEntry as appendBuildCustomEntry,
+  buildSessionInfoEntry as appendBuildSessionInfoEntry,
+  buildCustomMessageEntry as appendBuildCustomMessageEntry,
+  buildLabelEntry as appendBuildLabelEntry,
+} from "./session-manager-append.js";
 
 // ============================================================================
 // Types (re-exported for consumers)
@@ -298,15 +313,10 @@ export class SessionManager {
   }
 
   appendMessage(message: any): string {
-    const entry: SessionMessageEntry = {
-      type: "message",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      message,
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildMessageEntry(this.byId, this.leafId, message)
+    );
+    return this.leafId!;
   }
 
   /**
@@ -318,28 +328,17 @@ export class SessionManager {
   }
 
   appendThinkingLevelChange(thinkingLevel: string): string {
-    const entry: ThinkingLevelChangeEntry = {
-      type: "thinking_level_change",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      thinkingLevel,
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildThinkingLevelChangeEntry(this.byId, this.leafId, thinkingLevel)
+    );
+    return this.leafId!;
   }
 
   appendModelChange(provider: string, modelId: string): string {
-    const entry: ModelChangeEntry = {
-      type: "model_change",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      provider,
-      modelId,
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildModelChangeEntry(this.byId, this.leafId, provider, modelId)
+    );
+    return this.leafId!;
   }
 
   appendCompaction<T>(
@@ -349,44 +348,32 @@ export class SessionManager {
     details?: T,
     fromHook?: boolean
   ): string {
-    const entry: CompactionEntry<T> = {
-      type: "compaction",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      summary,
-      firstKeptEntryId,
-      tokensBefore,
-      details,
-      fromHook,
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildCompactionEntry(
+        this.byId,
+        this.leafId,
+        summary,
+        firstKeptEntryId,
+        tokensBefore,
+        details,
+        fromHook
+      )
+    );
+    return this.leafId!;
   }
 
   appendCustomEntry(customType: string, data?: unknown): string {
-    const entry: CustomEntry = {
-      type: "custom",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      customType,
-      data,
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildCustomEntry(this.byId, this.leafId, customType, data)
+    );
+    return this.leafId!;
   }
 
   appendSessionInfo(name: string): string {
-    const entry: SessionInfoEntry = {
-      type: "session_info",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      name: name.trim(),
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildSessionInfoEntry(this.byId, this.leafId, name)
+    );
+    return this.leafId!;
   }
 
   getSessionName(): string | undefined {
@@ -410,32 +397,26 @@ export class SessionManager {
     display: boolean,
     details?: T
   ): string {
-    const entry: CustomMessageEntry<T> = {
-      type: "custom_message",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
-      customType,
-      content,
-      display,
-      details,
-    };
-    this._appendEntry(entry);
-    return entry.id;
+    this._appendEntry(
+      appendBuildCustomMessageEntry(
+        this.byId,
+        this.leafId,
+        customType,
+        content,
+        display,
+        details
+      )
+    );
+    return this.leafId!;
   }
 
   appendLabelChange(targetId: string, label: string | undefined): string {
-    if (!this.byId.has(targetId)) {
-      throw new Error(`Entry ${targetId} not found`);
-    }
-    const entry: LabelEntry = {
-      type: "label",
-      id: generateId(this.byId),
-      parentId: this.leafId,
-      timestamp: new Date().toISOString(),
+    const entry = appendBuildLabelEntry(
+      this.byId,
+      this.leafId,
       targetId,
-      label,
-    };
+      label
+    );
     this._appendEntry(entry);
     if (label) {
       this.labelsById.set(targetId, label);
@@ -474,30 +455,15 @@ export class SessionManager {
   }
 
   getBranch(fromId?: string): SessionEntry[] {
-    const path: SessionEntry[] = [];
-    const startId = fromId ?? this.leafId;
-    let current = startId ? this.byId.get(startId) : undefined;
-    while (current) {
-      path.unshift(current);
-      current = current.parentId ? this.byId.get(current.parentId) : undefined;
-    }
-    return path;
+    return branchWalkBranch(fromId ?? null, this.byId, this.leafId);
   }
 
   buildSessionContext(): SessionContext {
     return buildSessionContext(this.getEntries(), this.leafId, this.byId);
   }
 
-  /**
-   * Find the latest compaction entry in a branch.
-   */
   getLatestCompactionEntry(branch: SessionEntry[]): CompactionEntry | null {
-    for (let i = branch.length - 1; i >= 0; i--) {
-      if (branch[i].type === 'compaction') {
-        return branch[i] as CompactionEntry;
-      }
-    }
-    return null;
+    return branchFindLatestCompactionEntry(branch);
   }
 
   // ============================================================================
@@ -714,41 +680,11 @@ export class SessionManager {
   }
 
   getTree(): SessionTreeNode[] {
-    const entries = this.getEntries();
-    const nodeMap = new Map<string, SessionTreeNode>();
-    const roots: SessionTreeNode[] = [];
-
-    for (const entry of entries) {
-      const label = this.labelsById.get(entry.id);
-      const labelTimestamp = this.labelTimestampsById.get(entry.id);
-      nodeMap.set(entry.id, { entry, children: [], label, labelTimestamp });
-    }
-
-    for (const entry of entries) {
-      const node = nodeMap.get(entry.id)!;
-      if (entry.parentId === null || entry.parentId === entry.id) {
-        roots.push(node);
-      } else {
-        const parent = nodeMap.get(entry.parentId);
-        if (parent) {
-          parent.children.push(node);
-        } else {
-          roots.push(node);
-        }
-      }
-    }
-
-    // Sort children by timestamp
-    const stack: SessionTreeNode[] = [...roots];
-    while (stack.length > 0) {
-      const node = stack.pop()!;
-      node.children.sort(
-        (a, b) => new Date(a.entry.timestamp).getTime() - new Date(b.entry.timestamp).getTime()
-      );
-      stack.push(...node.children);
-    }
-
-    return roots;
+    return branchBuildTree(
+      this.getEntries(),
+      this.labelsById,
+      this.labelTimestampsById
+    );
   }
 
   branch(branchFromId: string): void {
@@ -772,16 +708,13 @@ export class SessionManager {
       throw new Error(`Entry ${branchFromId} not found`);
     }
     this.leafId = branchFromId;
-    const entry: BranchSummaryEntry = {
-      type: "branch_summary",
-      id: generateId(this.byId),
-      parentId: branchFromId,
-      timestamp: new Date().toISOString(),
-      fromId: branchFromId ?? "root",
+    const entry = branchCreateBranchSummaryEntry(
+      branchFromId,
+      this.byId,
       summary,
       details,
-      fromHook,
-    };
+      fromHook
+    );
     this._appendEntry(entry);
     return entry.id;
   }

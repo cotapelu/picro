@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 38 (2026-12-17) — God Object refactor bước 4: session-manager.ts
+
+- **Focus**: Giảm kích thước God Object session-manager.ts (~760 → ~600 lines), tách Append & Entry builders ra helpers
+- **Tasks Completed**:
+  - **session-manager-append.ts**: Thêm 8 pure entry builders: `buildMessageEntry`, `buildThinkingLevelChangeEntry`, `buildModelChangeEntry`, `buildCompactionEntry`, `buildCustomEntry`, `buildSessionInfoEntry`, `buildCustomMessageEntry`, `buildLabelEntry` (side-effect free, trả về entry object, để SessionManager._appendEntry persistence)
+  - **session-manager.ts**: 8 instance methods delegate sang builders; xóa import `generateId` (đã chuyển sang builders); `-~120 lines`
+  - **Sửa lỗi**: `generateId` unused import; `SessionEntry` unused import trong append.ts
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; session tests 175 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~45 phút (extract + verify)
+
 ### Iteration 37 (2026-12-17) — God Object refactor bước 1: session-manager.ts
 
 - **Focus**: Giảm kích thước God Object session-manager.ts (924 lines), tách utility mã hóa ra helpers
