@@ -35,7 +35,7 @@ import { LoopStrategyFactory } from "./loop-strategy.js";
 import { MessageQueue } from "./message-queue.js";
 
 // Import from llm
-import { complete, stream, type Model, type Context, type Tool } from "../llm/index.js";
+import { complete, stream, type Model, type Context, type Tool, type Usage, type StopReason } from "../llm/index.js";
 
 /**
  * Agent orchestrates AI interactions with tools.
@@ -253,18 +253,24 @@ export class Agent {
         const apiKey = await this.config.getApiKey(model.provider);
         if (apiKey) llmOptions.apiKey = apiKey;
       }
-      const result = await complete(model, context, llmOptions);
+      const llmResult = await complete(model, context, llmOptions) as {
+        readonly content: string | readonly unknown[];
+        readonly toolCalls?: readonly unknown[];
+        readonly stopReason?: string;
+        readonly usage?: Usage;
+        readonly errorMessage?: string;
+      };
       // The provider's complete() returns content already joined into a string
       // plus a separate toolCalls array. Tolerate the raw block-array shape too
       // (some providers/tests return content as blocks): concatenate text +
       // thinking and extract toolCall blocks.
       let textContent: string;
       let toolCalls: any[];
-      if (typeof result.content === 'string') {
-        textContent = result.content;
-        toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-      } else if (Array.isArray(result.content)) {
-        textContent = result.content
+      if (typeof llmResult.content === 'string') {
+        textContent = llmResult.content;
+        toolCalls = Array.isArray(llmResult.toolCalls) ? llmResult.toolCalls : [];
+      } else if (Array.isArray(llmResult.content)) {
+        textContent = llmResult.content
           .filter((c: any) => c.type === 'text' || c.type === 'thinking')
           .map((c: any) => c.text ?? c.thinking)
           .join('');
@@ -273,21 +279,21 @@ export class Agent {
         // (legacy setLLMProvider providers return blocks + an empty array), so it
         // must not shadow the inline toolCall blocks — that would silently stop
         // the agent from calling tools without any error.
-        const inlineToolCalls = result.content
+        const inlineToolCalls = llmResult.content
           .filter((c: any) => c.type === 'toolCall')
           .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
-        const explicitToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+        const explicitToolCalls = Array.isArray(llmResult.toolCalls) ? llmResult.toolCalls : [];
         toolCalls = explicitToolCalls.length > 0 ? explicitToolCalls : inlineToolCalls;
       } else {
-        textContent = String(result.content ?? '');
-        toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+        textContent = String(llmResult.content ?? '');
+        toolCalls = Array.isArray(llmResult.toolCalls) ? llmResult.toolCalls : [];
       }
       return {
         content: textContent,
-        stopReason: result.stopReason ?? "stop",
-        usage: result.usage,
+        stopReason: (llmResult.stopReason ?? "stop") as StopReason,
+        usage: llmResult.usage,
         toolCalls,
-        errorMessage: result.errorMessage,
+        errorMessage: llmResult.errorMessage,
       };
     }, signal);
   };

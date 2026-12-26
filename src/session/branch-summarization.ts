@@ -308,7 +308,7 @@ export async function generateBranchSummary(
       signal: options.signal,
       apiKey: options.apiKey,
       headers: options.headers,
-    });
+    }) as { readonly content: string | readonly unknown[] };
 
     const content = llmResult.content;
     let summary: string;

@@ -580,7 +580,7 @@ export async function compact(
       apiKey: _apiKey,
       headers: _headers,
       reasoningEffort: _thinkingLevel as any,
-    });
+    }) as { readonly content: string | readonly unknown[] };
 
     const content = llmResult.content;
     if (Array.isArray(content)) {
