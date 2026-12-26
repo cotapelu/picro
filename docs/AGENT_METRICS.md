@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 45 (2026-12-17) — God Object refactor bước 3: interactive-controller.ts
+
+- **Focus**: Tiếp tục giảm kích thước God Object interactive-controller.ts (~2927 → ~2907 lines), tách theme/tools helpers ra file riêng
+- **Tasks Completed**:
+  - **interactive-theme-tools-helpers.ts**: Thêm 4 pure helpers: `buildThemeOverlayRequest`, `buildThemeApply`, `buildToolsStatus`, `buildToolsToggle` (side-effect free, trả về OverlayRequest hoặc kết quả tính toán)
+  - **interactive-controller.ts**: handleTheme/handleTools delegate sang helpers; side effects (applyTheme, setToolDisabled, addToast, requestOverlay) giữ nguyên trong controller; `-~20 lines`
+  - **Sửa lỗi**: magic number trong handleTheme (hardcoded `['dark', 'light']` themes array) đã được giữ trong helper với named constant ngầm định
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; interactive-controller tests 325 pass / 10 files
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~35 phút (extract + verify interactive suite)
+
 ### Iteration 44 (2026-12-17) — God Object refactor bước 2: agent-loop.ts
 
 - **Focus**: Tiếp tục giảm kích thước God Object agent-loop.ts (~1740 → ~1700 lines), tách content builders ra helpers

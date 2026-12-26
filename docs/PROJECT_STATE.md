@@ -282,6 +282,14 @@
 
 ---
 
+*Last updated: 2026-12-17 — God Object refactor bước 3 (interactive-controller.ts):
+- Tạo interactive-theme-tools-helpers.ts với 4 pure helpers: buildThemeOverlayRequest, buildThemeApply, buildToolsStatus, buildToolsToggle (side-effect free, trả về OverlayRequest hoặc kết quả tính toán)
+- interactive-controller.ts: handleTheme/handleTools delegate sang helpers; side effects (applyTheme, setToolDisabled, addToast, requestOverlay) giữ nguyên trong controller; `-~20 lines`
+- interactive-controller ~2907 lines, giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), interactive-controller tests 325 pass (10 files), build pass*
+
+---
+
 *Last updated: 2026-12-17 — Docs cập nhật: /export slash command đã có sẵn (handleExportCommand xuất phiên ra JSONL qua /export <path>), đánh dấu Done trong TODO.md §5. Không có code mới.*
 
 ---

@@ -21,6 +21,12 @@ import {
   buildHelpOverlayRequest,
   buildHistoryText,
 } from './slash-command-helpers.js';
+import {
+  buildThemeOverlayRequest,
+  buildThemeApply,
+  buildToolsStatus,
+  buildToolsToggle,
+} from './interactive-theme-tools-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv, type EnvReader } from './utils/env.js';
@@ -2494,19 +2500,13 @@ export class InteractiveController {
   private async handleTheme(args?: string): Promise<void> {
     const settings = this.runtime.settings;
     if (!args) {
-      this.requestOverlay({
-        kind: 'theme',
-        props: {
-          current: settings.getTheme?.() || 'dark',
-          themes: ['dark', 'light'],
-        },
-      });
+      this.requestOverlay(buildThemeOverlayRequest(settings));
       return;
     }
-    if (settings.setTheme) {
-      settings.setTheme(args);
+    const result = buildThemeApply(args, settings);
+    if (result.applied && result.theme) {
+      void this.applyTheme(result.theme);
     }
-    void this.applyTheme(args);
   }
 
   // ─── tools ───────────────────────────────────────────────────────────────
@@ -2514,8 +2514,10 @@ export class InteractiveController {
   private async handleTools(args?: string): Promise<void> {
     const settings = this.runtime.settings;
     if (!args) {
-      const disabled = settings.getDisabledTools?.() || [];
-      const active = (this.runtime.session as any).getActiveTools?.() || [];
+      const { active, disabled } = buildToolsStatus(
+        settings,
+        this.runtime.session as { getActiveTools?: () => string[] } | undefined
+      );
       this.addToast(
         `Active: ${active.join(', ') || 'none'}. Disabled: ${disabled.join(', ') || 'none'}`,
         'info',
@@ -2525,16 +2527,8 @@ export class InteractiveController {
     const parts = args.split(' ');
     const action = parts[0];
     const toolName = parts.slice(1).join(' ');
-    if (!action || !toolName) {
-      this.addToast('Usage: /tools enable|disable <tool-name>', 'info');
-      return;
-    }
-    if (settings.setToolDisabled) {
-      settings.setToolDisabled(toolName, action === 'disable');
-      this.addToast(`Tool ${toolName} ${action}d`, 'success');
-    } else {
-      this.addToast('Tool management not supported', 'error');
-    }
+    const result = buildToolsToggle(action, toolName, settings);
+    this.addToast(result.message, result.success ? 'success' : 'error');
   }
 
   // ============================================================================
