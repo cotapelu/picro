@@ -12,4 +12,7 @@ fi
 echo "[pre-commit] type-check..."
 npx tsc --noEmit
 
+echo "[pre-commit] build..."
+npm run build
+
 echo "[pre-commit] OK"
