@@ -18,6 +18,30 @@ const DEFAULT_MAX_DELAY_MS = 30_000;
 /** Jitter factor (0-1). */
 const JITTER_FACTOR = 0.3;
 
+/** HTTP 408 Request Timeout. */
+const STATUS_REQUEST_TIMEOUT = 408;
+/** HTTP 409 Conflict. */
+const STATUS_CONFLICT = 409;
+/** HTTP 429 Too Many Requests. */
+const STATUS_TOO_MANY_REQUESTS = 429;
+
+/** HTTP statuses that are retryable. */
+const RETRYABLE_STATUSES: readonly number[] = [
+  STATUS_REQUEST_TIMEOUT,
+  STATUS_CONFLICT,
+  STATUS_TOO_MANY_REQUESTS,
+];
+
+
+/** Base delay multiplier for exponential backoff. */
+const BACKOFF_MULTIPLIER = 0.5;
+
+/** Maximum exponential backoff cap in seconds. */
+const BACKOFF_CAP_SECONDS = 8;
+
+/** HTTP status threshold for server errors (5xx). */
+const SERVER_ERROR_THRESHOLD = 500;
+
 /**
  * Options for provider retry.
  */
@@ -67,10 +91,8 @@ export function isRetryableProviderError(error: ProviderError): boolean {
   if (error.status === undefined) return true;
 
   return (
-    error.status === 408 ||
-    error.status === 409 ||
-    error.status === 429 ||
-    (error.status >= 500)
+    RETRYABLE_STATUSES.includes(error.status as number) ||
+    (error.status >= SERVER_ERROR_THRESHOLD)
   );
 }
 
@@ -112,7 +134,7 @@ export function calculateRetryDelay(
   const parsed = parseRetryAfter(retryAfter, maxDelayMs);
   if (parsed !== undefined) return parsed;
 
-  const exponentialDelay = Math.min(0.5 * 2 ** retryIndex, 8) * 1000;
+  const exponentialDelay = Math.min(BACKOFF_MULTIPLIER * 2 ** retryIndex, BACKOFF_CAP_SECONDS) * 1000;
   const jitter = 1 - JITTER_FACTOR + Math.random() * 2 * JITTER_FACTOR;
   const finalDelay = Math.floor(exponentialDelay * jitter);
 
@@ -156,7 +178,7 @@ export async function retryProviderRequest<T>(
   options: ProviderRetryOptions = {}
 ): Promise<T> {
   const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
-  const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
+  const _baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
   let retriesRemaining = maxRetries;
 

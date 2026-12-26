@@ -13,7 +13,7 @@
 
 import OpenAI from 'openai';
 import type { Model, Context, Message, Usage, StopReason, AssistantMessage, Tool } from '../types.js';
-import { JsonAccumulator, type ToolCallArgumentState } from '../utils/streaming-json.js';
+import { JsonAccumulator, appendArgumentDelta, type ToolCallArgumentState } from '../utils/streaming-json.js';
 import { sanitizeSurrogates } from '../utils/sanitize-unicode.js';
 import { AssistantMessageEventStream } from '../event-stream.js';
 import { getApiKey } from '../env-api-keys.js';
@@ -26,8 +26,7 @@ import { getThinkingBudgetField, mapEffortToTokens, getSessionAffinityFormat, ge
 import { truncateHeadTail } from '../../utils/text-truncate.js';
 import { createReasoningMetadataCollector, findReasoningField, type ReasoningCollectorType } from '../utils/reasoning-metadata.js';
 import { retryProviderRequest, type ProviderRetryOptions } from '../utils/provider-retry.js';
-import type { OpenAICompatOptions } from './openai-compatible-types.ts';
-import type { ContentBlock } from './openai-compatible-types.ts';
+import type { OpenAICompatOptions, ContentBlock } from './openai-compatible-types.ts';
 
 const MAX_TOOL_RESULT_CHARS = 30000;
 
@@ -121,7 +120,7 @@ function modelReasoning(_adjustedCtx: AdjustedContext): boolean {
 }
 
 /** Build user message blocks. */
-function buildUserBlocks(msg: Message, compat: Required<CompatSettings>): { role: string; content: unknown[] } | undefined {
+function buildUserBlocks(msg: Message, _compat: Required<CompatSettings>): { role: string; content: unknown[] } | undefined {
   if (msg.role !== 'user') return undefined;
   const blocks = typeof msg.content === 'string'
     ? [{ type: 'text', text: sanitizeSurrogates(msg.content) }]
@@ -445,12 +444,12 @@ function ensureToolCallBlock(state: StreamState, eventStream: AssistantMessageEv
 }
 
 /** Process delta from a chunk. */
-function processDelta(state: StreamState, delta: unknown, eventStream: AssistantMessageEventStream, compat: Required<CompatSettings>): void {
+function processDelta(state: StreamState, delta: unknown, eventStream: AssistantMessageEventStream, _compat: Required<CompatSettings>): void {
   const deltaRecord = delta as Record<string, unknown>;
 
   // Text delta
   if (deltaRecord.content) {
-    const text = deltaRecord.content as string;
+    const _text = deltaRecord.content as string;
     if (!state.currentBlock || state.currentBlock.type !== 'text') {
       if (state.currentBlock) finalizeCurrentBlock(state, eventStream);
       ensureTextBlock(state, eventStream);
@@ -551,7 +550,7 @@ export async function stream(
         return;
       }
 
-      const { params: llmParams, headers: llmHeaders } = buildParams(model, context, options, compat);
+      const { params: llmParams } = buildParams(model, context, options, compat);
       const modified = await options.onPayload?.(llmParams, model);
       if (modified !== undefined) Object.assign(llmParams, modified);
 
