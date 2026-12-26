@@ -2445,7 +2445,7 @@ export const MODELS = {
 			input: ["text"],
 			cost: { input: 1.32, output: 3.96, cacheRead: 0.132, cacheWrite: 0 },
 			contextWindow: 1048576,
-			maxTokens: 393216
+			maxTokens: 384000
 		} satisfies Model<"openai-completions">,
 		"deepseek/deepseek-v4-pro-0813": {
 			id: "deepseek/deepseek-v4-pro-0813",
@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.044, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.034, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -4909,7 +4909,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"prime-intellect/intellect-4": {
 			id: "prime-intellect/intellect-4",
-			name: "Prime Intellect: INTELLECT-4 (new)",
+			name: "Prime Intellect: INTELLECT-4",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -5516,8 +5516,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.029, output: 0.175, cacheRead: 0.00145, cacheWrite: 0 },
-			contextWindow: 262144,
-			maxTokens: 262144
+			contextWindow: 1048576,
+			maxTokens: 235929
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen4-max": {
 			id: "qwen/qwen4-max",
@@ -5830,6 +5830,18 @@ export const MODELS = {
 			cost: { input: 0.07, output: 0.281, cacheRead: 0.003, cacheWrite: 0 },
 			contextWindow: 1024000,
 			maxTokens: 64000
+		} satisfies Model<"openai-completions">,
+		"tencent/hy4.1-flash:tee": {
+			id: "tencent/hy4.1-flash:tee",
+			name: "Tencent: Hy4.1 flash (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
 		"thinkingmachines/inkling": {
 			id: "thinkingmachines/inkling",
@@ -6224,7 +6236,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 1, output: 3.2, cacheRead: 0.12, cacheWrite: 0 },
-			contextWindow: 202752,
+			contextWindow: 202800,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"z-ai/glm-5-turbo": {
@@ -6248,7 +6260,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 0 },
-			contextWindow: 202752,
+			contextWindow: 204800,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"z-ai/glm-5.1:tee": {
