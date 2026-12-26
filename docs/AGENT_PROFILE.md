@@ -337,3 +337,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Residual**: session-manager.ts còn ~25 warnings (any, complexity, non-null, strict-boolean-expressions). File-level max-lines (881 > 300) vẫn còn — là God Object cần tách class, nợ chi tiết cho vòng sau.
 - **Weakness resolved**: `subscribeToSession` complexity giảm từ 77 xuống dưới 10 (thay switch 17 case bằng dispatch map + 16 handler private). File interactive-controller.ts ít error complexity hơn.
 - **Tổng kết sau Iteration 48**: 2814 → ~1956 errors. Remaining: interactive-controller.ts (complexity errors: `refreshStatusFromSession` 30, `loadTranscriptFromSession` 18, `getTranscript` 18, `buildSettingRows` 11, `runCommand` 120, `sendMessage` 20, …; file-level max-lines 2643 > 300), session-manager.ts (warnings only, no errors).
+
+## Update (Iteration 46 - 2026-12-17) — Fix LLM stream cut early
+
+- **Weakness resolved**: LLM stream về ready sớm khi provider đóng kết nối không gửi `finish_reason` → agent-loop nhận là xong bình thường
+- **Fix**: `openai-compatible.ts` set `_streamCutEarly = true` + `stopReason = 'error'` + `errorMessage` chứa "Stream ended without a finish_reason"; `agent-loop.ts` kiểm tra marker này để inject system notice và tiếp tục vòng (tối đa 3 lần)
+- **Verification**: typecheck 0 errors, check 0 errors, build pass, llm 428/428 pass, agent+session 1638/1638 pass
+- **Residual**: `MAX_TRUNCATION_CONTINUATIONS = 3` — nếu provider cắt stream 3 lần liên tiếp, agent sẽ về ready. Cân nhắc tăng hoặc làm configurable nếu cần.

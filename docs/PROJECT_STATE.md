@@ -308,3 +308,12 @@
 - agent-loop.ts: createAssistantTurn/createToolTurn delegate sang helpers; xóa 2 method private (_buildAssistantContent, _buildToolContent); `-~50 lines`
 - agent-loop ~1700 lines (giảm từ 1770), giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), agent tests 624/624 pass, build pass*
+
+---
+
+## Update (Iteration 46 - 2026-12-17) — Fix LLM stream cut early
+
+- **Issue**: LLM stream quay vài giây rồi về ready (trả về sớm trước khi xong nội dung)
+- **Root cause**: Provider đóng stream không gửi `finish_reason` → `output.stopReason` stays `'stop'`, agent-loop nhận là xong bình thường
+- **Fix**: `openai-compatible.ts` set `output._streamCutEarly = true`, `stopReason = 'error'`, `errorMessage` chứa "Stream ended without a finish_reason"; `agent-loop.ts` kiểm tra marker này để inject system notice và tiếp tục vòng (tối đa 3 lần)
+- **Verification**: typecheck 0 errors, check 0 errors, build pass, llm 428/428 pass, agent+session 1638/1638 pass

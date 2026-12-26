@@ -1502,3 +1502,15 @@ management, and OOM safeguards all ported and working.
   - `npm run typecheck`: 0 errors | `npm run build`: pass | `npm test`: 5213 pass | `npm run lint`: 0 errors
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút
 - **Lesson**: Pure function tách biệt khỏi React/Ink component → Web UI có thể reuse trực tiếp, test đơn giản không cần mock DOM.
+
+### Iteration 46 (2026-12-17) — Fix LLM stream cut early ("về ready sớm")
+
+- **Focus**: Khắc phục tình trạng LLM stream quay vài giây rồi về ready (trả về sớm trước khi xong nội dung)
+- **Root cause**: Provider đóng stream không gửi `finish_reason` → `output.stopReason` stays `'stop'`, agent-loop nhận là xong bình thường → về ready với nội dung bị cắt
+- **Tasks Completed**:
+  - **openai-compatible.ts**: Khi `!sawFinishReason && output.stopReason === 'stop'`, set `output.stopReason = 'error'`, `output.errorMessage = 'Stream ended without a finish_reason — response may be incomplete.'`, và `output._streamCutEarly = true` để agent-loop nhận diện và tiếp tục vòng thay vì về ready
+  - **agent-loop.ts**: `streamCutEarly` kiểm tra `stopReason === 'error'` và (`errorMessage.includes("Stream ended without a finish_reason")` hoặc `_streamCutEarly === true`), inject system notice và tiếp tục vòng (tối đa `MAX_TRUNCATION_CONTINUATIONS = 3` lần)
+  - Commit 4 file helper type-safe: `openai-compatible-types.ts`, `provider-retry.ts`, `reasoning-metadata.ts`, `streaming-json.ts`
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; `npm run build` pass; src/llm 428/428 pass; src/agent + src/session 1638/1638 pass
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
+- **Lesson**: Marker `_streamCutEarly` là backup quan trọng khi chuỗi chuỗi lỗi không khớp exact string; cần cả 2 điều kiện (stopReason === 'error' + marker/string) để agent-loop xử lý đúng
