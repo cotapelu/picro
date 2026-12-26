@@ -247,3 +247,11 @@
 - session-manager.ts: appendMessage, appendThinkingLevelChange, appendModelChange, appendCompaction, appendCustomEntry, appendSessionInfo, appendCustomMessageEntry, appendLabelChange delegate sang builders + this._appendEntry
 - session-manager giảm ~120 lines (~600 lines), giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 5 (session-manager.ts):
+- Tạo session-manager-factory.ts với 6 pure static factories: sessionManagerCreate, sessionManagerOpen, sessionManagerContinueRecent, sessionManagerInMemory, sessionManagerList, sessionManagerListAll
+- session-manager.ts: static create/open/continueRecent/inMemory/list/listAll delegate sang factory helpers; thêm public static createInstance() để factory tạo instance qua private constructor; xóa unused imports (getAgentDir, getDefaultSessionDir, findMostRecentSession, buildSessionInfo, loadEntriesFromFile chưa dùng, readdirSync)
+- session-manager giảm ~50 lines (~550 lines), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), session tests 175 pass, build pass*

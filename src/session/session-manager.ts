@@ -17,13 +17,11 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   writeFileSync,
   renameSync,
   unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { getAgentDir } from "../config.js";
 import {
   CURRENT_SESSION_VERSION,
   createSessionId,
@@ -31,9 +29,6 @@ import {
   parseSessionEntries,
   loadEntriesFromFile,
   readSessionVersionOnDisk,
-  findMostRecentSession,
-  getDefaultSessionDir,
-  buildSessionInfo,
   buildSessionContext,
   encryptSessionText,
   decryptSessionText,
@@ -60,6 +55,14 @@ import {
   buildCustomMessageEntry as appendBuildCustomMessageEntry,
   buildLabelEntry as appendBuildLabelEntry,
 } from "./session-manager-append.js";
+import {
+  sessionManagerCreate as factoryCreate,
+  sessionManagerOpen as factoryOpen,
+  sessionManagerContinueRecent as factoryContinueRecent,
+  sessionManagerInMemory as factoryInMemory,
+  sessionManagerList as factoryList,
+  sessionManagerListAll as factoryListAll,
+} from "./session-manager-factory.js";
 
 // ============================================================================
 // Types (re-exported for consumers)
@@ -745,68 +748,40 @@ export class SessionManager {
   }
 
   // ============================================================================
-  // Static Methods
+  // Internal factory for creating instances (private constructor).
+  public static createInstance(
+    cwd: string,
+    dir: string,
+    sessionFile: string | undefined,
+    persist: boolean
+  ): SessionManager {
+    return new SessionManager(cwd, dir, sessionFile, persist);
+  }
+
+  // Static Methods (delegate to factory helpers)
   // ============================================================================
 
   static create(cwd: string, sessionDir?: string): SessionManager {
-    const dir = sessionDir ?? getDefaultSessionDir(cwd, process.env.PI_AGENT_DIR || join(process.env.HOME || "", ".pi", "agent"));
-    return new SessionManager(cwd, dir, undefined, true);
+    return factoryCreate(cwd, sessionDir);
   }
 
   static open(path: string, sessionDir?: string, cwdOverride?: string): SessionManager {
-    const entries = loadEntriesFromFile(path);
-    const header = entries.find((e) => e.type === "session");
-    const cwd = cwdOverride ?? header?.cwd ?? process.cwd();
-    const dir = sessionDir ?? resolve(path, "..");
-    return new SessionManager(cwd, dir, path, true);
+    return factoryOpen(path, sessionDir, cwdOverride);
   }
 
   static continueRecent(cwd: string, sessionDir?: string): SessionManager {
-    const dir = sessionDir ?? getDefaultSessionDir(cwd, process.env.PI_AGENT_DIR || join(process.env.HOME || "", ".pi", "agent"));
-    const mostRecent = findMostRecentSession(dir);
-    if (mostRecent) {
-      return new SessionManager(cwd, dir, mostRecent, true);
-    }
-    return new SessionManager(cwd, dir, undefined, true);
+    return factoryContinueRecent(cwd, sessionDir);
   }
 
   static inMemory(cwd: string = process.cwd()): SessionManager {
-    return new SessionManager(cwd, "", undefined, false);
+    return factoryInMemory(cwd);
   }
 
-  /**
-   * List sessions in the project's session directory.
-   */
   static async list(cwd: string, sessionDir?: string): Promise<SessionInfo[]> {
-    const dir = sessionDir ?? getDefaultSessionDir(cwd, getAgentDir());
-    if (!existsSync(dir)) return [];
-    const files = readdirSync(dir).filter(f => f.endsWith('.jsonl'));
-    const infos: SessionInfo[] = [];
-    for (const file of files) {
-      const full = join(dir, file);
-      const info = await buildSessionInfo(full);
-      if (info) infos.push(info);
-    }
-    return infos.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+    return factoryList(cwd, sessionDir);
   }
 
-  /**
-   * List all sessions across all projects under the agent's sessions directory.
-   */
   static async listAll(): Promise<SessionInfo[]> {
-    const sessionsRoot = join(getAgentDir(), "sessions");
-    if (!existsSync(sessionsRoot)) return [];
-    const projectDirs = readdirSync(sessionsRoot).filter(d => existsSync(join(sessionsRoot, d)));
-    const infos: SessionInfo[] = [];
-    for (const proj of projectDirs) {
-      const dir = join(sessionsRoot, proj);
-      const files = readdirSync(dir).filter(f => f.endsWith('.jsonl'));
-      for (const file of files) {
-        const full = join(dir, file);
-        const info = await buildSessionInfo(full);
-        if (info) infos.push(info);
-      }
-    }
-    return infos.sort((a, b) => b.modified.getTime() - a.modified.getTime());
+    return factoryListAll();
   }
 }

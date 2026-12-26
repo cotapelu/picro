@@ -4,6 +4,17 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 39 (2026-12-17) — God Object refactor bước 5: session-manager.ts
+
+- **Focus**: Giảm kích thước God Object session-manager.ts (~600 → ~550 lines), tách static factories ra helpers
+- **Tasks Completed**:
+  - **session-manager-factory.ts**: Thêm 6 pure static factories: `sessionManagerCreate`, `sessionManagerOpen`, `sessionManagerContinueRecent`, `sessionManagerInMemory`, `sessionManagerList`, `sessionManagerListAll`
+  - **session-manager.ts**: Static methods delegate sang factory helpers; thêm `public static createInstance()` để factory tạo instance qua private constructor; xóa unused imports (`getAgentDir`, `getDefaultSessionDir`, `findMostRecentSession`, `buildSessionInfo`, `readdirSync`); `-~50 lines`
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; session tests 175 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~45 phút (extract + fix circular import + verify)
+
 ### Iteration 38 (2026-12-17) — God Object refactor bước 4: session-manager.ts
 
 - **Focus**: Giảm kích thước God Object session-manager.ts (~760 → ~600 lines), tách Append & Entry builders ra helpers
