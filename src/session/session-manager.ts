@@ -40,6 +40,11 @@ import {
   decryptSessionText,
 } from "./session-manager-helpers.js";
 export * from "./session-manager-helpers.js";
+import {
+  findByLabel as searchFindByLabel,
+  findByTypes as searchFindByTypes,
+  searchMessages as searchSearchMessages,
+} from "./session-manager-search.js";
 
 // ============================================================================
 // Types (re-exported for consumers)
@@ -786,37 +791,24 @@ export class SessionManager {
   // ============================================================================
 
   /**
-   * Find entries by label substring
+   * Find entries whose label contains the given substring (case-sensitive).
    */
   findByLabel(label: string): SessionEntry[] {
-    const result: SessionEntry[] = [];
-    for (const [entryId, entryLabel] of this.labelsById) {
-      if (entryLabel.includes(label)) {
-        const entry = this.byId.get(entryId);
-        if (entry) result.push(entry);
-      }
-    }
-    return result;
+    return searchFindByLabel(this.labelsById, this.byId, label);
   }
 
   /**
-   * Find entries by type(s)
+   * Find entries whose type is in the given list.
    */
   findByTypes(types: string[]): SessionEntry[] {
-    return this.fileEntries.filter(e => types.includes(e.type)) as SessionEntry[];
+    return searchFindByTypes(this.fileEntries, types);
   }
 
   /**
-   * Search message content case-insensitively
+   * Search message content case-insensitively.
    */
   searchMessages(query: string): SessionMessageEntry[] {
-    const lowerQ = query.toLowerCase();
-    return this.fileEntries.filter(e => {
-      if (e.type !== "message") return false;
-      const msgEntry = e;
-      const content = JSON.stringify(msgEntry.message).toLowerCase();
-      return content.includes(lowerQ);
-    }) as SessionMessageEntry[];
+    return searchSearchMessages(this.fileEntries, query);
   }
 
   // ============================================================================
