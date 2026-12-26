@@ -292,3 +292,11 @@
 - Cập nhật 3 test files (agent-loop.test.ts, agent-loop.coverage.test.ts, agent-loop.branches.test.ts) gọi helper trực tiếp thay vì truy cập private
 - agent-loop ~1740 lines (giảm từ 1770), giữ public API không đổi
 - typecheck 0 errors, check 0 errors (0 warnings), agent tests 624/624 pass, build pass*
+
+---
+
+*Last updated: 2026-12-17 — God Object refactor bước 2 (agent-loop.ts):
+- Thêm 2 pure helpers vào agent-loop-pure.ts: buildAssistantContent, buildToolContent (+ 5 private helpers: buildContentBlocksFromRaw, buildContentBlocksFromScalar, buildTextBlock, buildThinkingBlock, buildToolCallBlock, appendToolCallBlocks)
+- agent-loop.ts: createAssistantTurn/createToolTurn delegate sang helpers; xóa 2 method private (_buildAssistantContent, _buildToolContent); `-~50 lines`
+- agent-loop ~1700 lines (giảm từ 1770), giữ public API không đổi
+- typecheck 0 errors, check 0 errors (0 warnings), agent tests 624/624 pass, build pass*

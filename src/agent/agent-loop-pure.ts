@@ -5,7 +5,13 @@
  * All functions are side-effect free and do not depend on class instance state.
  */
 
-import type { ConversationTurn, ToolResult } from "./types.js";
+import type {
+  ContentBlock,
+  ConversationTurn,
+  ImageBlock,
+  TextBlock,
+  ToolResult,
+} from "./types.js";
 
 /**
  * Combine multiple AbortSignals into one. If any input signal aborts, the
@@ -56,4 +62,110 @@ export function turnsToText(turns: readonly ConversationTurn[]): string {
     }
   }
   return parts.join("\n");
+}
+
+/** Build assistant content blocks from an LLM response object. */
+export function buildAssistantContent(response: any): ContentBlock[] {
+  const rawContent = response?.content;
+  const contentBlocks: ContentBlock[] = buildContentBlocksFromRaw(rawContent);
+  appendToolCallBlocks(contentBlocks, response?.toolCalls);
+  return contentBlocks;
+}
+
+/** Build content blocks from raw array content. */
+function buildContentBlocksFromRaw(rawContent: any): ContentBlock[] {
+  if (!Array.isArray(rawContent)) {
+    return buildContentBlocksFromScalar(rawContent);
+  }
+  const contentBlocks: ContentBlock[] = [];
+  for (const block of rawContent) {
+    if (!block || typeof block !== 'object') continue;
+    if (block.type === 'text') {
+      const textBlock = buildTextBlock(block);
+      if (textBlock) contentBlocks.push(textBlock);
+    } else if (block.type === 'thinking') {
+      const thinkingBlock = buildThinkingBlock(block);
+      if (thinkingBlock) contentBlocks.push(thinkingBlock);
+    } else if (block.type === 'toolCall') {
+      const toolCallBlock = buildToolCallBlock(block);
+      if (toolCallBlock) contentBlocks.push(toolCallBlock);
+    }
+  }
+  return contentBlocks;
+}
+
+/** Build content blocks from scalar/string/unknown raw content. */
+function buildContentBlocksFromScalar(rawContent: any): ContentBlock[] {
+  if (typeof rawContent === 'string' && rawContent.length > 0) {
+    return [{ type: 'text', text: rawContent }];
+  }
+  if (rawContent !== undefined && rawContent !== null && typeof rawContent !== 'string') {
+    return [{ type: 'text', text: String(rawContent) }];
+  }
+  return [];
+}
+
+/** Build a text content block from a raw block. Returns null if empty. */
+function buildTextBlock(block: any): ContentBlock | null {
+  const text = typeof block.text === 'string' ? block.text : String(block.text ?? '');
+  return text.length > 0 ? { type: 'text', text } : null;
+}
+
+/** Build a thinking content block from a raw block. Returns null if empty. */
+function buildThinkingBlock(block: any): ContentBlock | null {
+  const thinking = typeof block.thinking === 'string' ? block.thinking : String(block.thinking ?? '');
+  return thinking.length > 0 ? { type: 'thinking', thinking } : null;
+}
+
+/** Build a toolCall content block from a raw block. Returns null if invalid. */
+function buildToolCallBlock(block: any): ContentBlock | null {
+  if (!block.id || !block.name) return null;
+  return {
+    type: 'toolCall',
+    id: block.id,
+    name: block.name,
+    arguments: block.arguments ?? {},
+  };
+}
+
+/** Append toolCall blocks from response.toolCalls into contentBlocks. */
+function appendToolCallBlocks(
+  contentBlocks: ContentBlock[],
+  toolCalls: any
+): void {
+  if (!Array.isArray(toolCalls)) return;
+  for (const tc of toolCalls) {
+    if (!tc || !tc.id || !tc.name) continue;
+    let args: Record<string, unknown> = tc.arguments ?? {};
+    if (typeof args === 'string') {
+      try {
+        args = JSON.parse(args) as Record<string, unknown>;
+      } catch {
+        args = {};
+      }
+    }
+    contentBlocks.push({
+      type: 'toolCall',
+      id: tc.id,
+      name: tc.name,
+      arguments: args,
+    });
+  }
+}
+
+/** Build tool result content blocks from a ToolResult. */
+export function buildToolContent(result: ToolResult): (TextBlock | ImageBlock)[] {
+  const isError = "error" in result;
+  if (isError) {
+    return [{ type: "text", text: result.error }];
+  }
+  const successful = result;
+  if (typeof successful.content === "string") {
+    return [{ type: "text", text: successful.content }];
+  } else if (Array.isArray(successful.content)) {
+    return successful.content;
+  } else {
+    const json = JSON.stringify(successful.content, null, 2);
+    return [{ type: "text", text: json }];
+  }
 }

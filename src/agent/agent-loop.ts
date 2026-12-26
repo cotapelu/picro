@@ -39,6 +39,8 @@ import {
   combineSignals as pureCombineSignals,
   getResultText as pureGetResultText,
   turnsToText as pureTurnsToText,
+  buildAssistantContent as pureBuildAssistantContent,
+  buildToolContent as pureBuildToolContent,
 } from "./agent-loop-pure.js";
 
 /**
@@ -1128,86 +1130,16 @@ export class AgentLoop {
    *   non-streaming shape here silently nested the whole block array inside a
    *   single text block and dropped every toolCall block.
    */
-  private _buildAssistantContent(response: any): ContentBlock[] {
-    const contentBlocks: ContentBlock[] = [];
-    const rawContent = response?.content;
-
-    if (Array.isArray(rawContent)) {
-      for (const block of rawContent) {
-        if (!block || typeof block !== 'object') continue;
-        if (block.type === 'text') {
-          const text = typeof block.text === 'string' ? block.text : String(block.text ?? '');
-          if (text.length > 0) contentBlocks.push({ type: 'text', text });
-        } else if (block.type === 'thinking') {
-          const thinking = typeof block.thinking === 'string' ? block.thinking : String(block.thinking ?? '');
-          if (thinking.length > 0) contentBlocks.push({ type: 'thinking', thinking });
-        } else if (block.type === 'toolCall') {
-          if (!block.id || !block.name) continue;
-          contentBlocks.push({
-            type: 'toolCall',
-            id: block.id,
-            name: block.name,
-            arguments: block.arguments ?? {},
-          });
-        }
-        // image blocks are not valid in assistant turns
-      }
-    } else if (typeof rawContent === 'string' && rawContent.length > 0) {
-      contentBlocks.push({ type: 'text', text: rawContent });
-    } else if (rawContent !== undefined && rawContent !== null && typeof rawContent !== 'string') {
-      // Defensive: unknown non-string content (numbers, objects) → text
-      contentBlocks.push({ type: 'text', text: String(rawContent) });
-    }
-
-    const toolCalls = response?.toolCalls;
-    if (Array.isArray(toolCalls)) {
-      for (const tc of toolCalls) {
-        if (!tc || !tc.id || !tc.name) continue;
-        let args: Record<string, unknown> = tc.arguments ?? {};
-        if (typeof args === 'string') {
-          try {
-            args = JSON.parse(args) as Record<string, unknown>;
-          } catch {
-            args = {};
-          }
-        }
-        contentBlocks.push({
-          type: 'toolCall',
-          id: tc.id,
-          name: tc.name,
-          arguments: args,
-        });
-      }
-    }
-    return contentBlocks;
-  }
-
   private createAssistantTurn(response: any): ConversationTurn {
     return {
       id: randomUUID(),
       role: "assistant",
-      content: this._buildAssistantContent(response),
+      content: pureBuildAssistantContent(response),
       timestamp: Date.now(),
       stopReason: response.stopReason,
       errorMessage: response.errorMessage,
       usage: response.usage,
     };
-  }
-
-  private _buildToolContent(result: ToolResult): (TextBlock | ImageBlock)[] {
-    const isError = "error" in result;
-    if (isError) {
-      return [{ type: "text", text: (result).error }];
-    }
-    const successful = result;
-    if (typeof successful.content === "string") {
-      return [{ type: "text", text: successful.content }];
-    } else if (Array.isArray(successful.content)) {
-      return successful.content;
-    } else {
-      const json = JSON.stringify(successful.content, null, 2);
-      return [{ type: "text", text: json }];
-    }
   }
 
   private createToolTurn(result: ToolResult): ToolTurn {
@@ -1216,7 +1148,7 @@ export class AgentLoop {
       role: "tool",
       toolCallId: result.toolCallId,
       toolName: result.toolName,
-      content: this._buildToolContent(result),
+      content: pureBuildToolContent(result),
       isError,
       details: (result as any).metadata?.details,
       timestamp: Date.now(),

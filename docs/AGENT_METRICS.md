@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 44 (2026-12-17) — God Object refactor bước 2: agent-loop.ts
+
+- **Focus**: Tiếp tục giảm kích thước God Object agent-loop.ts (~1740 → ~1700 lines), tách content builders ra helpers
+- **Tasks Completed**:
+  - **agent-loop-pure.ts**: Thêm 2 pure helpers: `buildAssistantContent`, `buildToolContent` + 5 private helpers (`buildContentBlocksFromRaw`, `buildContentBlocksFromScalar`, `buildTextBlock`, `buildThinkingBlock`, `buildToolCallBlock`, `appendToolCallBlocks`). Mỗi hàm ≤20 dòng, complexity ≤10, không magic numbers.
+  - **agent-loop.ts**: `createAssistantTurn`/`createToolTurn` delegate sang helpers; xóa 2 method private (`_buildAssistantContent`, `_buildToolContent`); `-~50 lines`
+  - **Sửa lỗi**: `max-lines-per-function` (53→≤50) và `complexity` (32→≤15) trên `buildAssistantContent` bằng cách tách thành các hàm nhỏ hơn.
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings; build ✅ Pass; agent tests 624/624 pass
+- **Rollbacks**: 0
+- **Regressions**: None
+- **MTTR**: ~40 phút (extract + fix lint complexity + verify full agent suite)
+
 ### Iteration 43 (2026-12-17) — God Object refactor bước 1: agent-loop.ts
 
 - **Focus**: Giảm kích thước God Object agent-loop.ts (1770 lines), tách pure helpers ra file riêng
