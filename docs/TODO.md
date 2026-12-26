@@ -14,7 +14,7 @@ Từ ARCH.md §10.3 (3 rào cản kiến trúc):
 |---|---------|-----------|-------------|
 | 1 | Contract đồng bộ 100% — 0/15 API `get*` trả `Promise` | ⏳ Chưa làm | Thêm `ready?(): Promise<void>` vào contract; `GET /api/state` pre-fetch + cache. Ink không sửa gì. |
 | 2 | `getMarkdownTransformers()` trả **function** | ⏳ Chưa làm | Backend trả metadata; Web dùng `renderers/mermaid.ts` dùng chung. Transformer extension chỉ báo "không khả dụng". |
-| 3 | Controller gọi ngược vào view | ⏳ Chưa làm | Đảo chiều: backend phát WS command (`editor.clear/setText/insert`), Web tự thực thi. `handleCtrlZ`/`setTerminal`/`onShutdown` → no-op trên Web. |
+| 3 | Controller gọi ngược vào view | ⏳ Đang làm (phần import tui/ink ✅ xong) | Đảo chiều: backend phát WS command (`editor.clear/setText/insert`), Web tự thực thi. `handleCtrlZ`/`setTerminal`/`onShutdown` → no-op trên Web. Phần import tui/ink (getTheme, ProgramStatusReporter) đã tách ra neutral types + program-status.ts. Còn WS command inversion. |
 
 **Bước 2d→6 (đã hoàn tất Iteration 37-40):**
 - ✅ Contract trung tính: `modes/interactive/types.ts`, `controller-bridge.ts`, `renderers/`

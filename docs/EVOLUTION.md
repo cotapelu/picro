@@ -22,7 +22,7 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 ## In Progress
 
 - **Print Mode Enhancements**: Consider streaming response or full conversation output.
-- **God Object Refactor**: `session-manager.ts` bước 1 hoàn tất (tách 3 utility mã hóa, -45 lines). `interactive-controller.ts` (2952 lines, có `eslint-disable` toàn file) và `agent-loop.ts` (1770 lines) cần tiếp tục.
+- **God Object Refactor**: `session-manager.ts` bước 1 hoàn tất (tách 3 utility mã hóa, -45 lines). `interactive-controller.ts` ~2907 lines, **đã tách xong phụ thuộc tui/ink** (getTheme, ProgramStatusReporter di chuyển sang neutral types + program-status.ts), nhưng vẫn có `eslint-disable` toàn file — cần tiếp tục giảm complexity. `agent-loop.ts` 1770 lines cần xem xét.
 
 ## Planned
 
