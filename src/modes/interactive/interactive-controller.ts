@@ -26,6 +26,7 @@ import {
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
 import { ProgramStatusReporter } from './utils/program-status.js';
+import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv, type EnvReader } from './utils/env.js';
@@ -1002,89 +1003,7 @@ export class InteractiveController {
     return sessions;
   }
 
-  /**
-   * Xây dựng cấu trúc cây từ các phiên dựa trên parentSessionPath.
-   * Trả về các nút gốc sắp xếp theo hoạt động gần nhất (giảm dần).
-   */
-  private buildSessionTree(sessions: SessionInfo[]): SessionTreeNode[] {
-    const byPath = new Map<string, SessionTreeNode>();
-
-    for (const session of sessions) {
-      const sessionPath = session.path ?? session.id;
-      byPath.set(sessionPath, { session, children: [], latestActivity: session.modified ?? 0 });
-    }
-
-    const roots: SessionTreeNode[] = [];
-
-    for (const session of sessions) {
-      const sessionPath = session.path ?? session.id;
-      const node = byPath.get(sessionPath)!;
-      const parentPath = session.parentSessionPath;
-
-      if (parentPath && byPath.has(parentPath)) {
-        byPath.get(parentPath)!.children.push(node);
-      } else {
-        roots.push(node);
-      }
-    }
-
-    // Chống cycle: session file thủ công/hỏng có thể tạo chu trình cha-con
-    // (A cha của B, B cha của A) ⇒ đệ quy trần ⇒ stack overflow crash toàn bộ
-    // controller. Guard bằng tập đã thăm (X.md §14: dữ liệu ngoài = thù địch).
-    const updateLatestActivity = (node: SessionTreeNode, seen: Set<SessionTreeNode> = new Set()): number => {
-      if (seen.has(node)) return node.session.modified ?? 0;
-      seen.add(node);
-      let latestActivity = node.session.modified ?? 0;
-      for (const child of node.children) {
-        latestActivity = Math.max(latestActivity, updateLatestActivity(child, seen));
-      }
-      node.latestActivity = latestActivity;
-      return latestActivity;
-    };
-
-    for (const root of roots) {
-      updateLatestActivity(root);
-    }
-
-    // Sắp xếp con và gốc theo hoạt động gần nhất trong từng nhánh (giảm dần)
-    // (cũng chống cycle — sortNodes chỉ sort, không đệ quy vô hạn vì tree
-    // đã được build từ map; vẫn giữ guard cho dữ liệu lạ.)
-    const sortNodes = (nodes: SessionTreeNode[], seen: Set<SessionTreeNode> = new Set()): void => {
-      nodes.sort((a, b) => b.latestActivity - a.latestActivity);
-      for (const node of nodes) {
-        if (seen.has(node)) continue;
-        seen.add(node);
-        sortNodes(node.children, seen);
-      }
-    };
-    sortNodes(roots);
-
-    return roots;
-  }
-
-  /**
-   * Làm phẳng cây thành danh sách hiển thị với siêu dữ liệu cấu trúc cây.
-   */
-  private flattenSessionTree(roots: SessionTreeNode[]): FlatSessionNode[] {
-    const result: FlatSessionNode[] = [];
-
-    const walk = (node: SessionTreeNode, depth: number, ancestorContinues: boolean[], isLast: boolean): void => {
-      result.push({ session: node.session, depth, isLast, ancestorContinues });
-
-      for (let i = 0; i < node.children.length; i++) {
-        const childIsLast = i === node.children.length - 1;
-        // Chỉ hiển thị đường tiếp nối cho tổ tiên không phải gốc
-        const continues = depth > 0 ? !isLast : false;
-        walk(node.children[i], depth + 1, [...ancestorContinues, continues], childIsLast);
-      }
-    };
-
-    for (let i = 0; i < roots.length; i++) {
-      walk(roots[i], 0, [], i === roots.length - 1);
-    }
-
-    return result;
-  }
+// buildSessionTree & flattenSessionTree đã tách ra utils/interactive-session-tree-helpers.ts
 
   /**
    * Lọc và sắp xếp các phiên (chế độ phẳng).
@@ -1153,8 +1072,8 @@ export class InteractiveController {
     const sessions = await this.getSessions(scope);
 
     if (sortMode === "threaded" && !query.trim()) {
-      const roots = this.buildSessionTree(sessions);
-      const flatNodes = this.flattenSessionTree(roots);
+      const roots = buildSessionTree(sessions);
+      const flatNodes = flattenSessionTree(roots);
       return { roots, flatNodes };
     }
 

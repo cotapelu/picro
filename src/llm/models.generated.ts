@@ -1855,7 +1855,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text"],
-			cost: { input: 0.85, output: 2.65, cacheRead: 0.028475, cacheWrite: 0 },
+			cost: { input: 1.6, output: 5.05, cacheRead: 0.0544, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -2399,6 +2399,18 @@ export const MODELS = {
 			contextWindow: 163842,
 			maxTokens: 8000
 		} satisfies Model<"openai-completions">,
+		"deepseek/deepseek-v3.2:tee": {
+			id: "deepseek/deepseek-v3.2:tee",
+			name: "DeepSeek: DeepSeek V3.2 (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 1.42, output: 4.7, cacheRead: 0.2982, cacheWrite: 0 },
+			contextWindow: 163840,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"deepseek/deepseek-v4-flash": {
 			id: "deepseek/deepseek-v4-flash",
 			name: "DeepSeek V4 Flash",
@@ -2445,7 +2457,7 @@ export const MODELS = {
 			input: ["text"],
 			cost: { input: 1.32, output: 3.96, cacheRead: 0.132, cacheWrite: 0 },
 			contextWindow: 1048576,
-			maxTokens: 384000
+			maxTokens: 393216
 		} satisfies Model<"openai-completions">,
 		"deepseek/deepseek-v4-pro-0813": {
 			id: "deepseek/deepseek-v4-pro-0813",
@@ -2515,7 +2527,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.21, output: 1.1, cacheRead: 0.0021, cacheWrite: 0 },
+			cost: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 384000
 		} satisfies Model<"openai-completions">,
@@ -2780,8 +2792,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
-			contextWindow: 1000000,
-			maxTokens: 943718
+			contextWindow: 1048576,
+			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
 		"google/gemini-4-neon-fast": {
 			id: "google/gemini-4-neon-fast",
@@ -2792,8 +2804,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 6, output: 30, cacheRead: 0.3, cacheWrite: 0 },
-			contextWindow: 1000000,
-			maxTokens: 1000000
+			contextWindow: 1048576,
+			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,
 		"google/gemini-helium": {
 			id: "google/gemini-helium",
@@ -2827,7 +2839,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text", "image"],
-			cost: { input: 0.08, output: 0.16, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.08, output: 0.45, cacheRead: 0.04, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
@@ -2875,7 +2887,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.096, output: 0.296, cacheRead: 0.05664, cacheWrite: 0 },
+			cost: { input: 0.095, output: 0.29, cacheRead: 0.05605, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 32768
 		} satisfies Model<"openai-completions">,
@@ -3263,6 +3275,18 @@ export const MODELS = {
 			contextWindow: 1048576,
 			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,
+		"meta/muse-glimmer-1.5:tee": {
+			id: "meta/muse-glimmer-1.5:tee",
+			name: "Meta: Muse Glimmer 1.5 (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0.3, output: 1.2, cacheRead: 0.039, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"meta/muse-glimmer-30b": {
 			id: "meta/muse-glimmer-30b",
 			name: "Muse Glimmer 30B",
@@ -3551,6 +3575,18 @@ export const MODELS = {
 			contextWindow: 131072,
 			maxTokens: 128000
 		} satisfies Model<"openai-completions">,
+		"mistralai/mistral-nemo:tee": {
+			id: "mistralai/mistral-nemo:tee",
+			name: "Mistral: Mistral Nemo (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0.03, output: 0.03, cacheRead: 0.015, cacheWrite: 0 },
+			contextWindow: 131072,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"mistralai/mistral-small": {
 			id: "mistralai/mistral-small",
 			name: "Mistral: Mistral Small",
@@ -3715,7 +3751,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 0 },
+			cost: { input: 2.7, output: 13.5, cacheRead: 0.27, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,
@@ -3730,18 +3766,6 @@ export const MODELS = {
 			cost: { input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0.3 },
 			contextWindow: 1048576,
 			maxTokens: 1048576
-		} satisfies Model<"openai-completions">,
-		"moonshotai/kimi-k3:tee": {
-			id: "moonshotai/kimi-k3:tee",
-			name: "MoonshotAI: Kimi K3 (TEE)",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 2.3, output: 12, cacheRead: 0.17411, cacheWrite: 0 },
-			contextWindow: 1048576,
-			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
 		"motif-technologies/motif-3": {
 			id: "motif-technologies/motif-3",
@@ -4775,6 +4799,18 @@ export const MODELS = {
 			contextWindow: 131072,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
+		"openai/gpt-oss-120b:tee": {
+			id: "openai/gpt-oss-120b:tee",
+			name: "OpenAI: gpt-oss-120b (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 0.12, output: 0.5, cacheRead: 0.042, cacheWrite: 0 },
+			contextWindow: 131072,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"openai/gpt-oss-20b": {
 			id: "openai/gpt-oss-20b",
 			name: "GPT OSS 20B",
@@ -5075,6 +5111,18 @@ export const MODELS = {
 			contextWindow: 262144,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
+		"qwen/qwen3-30b-a3b-instruct-2507:tee": {
+			id: "qwen/qwen3-30b-a3b-instruct-2507:tee",
+			name: "Qwen: Qwen3 30B A3B Instruct 2507 (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0.1, output: 0.32, cacheRead: 0.05, cacheWrite: 0 },
+			contextWindow: 262144,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-32b": {
 			id: "qwen/qwen3-32b",
 			name: "Qwen3 32B",
@@ -5135,6 +5183,18 @@ export const MODELS = {
 			contextWindow: 256000,
 			maxTokens: 235929
 		} satisfies Model<"openai-completions">,
+		"qwen/qwen3-coder-next:tee": {
+			id: "qwen/qwen3-coder-next:tee",
+			name: "Qwen: Qwen3 Coder Next (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0.11, output: 0.8, cacheRead: 0.0495, cacheWrite: 0 },
+			contextWindow: 262144,
+			maxTokens: 65536
+		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-next-80b-a3b-instruct": {
 			id: "qwen/qwen3-next-80b-a3b-instruct",
 			name: "Qwen3-Next 80B-A3B Instruct",
@@ -5170,6 +5230,18 @@ export const MODELS = {
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 32768
+		} satisfies Model<"openai-completions">,
+		"qwen/qwen3-vl-30b-a3b-instruct:tee": {
+			id: "qwen/qwen3-vl-30b-a3b-instruct:tee",
+			name: "Qwen: Qwen3 VL 30B A3B Instruct (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: false,
+			input: ["text", "image"],
+			cost: { input: 0.17, output: 0.65, cacheRead: 0.085, cacheWrite: 0 },
+			contextWindow: 262144,
+			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-vl-8b-instruct": {
 			id: "qwen/qwen3-vl-8b-instruct",
@@ -5827,9 +5899,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.07, output: 0.281, cacheRead: 0.003, cacheWrite: 0 },
-			contextWindow: 1024000,
-			maxTokens: 64000
+			cost: { input: 0.056, output: 0.2248, cacheRead: 0.0024, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"tencent/hy4.1-flash:tee": {
 			id: "tencent/hy4.1-flash:tee",
@@ -5839,7 +5911,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.15, output: 0.6, cacheRead: 0.015, cacheWrite: 0 },
+			cost: { input: 0.6, output: 2.4, cacheRead: 0.06, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
@@ -6271,7 +6343,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text"],
-			cost: { input: 1.25, output: 4, cacheRead: 0.2, cacheWrite: 0 },
+			cost: { input: 1.95, output: 6.2, cacheRead: 0.312, cacheWrite: 0 },
 			contextWindow: 202752,
 			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
@@ -6560,7 +6632,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 3, output: 15, cacheRead: 0.15, cacheWrite: 0 },
-			contextWindow: 1000000,
+			contextWindow: 1048576,
 			maxTokens: 943718
 		} satisfies Model<"openai-completions">,
 		"~google/gemini-pro-latest": {
@@ -6587,18 +6659,6 @@ export const MODELS = {
 			contextWindow: 1048576,
 			maxTokens: 943718
 		} satisfies Model<"openai-completions">,
-		"~moonshotai/kimi-latest:tee": {
-			id: "~moonshotai/kimi-latest:tee",
-			name: "MoonshotAI: Kimi Latest (TEE)",
-			api: "openai-completions",
-			provider: "kilo",
-			baseUrl: "https://api.kilo.ai/api/gateway",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 2.3, output: 12, cacheRead: 0.17411, cacheWrite: 0 },
-			contextWindow: 1048576,
-			maxTokens: 65535
-		} satisfies Model<"openai-completions">,
 		"~moonshotai/kimi-pro-latest": {
 			id: "~moonshotai/kimi-pro-latest",
 			name: "MoonshotAI: Kimi Pro Latest",
@@ -6619,7 +6679,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 0 },
+			cost: { input: 2.7, output: 13.5, cacheRead: 0.27, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 943718
 		} satisfies Model<"openai-completions">,

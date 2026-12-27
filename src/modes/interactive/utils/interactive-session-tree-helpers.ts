@@ -1,0 +1,88 @@
+// Interactive session tree helpers - Pure functions, không phụ thuộc instance state
+// Được tách từ InteractiveController để giảm God Object (anti-pattern #1).
+// Không import tui/ink, không dùng React.
+
+import type { FlatSessionNode, SessionInfo, SessionTreeNode } from '../types.js';
+
+/**
+ * Xây dựng cấu trúc cây từ các phiên dựa trên parentSessionPath.
+ * Trả về các nút gốc sắp xếp theo hoạt động gần nhất (giảm dần).
+ *
+ * Guard chống cycle: session file thủ công/hỏng có thể tạo chu trình cha-con
+ * (A cha của B, B cha của A) ⇒ đệ quy trần ⇒ stack overflow crash toàn bộ
+ * controller. Guard bằng tập đã thăm.
+ */
+export function buildSessionTree(sessions: readonly SessionInfo[]): SessionTreeNode[] {
+  const byPath = new Map<string, SessionTreeNode>();
+
+  for (const session of sessions) {
+    const sessionPath = session.path ?? session.id;
+    byPath.set(sessionPath, { session, children: [], latestActivity: session.modified ?? 0 });
+  }
+
+  const roots: SessionTreeNode[] = [];
+
+  for (const session of sessions) {
+    const sessionPath = session.path ?? session.id;
+    const node = byPath.get(sessionPath)!;
+    const parentPath = session.parentSessionPath;
+
+    if (parentPath && byPath.has(parentPath)) {
+      byPath.get(parentPath)!.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  const updateLatestActivity = (node: SessionTreeNode, seen: Set<SessionTreeNode> = new Set()): number => {
+    if (seen.has(node)) return node.session.modified ?? 0;
+    seen.add(node);
+    let latestActivity = node.session.modified ?? 0;
+    for (const child of node.children) {
+      latestActivity = Math.max(latestActivity, updateLatestActivity(child, seen));
+    }
+    node.latestActivity = latestActivity;
+    return latestActivity;
+  };
+
+  for (const root of roots) {
+    updateLatestActivity(root);
+  }
+
+  const sortNodes = (nodes: SessionTreeNode[], seen: Set<SessionTreeNode> = new Set()): void => {
+    nodes.sort((a, b) => b.latestActivity - a.latestActivity);
+    for (const node of nodes) {
+      if (seen.has(node)) continue;
+      seen.add(node);
+      sortNodes(node.children, seen);
+    }
+  };
+
+  sortNodes(roots);
+
+  return roots;
+}
+
+/**
+ * Làm phẳng cây thành danh sách hiển thị với siêu dữ liệu cấu trúc cây.
+ */
+export function flattenSessionTree(roots: readonly SessionTreeNode[]): FlatSessionNode[] {
+  const result: FlatSessionNode[] = [];
+
+  const walk = (node: SessionTreeNode, depth: number, ancestorContinues: boolean[], isLast: boolean): void => {
+    result.push({ session: node.session, depth, isLast, ancestorContinues });
+
+    for (let i = 0; i < node.children.length; i++) {
+      const childIsLast = i === node.children.length - 1;
+      // Chỉ hiển thị đường tiếp nối cho tổ tiên không phải gốc
+      const continues = depth > 0 ? !isLast : false;
+      walk(node.children[i], depth + 1, [...ancestorContinues, continues], childIsLast);
+    }
+  };
+
+  for (let i = 0; i < roots.length; i++) {
+    walk(roots[i], 0, [], i === roots.length - 1);
+  }
+
+  return result;
+}
