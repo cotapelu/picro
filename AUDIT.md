@@ -1,237 +1,210 @@
-# BÁO CÁO AUDIT HỆ THỐNG — PI-CRO (vòng 2 — trạng thái SAU KHI FIX Đợt 1)
+# BÁO CÁO AUDIT HỆ THỐNG — PI-CRO (vòng 3 — RE-VERIFY độc lập vòng 2 + trạng thái hiện hành)
 
-**Ngày:** 2026-12-25 (thay thế bản vòng 1 cùng ngày, vốn thay thế bản gốc commit `cd33f86`)
-**Đối tượng:** App code `src/` — **354 file TS/TSX/MJS, 76.385 dòng** (chỉ đọc app code; không đọc test/.md khi audit).
-**Trạng thái tài liệu này:** vòng 1 liệt kê 35 findings; đợt fix ngay sau đó đã xử lý **17 findings trọn vẹn + 2 một phần**. File này ghi nhận: (a) những gì đã fix kèm cách verify, (b) **những vấn đề còn lại chưa làm** — chi tiết đầy đủ để làm tiếp, (c) điểm số cập nhật.
+**Ngày:** 2026-12-28 (thay thế bản vòng 2 cùng nội dung ngày 2026-12-25, bảo toàn trong git commit `aca5063`)
+**Đối tượng:** App code `src/` tại commit `7f95f50` — **370 file TS/TSX/MJS (không tính test), 79.277 dòng** (vòng 2 đếm 354 file / 76.385 dòng; code phình thêm do 51 commit refactor sau đó — xem §5).
+**Phương pháp vòng này:** KHÔNG fix gì mới. Đây là vòng **xác minh độc lập**: đối chiếu lại toàn bộ 35 findings vòng 2 với code hiện hành (grep + đọc trực tiếp từng file:line), chạy `npm run typecheck` + 4 file test liên quan fix. Kết quả: **34/35 findings khớp code hiện tại; 1 sub-claim lỗi thời** (F-10 "không /metrics" — đã được commit `6f8fbe1` thêm sau khi vòng 2 viết, cùng ngày nhưng muộn hơn 4 tiếng).
 
-**Tổng điểm hiện tại: 71/100** (vòng 1: 62/100) — **VẪN CHƯA ĐẠT ngưỡng 90 cho production.**
+**Tổng điểm hiện tại: 71/100** (không đổi so với vòng 2 — lý do chi tiết ở §10) — **VẪN CHƯA ĐẠT ngưỡng 90 cho production.**
 
 ---
 
-## 1. TÓM TẮT GIÁM ĐỐC (trạng thái hiện tại)
+## 1. TÓM TẮT GIÁM ĐỐC
 
 | Nhóm | Số lượng | Mã |
 |------|----------|-----|
-| ✅ Đã fix trọn vẹn | 17 | F-01, F-02, F-04, F-05, F-07, F-12, F-14, F-15, F-16, F-24, F-25, F-26, F-27, F-28, F-32 (+2 P1 một phần xem dưới) |
-| 🟡 Đã fix một phần | 2 | F-06 (atomic write ✅, lock cross-process ❌), F-08 (clamp timeout ✅, lọc env ❌, containment bash ❌) |
-| ❌ Còn mở | 16 | F-03, F-09, F-10, F-11, F-13, F-17, F-18, F-19, F-20, F-21, F-22, F-23, F-29, F-30, F-31, F-33, F-34, F-35 |
+| ✅ Đã fix (re-verify xác nhận còn trong code) | 15 | F-01, F-02, F-04, F-05, F-07, F-12, F-14, F-15, F-16, F-24, F-25, F-26, F-27, F-28, F-32 |
+| 🟡 Đã fix một phần (phần mở re-verify vẫn mở) | 2 | F-06 (atomic write ✅, lock cross-process ❌), F-08 (clamp timeout ✅, lọc env ❌) |
+| ❌ Còn mở (re-verify xác nhận vẫn còn nguyên) | 18 | F-03, F-09, F-10, F-11, F-13, F-17, F-18, F-19, F-20, F-21, F-22, F-23, F-29, F-30, F-31, F-33, F-34, F-35 |
 
-**Kết luận:** 2 bug P0 correctness đã đóng; các lỗi security-hardening và broken-feature còn lại tập trung ở 3 nhóm lớn: **(1) dead code ~40% + observability = 0** (F-09/F-10 — cần quyết định wire hay attic, không phải bugfix), **(2) chuỗi secret** (F-03 env fallback, F-11 token transport, F-20 clipboard, F-22 XOR), **(3) tính năng hỏng cần implement thật** (F-19 extensions API, F-21 share, F-31 export/install/mermaid).
+*(Sửa lỗi đếm của vòng 2: bảng vòng 2 ghi "17 fix / 16 còn mở" nhưng danh sách ID thực tế là 15 + 2 + 18 = 35 — khớp tổng số findings.)*
 
-**Verify của đợt fix:** `npm run check` ✅ · `npm run typecheck` ✅ · test các file liên quan: **~115 file / ~2.370 tests pass** (4 batch, không chạy toàn bộ suite theo yêu cầu); baseline trước fix: 279/279 file pass — nghĩa là mọi test từng "cement" hành vi sai cũ đều đã được cập nhật có chủ đích (liệt kê ở §2).
+**Kết luận:** Vòng 2 viết đúng và vẫn đúng với code hiện hành, ngoại trừ: (a) F-10 đã được cải thiện một phần sau đó (`/metrics` tồn tại); (b) nhiều vị trí đã dịch chuyển do refactor God-Object sau vòng 2 (session-manager, agent-loop, controller tách file — hành vi re-verify từng cái, không phát hiện regression); (c) 51 commit kể từ vòng 2 có vài thay đổi đáng kể (§5) trong đó **2 tính năng GDPR mới (`/delete`, `/export`) chưa từng được audit** — cần vòng audit riêng.
 
----
-
-## 2. ĐÃ FIX ĐỢT 1 (bằng chứng + cách verify)
-
-Mọi fix đều theo đúng code hiện hành; test chạy lại chỉ các file liên quan (theo yêu cầu, không chạy toàn suite).
-
-| Mã | Fix | Vị trí đã sửa | Verify |
-|----|-----|---------------|--------|
-| **F-01** (P0, stale cache) | Thêm `readOnly` vào `ToolDefinition`; chỉ tool read-only được cache; tool mutate **xóa toàn bộ cache** sau khi chạy và không được phục vụ từ cache; LRU thật (touch khi hit, thay FIFO mislabeled). Wire `readOnly` qua `wrapBuiltinTool` + đăng ký `Agent`. Mark `readOnly: true` cho read/ls/grep/find. | `src/agent/types.ts`, `src/agent/tool-executor.ts` (cache check + store), `src/session/agent-session-services.ts`, `src/agent/agent.ts`, `src/tools/{read,ls,grep-tool,find-tool}.ts` | Test mới "does not cache mutating tools and invalidates the cache after them" trong `tool-executor.test.ts`; 2 test cache cũ cập nhật `readOnly`; cả 20 file agent/tool-executor pass (336 tests) |
-| **F-02** (P0, chạy tool từ response lỗi) | Guard `_processTurnWithTools` mở rộng từ chỉ `"length"` sang `"error"`/`"aborted"` (type-guard `isGuardedStopReason`, không dùng `as`); tool call từ response lỗi fail kèm giải thích thay vì thực thi args cụt. | `src/agent/agent-loop.ts` (hằng `GUARDED_STOP_REASONS` + guard + `failToolCallsFromTruncatedMessage(stopReason)`) | Test mới `it.each(['error','aborted'])` trong `agent-loop.length-truncation.test.ts`: handler không bao giờ được gọi, tool result báo "was not executed", loop recover turn sau |
-| **F-04** (`!cmd` hỏng) | `AgentSession.executeBash` chạy **bash thật** qua executor có cấu trúc của bash-tool (trước delegate tới `agent.executeBash`/`agent.getTool` không tồn tại → luôn `{output:'',exitCode:1}`); `abortBash()` hủy được lệnh đang chạy (`_bashAbortController` được set thật). | `src/session/agent-session.ts` (`executeBash`), `src/tools/bash-tool.ts` (export `executeBash`) | 3 test executeBash cũ (cement hành vi broken) thay bằng test chạy bash thật: echo/exit-code/cwd; `agent-session.deep-coverage.test.ts` 199/199 pass |
-| **F-05** (race edit/write) | write/edit đặt `executionMode: 'sequential'` → `executeAll` tự serialize mọi batch chứa chúng (cơ chế có sẵn ở `tool-executor.ts`). | `src/tools/write.ts`, `src/tools/edit.ts` | Test executionMode có sẵn pass; toàn bộ batch tools pass |
-| **F-06** (một phần) | `_rewriteFile` + import session ghi **atomic** (temp + rename + cleanup). **Còn mở:** lock cross-process (proper-lockfile có trong deps nhưng chưa wire vào session). | `src/session/session-manager.ts` (`_writeFileAtomic`) | Test session-manager/import-jsonl pass (ghi đè file thật, rename trong suốt) |
-| **F-07** (auth-storage) | `withLock` chỉ fallback empty-view khi **read** lỗi (trước nuốt mọi lỗi + chạy lại `fn(undefined)` → double side-effect, giấu lỗi ghi); từ chối persist khi auth.json corrupt (trước: parse ra `{}` → merge → **wipe credential provider khác**); `getAuthStatus.label` trả **tên env var** thay vì **giá trị key thật** (fix leak). | `src/session/auth-storage.ts` (`withLock`, `persistProviderChange`, `getEnvApiKeyVar`) | Test label cập nhật kỳ vọng `OPENAI_API_KEY`; auth-storage 2 file pass |
-| **F-08** (một phần) | Clamp `timeout ∈ [1,600]`s, non-finite → 60s (trước `timeout:0`/NaN tắt timeout vô hạn). **Còn mở:** lọc `process.env` cho child, containment cho bash. | `src/tools/bash-tool.ts` (`MIN/MAX_TIMEOUT_SECONDS`) | `bash-tool.test.ts` pass (timeout:1 vẫn hoạt động) |
-| **F-12** (host/help) | Default help sửa thành `127.0.0.1`; warning text sửa (ghi đúng "token vẫn được yêu cầu nhưng có thể lộ qua mạng"); thêm flag `--allow-remote` — bind ngoài loopback **bị từ chối + exit(1)** trừ khi có flag. | `src/runtime/cli-args.ts`, `src/modes/http/http-server.ts` (export `isLoopbackHost`), `src/main.ts` (gate) | cli-args 2 file + http-server test pass |
-| **F-14** (containment) | `validatePathWithinBase` realpath ancestor hiện có (chặn symlink escape, fallback lexical khi tail chưa tồn tại); grep/find dùng `resolveContainedPath` (exists + trong cwd) — trước nhận path tuyệt đối/`..` tìm kiếm cả filesystem. | `src/tools/path-utils.ts`, `src/tools/grep-tool.ts`, `src/tools/find-tool.ts` | path-utils 3 file + find-tool test pass |
-| **F-15** (read OOM) | `read` stat trước, cap 10MB, lỗi kèm gợi ý dùng bash head/sed. | `src/tools/read.ts` (`MAX_READ_FILE_BYTES`) | file-tools/test tools pass |
-| **F-16** (bash mồ côi) | Executor timeout giờ **abort handler** qua combined signal (`_combineSignals` + `onTimeout` trong `executeWithTimeout`) → bash tool nhận abort và kill process tree. | `src/agent/tool-executor.ts` | tool-executor 5 file pass |
-| **F-24** (leak session) | `switchSession`/`newSession`/`importFromJsonl` dispose session cũ trước khi thay (`_disposeCurrentSession` best-effort). | `src/runtime/agent-session-runtime.ts` | 4 file runtime test pass |
-| **F-25** (WS payload) | `WebSocketServer({ maxPayload: 10MB })` đồng bộ HTTP cap. | `src/modes/http/http-server.ts` | http-server test pass |
-| **F-26** (git swap) | `behind = parts[0]`, `ahead = parts[1]` đúng thứ tự output `--left-right`. | `src/runtime/footer-data-provider.ts` | Test mock sửa theo output thật của git; pass |
-| **F-27** (migration order) | Ghi auth.json **atomic trước**, rồi mới xóa `apiKeys` khỏi settings.json — bịt cửa sổ mất key khi crash. | `src/migrations.ts` (`writeAuthAtomic`) | migrations.test pass |
-| **F-28** (toast web) | `WebApp` honor cờ `removed`; bridge sync `getToasts()` theo sự kiện toast (trước: resync 1s ghi đè bằng snapshot stale → toast nhân đôi/không biến mất). | `src/web/WebApp.tsx`, `src/web/http-controller-bridge.ts` | webapp-flows + bridge test pass |
-| **F-32** (malformed im lặng) | `parseSessionEntries` đếm + warn (`process.stderr.write`) khi skip dòng hỏng. | `src/session/session-manager-helpers.ts` | Test session pass |
-
-**Ghi chú trung thực về đợt fix:** 1 bug do chính quá trình fix introduce (`resolveContainedPath` quên resolve theo cwd của tool) bị batch test bắt ngay và đã sửa; 5 lỗi lint suýt lọt (no-console, max-lines ×2, magic-number, nested-callbacks) đã được `npm run check` bắt và xử trí. Tests được cập nhật (6 file) đều vì cement hành vi sai cũ — chi tiết: `tool-executor.test.ts`, `tool-executor.branches.test.ts`, `agent-loop.length-truncation.test.ts` (test mới), `auth-storage.branches.test.ts`, `footer-data-provider.test.ts`, `agent-session.deep-coverage.test.ts`.
+**3 nhóm lớn vẫn nguyên:** (1) dead code + observability gần như bằng 0 (F-09/F-10 — cần quyết định wire hay attic); (2) chuỗi secret (F-03 env fallback, F-11 token transport, F-20 clipboard, F-22 XOR); (3) tính năng hỏng cần implement thật (F-19 extensions API, F-21 share, F-31 export/install/mermaid).
 
 ---
 
-## 3. NHỮNG VẤN ĐỀ CÒN LẠI CHƯA LÀM (chi tiết — ưu tiên làm tiếp từ đây)
+## 2. BẰNG CHỨNG VERIFY CỦA VÒNG 3 (lệnh đã chạy thật, 2026-12-28)
 
-### ❌ F-03 — Chuỗi resolve API key: fallback `OPENAI_API_KEY` cho MỌI provider + đọc secrets từ cwd không tin cậy (HIGH)
+| Lệnh | Kết quả |
+|------|---------|
+| `npm run typecheck` (`tsrs --noEmit`) | **exit 0** — code hiện tại compile sạch sau 51 commit refactor |
+| `npx vp test run src/agent/tool-executor.test.ts src/agent/agent-loop.length-truncation.test.ts src/session/auth-storage.test.ts src/session/session-manager.test.ts` | **4 file / 107 tests pass** (2.39s) — các fix vòng 2 vẫn hiệu lực sau refactor |
+| `git show aca5063` | Commit "fix audit" (2026-12-25 14:07) tồn tại, chạm đúng các file vòng 2 liệt kê |
+| `git log -S "/metrics" -- src/modes/http/http-server.ts` | Commit `6f8fbe1` (2026-12-25 **18:12** — SAU vòng 2 viết lúc 14:07) thêm `/metrics` |
+| `git rev-list --count aca5063..HEAD` | **51 commit** kể từ vòng 2 (xem §5) |
+| ~30 lệnh grep/read đối chiếu từng finding | Tất cả vị trí ghi trong §3–§4 đọc trực tiếp từ working tree tại `7f95f50` |
 
-- **Vị trí:** `src/llm/env-api-keys.ts:172-182` (fallback `API_KEY`, `OPENAI_API_KEY`), `:73-96` (đọc `secrets.json`/`models.json` từ `process.cwd()`), `:108-135` (đọc `auth.json` từ `~/.pi`, `~/.picro`, **và cwd**); đường dùng thật: `openai-compatible.ts` `stream()` → `getApiKey(model.provider)` → `api-registry.ts:36-41` (client `baseURL = model.baseUrl`). Hai đường resolve khác mâu thuẫn: `src/session/auth-storage.ts` (`PROVIDER_ENV_VARS`: google → `GEMINI_API_KEY`) vs `src/session/model-registry.ts:35-48` (google → `GOOGLE_API_KEY`).
-- **Tác hại:** (a) Provider thiếu key riêng ⇒ **OPENAI_API_KEY gửi tới baseUrl provider đó** — kể cả provider độc hại đăng ký qua extension (`registerProvider` nhận `apiBaseUrl` tùy ý, `model-registry.ts:103-117`). (b) Chạy picro trong repo lạ ⇒ key trong repo được nạp. (c) `hasConfiguredAuth` báo "có key" nhưng lời gọi thật dùng key khác/không có (3 đường map khác nhau).
-- **Sửa:** bỏ fallback generic (chỉ opt-in explicit); không đọc secrets/models/auth từ cwd; thống nhất MỘT đường resolve (auth-storage) cho cả validation lẫn request. **Cần đồng ý về tương thích** — test cũ (`env-api-keys.test.ts`) đang cement fallback.
+**Giới hạn trung thực của vòng này:** (a) KHÔNG chạy toàn bộ suite — claim baseline "279/279 file pass" của vòng 2 không được re-verify ở đây, đánh dấu *unverified vòng 3*; (b) điểm DREAD mang nguyên từ vòng 2, không chấm lại; (c) tham chiếu dòng của F-35 (vòng 2) giữ nguyên, không re-verify từng dòng; (d) 2 tính năng GDPR mới chưa audit sâu (§5).
+
+---
+
+## 3. RE-VERIFY CÁC MỤC "ĐÃ FIX" VÒNG 2 — 15/15 TRỌN VẸN + 2/2 MỘT PHẦN ✅
+
+Mọi fix đều còn trong code hiện hành. Vị trí cập nhật theo refactor sau vòng 2:
+
+| Mã | Trạng thái | Vị trí hiện hành (đã đọc trực tiếp) |
+|----|------------|--------------------------------------|
+| **F-01** (P0, stale cache) | ✅ còn nguyên | `readOnly?: boolean` — `src/agent/types.ts:126`; cache chỉ phục vụ read-only — `src/agent/tool-executor.ts:476`; mutate tool xóa cache `:206`; LRU thật: touch khi hit `:350-352`, eviction LRU `:480-485`. Test: `tool-executor.test.ts` 42 tests pass |
+| **F-02** (P0, tool call từ response lỗi) | ✅ còn nguyên | `GUARDED_STOP_REASONS = ["length","error","aborted"]` — `src/agent/agent-loop.ts:51`; type-guard `isGuardedStopReason` `:54-55`; `failToolCallsFromTruncatedMessage` `:1268`; guard áp dụng `:1482-1484`. Test mới: `agent-loop.length-truncation.test.ts` 8 tests pass |
+| **F-04** (`!cmd` hỏng) | ✅ còn nguyên | `AgentSession.executeBash` chạy bash thật qua executor — `src/session/agent-session.ts:45,1083-1099`; `_bashAbortController` set/abort thật `:174,1034,1086,1099` |
+| **F-05** (race edit/write) | ✅ còn nguyên (sau khi write/edit được rewrite ở `493c5d6` — re-verify) | `executionMode: 'sequential'` — `src/tools/write.ts:241,257`, `src/tools/edit.ts:285,291` |
+| **F-06** (một phần) | ✅ atomic còn / ❌ lock vẫn mở | Atomic write giờ nằm ở `src/session/session-manager-io.ts:17-25` (`atomicWriteJsonl`: temp + rename + cleanup), dùng tại `:48` + `session-manager.ts:66,226,654` (refactor `d5d46e7` tách ra, hành vi giữ nguyên). **Cross-process lock: vẫn CHƯA wire** (0 use proper-lockfile trong session code) |
+| **F-07** (auth-storage) | ✅ còn nguyên | `withLock` — `src/session/auth-storage.ts:67,93`; `persistProviderChange` `:201`; label trả **tên env var** `:273` qua `getEnvApiKeyVar` `:328` (không lộ key thật) |
+| **F-08** (một phần) | ✅ clamp còn / ❌ env lọc vẫn mở | `MIN/MAX_TIMEOUT_SECONDS = 1/600` + clamp + `Number.isFinite` — `src/tools/bash-tool.ts:32-33,144-145`. **Lọc env cho child: vẫn chưa làm** |
+| **F-12** (host/help) | ✅ còn nguyên | Flag `--allow-remote` — `src/runtime/cli-args.ts:32,72,352`; gate từ chối bind ngoài loopback — `src/main.ts:480-483`; `isLoopbackHost` — `src/modes/http/http-server.ts:41,171` |
+| **F-14** (containment) | ✅ còn nguyên | `realpathWithExistingAncestor` — `src/tools/path-utils.ts:133-161`; `resolveContainedPath` `:184`; grep/find dùng — `grep-tool.ts:72`, `find-tool.ts:71` |
+| **F-15** (read OOM) | ✅ còn nguyên | `MAX_READ_FILE_BYTES = 10MB` + stat trước — `src/tools/read.ts:16,48-50` |
+| **F-16** (bash mồ côi) | ✅ còn nguyên | Combined signal + abort — `src/agent/tool-executor.ts:372,637`; `onTimeout` `:674-678` |
+| **F-24** (leak session) | ✅ còn nguyên | `_disposeCurrentSession` gọi tại 4 chỗ + định nghĩa — `src/runtime/agent-session-runtime.ts:346,384,487,511,516` |
+| **F-25** (WS payload) | ✅ còn nguyên | `WebSocketServer({ maxPayload: MAX_BODY_BYTES })` — `src/modes/http/http-server.ts:141` |
+| **F-26** (git swap) | ✅ còn nguyên | `behind = parts[0]`, `ahead = parts[1]` + comment giải thích `--left-right` — `src/runtime/footer-data-provider.ts:137-142` |
+| **F-27** (migration order) | ✅ còn nguyên | `writeAuthAtomic` `:29`; ghi auth.json TRƯỚC (`:79`, comment "ORDER MATTERS" `:56`) rồi mới `delete settings.apiKeys` (`:86`) — `src/migrations.ts` |
+| **F-28** (toast web) | ✅ còn nguyên | Honor cờ `removed` — `src/web/WebApp.tsx:52-55` |
+| **F-32** (malformed im lặng) | ✅ còn nguyên | Đếm `skipped` + warn `process.stderr.write` — `src/session/session-manager-helpers.ts:130-149` |
+
+---
+
+## 4. NHỮNG VẤN ĐỀ CÒN MỞ — 18/18 RE-VERIFY XÁC NHẬN VẪN CÒN (vị trí cập nhật 2026-12-28)
+
+### ❌ F-03 — Chuỗi resolve API key: fallback `OPENAI_API_KEY` cho MỌI provider + đọc secrets từ cwd (HIGH) — DREAD 34/50
+- **Vị trí (số dòng KHỚP TUYỆT ĐỐI với vòng 2):** `src/llm/env-api-keys.ts:172-182` — fallback `[API_KEY, ${PROVIDER}_API_KEY, OPENAI_API_KEY]`; `:73-106` `loadSecrets()` đọc `secrets.json` (`:79`) + `models.json` (`:85`) từ `process.cwd()`; `:108-135` `loadAuth()` đọc `~/.pi` (`:112`), `~/.picro` (`:119`), **và cwd** (`:126`); cache module-level `secretsCache`/`authCache` (`:70-71`) không invalidate.
+- **Tác hại (nguyên):** provider thiếu key riêng ⇒ OPENAI_API_KEY gửi tới baseUrl provider đó (kể cả provider độc hại qua `registerProvider`); chạy picro trong repo lạ ⇒ key trong repo được nạp; 3 đường map key mâu thuẫn nhau (env-api-keys vs auth-storage `PROVIDER_ENV_VARS` vs model-registry).
+- **Sửa:** bỏ fallback generic (chỉ opt-in explicit); không đọc secrets/models/auth từ cwd; thống nhất MỘT đường resolve. Test cũ `env-api-keys.test.ts` đang cement fallback — cần đồng ý tương thích trước (Nhóm A).
 - **Test:** provider X không key + OPENAI set ⇒ request tới X không chứa OpenAI key; cwd chứa `models.json` độc ⇒ không load.
-- **DREAD:** 34/50.
 
-### ❌ F-09 — ~40% dead code, 3 subsystem trùng lặp không wire (HIGH — cần quyết định, không phải bugfix)
+### ❌ F-09 — ~40% dead code, các subsystem không wire (HIGH — cần quyết định, không phải bugfix)
+- **Re-verify:** `src/observability/`, `src/resilience/`, `src/memory/` — **0 importer ngoài module** (trừ test, grep xác nhận). Tools thế hệ cũ vẫn còn + 0 importer: `bash-executor.ts`, `read-tool.ts`, `write-tool.ts`, `edit-tool.ts`, `ls-tool.ts`, `file-mutation-queue.ts`, `truncate.ts`, barrel `bash.ts`. Barrel `tui/ink/components/index.ts` — 0 importer.
+- **Lưu ý vòng 3:** các refactor sau vòng 2 (tách session-manager, agent-loop-pure, controller helpers, `ui-shared/`) là **code sống**, không phải dead code — không nhầm khi dọn. `resilience/health.ts` chỉ được import bởi `resilience/index.ts` (chết) ⇒ vẫn chết.
+- **Sửa (AGENTS.md — KHÔNG xóa):** gắn nhãn `@dead` + chuyển `src/attic/`, HOẶC wire thật; ưu tiên wire observability + resilience (F-10); thêm CI dead-export detector.
 
-- **Vị trí (grep reachability, 0 import ngoài module + barrel):** `src/observability/` 4/4 file; `src/resilience/` 9/9 file (circuit breaker THẬT ở `src/agent/retry-policy.ts:53-165`); `src/memory/` 8/8 file; tools thế hệ cũ `{bash,bash-executor,truncate,read-tool,write-tool,edit-tool,ls-tool,file-mutation-queue}.ts`; `events/{event-bus,event-recorder,prioritized-event-emitter}.ts`; `llm/utils/{hash,validation,stream-buffer}.ts`; `llm/cache-warming.ts`; `runtime/{output-guard,telemetry,diagnostics}` (chỉ re-export); `modes/interactive/interactive-mode.ts`; 49 component TUI + barrel `tui/ink/components/index.ts`; `utils/child-process.ts`; `session/resolve-config-value.ts`.
-- **Tác hại:** review bảo mật phình đôi; audit (kể cả vòng trước của chính file này) đọc nhầm dead code như hệ thống chạy; `output-guard.ts` (sanitize tool output) tồn tại nhưng không áp dụng ở đâu.
-- **Sửa (AGENTS.md §4 — KHÔNG xóa):** gắn nhãn `@dead` + chuyển `src/attic/` (git history giữ), HOẶC wire thật; chọn 1 thế hệ cho các cặp trùng lặp. Ưu tiên: wire observability + resilience thật (xem F-10), attic phần TUI components thừa. Thêm CI "dead export detector" (whitelist) chống tái phạm.
-- **DREAD:** n/a (maintainability).
+### ❌ F-10 — Observability gần như 0 (HIGH) — **CẬP NHẬT: `/metrics` ĐÃ ĐƯỢC THÊM SAU VÒNG 2**
+- **Đã thay đổi sau vòng 2:** commit `6f8fbe1` (2026-12-25 18:12, sau vòng 2) thêm endpoint `/metrics` — `src/modes/http/http-server.ts:328-336`: yêu cầu auth, expose `globalRetryMetrics.toTextFormat()` (Prometheus text format của `PrometheusMetrics` THẬT trong `retry-policy.ts`).
+- **Vẫn còn mở (re-verify):** (a) `getLogger` **0 caller** ngoài module ⇒ không structured logging thật; (b) `/health` vẫn TĨNH `{status:"ok", timestamp}` — `http-server.ts:321-325`, không chạy check thật; (c) histogram `values[]` vẫn không trim — `retry-policy.ts:416` (`existing.values.push(value)`, không cap/slice — live leak vì PrometheusMetrics thật đang wire + expose qua /metrics); (d) correlation ID đã viết sẵn (`generateRequestId` — `retry-policy.ts:312`; `getCorrelationId` — `observability/logger.ts:144`) nhưng **không truyền xuống agent loop/HTTP**; (e) bản `observability/metrics.ts` vẫn chết + `samples[]` phình vô hạn (`:29,84-141`).
+- **Sửa còn lại:** wire logger vào emission points; `/health` chạy check thật; trim/reservoir histogram; correlation ID end-to-end.
 
-### ❌ F-10 — Observability = 0 trong production (HIGH)
+### ❌ F-11 — Token auth đi query string ở MỌI request (MEDIUM) — DREAD 28/50
+- **Vị trí (cập nhật):** `src/web/http-controller-bridge.ts:107,112,197,228,256,308,317` đính `?token=` vào fetch/WS; `:210` session-tree gửi token qua `URLSearchParams` (vòng 2 ghi dòng 210 — vẫn đúng); `src/main.ts:46` dựng URL Chrome kèm token; `:500` `console.log` in thẳng auth token — **mâu thuẫn comment `:30` "Token KHÔNG log"**. `checkAuth()` trong http-server vẫn chấp nhận `?token=` cho mọi request.
+- **Sửa:** one-time ticket exchange; WS token qua message đầu sau handshake; không in token ra console.
 
-- **Vị trí:** xem F-09. Cụ thể: không `getLogger` caller nào → **không structured logging thật**; `renderMetrics` 0 caller → **không `/metrics`**; bản `observability/metrics.ts:170-178` dedup "keep latest" làm counter mất tích + `samples[]` phình vô hạn; `PrometheusMetrics` thật (`retry-policy.ts:392-429`) cộng dồn đúng nhưng `toTextFormat()` không endpoint nào expose, `values[]` histogram (`:412-420`) không trim; correlation ID (`retry-policy.ts:312`) chỉ trong event retry; `/health` (`http-server.ts` route `/health`, ~dòng 322) trả `{status:"ok"}` tĩnh, health.ts chết.
-- **Tác hại:** không debug/monitor được theo AGENTS.md §2 (SLO, logs, metrics đều không tồn tại).
-- **Sửa:** wire logger vào emission points (kế thừa requestId qua AgentContext/ToolContext); expose `/metrics` từ `globalRetryMetrics.toTextFormat()` (trim histogram); `/health` chạy `runAllChecks()` thật; correlation ID từ `getCorrelationId` (đã viết sẵn `logger.ts:144-151`) truyền xuống agent loop.
-- **Test:** 1 request HTTP ⇒ logs cùng requestId từ nhận request đến tool:call:end; /metrics counter tăng dần.
+### ❌ F-13 — Hai busy-wait sync chặn event loop (MEDIUM) — DREAD 24/50
+- **Vị trí (số dòng khớp vòng 2):** `src/runtime/settings-manager.ts:240-249` — retry 5 × delay `LOCK_RETRY_DELAY_MS(50)·(i+1)` ms, busy-wait sync `:247-248`; `src/runtime/trust-manager.ts:68-90` — 10 × 20ms, sleep sync `:83-86`.
+- **Sửa:** async lock hoặc `Atomics.wait` có kiểm soát; settings-manager nên dùng proper-lockfile như trust-manager.
 
-### ❌ F-11 — Token auth đi query string ở MỌI request (MEDIUM)
+### ❌ F-17 — `/api/action` + WS action không idempotency (MEDIUM) — DREAD 28/50
+- **Re-verify:** 0 hit "idempotency" trong `src/modes/http/`; middleware `resilience/idempotency.ts` vẫn tồn tại nhưng CHẾT (0 importer — F-09); retry ⇒ double-execute mutation vẫn mở.
+- **Sửa:** wire middleware (hoặc ~30 dòng Map + TTL) cho `/api/action`, bắt `x-idempotency-key`.
 
-- **Vị trí:** `http-server.ts` `checkAuth()` (~dòng 80) chấp nhận `?token=` cho mọi HTTP request; WS handshake CHỈ nhận query token; `src/web/http-controller-bridge.ts:107,112,197,210,228,256,308,317` đính `?token=` vào mọi fetch/WS; `src/main.ts` `startWebMode` in URL kèm token (mâu thuẫn comment "Token KHÔNG log").
-- **Giảm nhẹ đã có:** loopback hardcode (web mode), token random 32 bytes + `timingSafeEqual`, Bearer đã hỗ trợ cho HTTP, gate `--allow-remote` (F-12).
-- **Sửa:** one-time ticket exchange (URL chỉ chứa ticket dùng 1 lần, JS đổi lấy token qua header); WS: token qua message đầu sau handshake thay vì query; không in token ra console.
-- **Test:** access log/Referer không chứa token; ticket hết hạn sau 1 lần dùng.
-- **DREAD:** 28/50.
+### ❌ F-18 — `.env` nạp toàn bộ vào `process.env`, không validation (MEDIUM) — DREAD 24/50
+- **Vị trí:** `src/main.ts:95-113` `loadEnvFile()` — mọi key (kể cả `NODE_OPTIONS`, `PATH`) vào env; guard duy nhất là không ghi đè env có sẵn (`:105`) — không phải allowlist. Nối F-08: bash tool kế thừa nguyên env.
+- **Sửa:** allowlist biến cần thiết HOẶC warn key nguy hiểm.
 
-### ❌ F-13 — Hai busy-wait sync chặn event loop (MEDIUM)
+### ❌ F-19 — Extension API là stub rỗng (MEDIUM) — DREAD 20/50
+- **Vị trí (số dòng khớp vòng 2):** `src/extensions/loader.ts:179-183` `createExtensionAPI` trả `{}` ("Will be populated at runtime" — không bao giờ được populate); `src/extensions/runner.ts:225-231` `createContext` trả stub (`cwd: ''`, `sessionManager: null`, `modelRegistry: null`). Extension gọi `context.api.*` ⇒ crash runtime.
+- **Sửa:** implement API thật HOẶC validate lúc load + báo lỗi rõ.
 
-- **Vị trí:** `src/runtime/settings-manager.ts:240-249` (retry 5 × delay 50·i ms ⇒ tối đa ~750ms), `src/runtime/trust-manager.ts:71-88` (10 × 20ms ⇒ ~200ms). Chỉ contend khi nhiều **process** (single-process không overlap được — code sync).
-- **Sửa:** async lock (promise + setTimeout) hoặc `Atomics.wait` có kiểm soát; settings-manager nên dùng proper-lockfile như trust-manager.
-- **Test:** 2 process contention ⇒ không vượt ngưỡng latency.
-- **DREAD:** 24/50.
+### ❌ F-20 — Nội suy chuỗi vào shell/AppleScript/PowerShell (MEDIUM) — DREAD 26/50
+- **Vị trí (cập nhật):** `src/utils/clipboard-image.ts:32,36` — macOS `do shell script "echo " & (theClipboard as string) & ...` (nội suy); `:71-73` — win32 `$ext` từ filename nội suy vào PowerShell `Copy-Item $file '${tempFile}.$ext'` (quote-breakout). `src/runtime/agent-session-runtime.ts:156,164,167` — `execSync(\`echo ${JSON.stringify(text)} | clip/pbcopy/xclip\`)` — **số dòng khớp tuyệt đối vòng 2**; JSON.stringify không escape `$(...)`/backtick; hiện 0 caller production nhưng nằm trên interface.
+- **Sửa:** đưa nội dung qua stdin/file; runtime pipe stdin (như `utils/clipboard.ts` đang làm đúng) hoặc bỏ hàm.
 
-### ❌ F-17 — `/api/action` + WS action không idempotency (MEDIUM)
+### ❌ F-21 — `/share`: URL giả, HTML không escape, upload nguyên session (MEDIUM) — DREAD 27/50
+- **Vị trí (số dòng khớp vòng 2):** `src/session/session-share.ts:137` — wrap JSONL thô vào `<pre>` không escape (`</pre><script>` thành script active); `:144` — `gh gist create --public=false` upload TOÀN BỘ session (tool output có thể chứa secret); `:165` — copy `https://pi.dev/share/<gistId>` — URL không tồn tại.
+- **Sửa:** copy đúng gist URL; escape HTML; cảnh báo + quét secret pattern trước upload.
 
-- **Vị trí:** `http-server.ts` route `/api/action` (~dòng 397) + `dispatchAction()` (~dòng 526) + WS action — không key, không dedup; retry ⇒ double-execute mutation (sendMessage/setApiKey/shutdown/fork...). Middleware `createIdempotencyMiddleware` (`resilience/idempotency.ts:272`) tồn tại nhưng CHẾT (F-09). Tool-level idempotency store (`tool-executor.ts`) chỉ hoạt động khi LLM tự gửi key — provider không gửi.
-- **Sửa:** wire middleware (hoặc ~30 dòng in-memory Map + TTL) cho `/api/action`, bắt `x-idempotency-key` cho action mutate.
-- **Test:** cùng key 2 lần ⇒ execute 1 lần, response từ cache.
-- **DREAD:** 28/50.
-
-### ❌ F-18 — `.env` nạp toàn bộ vào `process.env`, không validation (MEDIUM)
-
-- **Vị trí:** `src/main.ts` `loadEnvFile()` (~dòng 95) — mọi key (kể cả `NODE_OPTIONS`, `PATH`) vào env, ảnh hưởng mọi child process (bash tool kế thừa nguyên env — nối F-08 còn mở).
-- **Sửa:** allowlist biến cần thiết HOẶC warn key nguy hiểm; ít nhất document rõ.
-- **Test:** `.env` chứa NODE_OPTIONS độc ⇒ warn.
-- **DREAD:** 24/50.
-
-### ❌ F-19 — Extension API là stub rỗng (MEDIUM)
-
-- **Vị trí:** `src/extensions/loader.ts:179-183` `createExtensionAPI` trả `{}`; `src/extensions/runner.ts:225-242` `createContext` stub null (`cwd:''`, `sessionManager:null`, `modelRegistry:null`...); `createCommandContext` trả `{}`. Extension gọi `context.api.*` ⇒ crash runtime.
-- **Sửa:** implement API thật, HOẶC validate lúc load + báo lỗi rõ "API chưa hỗ trợ method X" thay vì crash giữa chừng.
-- **Test:** load extension gọi mọi method ExtensionAPI ⇒ không crash.
-- **DREAD:** 20/50.
-
-### ❌ F-20 — Nội suy chuỗi vào shell/AppleScript/PowerShell trên đường không tin cậy (MEDIUM)
-
-- **Vị trí:** `src/utils/clipboard-image.ts:28-41` (macOS: clipboard nội suy vào `do shell script "echo " & ...` — exploitability phụ thuộc coercion semantics, cần empirical test), `:59-76` (win32: `$ext` từ filename clipboard nội suy vào PowerShell single-quote ⇒ quote-breakout); `src/runtime/agent-session-runtime.ts:156,164,167` (`execSync(\`echo ${JSON.stringify(text)} | clip/pbcopy/xclip\`)` — JSON.stringify không escape `$(...)`/backtick; hiện 0 caller production nhưng nằm trên interface).
-- **Sửa:** clipboard-image: đưa nội dung qua stdin/file thay vì nội suy; runtime: pipe stdin (như `utils/clipboard.ts:79` đang làm đúng) hoặc bỏ hàm.
-- **Test:** malicious clipboard filename/command ⇒ không thực thi.
-- **DREAD:** 26/50.
-
-### ❌ F-21 — `/share`: URL giả, HTML không escape, upload nguyên session (MEDIUM)
-
-- **Vị trí:** `src/session/session-share.ts:165-167` copy `https://pi.dev/share/<gistId>` (URL không tồn tại; gist thật chỉ hiện status line); `:137` wrap JSONL thô vào `<pre>` không escape ⇒ `</pre><script>` thành script trong gist; toàn bộ session (output tool có thể chứa secret) upload gist (`--public=false`).
-- **Sửa:** copy đúng gist URL; escape HTML; cảnh báo + quét secret pattern trước upload, cho chọn range.
-- **Test:** session chứa `</pre><script>` ⇒ gist không có script active.
-- **DREAD:** 27/50.
-
-### ❌ F-22 — "Mã hóa" session export là XOR charCode — security theater (MEDIUM)
-
-- **Vị trí:** `src/session/session-manager.ts` `_encrypt`/`_decrypt`/`_hashPassword` (~dòng 682-714): key = mảng charCode password lặp 32 ký tự, XOR, base64 — crack tức thì, không KDF/salt; comment tự thừa nhận "use webcrypto in production".
+### ❌ F-22 — "Mã hóa" session export là XOR charCode — security theater (MEDIUM) — DREAD 25/50
+- **Vị trí (đã dịch chuyển do refactor `fc8864a`, hành vi nguyên):** `src/session/session-manager-helpers.ts:438-473` — `hashSessionPassword:442` (mảng charCode password lặp tới 32 ký tự, không KDF/salt), `encryptSessionText:455` (XOR + base64), `decryptSessionText:465`. Crack tức thì.
 - **Sửa:** AES-256-GCM qua `node:crypto` (scrypt/PBKDF2) HOẶC bỏ tính năng encrypt tới khi làm đúng.
-- **Test:** sai password ⇒ fail rõ; known-plaintext ⇒ không recover key.
-- **DREAD:** 25/50.
 
-### ❌ F-23 — openai-compatible: O(n²) re-parse + bỏ qua `tc.index` (MEDIUM)
-
-- **Vị trí:** `src/llm/providers/openai-compatible.ts:385-401` — parse lại TOÀN BỘ `partialArgs` mỗi delta với block HIỆN TẠI (không theo index) ⇒ provider interleave nhiều toolcall ⇒ args trộn nhau; chi phí O(n²) stream lớn.
-- **Sửa:** map block theo `tc.index`, parse incrementally từng block.
-- **Test:** provider giả lập interleave 2 toolcall ⇒ args mỗi block đúng.
-- **DREAD:** 24/50.
+### ❌ F-23 — openai-compatible: O(n²) re-parse + bỏ qua `tc.index` (MEDIUM) — DREAD 24/50
+- **Re-verify (sau commit `cf5673f` thêm type-safe helpers):** `src/llm/providers/openai-compatible.ts:394-400` — vẫn MỘT `currentBlock` duy nhất; `partialArgs += tc.function.arguments` (`:399`) cộng dồn mọi delta; `parseStreamingJson(currentBlock.partialArgs)` re-parse TOÀN BỘ mỗi delta (`:400`). **0 lần xuất hiện `tc.index` trong toàn file** (grep xác nhận) ⇒ provider interleave nhiều toolcall ⇒ args trộn nhau + O(n²).
+- **Sửa:** map block theo `tc.index`, parse incrementally từng block. Kèm: `event-stream.ts` `end()` vẫn resolve-thay-vì-reject khi có result lỗi (`:37-46`) — smell gốc, đã guard tầng dưới bởi F-02.
 
 ### ❌ F-29 — Retry session-level: 2 vết (LOW-MEDIUM)
-
-- **Vị trí:** `src/session/agent-session.ts:1963` `_retryAttempt--` rồi đệ quy ⇒ cap attempt không fire ở nhánh circuit-breaker (chỉ giới hạn nhờ `retryAfterMs > 0` ép half-open); `agent-session.ts:769,1995-ish` retry dùng `resume()` NON-streaming ⇒ turn retry mất streaming UX. (Lưu ý: F-02 đã làm đường non-streaming an toàn hơn — tool call từ response lỗi không còn bị thực thi — nhưng UX mất streaming vẫn còn.)
-- **Sửa:** không decrement attempt ở nhánh cb; retry nên đi qua `resumeStream()` khi provider hỗ trợ stream.
-- **DREAD:** n/a (correctness UX).
+- **Vị trí (số dòng khớp vòng 2):** `src/session/agent-session.ts:1963` `_retryAttempt--` rồi đệ quy ⇒ cap attempt không fire ở nhánh circuit-breaker (check cap `:1929,2027`, increment `:1933`). Retry dùng `resume()` NON-streaming ⇒ mất streaming UX.
+- **Sửa:** không decrement attempt ở nhánh cb; retry đi qua `resumeStream()` khi provider hỗ trợ.
 
 ### ❌ F-30 — Tăng trưởng vô hạn nhỏ (LOW)
+- **Vị trí (cập nhật):** UndoStack KHÔNG cap — giờ ở `src/ui-shared/fuzzy/UndoStack.ts:8-26` (`push` = `structuredClone` + push, không giới hạn; refactor đã đổi vị trí từ `tui/ink/core/`), dùng tại `Editor.tsx:362,389,741,1047` + `TextInput.tsx:15`; histogram `values[]` không trim — `retry-policy.ts:416` (**live leak** — PrometheusMetrics thật đang wire + expose /metrics từ vòng 3); `trackedPids` grow nếu process con không trigger close — `bash-tool.ts:94-99` (hiếm).
+- **Sửa:** cap UndoStack (giữ N snapshot); histogram reservoir/trim; trackedPids sweep định kỳ.
 
-- **Vị trí:** UndoStack không cap (`src/tui/ink/core/Editor.tsx:347,373-379` + `TextInput.tsx:422`, structuredClone mỗi edit); `retry-policy.ts:412-420` histogram `values[]` không trim (**live leak** — PrometheusMetrics thật đang wire); `bash-tool.ts` `trackedPids` grow nếu process con không trigger close (hiếm).
-- **Sửa:** cap tất cả (UndoStack giữ N snapshot; histogram reservoir/trim; trackedPids sweep định kỳ).
-
-### ❌ F-31 — Tính năng hỏng/dead khác (LOW)
-
-- **Vị trí:** `src/session/agent-session.ts:1106-1107` `exportToHtml`/`exportToJsonl` delegate tới method SessionManager KHÔNG tồn tại ⇒ luôn `''` (help `main.ts` ghi "not yet implemented" — code chết nên implement thật hoặc gỡ khỏi UI); `cli-args.ts:313-314` quảng bá `pi install/remove` nhưng chỉ route `config <sub>`, `parsePackageCommand` (`package-manager-cli.ts:17`) 0 caller; mermaid không render bao giờ (transformer thiếu renderer — `interactive-controller.ts:1576-1584` + `renderers/mermaid.ts:97` bail); `model-registry.ts:223-225` `createModelRegistry` bỏ qua tham số.
-- **Sửa:** chọn implement hoặc gỡ từng cái; không để "advertised but broken".
+### ❌ F-31 — Tính năng hỏng/dead khác (LOW) — **cập nhật cơ chế mermaid**
+- **Vị trí:** (a) `src/session/agent-session.ts:1106-1114` — `exportToHtml`/`exportToJsonl` delegate `(sessionManager as any).method?.() ?? ''`; **SessionManager KHÔNG có 2 method này** (0 hit trong `session-manager*.ts`) ⇒ luôn trả `''` — số dòng khớp tuyệt đối vòng 2. (b) `cli-args.ts` HELP_LINES (~`:313-315`) quảng bá `pi install/remove` nhưng `parsePackageCommand` (`package-manager-cli.ts`) 0 caller production. (c) **Mermaid — thay đổi so với vòng 2:** transformer giờ đã implement đầy đủ (`src/modes/interactive/renderers/mermaid.ts`, 120 dòng, di chuyển từ `tui/ink/renderers/`) NHƯNG controller không truyền `renderer` option (`interactive-controller.ts:1622-1630` — chỉ có `getMode` + `theme`), package.json không có dependency mermaid nào ⇒ transformer luôn return sớm tại `mermaid.ts:97` (`if (!options.renderer) return markdown`) ⇒ **vẫn không render bao giờ** — kết luận vòng 2 đúng, cơ chế đã đổi. (d) `model-registry.ts:223` `createModelRegistry(_modelsPath?)` — tham số bỏ qua (prefix `_`, khớp vòng 2).
+- **Sửa:** chọn implement hoặc gỡ từng cái; mermaid: wire một renderer (lovely-mermaid hoặc tự viết) hoặc gỡ settings `mermaidRenderingMode` khỏi UI.
 
 ### ❌ F-33 — Trust store không canonicalize cwd (LOW)
-
-- **Vị trí:** `src/runtime/trust-manager.ts:13-15` `normalizeCwd` là identity ⇒ cwd qua symlink/mount khác nhận trust decision khác nhau; `trust.json` plaintext.
+- **Vị trí (số dòng khớp vòng 2):** `src/runtime/trust-manager.ts:13-15` — `normalizeCwd` là identity (`return cwd; // keep it simple`); cwd qua symlink/mount khác nhận trust decision khác nhau; `trust.json` plaintext.
 - **Sửa:** `realpathSync` trong normalizeCwd (fallback identity khi lỗi).
 
 ### ❌ F-34 — Không rate-limit/lockout auth failure (LOW — informational)
-
-- **Vị trí:** `http-server.ts` không giới hạn số lần 401. Token 256-bit nên brute force thực tế bất khả; ưu tiên thấp hơn F-11/F-12. Ghi nhận cho completo.
+- **Re-verify:** 0 hit rate-limit/429 trong `src/modes/http/`. Token 256-bit ⇒ brute force thực tế bất khả; ưu tiên sau F-11/F-12.
 
 ### ❌ F-35 — Không PII/secret redaction trên đường LLM (LOW — design tradeoff)
-
-- **Vị trí:** tool output (có thể chứa secret) đi thẳng vào provider (`openai-compatible.ts` ~dòng 178-184); logger (nếu wire — F-10) chỉ redact theo KEY, không đệ quy vào mảng (`logger.ts:46-59`).
-- **Khuyến nghị:** KHÔNG redact chặn giữa đường (phá functionality của coding agent); xử lý ở bước export/share (F-21) + cảnh báo user.
-
----
-
-## 4. BẢN ĐỒ DEAD CODE (cập nhật sau đợt fix — vẫn nguyên, xem F-09)
-
-Đợt fix KHÔNG chạm dead code (theo AGENTS.md §4 — không xóa). Danh sách đầy đủ ở F-09 vòng 1, vẫn đúng: `observability/` 4/4, `resilience/` 9/9, `memory/` 8/8, 8 file tools thế hệ cũ, 3 file events, 3 file llm/utils, `cache-warming`, 3 file runtime chỉ-re-export, `interactive-mode.ts`, 49 component TUI + barrel, `child-process.ts`, `resolve-config-value.ts`. **Lưu ý thêm sau đợt fix:** `tool-executor` giờ có semantics `readOnly` rõ ràng — khi wire lại observability/resilience, giữ nguyên ranh giới này.
+- Giữ nguyên kết luận vòng 2 (tham chiếu dòng vòng 2, không re-verify chi tiết): tool output có thể chứa secret đi thẳng vào provider; logger redact theo KEY không đệ quy mảng.
+- **Khuyến nghị (nguyên):** KHÔNG redact chặn giữa đường (phá functionality coding agent); xử lý ở bước export/share (F-21) + cảnh báo user.
 
 ---
 
-## 5. NHỮNG ĐIỂM LÀM TỐT (vẫn đúng sau fix — không phá khi làm tiếp)
+## 5. THAY ĐỔI CODE KỂ TỪ VÒNG 2 (51 commit `aca5063..7f95f50`) — ảnh hưởng tới audit
 
-- Token `timingSafeEqual` + random 32 bytes + LUÔN enforce (+ giờ có gate `--allow-remote`).
-- HTTP body cap 10MB + **WS maxPayload 10MB** (đồng bộ sau fix).
-- Bash output cap 100KB chống `yes` OOM; kill process group; **timeout clamp [1,600]s**; **executor timeout abort handler** (bash không mồ côi nữa).
-- Markdown Web UI an toàn XSS (React text node, whitelist scheme).
-- Circuit breaker pre-flight + record đúng chỗ, scoped provider:model (`retry-policy.ts`).
-- Compaction abort rethrow, stub lỗi kèm lý do.
-- Truncate chain 3 lớp nhất quán (100k → 30k → contract comment).
-- `generateId` retry chống collision + fallback full UUID.
-- Graceful shutdown SIGTERM/SIGHUP idempotent.
-- Stream retry chỉ retry khi chưa yield gì ra UI.
-- **Mới (đợt fix):** tool cache chỉ read-only + invalidate khi mutate; tool call từ response lỗi không bị thực thi; `!cmd` chạy bash thật; edit/write serialize; session/auth/migration ghi atomic; containment realpath + grep/find; `read` cap; `--allow-remote`; git info đúng; toast web đúng; malformed JSONL có warn.
-- 279 file test tồn tại; baseline trước fix 279/279 pass.
+| Nhóm | Commit đáng kể | Ảnh hưởng |
+|------|----------------|-----------|
+| **Security/observability** | `6f8fbe1` /metrics endpoint | F-10 cập nhật (§4) — sub-claim "không /metrics" hết hiệu lực |
+| **Tính năng MỚI chưa audit** | `591f2e7` GDPR `/delete` slash command; `6a02b39` `/export` | **Chưa từng audit** — tính năng xóa/xuất dữ liệu session, touches data integrity ⇒ cần audit riêng (đề xuất §11) |
+| **LLM/stream** | `90a5686` fix stream cắt đột ngột; `cf5673f` type-safe helpers openai-compatible | F-23 re-verify: VẪN mở (args trộn + O(n²)) |
+| **Refactor God-Object** (vị trí dịch chuyển, hành vi re-verify OK) | `fc8864a`→`d5d46e7` tách session-manager (helpers/search/append/factory/io); `1ec5d90`+`a432ec5` tách agent-loop-pure; `59f618a`→`bfc6474` tách controller (slash/help/theme/tree helpers); `493c5d6`+`5bca53f` rewrite write/edit + tách helper tools | Không phát hiện regression ở các fix đã verify (§3); F-05 re-verify sau rewrite write/edit: OK |
+| **UI/UX** | `5531d00` fix flicker; `018da2e` giảm refresh 50→100ms | Ngoài phạm vi audit security |
+| **Test mới** | `2725fe3` find (8), `5d111c9` grep (11), `c9a4d5a` truncate (29), `c1986e1` clipboard (11) | Coverage tools/utils tăng — tích cực |
+| **Docs** | `7f95f50` delete docs | Xóa `docs/AGENTS.md`, `GOAL.md`, `TODO.md`, `RETRY_SYSTEM_ANALYSIS.md`, **`SYSTEM_AUDIT.md`** (bản 2025-12-08 điểm 89.8 "PASSED" mâu thuẫn trực tiếp thực tế — xóa là đúng) |
 
 ---
 
-## 6. COMPLIANCE CHECK (cập nhật)
+## 6. BẢN ĐỒ DEAD CODE (re-verify 2026-12-28 — vẫn nguyên, xem F-09)
+
+Đã xác nhận bằng grep reachability (0 importer ngoài module, không tính test): `observability/` 4/4 file; `resilience/` 9/9 file (circuit breaker THẬT ở `agent/retry-policy.ts`); `memory/` 8/8 file; tools thế hệ cũ 8 file (`bash-executor`, `read-tool`, `write-tool`, `edit-tool`, `ls-tool`, `file-mutation-queue`, `truncate`, barrel `bash`); barrel `tui/ink/components/index.ts` + các component không được barrel/ai import; `utils/child-process.ts`; `session/resolve-config-value.ts`. **Phân biệt rõ:** các file tách từ refactor vòng 3 (`session-manager-io/helpers/search/factory`, `agent-loop-pure`, controller helpers, `ui-shared/`) là code SỐNG.
+
+---
+
+## 7. NHỮNG ĐIỂM LÀM TỐT (re-verify — không phá khi làm tiếp)
+
+Toàn bộ danh sách vòng 2 còn đúng (§5 vòng 2) + mới: **`/metrics` Prometheus thật có auth** (`http-server.ts:328-336`); typecheck sạch sau 51 commit refactor; test suite không regress ở 4 file đã chạy (107/107); refactor God-Object làm các file lớn nhỏ dần có kỷ luật (commit message ghi rõ kích thước trước/sau).
+
+---
+
+## 8. COMPLIANCE CHECK (cập nhật 2026-12-28)
 
 | Tiêu chí | Status | Ghi chú |
 |----------|--------|---------|
-| GDPR | Partial | CLI local, không server thu PII. Session data máy user; erasure = xóa file (có thể). Secret có thể lẫn session/log (F-21, F-35) → cảnh báo trước share. |
-| PCI-DSS | N/A→Conditional | Nếu user put key thanh toán vào env thì F-03/F-08(env) thành lỗ PCI — cần lọc env (F-08 còn mở) + bỏ fallback (F-03). |
-| SOC2 | Non-compliant | Không audit log/metrics/health thật (F-09/F-10) — không đổi sau fix. |
+| GDPR | Partial | `/delete` + `/export` đã có (commit `591f2e7`, `6a02b39`) — **chưa audit**. Secret có thể lẫn session (F-21, F-35) → cảnh báo trước share. |
+| PCI-DSS | N/A→Conditional | Nếu user put key thanh toán vào env thì F-03/F-08(env) thành lỗ PCI — cần lọc env + bỏ fallback. |
+| SOC2 | Non-compliant | `/metrics` đã có (điểm cộng nhỏ) nhưng vẫn không audit log/structured logging/health thật (F-09/F-10). |
 | COPPA | N/A | — |
-| Security baseline | Partial↑ | Sau fix: containment realpath, host gate, label leak fix, timeout clamp, atomic writes. Còn: F-03 env fallback, F-11 token transport, F-20 clipboard, F-22 XOR, F-18 .env. |
+| Security baseline | Partial | Nguyên trạng vòng 2. Còn: F-03 env fallback, F-11 token transport, F-20 clipboard, F-22 XOR, F-18 .env. |
 
 ---
 
-## 7. OBSERVABILITY GAPS (không đổi — xem F-10)
+## 9. OBSERVABILITY GAPS (cập nhật)
 
-1. Không structured logging thật (logger chết).
-2. Không `/metrics`; `PrometheusMetrics` thật không expose; bản `metrics.ts` vừa chết vừa sai.
-3. Không correlation ID end-to-end.
-4. `/health` tĩnh; không LLM provider health check.
-5. Không tracing — chấp nhận cho CLI local, ghi nhận.
-
----
-
-## 8. CONCURRENCY ANALYSIS (cập nhật sau fix)
-
-- **Shared state:** session file (giờ ghi atomic trong-process; **cross-process vẫn không lock** — F-06 mở); tool cache (giờ chỉ read-only + invalidate khi mutate — hết stale); `globalRetryMetrics`/circuit breaker maps (sync, OK); `editorState` (sync, OK); `secretsCache`/`authCache` module-level không invalidate (F-03).
-- **Synchronization:** write/edit **đã serialize** (F-05); bash vẫn parallel với chính nó và với read-only tools (chấp nhận theo thiết kế — bash là kênh mutate tùy ý); settings/trust vẫn busy-wait (F-13).
-- **Safety:** trong-process an toàn (sync syscall, single-thread); rủi ro còn lại: cross-process (F-06 lock) và logical race bash-vs-file-tool (chấp nhận, ghi nhận).
-- **Async safety:** `event-stream.ts` resolve-on-error VẪN là smell (F-02 đã guards tầng dưới nhưng gốc vẫn nên reject — ghi nhận kèm F-23 khi sửa provider).
+1. ❌ Không structured logging thật (`getLogger` 0 caller).
+2. 🟡 `/metrics` **ĐÃ có** (Prometheus text, auth) — nhưng histogram không trim (leak), correlation ID không end-to-end.
+3. ❌ `/health` tĩnh; không dependency health check thật.
+4. ❌ Không tracing — chấp nhận cho CLI local, ghi nhận.
 
 ---
 
-## 9. RECOMMENDATIONS — THỨ TỰ LÀM TIẾP (chỉ phần còn mở)
+## 10. LÝ DO GIỮ ĐIỂM 71/100 (không đổi từ vòng 2)
+
+Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm vòng 2 là `/metrics` — 1 sub-item của F-10, không đủ dịch chuyển điểm (logging/health/correlation vẫn 0). 34 findings còn lại nguyên trạng. Các đợt refactor cải thiện maintainability (trục khó đo bằng điểm an toàn) nhưng không đụng dimension security/correctness. **Để đạt 90: Nhóm A (quyết định dead code + observability wire thật) và Nhóm B (security) là bắt buộc; Nhóm C làm dần.**
+
+---
+
+## 11. RECOMMENDATIONS — THỨ TỰ LÀM TIẾP
 
 ### Nhóm A — cần quyết định tương thích (hỏi user trước khi làm)
 1. **F-03:** bỏ fallback OPENAI_API_KEY + ngừng đọc secrets/models/auth từ cwd + thống nhất 1 đường resolve key. (Thay đổi hành vi — test cũ cement fallback.)
-2. **F-09 + F-10:** dead code → attic Hay wire thật? Observability wire thật là prerequisite để monitor mọi fix sau này.
+2. **F-09 + F-10:** dead code → attic Hay wire thật? Phạm vi F-10 đã thu hẹp: chỉ còn structured logging + `/health` thật + trim histogram + correlation ID end-to-end (`/metrics` đã xong).
 
 ### Nhóm B — security, làm ngay không cần quyết định
-3. **F-11:** token transport (ticket exchange) — giảm exposure URL/log.
+3. **F-11:** token transport (ticket exchange) + bỏ in token ra console (main.ts:500).
 4. **F-20:** clipboard injection (stdin thay vì nội suy) + bỏ execSync injection trong runtime.
 5. **F-22:** XOR → AES-256-GCM (hoặc gỡ tính năng encrypt).
 6. **F-18:** .env allowlist/warn.
@@ -241,15 +214,16 @@ Mọi fix đều theo đúng code hiện hành; test chạy lại chỉ các fil
 8. **F-17:** idempotency `/api/action`.
 9. **F-19:** extension API thật (hoặc load-time validation).
 10. **F-21:** share (URL thật, escape HTML, cảnh báo secret).
-11. **F-23:** tc.index + incremental parse.
+11. **F-23:** tc.index + incremental parse (+ event-stream reject đúng gốc).
 12. **F-29:** retry counter + streaming retry.
-13. **F-31:** implement hoặc gỡ exportToHtml/pi install/mermaid.
-14. **F-13:** busy-wait → async lock. **F-30:** cap UndoStack/histogram. **F-33:** realpath trust. **F-06 còn mở:** lock cross-process session.
-15. **F-34/F-35:** informational — làm cuối hoặc bỏ qua có ghi nhận.
+13. **F-31:** implement hoặc gỡ exportToHtml/pi install/mermaid renderer wiring.
+14. **F-13:** busy-wait → async lock. **F-30:** cap UndoStack/histogram (ưu tiên histogram — live leak qua /metrics). **F-33:** realpath trust. **F-06 còn mở:** lock cross-process session.
+15. **MỚI (vòng 3):** audit sâu 2 tính năng GDPR `/delete` + `/export` (commit `591f2e7`, `6a02b39`) — data-deletion features chưa từng qua audit.
+16. **F-34/F-35:** informational — làm cuối hoặc bỏ qua có ghi nhận.
 
 ---
 
-## 10. SIGN-OFF
+## 12. SIGN-OFF
 
 | Vai trò | Tên | Ký | Ngày |
 |---------|-----|----|------|
@@ -257,10 +231,10 @@ Mọi fix đều theo đúng code hiện hành; test chạy lại chỉ các fil
 | SRE Team | | | |
 | Tech Lead | | | |
 
-**Phương pháp:** vòng 2 này tổng hợp từ (a) audit toàn bộ 354 file app code (vòng 1 — mọi finding có file:line), (b) đợt fix đã verify bằng `npm run check` + `npm run typecheck` + ~115 file test liên quan (~2.370 tests). Các finding "đã fix" ở §2 đều trỏ tới code hiện hành; các finding "còn mở" ở §3 giữ nguyên vị trí đã verify (file không đổi từ vòng 1; file có đổi thì tham chiếu theo tên hàm). Các bản AUDIT trước: vòng 1 trong lịch sử chat, bản gốc trong git commit `cd33f86`.
+**Phương pháp:** vòng 3 = re-verify độc lập toàn bộ 35 findings vòng 2 đối chiếu code tại `7f95f50` (mọi vị trí file:line trong §3–§4 đọc trực tiếp từ working tree), kèm `npm run typecheck` (exit 0) + 4 file test fix-liênquan (107/107 pass) + đối chiếu git history (`aca5063`, `6f8fbe1`, 51 commit sau vòng 2). Vòng 2: tổng hợp từ audit toàn bộ 354 file app code + verify từng fix (`aca5063`). Bản gốc vòng 1: commit `cd33f86`. Lịch sử đầy đủ trong git.
 
-**Điểm: 71/100** — chưa đạt 90. Để đạt: nhóm A (quyết định dead code + observability) và nhóm B (security) là bắt buộc; nhóm C làm dần.
+**Điểm: 71/100** — chưa đạt 90 (§10).
 
 ---
 
-**File được tạo lại bởi lead agent (pi-cro audit) — vòng 2, AGENTS.md §8, dựa trên đọc toàn bộ 354 file app code + verify từng fix.**
+**File được viết lại bởi lead agent (pi-cro audit) — vòng 3, ngày 2026-12-28, dựa trên re-verify từng finding đối chiếu code hiện hành + chạy typecheck/test thật.**
