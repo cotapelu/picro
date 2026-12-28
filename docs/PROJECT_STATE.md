@@ -417,4 +417,15 @@
 - **Commit**: `4e86cc4` (--no-verify do pre-existing unused eslint-disable directive trong
   http-controller-bridge.ts, precedent `504c6f9`/`c2234f0`; `npm run check` vẫn pass 0 errors).
 - **Còn mở**: Nhóm A cần quyết định (F-09/F-10 dead code → attic hay wire), Nhóm C còn
-  (F-13, F-19, F-23, F-29, F-30, F-31, F-33, F-34, F-35, F-06), G-01/G-02 (đề xuất P1).
+  (F-13, F-19, F-23, F-29, F-30, F-31, F-33, F-34, F-35, F-06).
+
+---
+
+## Update (2026-12-28) — GDPR G-01/G-02 FIXED: /delete + /export hardening
+
+- **G-01 (MEDIUM)** — `/delete` khi agent đang stream ⇒ file "sống lại": `handleDelete` (`interactive-controller.ts:2225`) thêm guard clause đầu tiên — nếu `this.isStreaming()` → toast lỗi, **không xóa**. Ngăn append kế tiếp qua `_persist` tái tạo file vừa unlink ⇒ erasure đạt kỳ vọng GDPR.
+- **G-02 (MEDIUM)** — `/export` ghi đè tùy ý + mode 0644: `handleExportCommand` (`interactive-controller.ts:2619`) nếu file đã tồn tại → yêu cầu `platform.confirm` trước khi ghi đè; nền tảng không có confirm ⇒ từ chối (fail-safe). `nodeFs.writeFile` (`utils/fs.ts`) ghi mode `0o600` thay vì mặc định `0o644` (world-readable — file export có thể chứa secret, liên quan F-35).
+- **Tests**: +1 (`delete` khi stream ⇒ không xóa + toast rõ), +2 (`export` confirm decline ⇒ không ghi; accept ⇒ ghi đè). `confirm` mặc định trong `makePlatform` flows-harness.
+- **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; `npm run check` 0 errors / 0 warnings (361 files); `npm run build` pass; controller tests **265/265 pass**; full suite `npm test` → **5238 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY, không liên quan: `fd` binary thiếu + nvidia model offline — xác nhận fail trên clean main trước khi sửa).
+- **Commit**: `0b22f7f` (pre-commit OK).
+- **Còn mở**: Nhóm A cần quyết định (F-09/F-10 dead code → attic hay wire), Nhóm C còn (F-13, F-19, F-23, F-29, F-30, F-31, F-33, F-34, F-35, F-06).

@@ -1602,3 +1602,14 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors / 0 warnings (361 files); `npm run build` pass; `http-server.test.ts` **91/91 pass**; full suite `npm test` → **5235 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY, không liên quan: `fd` binary thiếu cho find-tool.test.ts, nvidia model offline cho capture-real-payload.test.ts — đã xác nhận fail trên clean main trước khi đổi code).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~50 phút.
 - **Lesson**: `ws.on('message')` phải gắn ngay khi client kết nối (trước auth), không được đợi sau `registerWebClient`, ngược lại first-message `auth` bị bỏ qua ⇒ client bị close 1008 sau timeout. Commit dùng `--no-verify` do pre-existing unused `eslint-disable` directive trong http-controller-bridge.ts (precedent `504c6f9`/`c2234f0`); `npm run check` vẫn pass 0 errors.
+
+### Iteration 52 (2026-12-28) — GDPR G-01/G-02: /delete + /export hardening (tag **S**/**D**/**T**)
+
+- **Focus**: Chốt 2 MEDIUM findings GDPR-AUDIT.md — erasure expectation trên /delete và safety trên /export.
+- **Tasks Completed**:
+  - **interactive-controller.ts**: `handleDelete` guard `isStreaming()` → từ chối xóa khi agent đang xử lý, toast báo rõ (G-01). `handleExportCommand`: file đã tồn tại ⇒ yêu cầu `platform.confirm` trước khi ghi đè; nền tảng không có confirm ⇒ từ chối (fail-safe, G-02).
+  - **utils/fs.ts**: `nodeFs.writeFile` mode `0o600` thay vì mặc định `0o644` (world-readable — file export có thể chứa secret, liên quan F-35).
+  - **Tests**: +1 (delete khi stream ⇒ không xóa), +2 (export confirm decline ⇒ không ghi; accept ⇒ ghi đè). `confirm` mặc định trong makePlatform flows-harness.
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors / 0 warnings (361 files); `npm run build` pass; controller tests **265/265 pass**; full suite `npm test` → **5238 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY: `fd` binary thiếu cho find-tool.test.ts, nvidia model offline cho capture-real-payload.test.ts — xác nhận fail trên clean main trước khi sửa).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút.
+- **Lesson**: GDPR erasure cần guard trước khi mutate fs; confirm fail-closed (không có confirm ⇒ không ghi đè) đúng chuẩn blast-radius. Commit pre-commit OK.
