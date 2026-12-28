@@ -26,6 +26,8 @@ const WEB_TICKET_BYTES = 32;
 const WEB_TICKET_TTL_MS = 60_000;
 /** Header idempotency key cho /api/action (F-17). */
 const IDEMPOTENCY_KEY_HEADER = "x-idempotency-key";
+/** WS client có WS_AUTH_TIMEOUT_MS ms để gửi first-message auth, ngược lại close. */
+const WS_AUTH_TIMEOUT_MS = 5000;
 /** Chặn key rác/phình bộ nhớ: key dài hơn này bị từ chối (400). */
 const IDEMPOTENCY_KEY_MAX_LENGTH = 128;
 
@@ -58,6 +60,8 @@ export class HttpServer {
   private wss: WebSocketServer | null = null;
   private options: HttpServerOptions;
   private clients: Set<WebSocket> = new Set();
+  /** WS clients chưa auth (chờ first-message `auth`). */
+  private unauthClients: Map<WebSocket, NodeJS.Timeout> = new Map();
   private authToken: string;
   /**
    * Trạng thái ô nhập Web UI gửi lên (Rào cản 3): backend hooks
@@ -210,19 +214,24 @@ export class HttpServer {
       // single huge frame spike memory past the HTTP MAX_BODY_BYTES bound.
       this.wss = new WebSocketServer({ server: this.server, maxPayload: MAX_BODY_BYTES });
 
-      this.wss.on("connection", (ws: WebSocket, req: http.IncomingMessage) => {
-        // Xác thực qua query param ?token= trên handshake
-        try {
-          const url = new URL(req.url || "", `http://${req.headers?.host || "localhost"}`);
-          if (!this.safeTokenEqual(url.searchParams.get("token"))) {
-            ws.close(1008, "Unauthorized");
-            return;
+      this.wss.on("connection", (ws: WebSocket, _req: http.IncomingMessage) => {
+        // WS handshake KHÔNG auth qua ?token= (token trong URL handshake rơi vào
+        // browser history / proxy log / access log — vi phạm F-11). Client kết
+        // nối chưa auth, server chờ first-message `auth` (xử lý trong
+        // handleWebSocketMessage). Nếu không auth trong WsAuthTimeoutMS thì close.
+        const timer = setTimeout(() => {
+          if (!this.clients.has(ws)) {
+            try { ws.close(1008, "Unauthorized: no auth message"); } catch { }
           }
-        } catch {
-          ws.close(1008, "Unauthorized");
-          return;
-        }
-        this.registerWebClient(ws);
+        }, WS_AUTH_TIMEOUT_MS);
+        this.unauthClients.set(ws, timer);
+        // Mỗi client mới kết nối chưa auth: gắn handler xử lý first-message `auth`
+        // (trong handleWebSocketMessage). registerWebClient chỉ được gọi sau khi
+        // auth thành công, nên KHÔNG gắn lại handler ở đó để tránh trùng lặp.
+        ws.on("message", (data: string) => {
+          void this.handleWebSocketMessage(ws, data);
+        });
+        // Không gọi registerWebClient ngay — chỉ đăng ký sau khi auth thành công.
       });
 
       // Ba trạng thái này là CALLBACK SLOT (view gán controller.onX = cb):
@@ -286,14 +295,21 @@ export class HttpServer {
   }
 
   stop(): void {
-    if (this.server) {
-      this.server.close();
-    }
+    // Hủy tất cả timer chờ auth của WS client chưa auth.
+    this.unauthClients.forEach((timer, ws) => {
+      clearTimeout(timer);
+      try { ws.close(1001, "Server stopping"); } catch { }
+    });
+    this.unauthClients.clear();
+
     if (this.wss) {
       this.wss.close();
     }
     this.clients.forEach((client) => client.close());
     this.clients.clear();
+    if (this.server) {
+      this.server.close();
+    }
     this.idempotencyStore.destroy();
   }
 
@@ -354,10 +370,10 @@ export class HttpServer {
         }
       });
       this.clients.delete(ws);
+      this.unauthClients.delete(ws);
     });
-    ws.on("message", (data: string) => {
-      void this.handleWebSocketMessage(ws, data);
-    });
+    // `ws.on("message")` đã được gắn trong handler `connection` (khi client
+    // chưa auth) — KHÔNG gắn lại ở đây để tránh xử lý trùng tin nhắn.
   }
 
   /** Snapshot đồng bộ toàn bộ state contract cho Web pre-fetch (Rào cản 1). */
@@ -725,6 +741,28 @@ export class HttpServer {
     };
     try {
       const msg = JSON.parse(data);
+
+      // First-message auth (F-11 residual): WS handshake không dùng ?token=;
+      // client phải gửi {type: "auth", token} làm tin nhắn đầu tiên. Nếu chưa
+      // auth, từ chối mọi message khác (trừ auth).
+      if (!this.clients.has(ws)) {
+        if (msg.type === "auth" && typeof msg.token === "string") {
+          if (this.safeTokenEqual(msg.token)) {
+            const timer = this.unauthClients.get(ws);
+            if (timer) clearTimeout(timer);
+            this.unauthClients.delete(ws);
+            this.registerWebClient(ws);
+            send({ type: "auth", ok: true });
+          } else {
+            send({ type: "auth", ok: false, error: "Invalid token" });
+            try { ws.close(1008, "Unauthorized: invalid token"); } catch { }
+          }
+        } else {
+          send({ type: "auth", ok: false, error: "Authentication required" });
+          try { ws.close(1008, "Unauthorized: authentication required"); } catch { }
+        }
+        return;
+      }
 
       // Web UI đẩy editor state (thay cho POST /api/editor-state khi dùng WS).
       if (msg.type === "editorState") {

@@ -120,17 +120,42 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     const data = await res.json();
     this.applySnapshot(data.state ?? {});
 
-    // WS handshake vẫn cần token trong URL: browser WebSocket API không set
-    // được header lúc handshake. First-message auth là thay đổi protocol —
-    // để làm riêng (rủi ro race trước khi auth xong); loopback-only nên chấp
-    // nhận có ghi nhận (AUDIT.md F-11 residual).
-    const wsUrl = `${this.baseUrl.replace(/^http/, "ws")}/?token=${encodeURIComponent(this.token)}`;
+    // WS handshake KHÔNG mang token trong URL (F-11 — tránh token rơi vào
+    // browser history / proxy log / access log). Sau onopen, client gửi
+    // {type: "auth", token} làm tin nhắn đầu tiên; server close nếu không auth
+    // trong WS_AUTH_TIMEOUT_MS (5s).
+    const wsUrl = `${this.baseUrl.replace(/^http/, "ws")}/`;
     await new Promise<void>((resolve, reject) => {
       const ws = this.wsFactory(wsUrl);
       this.ws = ws;
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new Error("bridge websocket failed"));
-      ws.onmessage = (ev: MessageEvent) => this.handleServerMessage(String(ev.data));
+      let authed = false;
+      ws.onopen = () => {
+        // Gửi auth ngay sau khi kết nối mở (first-message auth).
+        ws.send(JSON.stringify({ type: "auth", token: this.token }));
+      };
+      ws.onerror = () => { if (!authed) reject(new Error("bridge websocket failed")); };
+      ws.onmessage = (ev: MessageEvent) => {
+        const data = String(ev.data);
+        // Chưa auth: chỉ xử lý auth response; sau auth: xử lý bình thường.
+        if (!authed) {
+          try {
+            const msg = JSON.parse(data);
+            if (msg.type === "auth") {
+              if (msg.ok === true) {
+                authed = true;
+                resolve();
+                return;
+              } else {
+                this.ws = null;
+                reject(new Error(`bridge websocket auth failed: ${msg.error ?? "invalid token"}`));
+                return;
+              }
+            }
+          } catch { /* không phải JSON, bỏ qua */ }
+          return;
+        }
+        this.handleServerMessage(data);
+      };
       ws.onclose = () => {
         this.ws = null;
       };

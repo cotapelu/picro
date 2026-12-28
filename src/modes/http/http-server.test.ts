@@ -282,7 +282,7 @@ describe('HttpServer — /api/action dispatch', () => {
 describe('HttpServer — WebSocket', () => {
   const connect = (port: number, token = TOKEN): Promise<{ ws: NodeWebSocket; next: (pred?: (m: any) => boolean) => Promise<any> }> =>
     new Promise((resolve, reject) => {
-      const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/?token=${token}`);
+      const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/`);
       const queue: any[] = [];
       const waiters: Array<{ pred?: (m: any) => boolean; resolve: (m: any) => void }> = [];
       ws.on('message', (d) => {
@@ -292,7 +292,9 @@ describe('HttpServer — WebSocket', () => {
         else queue.push(m);
       });
       ws.on('error', reject);
-      ws.on('open', () =>
+      // F-11 first-message auth: gửi {type:'auth', token} ngay sau onopen.
+      ws.on('open', () => {
+        ws.send(JSON.stringify({ type: 'auth', token }));
         resolve({
           ws,
           next: (pred?: (m: any) => boolean) =>
@@ -301,15 +303,18 @@ describe('HttpServer — WebSocket', () => {
               if (idx >= 0) return res(queue.splice(idx, 1)[0]);
               waiters.push({ pred, resolve: res });
             }),
-        }),
-      );
+        });
+      });
     });
 
   it('handshake sai token → close 1008', async () => {
     const port = await startServer();
-    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/?token=WRONG`);
+    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/`);
+    await new Promise((resolve) => ws.on('open', resolve));
+    // F-11: gửi token sai làm tin nhắn đầu tiên → server từ chối (1008).
+    ws.send(JSON.stringify({ type: 'auth', token: 'WRONG' }));
     const code = await new Promise<number>((resolve) => {
-      const timer = setTimeout(() => resolve(-1), 2000);
+      const timer = setTimeout(() => resolve(-1), 7000);
       ws.on('close', (c) => {
         clearTimeout(timer);
         resolve(c);
@@ -512,74 +517,86 @@ describe('HttpServer — auth surface (safeTokenEqual)', () => {
   });
 });
 
-describe('HttpServer — WebSocket handshake auth', () => {
+describe('HttpServer — WebSocket handshake auth (first-message auth, F-11)', () => {
   /**
-   * Mở handshake WS và resolve khi:
-   *   (a) server ĐÓNG kết nối → code = WS close code (1008 = bị từ chối), hoặc
-   *   (b) kết nối mở và im lặng quá graceMs → code = null (được chấp nhận).
-   * Message ĐẦU TIÊN được lưu từ lúc tạo socket nên không bao giờ miss (server
-   * gửi snapshot state ngay sau khi registerWebClient).
+   * Mở WS và (tuỳ chọn) gửi tin nhắn auth đầu tiên.
+   * waitForClose=false (mặc định): resolve ngay khi nhận tin nhắn đầu tiên
+   *   (code=null, first = tin nh đó) — dùng cho kết nối auth OK (nhanh).
+   * waitForClose=true: chỉ resolve khi server ĐÓNG (code = mã close) — dùng cho
+   *   kết nối bị từ chối auth.
+   * graceMs: giới hạn chờ; vitest test timeout phải > graceMs.
    */
   const handshake = (
     port: number,
-    query: string,
-    graceMs = 1000,
+    opts: { auth?: 'right' | 'wrong' | null; waitForClose?: boolean; graceMs?: number } = {},
   ): Promise<{ ws: NodeWebSocket; code: number | null; first: any }> =>
     new Promise((resolve) => {
-      const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/${query}`);
+      const { auth = 'right', waitForClose = false, graceMs = 4500 } = opts;
+      const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/`);
       let first: any = null;
-      ws.on('message', (d) => {
-        if (first === null) first = JSON.parse(String(d));
-      });
       let settled = false;
-      const done = (code: number | null): void => {
+      const done = (code: number | null, f: any): void => {
         if (settled) return;
         settled = true;
         clearTimeout(grace);
-        resolve({ ws, code, first });
+        resolve({ ws, code, first: f });
       };
-      const grace = setTimeout(() => done(null), graceMs);
-      ws.on('close', (code) => done(code));
-      ws.on('error', () => {
-        /* 'close' theo sau */
+      const grace = setTimeout(() => done(null, first), graceMs);
+      ws.on('message', (d) => {
+        const m = JSON.parse(String(d));
+        if (first === null) first = m;
+        if (!waitForClose) {
+          done(null, m);
+        }
+      });
+      ws.on('close', (code) => {
+        if (waitForClose) done(code, first);
+      });
+      ws.on('error', () => {});
+      ws.on('open', () => {
+        if (auth === 'right') {
+          ws.send(JSON.stringify({ type: 'auth', token: TOKEN }));
+        } else if (auth === 'wrong') {
+          ws.send(JSON.stringify({ type: 'auth', token: 'WRONG' }));
+        }
+        // auth === null: deliberately không gửi (chưa auth).
       });
     });
 
-  it('handshake không token → close 1008', async () => {
+  it('chưa gửi auth → server close 1008 sau WS_AUTH_TIMEOUT_MS', { timeout: 10000 }, async () => {
     const port = await startServer();
-    const { code } = await handshake(port, '');
+    const { code } = await handshake(port, { auth: null, waitForClose: true, graceMs: 9000 });
     expect(code).toBe(1008);
   });
 
-  it('handshake token KHÁC ĐỘ DÀI → close 1008, server không crash', async () => {
+  it('gửi token sai → close 1008, server không crash', async () => {
     const port = await startServer();
-    for (const wrong of ['?token=x', '?token=', '?token=test-token-longer', '?token=abc']) {
-      const { code } = await handshake(port, wrong);
-      // safeTokenEqual trả false (hoặc nếu timingSafeEqual throw thì catch ở
-      // handler vẫn close 1008) — không có exception làm sập server.
-      expect(code, wrong).toBe(1008);
-    }
-    // Sau các handshake bị từ chối, HTTP vẫn phục vụ.
+    const { code } = await handshake(port, { auth: 'wrong', waitForClose: true, graceMs: 9000 });
+    expect(code).toBe(1008);
+    // HTTP vẫn phục vụ sau khi WS bị từ chối.
     expect((await getJson(port, '/health')).status).toBe(200);
   });
 
-  it('handshake token đúng → mở kết nối + nhận snapshot state', async () => {
+  it('gửi token đúng → mở kết nối + nhận auth ok', async () => {
     const port = await startServer();
-    const { ws, code, first } = await handshake(port, `?token=${TOKEN}`);
-    expect(code).toBe(null);
-    expect(first.type).toBe('state');
-    expect(first.state.status.model).toBe('m');
+    const { ws, next } = await connectWs(port);
+    // connectWs đã gửi auth trên open; chờ auth ok từ hàng đợi (server gửi 'state' rồi 'auth').
+    const authOk = await next((m) => m.type === 'auth' && m.ok === true);
+    expect(authOk.ok).toBe(true);
     ws.close();
   });
 
-  it('n lần bị từ chối rồi handshake đúng vẫn được (không hỏng trạng thái server)', async () => {
+  it('n lần auth sai rồi auth đúng vẫn được (không hỏng trạng thái server)', { timeout: 15000 }, async () => {
     const port = await startServer();
-    for (const wrong of ['', '?token=WRONG', '?token=test']) {
-      expect((await handshake(port, wrong)).code).toBe(1008);
+    for (let i = 0; i < 3; i++) {
+      expect((await handshake(port, { auth: 'wrong', waitForClose: true })).code).toBe(1008);
     }
-    const { ws, code, first } = await handshake(port, `?token=${TOKEN}`);
-    expect(code).toBe(null);
-    expect(first.type).toBe('state');
+    // Không gửi auth cũng bị từ chối (server đóng sau WS_AUTH_TIMEOUT_MS = 5s).
+    expect((await handshake(port, { auth: null, waitForClose: true, graceMs: 9000 })).code).toBe(1008);
+    const { ws, next } = await connectWs(port);
+    // connectWs đã gửi auth trên open; chờ auth ok từ hàng đợi.
+    const authOk = await next((m) => m.type === 'auth' && m.ok === true);
+    expect(authOk.ok).toBe(true);
     ws.send(JSON.stringify({ type: 'get_status' }));
     const status = await new Promise<any>((resolve) => {
       const timer = setTimeout(() => resolve(null), 2000);
@@ -594,6 +611,8 @@ describe('HttpServer — WebSocket handshake auth', () => {
     expect((await post(port, { action: 'restoreQueue' })).status).toBe(200);
   });
 });
+
+
 
 describe('HttpServer — error handling & body limits', () => {
   it('malformed JSON → POST /api/action: phản hồi lỗi có kiểm soát, server còn sống', async () => {
@@ -938,7 +957,7 @@ const connectWs = (
   token = TOKEN,
 ): Promise<{ ws: NodeWebSocket; next: (pred?: (m: any) => boolean) => Promise<any>; seen: () => number }> =>
   new Promise((resolve, reject) => {
-    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/?token=${token}`);
+    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/`);
     const queue: any[] = [];
     const waiters: Array<{ pred?: (m: any) => boolean; resolve: (m: any) => void }> = [];
     let count = 0;
@@ -950,7 +969,9 @@ const connectWs = (
       else queue.push(m);
     });
     ws.on('error', reject);
-    ws.on('open', () =>
+    // F-11 first-message auth: gửi {type:'auth', token} ngay sau onopen.
+    ws.on('open', () => {
+      ws.send(JSON.stringify({ type: 'auth', token }));
       resolve({
         ws,
         next: (pred?: (m: any) => boolean) =>
@@ -960,8 +981,8 @@ const connectWs = (
             waiters.push({ pred, resolve: res });
           }),
         seen: () => count,
-      }),
-    );
+      });
+    });
   });
 
 describe('HttpServer — legacy REST (/sessions, /prompt, /messages, /status)', () => {
@@ -1510,7 +1531,8 @@ describe('HttpServer — WS fan-out: callback controller → client', () => {
     expect(() => srv.broadcast({ type: 'queue', queue: { steering: [], followUp: [] } })).not.toThrow();
     ws.send(JSON.stringify({ type: 'get_state' }));
     await new Promise((r) => setTimeout(r, 200));
-    expect(seen()).toBe(1); // chỉ có snapshot đầu, không có gì thêm
+    // Kết nối mới vừa auth xong ⇒ server đã gửi 'state' + 'auth ok' (2 tin nhắn).
+    expect(seen()).toBe(2);
 
     // Trả lại trạng thái OPEN: server vẫn phục vụ bình thường.
     Object.defineProperty(serverSide, 'readyState', { value: 1, configurable: true });
@@ -1745,8 +1767,12 @@ describe('HttpServer — lifecycle: token, bind, stop', () => {
 
     const srv = await startWith(controller);
     const port = portOf(srv);
-    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/?token=${TOKEN}`);
-    await new Promise((r) => ws.on('open', r));
+    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/`);
+    // F-11: client phải gửi auth đầu tiên mới được đăng ký (vào clients set).
+    await new Promise((resolve) => {
+      ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', token: TOKEN })));
+      ws.on('message', () => resolve()); // auth ok ⇒ đăng ký xong
+    });
     const closed = new Promise<number>((r) => ws.on('close', r));
     expect((srv as any).clients.size).toBe(1);
 
@@ -1858,7 +1884,8 @@ describe('HttpServer — WS send guard khi client không OPEN', () => {
     const port = portOf(srv);
     const { ws, next, seen } = await connectWs(port);
     await next((m) => m.type === 'state');
-    expect(seen()).toBe(1);
+    // Kết nối mới vừa auth xong ⇒ server đã gửi 'state' + 'auth ok' (2 tin nhắn).
+    expect(seen()).toBe(2);
 
     // Ép readyState khác OPEN: send() phải bỏ qua, không throw, không gửi.
     const serverSide = [...(srv as any).clients][0] as any;
@@ -1866,13 +1893,14 @@ describe('HttpServer — WS send guard khi client không OPEN', () => {
     state.onStatusChange({ model: 'dropped' });
     state.onMessage([{ role: 'user', text: 'dropped' }]);
     await new Promise((r) => setTimeout(r, 150));
-    expect(seen()).toBe(1);
+    expect(seen()).toBe(2);
 
     // Trả lại OPEN: cùng callback giờ phải được gửi xuống client.
     Object.defineProperty(serverSide, 'readyState', { value: 1, configurable: true });
     state.onStatusChange({ model: 'recovered' });
     expect(await next((m) => m.type === 'status')).toEqual({ type: 'status', status: { model: 'recovered' } });
-    expect(seen()).toBe(2);
+    // 'state' + 'auth ok' ban đầu (2) + status 'recovered' (1) = 3.
+    expect(seen()).toBe(3);
     ws.close();
   });
 });
