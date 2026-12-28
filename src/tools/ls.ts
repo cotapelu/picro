@@ -15,7 +15,11 @@ export interface LsToolInput {
   path?: string;
   recursive?: boolean;
   includeHidden?: boolean;
+  /** Maximum number of entries to return (default 500). */
+  limit?: number;
 }
+
+const DEFAULT_LS_LIMIT = 500;
 
 /**
  * File entry
@@ -33,28 +37,32 @@ export interface LsEntry {
  *
  * @param cwd - Working directory to resolve relative paths against
  */
-async function listLsEntries(input: LsToolInput, cwd: string): Promise<{ entries: LsEntry[]; count: number }> {
-  const { path: dirPath = '.', recursive = false, includeHidden = false } = input;
+interface LsListResult {
+  entries: LsEntry[];
+  count: number;
+  truncated: boolean;
+  total: number;
+}
 
-  // Resolve directory path safely within cwd
-  const resolvedDir = resolveToCwd(dirPath, cwd);
-
-  // Validate the resolved directory is within cwd (security)
-  if (!validatePathWithinBase(resolvedDir, cwd)) {
-    throw new Error(`Access denied: Path outside working directory (resolved: ${resolvedDir}, cwd: ${cwd})`);
-  }
-
+/**
+ * Walk a directory recursively and collect LsEntry for each file/dir.
+ * Extracted from listLsEntries to keep functions under lint line limits.
+ */
+function walkDirectory(
+  dir: string,
+  options: { recursive: boolean; includeHidden: boolean; maxDepth: number },
+): LsEntry[] {
   const entries: LsEntry[] = [];
 
-  const walk = (dir: string, depth: number) => {
-    if (depth > 5) return;
+  const walk = (currentDir: string, depth: number): void => {
+    if (depth > options.maxDepth) return;
 
     try {
-      const files = readdirSync(dir, { withFileTypes: true });
+      const files = readdirSync(currentDir, { withFileTypes: true });
       for (const file of files) {
-        if (!includeHidden && file.name.startsWith('.')) continue;
+        if (!options.includeHidden && file.name.startsWith('.')) continue;
 
-        const fullPath = join(dir, file.name);
+        const fullPath = join(currentDir, file.name);
         try {
           const stats = statSync(fullPath);
           entries.push({
@@ -65,7 +73,7 @@ async function listLsEntries(input: LsToolInput, cwd: string): Promise<{ entries
             modified: stats.mtimeMs,
           });
 
-          if (recursive && file.isDirectory()) {
+          if (options.recursive && file.isDirectory()) {
             walk(fullPath, depth + 1);
           }
         } catch (e: any) {
@@ -78,8 +86,44 @@ async function listLsEntries(input: LsToolInput, cwd: string): Promise<{ entries
     }
   };
 
-  walk(resolvedDir, 0);
-  return { entries, count: entries.length };
+  walk(dir, 0);
+  return entries;
+}
+
+/**
+ * Apply sort + limit to entries, returning truncated result stats.
+ * Extracted from listLsEntries to keep functions under lint line limits.
+ */
+function applyLsLimit(
+  entries: LsEntry[],
+  limit: number,
+): { entries: LsEntry[]; count: number; truncated: boolean; total: number } {
+  // Sort alphabetically (case-insensitive) — deterministic output like the legacy ls-tool.
+  entries.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+
+  const total = entries.length;
+  const truncated = total > limit;
+  if (truncated) {
+    entries = entries.slice(0, limit);
+  }
+
+  return { entries, count: entries.length, truncated, total };
+}
+
+async function listLsEntries(input: LsToolInput, cwd: string): Promise<LsListResult> {
+  const { path: dirPath = '.', recursive = false, includeHidden = false } = input;
+
+  // Resolve directory path safely within cwd
+  const resolvedDir = resolveToCwd(dirPath, cwd);
+
+  // Validate the resolved directory is within cwd (security)
+  if (!validatePathWithinBase(resolvedDir, cwd)) {
+    throw new Error(`Access denied: Path outside working directory (resolved: ${resolvedDir}, cwd: ${cwd})`);
+  }
+
+  const entries = walkDirectory(resolvedDir, { recursive, includeHidden, maxDepth: 5 });
+
+  return applyLsLimit(entries, input.limit ?? DEFAULT_LS_LIMIT);
 }
 
 function formatLsOutput(entries: LsEntry[]): string {
@@ -93,6 +137,19 @@ function formatLsOutput(entries: LsEntry[]): string {
   return lines.join('\n');
 }
 
+/**
+ * Handler method for Agent tool execution (returns formatted text blocks).
+ * Extracted from createLsToolDefinition to keep functions under lint line limits.
+ */
+async function handleLsList(input: LsToolInput, cwd: string): Promise<{ type: string; text: string }[]> {
+  const { entries, count, truncated, total } = await listLsEntries(input, cwd);
+  let output = formatLsOutput(entries) + `\n\nTotal: ${count} of ${total} entries`;
+  if (truncated) {
+    output += `\n[Showing first ${count} entries. Use limit parameter for more.]`;
+  }
+  return [{ type: 'text', text: output }];
+}
+
 export function createLsToolDefinition(cwd: string) {
   // Execute method for direct invocation (returns structured data)
   const execute = async (input: LsToolInput) => {
@@ -100,11 +157,8 @@ export function createLsToolDefinition(cwd: string) {
     return result; // { entries, count }
   };
 
-  // Handler method for Agent tool execution (returns formatted text blocks)
   const handler = async (input: LsToolInput, _context?: any, _onProgress?: any) => {
-    const { entries, count } = await listLsEntries(input, cwd);
-    const output = formatLsOutput(entries) + `\n\nTotal: ${count} entries`;
-    return [{ type: 'text', text: output }];
+    return handleLsList(input, cwd);
   };
 
   return {
@@ -133,6 +187,10 @@ export function createLsToolDefinition(cwd: string) {
         includeHidden: {
           type: "boolean",
           description: "Include hidden files",
+        },
+        limit: {
+          type: "number",
+          description: `Maximum number of entries to return (default: ${DEFAULT_LS_LIMIT})`,
         },
       },
       required: [],

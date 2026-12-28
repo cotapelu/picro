@@ -7,8 +7,11 @@
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
 import { spawn } from "child_process";
+import * as fs from "node:fs";
 import { existsSync } from "node:fs";
 import { constants as osConstants } from "node:os";
+import { tmpdir } from "os";
+import { join } from "path";
 import { truncateHead } from '../utils/truncate.js';
 import { filterDangerousEnv } from '../utils/dangerous-env.js';
 import type { ToolDefinition, ToolHandler, ToolContext } from '../agent/index.js';
@@ -103,6 +106,24 @@ function untrackDetachedChildPid(pid: number): void {
 }
 
 /**
+ * Sanitize binary output — replace non-UTF8 / control sequences with placeholders.
+ * Ported from the legacy bash-executor.ts so binary output (control chars, NUL,
+ * ANSI escapes) never leaks raw into the LLM context.
+ */
+function sanitizeOutput(data: Buffer): string {
+  try {
+    const text = data.toString('utf8');
+    if (text.includes('\x00') || (text.includes('\x1b[?') && text.length > 100)) {
+      // eslint-disable-next-line no-control-regex
+      return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '?');
+    }
+    return text;
+  } catch {
+    return `[Binary output: ${data.length} bytes]`;
+  }
+}
+
+/**
  * Format size for display
  */
 function formatSize(bytes: number): string {
@@ -171,17 +192,35 @@ export async function executeBash(
     let aborted = false;
     let timedOut = false;
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    let tempFilePath: string | undefined;
+
+    // Full-output backup to a temp file — mirrors legacy bash-executor.ts so
+    // users can still retrieve the complete result (e.g. exit status at the end
+    // of a long command) even when the in-memory output is truncated to head.
+    function ensureTempFile(): void {
+      if (tempFilePath) return;
+      const id = Math.random().toString(36).slice(2, 10);
+      tempFilePath = join(tmpdir(), `pi-bash-${id}-${Date.now()}.log`);
+    }
 
     // Bounded accumulation: only the head of the stream is kept in memory,
     // because the final result is truncated from the head anyway. Without this
     // cap a command like `yes` (or any huge output) grew the string until the
     // process ran out of memory, even though maxBytes was only 100KB.
     const appendChunk = (data: Buffer): void => {
-      const text = data.toString();
+      const text = sanitizeOutput(data);
       totalBytes += data.length;
+      if (tempFilePath) {
+        fs.writeFileSync(tempFilePath, Buffer.from(text, 'utf8'), { flag: 'a' });
+      }
       if (retainedBytes < maxBytes + OUTPUT_SLACK_BYTES) {
         output += text;
         retainedBytes += data.length;
+      } else if (!tempFilePath) {
+        // Output just exceeded the head cap — create the temp file now and
+        // backfill everything retained so far.
+        ensureTempFile();
+        fs.writeFileSync(tempFilePath!, Buffer.from(output, 'utf8'), { flag: 'a' });
       }
     };
 
@@ -229,6 +268,7 @@ export async function executeBash(
           fullOutputLength: totalBytes,
           truncatedBytes: truncateResult.outputBytes,
           truncatedLines: truncateResult.outputLines,
+          fullOutputPath: truncateResult.truncated && tempFilePath && fs.existsSync(tempFilePath) ? tempFilePath : undefined,
         },
       });
     });

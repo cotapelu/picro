@@ -68,19 +68,6 @@ export {
   supportsStreaming,
 } from './stream-utils.js';
 
-// Truncation utilities
-export {
-  truncateBytes,
-  truncateLines,
-  truncateVisualLines,
-  truncateMiddle,
-  truncatePreserveEnds,
-  type TruncationResult,
-} from './truncate.js';
-
-// File mutation queue (atomic operations)
-export { FileMutationQueue, type FileMutation, type FileMutationQueueOptions } from './file-mutation-queue.js';
-
 // CLI arguments
 export { parseArgs, type Args, type ThinkingLevel as CliThinkingLevel, isValidThinkingLevel } from './cli-args.js';
 

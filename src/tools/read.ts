@@ -52,26 +52,59 @@ async function executeReadTool(input: ReadToolInput, cwd: string): Promise<any> 
     );
   }
 
-  let content = readFileSync(resolvedPath, 'utf8');
-  const lines = content.split('\n');
+  const content = readFileSync(resolvedPath, 'utf8');
+  const applied = applyOffsetAndMaxLines(content, offset, maxLines);
 
-  // Apply offset and maxLines
-  if (offset > 0 || maxLines !== undefined) {
-    const start = Math.min(offset, lines.length);
-    const end = maxLines !== undefined ? Math.min(start + maxLines, lines.length) : lines.length;
-    lines.splice(0, start);
-    if (end < lines.length) {
-      lines.splice(end - start);
+  let hint: string | undefined;
+  if (offset > 0) {
+    if (applied.shownEnd < applied.totalLines) {
+      hint = `[Showing lines ${offset + 1}-${applied.shownEnd} of ${applied.totalLines}. Use offset=${applied.shownEnd} to continue.]`;
+    } else {
+      hint = `[Showing lines ${offset + 1}-${applied.totalLines} of ${applied.totalLines} (end of file).]`;
     }
-    content = lines.join('\n');
+  } else if (maxLines !== undefined && applied.shownEnd < applied.totalLines) {
+    hint = `[Showing first ${applied.shownCount} lines of ${applied.totalLines}. Use offset=${applied.shownCount} to continue.]`;
   }
 
   return {
-    content,
+    content: applied.content,
     path: filePath,
-    size: content.length,
-    lineCount: lines.length,
+    size: applied.content.length,
+    lineCount: applied.lines.length,
+    ...(hint ? { hint } : {}),
   };
+}
+
+/**
+ * Apply offset + maxLines to file lines, returning trimmed content + stats.
+ * Extracted from executeReadTool to keep functions under lint line limits.
+ */
+function applyOffsetAndMaxLines(
+  content: string,
+  offset: number,
+  maxLines?: number,
+): {
+  content: string;
+  lines: string[];
+  totalLines: number;
+  shownEnd: number;
+  shownCount: number;
+} {
+  const lines = content.split('\n');
+  const totalLines = lines.length;
+  const offsetStart = offset > 0 ? Math.min(offset, totalLines) : 0;
+  const shownEnd =
+    maxLines !== undefined ? Math.min(offsetStart + maxLines, totalLines) : totalLines;
+  const shownCount = shownEnd - offsetStart;
+
+  if (offsetStart > 0 || maxLines !== undefined) {
+    lines.splice(0, offsetStart);
+    if (shownEnd < totalLines) {
+      lines.splice(shownEnd - offsetStart);
+    }
+  }
+
+  return { content: lines.join('\n'), lines, totalLines, shownEnd, shownCount };
 }
 
 export function createReadToolDefinition(cwd: string) {
