@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdtempSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { AgentSessionInterface } from '../runtime/agent-session-interfaces.js';
@@ -312,7 +312,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
 
   it('should handle successful gist creation', async () => {
     spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
-    
+
     spawn.mockImplementation(() => {
       const proc = {
         stdout: { on: vi.fn((event, cb) => { if (event === 'data') setTimeout(() => cb(Buffer.from('https://gist.github.com/abc123')), 0); }) },
@@ -324,11 +324,123 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
 
     const mod = await import('./session-share.js');
     await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
-    
+
+    // F-21: URL chia sẻ phải là gist URL THẬT từ gh, không phải URL giả pi.dev.
     expect(mockCallbacks.showStatus).toHaveBeenCalledWith(
-      expect.stringContaining('https://pi.dev/share/abc123')
+      expect.stringContaining('https://gist.github.com/abc123')
     );
-    expect(mockCallbacks.copyToClipboard).toHaveBeenCalledWith(expect.stringContaining('https://pi.dev/share/abc123'));
+    expect(mockCallbacks.copyToClipboard).toHaveBeenCalledWith('https://gist.github.com/abc123');
+    expect(mockCallbacks.showStatus).not.toHaveBeenCalledWith(
+      expect.stringContaining('pi.dev')
+    );
+  });
+
+  it('F-21: escapes session content so </pre><script> is inert in the HTML', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+    let capturedHtml = '';
+    spawn.mockImplementation((_cmd: string, args: string[]) => {
+      // Đọc file HTML ngay lúc spawn (trước finally dọn temp dir).
+      // Args: ["gist", "create", "--public=false", <htmlFile>] → file ở args[3].
+      capturedHtml = readFileSync(args[3], 'utf8');
+      const proc = {
+        stdout: { on: vi.fn((event, cb) => { if (event === 'data') setTimeout(() => cb(Buffer.from('https://gist.github.com/x1')), 0); }) },
+        stderr: { on: vi.fn() },
+        on: vi.fn((event, cb) => { if (event === 'close') setTimeout(() => cb(0), 0); }),
+      };
+      return proc;
+    });
+
+    const mod = await import('./session-share.js');
+    const xssSession = {
+      sessionManager: {
+        getEntries: vi.fn().mockReturnValue([
+          { type: 'message', content: '</pre><script>alert(1)</script>' },
+        ]),
+        getHeader: vi.fn().mockReturnValue({ sessionId: 'xss' }),
+      } as any,
+      modelRuntime: {} as any,
+    };
+    await mod.shareSession(xssSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    expect(capturedHtml).toContain('&lt;/pre&gt;&lt;script&gt;');
+    expect(capturedHtml).not.toContain('<script>alert(1)</script>');
+  });
+
+  it('F-21: aborts upload when secrets found and no confirm callback (fail-closed)', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+
+    const mod = await import('./session-share.js');
+    const secretSession = {
+      sessionManager: {
+        getEntries: vi.fn().mockReturnValue([
+          { type: 'message', content: `key sk-${'a'.repeat(30)} and AKIA${'B'.repeat(16)}` },
+        ]),
+        getHeader: vi.fn().mockReturnValue({ sessionId: 'secret' }),
+      } as any,
+      modelRuntime: {} as any,
+    };
+    await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('secret pattern')
+    );
+    // gh KHÔNG được spawn — upload đã bị hủy.
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('F-21: user declining the secret warning aborts; accepting proceeds', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+    spawn.mockImplementation(() => {
+      const proc = {
+        stdout: { on: vi.fn((event, cb) => { if (event === 'data') setTimeout(() => cb(Buffer.from('https://gist.github.com/ok1')), 0); }) },
+        stderr: { on: vi.fn() },
+        on: vi.fn((event, cb) => { if (event === 'close') setTimeout(() => cb(0), 0); }),
+      };
+      return proc;
+    });
+
+    const mod = await import('./session-share.js');
+    const secretSession = {
+      sessionManager: {
+        getEntries: vi.fn().mockReturnValue([
+          { type: 'message', content: `token ghp_${'c'.repeat(36)}` },
+        ]),
+        getHeader: vi.fn().mockReturnValue({ sessionId: 'secret2' }),
+      } as any,
+      modelRuntime: {} as any,
+    };
+
+    // User từ chối → hủy, không spawn.
+    const declineCallbacks = { ...mockCallbacks, confirm: vi.fn().mockResolvedValue(false) };
+    await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, declineCallbacks);
+    expect(declineCallbacks.confirm).toHaveBeenCalledWith(expect.stringContaining('GitHub token'));
+    expect(declineCallbacks.showError).toHaveBeenCalledWith(expect.stringContaining('Đã hủy chia sẻ'));
+    expect(spawn).not.toHaveBeenCalled();
+
+    // User đồng ý → upload tiếp với URL thật.
+    spawn.mockClear();
+    const acceptCallbacks = { ...mockCallbacks, confirm: vi.fn().mockResolvedValue(true) };
+    await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, acceptCallbacks);
+    expect(spawn).toHaveBeenCalled();
+    expect(acceptCallbacks.copyToClipboard).toHaveBeenCalledWith('https://gist.github.com/ok1');
+  });
+});
+
+describe('F-21: escapeHtml / scanForSecrets (pure)', () => {
+  it('escapeHtml neutralizes the pre/script breakout', async () => {
+    const mod = await import('./session-share.js');
+    expect(mod.escapeHtml('</pre><script>alert("x")</script>'))
+      .toBe('&lt;/pre&gt;&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
+    expect(mod.escapeHtml('a & b')).toBe('a &amp; b');
+  });
+
+  it('scanForSecrets detects common key formats and ignores clean text', async () => {
+    const mod = await import('./session-share.js');
+    expect(mod.scanForSecrets(`sk-${'a'.repeat(25)} AKIA${'A'.repeat(16)}`))
+      .toEqual(expect.arrayContaining(['OpenAI/Anthropic-style key', 'AWS access key']));
+    expect(mod.scanForSecrets(`ghp_${'d'.repeat(36)}`)).toContain('GitHub token');
+    expect(mod.scanForSecrets('-----BEGIN RSA PRIVATE KEY-----')).toContain('Private key block');
+    expect(mod.scanForSecrets('hello world, no secrets here')).toEqual([]);
   });
 });
 

@@ -10,6 +10,43 @@ import type { AgentSessionInterface } from "../runtime/agent-session-interfaces.
 
 const RADIUS_GATEWAY = "https://radius.earendil.net";
 
+/**
+ * F-21 (AUDIT.md): escape nội dung session vào HTML — session chứa
+ * `</pre><script>` không được trở thành script active (bản cũ nhét JSONL thô
+ * vào <pre>). Escape & trước để không double-escape.
+ */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * F-21: pattern secret phổ biến — quét TRƯỚC khi upload vì tool output trong
+ * session có thể chứa key (liên quan F-35). Phát hiện chỉ là CẢNH BÁO + xác
+ * nhận (user là chủ data; pattern có thể false-positive) — không chặn cứng.
+ * Regex không có /g để .test() stateless.
+ */
+export const SECRET_PATTERNS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
+  { name: "OpenAI/Anthropic-style key", pattern: /sk-(?:ant-)?[A-Za-z0-9_-]{20,}/ },
+  { name: "GitHub token", pattern: /gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,}/ },
+  { name: "AWS access key", pattern: /AKIA[0-9A-Z]{16}/ },
+  { name: "Slack token", pattern: /xox[abpsr]-[A-Za-z0-9-]{10,}/ },
+  { name: "Google API key", pattern: /AIza[0-9A-Za-z_-]{35}/ },
+  { name: "Private key block", pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+];
+
+/** Trả về tên các nhóm secret pattern xuất hiện trong text (dedup). */
+export function scanForSecrets(text: string): string[] {
+  const hits: string[] = [];
+  for (const { name, pattern } of SECRET_PATTERNS) {
+    if (pattern.test(text)) hits.push(name);
+  }
+  return hits;
+}
+
 export interface SessionShareOptions {
   destination?: "radius" | "gist";
 }
@@ -22,6 +59,12 @@ export async function shareSession(
     showStatus: (message: string) => void;
     showError: (message: string) => void;
     copyToClipboard?: (text: string) => Promise<void>;
+    /**
+     * F-21: xác nhận khi phát hiện secret pattern trong session trước upload.
+     * Không truyền → fail-closed (hủy chia sẻ) khi có hit — an toàn hơn im
+     * lặng upload secret.
+     */
+    confirm?: (message: string) => Promise<boolean>;
   },
 ): Promise<void> {
   const tempDir = mkdtempSync(join(tmpdir(), "pi-share-"));
@@ -30,15 +73,38 @@ export async function shareSession(
 
   try {
     // Export session to JSONL
+    let jsonlText: string;
     try {
       const sessionManager = session.sessionManager as any;
       const entries = sessionManager.getEntries();
       const header = sessionManager.getHeader?.();
       const lines = [JSON.stringify(header), ...entries.map((e: any) => JSON.stringify(e))];
-      writeFileSync(jsonlFile, `${lines.join("\n")}\n`, "utf8");
+      jsonlText = `${lines.join("\n")}\n`;
+      writeFileSync(jsonlFile, jsonlText, "utf8");
     } catch (error: unknown) {
       callbacks.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);
       return;
+    }
+
+    // F-21: quét secret pattern TRƯỚC khi upload (cả radius lẫn gist).
+    const secretHits = scanForSecrets(jsonlText);
+    if (secretHits.length > 0) {
+      const warning =
+        `Phát hiện ${secretHits.length} nhóm pattern giống secret (${secretHits.join(", ")}) trong session. ` +
+        `Gist là secret gist nhưng link vẫn có thể bị forwarding — secret có thể lộ. Vẫn tải lên? (y/N)`;
+      if (callbacks.confirm) {
+        const ok = await callbacks.confirm(warning);
+        if (!ok) {
+          callbacks.showError("Đã hủy chia sẻ — secret không được upload.");
+          return;
+        }
+      } else {
+        // Fail-closed: không có khả năng xác nhận → không upload.
+        callbacks.showError(
+          `Hủy chia sẻ — phát hiện secret pattern (${secretHits.join(", ")}) và caller không hỗ trợ xác nhận.`,
+        );
+        return;
+      }
     }
 
     const destination = options.destination ?? "gist";
@@ -133,8 +199,9 @@ async function shareViaGist(
     return;
   }
 
-  // Export HTML (simplified - just use JSONL for now)
-  const htmlContent = `<!DOCTYPE html><html><body><pre>${readFileSync(jsonlFile, "utf8")}</pre></body></html>`;
+  // Export HTML — F-21: escape nội dung JSONL; bản cũ nhét thô vào <pre> nên
+  // `</pre><script>` trong session thành script active khi xem HTML.
+  const htmlContent = `<!DOCTYPE html><html><body><pre>${escapeHtml(readFileSync(jsonlFile, "utf8"))}</pre></body></html>`;
   writeFileSync(htmlFile, htmlContent, "utf8");
 
   callbacks.showStatus("Creating gist...");
@@ -155,16 +222,16 @@ async function shareViaGist(
       return;
     }
 
+    // F-21: dùng URL gist THẬT từ đầu ra gh — bản cũ dựng URL giả
+    // https://pi.dev/share/<id> không tồn tại (user copy về link chết).
     const gistUrl = result.stdout?.trim();
-    const gistId = gistUrl?.split("/").pop();
-    if (!gistId) {
-      callbacks.showError("Failed to parse gist ID from gh output");
+    if (!gistUrl) {
+      callbacks.showError("Failed to parse gist URL from gh output");
       return;
     }
 
-    const shareUrl = `https://pi.dev/share/${gistId}`;
-    callbacks.showStatus(`Share URL: ${shareUrl}\nGist: ${gistUrl}`);
-    if (callbacks.copyToClipboard) await callbacks.copyToClipboard(shareUrl);
+    callbacks.showStatus(`Share URL (secret gist): ${gistUrl}`);
+    if (callbacks.copyToClipboard) await callbacks.copyToClipboard(gistUrl);
   } catch (error: unknown) {
     callbacks.showError(`Failed to create gist: ${error instanceof Error ? error.message : "Unknown error"}`);
   }

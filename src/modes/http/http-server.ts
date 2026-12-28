@@ -11,6 +11,7 @@ import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveController } from "../interactive/interactive-controller.js";
 import type { InteractiveControllerLike, SessionScope, SessionSortMode, SessionNameFilter } from "../interactive/controller-bridge.js";
 import { globalRetryMetrics } from "../../agent/retry-policy.js";
+import { InMemoryIdempotencyStore, withIdempotency, type IdempotencyResult } from "../../resilience/idempotency.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -23,6 +24,10 @@ const AUTH_TOKEN_BYTES = 32;
 const WEB_TICKET_BYTES = 32;
 /** Ticket chỉ sống ngắn như vậy và chỉ dùng được MỘT lần. */
 const WEB_TICKET_TTL_MS = 60_000;
+/** Header idempotency key cho /api/action (F-17). */
+const IDEMPOTENCY_KEY_HEADER = "x-idempotency-key";
+/** Chặn key rác/phình bộ nhớ: key dài hơn này bị từ chối (400). */
+const IDEMPOTENCY_KEY_MAX_LENGTH = 128;
 
 interface HttpServerOptions {
   port?: number;
@@ -61,6 +66,12 @@ export class HttpServer {
   private editorState: { text: string; cursor: number } = { text: "", cursor: 0 };
   /** Ticket one-time → token (F-11): ticket → thời điểm hết hạn (ms epoch). */
   private webTickets = new Map<string, number>();
+  /**
+   * Idempotency store cho /api/action (F-17 — AUDIT.md): in-memory, TTL 24h,
+   * cleanup interval unref. Key một lần dùng cho nhiều payload khác nhau là
+   * lỗi contract của CLIENT — server dedup theo key như chuẩn idempotency.
+   */
+  private readonly idempotencyStore = new InMemoryIdempotencyStore();
   /** Thư mục bundle Web UI (dist/web) — tính từ vị trí file đã build. */
   private readonly webDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
 
@@ -131,6 +142,28 @@ export class HttpServer {
     const ticket = randomBytes(WEB_TICKET_BYTES).toString("hex");
     this.webTickets.set(ticket, now + WEB_TICKET_TTL_MS);
     return ticket;
+  }
+
+  /**
+   * Idempotency key từ header (F-17). undefined = không có key (hành vi cũ).
+   * Key rỗng → coi như không có; key quá dài / sai kiểu → 400 (client biết
+   * key invalid thay vì im lặng mất dedup).
+   */
+  private readIdempotencyKey(req: http.IncomingMessage): string | undefined {
+    const raw = req.headers[IDEMPOTENCY_KEY_HEADER];
+    if (raw === undefined) return undefined;
+    if (typeof raw !== "string") {
+      throw Object.assign(new Error("Invalid idempotency key header"), { statusCode: 400 });
+    }
+    const key = raw.trim();
+    if (key.length === 0) return undefined;
+    if (key.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
+      throw Object.assign(
+        new Error(`Idempotency key too long (max ${IDEMPOTENCY_KEY_MAX_LENGTH} characters)`),
+        { statusCode: 400 },
+      );
+    }
+    return key;
   }
 
   /** True chỉ khi ticket còn hạn CHƯA dùng — consume one-time ngay khi kiểm tra. */
@@ -261,6 +294,7 @@ export class HttpServer {
     }
     this.clients.forEach((client) => client.close());
     this.clients.clear();
+    this.idempotencyStore.destroy();
   }
 
   // ---------------------------------------------------------------------------
@@ -461,16 +495,34 @@ export class HttpServer {
     }
 
     // Điều khiển: một endpoint cho mọi hành động ghi của contract.
+    // F-17 (AUDIT.md): hỗ trợ idempotency key — client retry cùng key nhận lại
+    // kết quả cũ thay vì double-execute mutation. Không key = hành vi cũ
+    // (backward compatible); action THẤT BẠI không bị cache (retry được).
     if (path === "/api/action" && method === "POST") {
       try {
+        const idemKey = this.readIdempotencyKey(req);
         const body = JSON.parse(await this.readBody(req));
-        const result = await this.dispatchAction(body);
+        const outcome: IdempotencyResult<unknown> = idemKey
+          ? await withIdempotency(
+              () => this.dispatchAction(body),
+              { store: this.idempotencyStore },
+              idemKey,
+            )
+          : { executed: true, result: await this.dispatchAction(body) };
+        if (outcome.error) throw outcome.error;
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, result: result ?? null }));
+        res.end(JSON.stringify({
+          ok: true,
+          result: outcome.result ?? null,
+          idempotentReplay: !outcome.executed,
+        }));
       } catch (err: any) {
-        // JSON hỏng là lỗi client (400), không phải lỗi server (500).
+        // JSON hỏng / key invalid là lỗi client (400); key trùng đang chạy là
+        // 409 (request đầu chưa xong); còn lại 500.
+        const isConflict = typeof err?.message === "string" && err.message.includes("already in progress");
         const isBadRequest = err?.statusCode === 400 || err instanceof SyntaxError;
-        res.writeHead(isBadRequest ? 400 : 500, { "Content-Type": "application/json" });
+        const status = isConflict ? 409 : isBadRequest ? 400 : 500;
+        res.writeHead(status, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, error: err.message || "Action failed" }));
       }
       return;

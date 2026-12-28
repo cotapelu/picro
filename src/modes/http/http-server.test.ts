@@ -1940,3 +1940,85 @@ describe('HttpServer — one-time Web ticket exchange (F-11)', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('HttpServer — /api/action idempotency (F-17)', () => {
+  const postAction = async (
+    port: number,
+    body: unknown,
+    key?: string,
+  ): Promise<{ status: number; json: any }> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (key !== undefined) headers['x-idempotency-key'] = key;
+    const res = await fetch(`http://127.0.0.1:${port}/api/action?token=${TOKEN}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+
+  const countCalls = (state: any, name: string): number =>
+    state.calls.filter((c: [string, unknown[]]) => c[0] === name).length;
+
+  it('replay cùng key trả kết quả cũ, controller chỉ bị gọi MỘT lần', async () => {
+    const { controller, state } = richController();
+    const srv = await startWith(controller);
+    const port = portOf(srv);
+
+    const first = await postAction(port, { action: 'runCommand', commandId: 'deploy' }, 'idem-1');
+    expect(first.status).toBe(200);
+    expect(first.json.ok).toBe(true);
+    expect(first.json.idempotentReplay).toBe(false);
+
+    const replay = await postAction(port, { action: 'runCommand', commandId: 'deploy' }, 'idem-1');
+    expect(replay.status).toBe(200);
+    expect(replay.json.idempotentReplay).toBe(true);
+
+    expect(countCalls(state, 'runCommand')).toBe(1);
+  });
+
+  it('key khác nhau thực thi độc lập', async () => {
+    const { controller, state } = richController();
+    const srv = await startWith(controller);
+    const port = portOf(srv);
+
+    await postAction(port, { action: 'runCommand', commandId: 'a' }, 'k-a');
+    await postAction(port, { action: 'runCommand', commandId: 'b' }, 'k-b');
+    expect(countCalls(state, 'runCommand')).toBe(2);
+  });
+
+  it('không key → hành vi cũ (không dedup)', async () => {
+    const { controller, state } = richController();
+    const srv = await startWith(controller);
+    const port = portOf(srv);
+
+    const r1 = await postAction(port, { action: 'runCommand', commandId: 'x' });
+    const r2 = await postAction(port, { action: 'runCommand', commandId: 'x' });
+    expect(r1.json.idempotentReplay).toBe(false);
+    expect(r2.json.idempotentReplay).toBe(false);
+    expect(countCalls(state, 'runCommand')).toBe(2);
+  });
+
+  it('action thất bại KHÔNG bị cache — retry cùng key thực thi lại', async () => {
+    const { controller } = richController();
+    const srv = await startWith(controller);
+    const port = portOf(srv);
+
+    // Unknown action → dispatchAction throw statusCode 400.
+    const r1 = await postAction(port, { action: 'definitely-not-an-action' }, 'k-fail');
+    expect(r1.status).toBe(400);
+    const r2 = await postAction(port, { action: 'definitely-not-an-action' }, 'k-fail');
+    // Record failed bị xóa khi retry → thực thi lại (không replay kết quả cũ).
+    expect(r2.status).toBe(400);
+    expect(r2.json.ok).toBe(false);
+    expect(r2.json.idempotentReplay).toBeUndefined();
+  });
+
+  it('key quá dài → 400', async () => {
+    const { controller } = richController();
+    const srv = await startWith(controller);
+    const port = portOf(srv);
+    const r = await postAction(port, { action: 'runCommand', commandId: 'x' }, 'k'.repeat(129));
+    expect(r.status).toBe(400);
+  });
+});

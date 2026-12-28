@@ -2697,6 +2697,8 @@ export class InteractiveController {
       copyToClipboard: async (text) => {
         await this.platform.copyToClipboard(text);
       },
+      // F-21: xác nhận trước upload khi phát hiện secret pattern trong session.
+      confirm: async (msg) => (await this.platform?.confirm?.(msg)) ?? false,
     });
   }
 
