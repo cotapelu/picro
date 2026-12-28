@@ -3,7 +3,7 @@ import type { Model, Context, StreamOptions, Message, Usage } from '../types.js'
 import { parseStreamingJson } from '../utils/json-parse.js';
 import { sanitizeSurrogates } from '../utils/sanitize-unicode.js';
 import { AssistantMessageEventStream } from '../event-stream.js';
-import { getApiKey } from '../env-api-keys.js';
+import { getApiKey, getRequiredEnvVars } from '../env-api-keys.js';
 import { truncateContext } from '../overflow.js';
 import { transformMessages } from '../transform-messages.js';
 import { detectCompat, mergeCompat, CompatSettings } from '../compat-detection.js';
@@ -317,7 +317,17 @@ export async function stream(
 
     try {
       const apiKey = options.apiKey || getApiKey(model.provider) || '';
-      if (!apiKey) throw new Error(`No API key for provider: ${model.provider}`);
+      if (!apiKey) {
+        // F-03 fix: báo lỗi kèm chỉ dẫn cụ thể thay vì thông báo mù.
+        const envVars = getRequiredEnvVars(model.provider);
+        const hint = envVars.length > 0
+          ? `set ${envVars.join(' or ')}`
+          : `set ${model.provider.toUpperCase()}_API_KEY`;
+        throw new Error(
+          `No API key for provider "${model.provider}" — ${hint}, ` +
+          `or save the key to ~/.picro/agent/auth.json, or pass --api-key`,
+        );
+      }
 
       let params = buildParams(model, context, options, compat);
       const modified = await options.onPayload?.(params, model);

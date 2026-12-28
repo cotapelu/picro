@@ -1,13 +1,21 @@
 /**
  * Environment API Key Management
  *
- * Centralized lookup for API keys from multiple sources:
+ * Centralized lookup for API keys — used by the openai-compatible provider.
  * Priority:
  * 1. Explicitly passed key (from options)
- * 2. Environment variables (provider-specific mapped)
- * 3. secrets.json file (local storage for testing)
- * 4. Legacy auth.json file (pi-ai format)
- * 5. Fallback to common env var names
+ * 2. Environment variables (provider-specific mapped + ${PROVIDER}_API_KEY)
+ * 3. secrets.json / models.json / auth.json trong cwd — CHỈ khi opt-in
+ *    PICTO_TRUST_CWD_CONFIG=1 (F-03 fix: mặc định không tin cwd)
+ * 4. Legacy auth.json từ HOME (~/.pi, ~/.picro — luôn tin)
+ *
+ * F-03 fix (AUDIT.md): đã bỏ fallback chung `API_KEY` + `OPENAI_API_KEY` —
+ * gửi key provider này sang provider kia là vector rò rỉ key.
+ *
+ * NỢ KỸ THUẬT (đã ghi nhận, chưa làm): đường resolve thứ hai tồn tại song
+ * song ở model-registry.getApiKeyAndHeaders (tên env mâu thuẫn, ví dụ nvidia
+ * → NVIDIA_NIM_API_KEY ở đây vs NVIDIA_API_KEY ở kia — ${PROVIDER}_API_KEY
+ * fallback bên dưới tự vá khi dùng). Thống nhất 2 đường = refactor riêng.
  */
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
@@ -70,7 +78,24 @@ const ENV_VAR_MAP: Record<string, string> = {
 let secretsCache: Record<string, string> | null = null;
 let authCache: Record<string, { type: string; key: string }> | null = null;
 
+/**
+ * Cờ opt-in tin cấu hình từ cwd (F-03 fix). Mặc định TẮT: repo không tin
+ * được được plant secrets.json/models.json/auth.json để điều khiển key/model
+ * của agent. Workflow legacy/testing muốn đọc cwd: đặt PICTO_TRUST_CWD_CONFIG=1.
+ */
+const TRUST_CWD_CONFIG_ENV = 'PICTO_TRUST_CWD_CONFIG';
+
+function isCwdConfigTrusted(): boolean {
+  return process.env[TRUST_CWD_CONFIG_ENV] === '1';
+}
+
 function loadSecrets(): Record<string, string> | null {
+  // F-03: cwd chỉ được đọc khi opt-in; tắt trust thì xoá cache cũ để lần bật
+  // sau đọc tươi (cache module-level không invalidate theo cờ).
+  if (!isCwdConfigTrusted()) {
+    secretsCache = null;
+    return null;
+  }
   if (secretsCache !== null) return secretsCache;
   try {
     const secrets: Record<string, string> = {};
@@ -122,11 +147,13 @@ function loadAuth(): Record<string, { type: string; key: string }> | null {
       return authCache;
     }
 
-    // 3. Fallback to process.cwd()/auth.json (local legacy)
-    const cwdPath = join(process.cwd(), 'auth.json');
-    if (existsSync(cwdPath)) {
-      authCache = JSON.parse(readFileSync(cwdPath, 'utf-8'));
-      return authCache;
+    // 3. process.cwd()/auth.json (local legacy) — CHỈ khi opt-in (F-03 fix)
+    if (isCwdConfigTrusted()) {
+      const cwdPath = join(process.cwd(), 'auth.json');
+      if (existsSync(cwdPath)) {
+        authCache = JSON.parse(readFileSync(cwdPath, 'utf-8'));
+        return authCache;
+      }
     }
   } catch (e) {
     // Ignore errors
@@ -139,10 +166,10 @@ function loadAuth(): Record<string, { type: string; key: string }> | null {
  *
  * Priority:
  * 1. Explicitly passed key (from options)
- * 2. Provider-specific environment variable
- * 3. secrets.json file (simple format: { "provider": "key" })
- * 4. Legacy auth.json file (pi-ai format: { "provider": { "type": "api_key", "key": "..." } })
- * 5. Fallback to common env var names
+ * 2. Provider-specific environment variable (ENV_VAR_MAP)
+ * 3. secrets.json / models.json trong cwd — chỉ khi PICTO_TRUST_CWD_CONFIG=1
+ * 4. auth.json: ~/.pi, ~/.picro (luôn tin); cwd/auth.json chỉ khi opt-in
+ * 5. ${PROVIDER}_API_KEY (provider-scoped — không còn fallback chung)
  */
 export function getApiKey(provider: string, explicitKey?: string): string | undefined {
   if (explicitKey) return explicitKey;
@@ -168,17 +195,13 @@ export function getApiKey(provider: string, explicitKey?: string): string | unde
     return auth[provider].key;
   }
 
-  // 4. Fallback to common names
-  const fallbacks = [
-    'API_KEY',
-    `${provider.toUpperCase()}_API_KEY`,
-    'OPENAI_API_KEY', // Many services accept OpenAI keys as proxy
-  ];
-
-  for (const key of fallbacks) {
-    if (process.env[key]) {
-      return process.env[key];
-    }
+  // 4. Fallback TÊN ENV THEO PROVIDER (F-03 fix). Đã bỏ `API_KEY` +
+  // `OPENAI_API_KEY` chung — sender key cross-provider là vector rò rỉ.
+  // ${PROVIDER}_API_KEY vẫn giữ: phủ provider custom không có trong
+  // ENV_VAR_MAP và vá mâu thuẫn đặt tên (nvidia: NIM trước, NVIDIA kế).
+  const providerEnv = `${provider.toUpperCase()}_API_KEY`;
+  if (providerEnv !== envVar && process.env[providerEnv]) {
+    return process.env[providerEnv];
   }
 
   return undefined;
