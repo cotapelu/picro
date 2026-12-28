@@ -1,0 +1,64 @@
+# AUDIT GDPR — `/delete` + `/export` (picro)
+
+**Ngày:** 2026-12-28
+**Yêu cầu:** AUDIT.md vòng 3 §11 mục 15 — 2 tính năng GDPR mới (`/delete` commit `591f2e7`; `/export` đã có sẵn từ trước, commit `6a02b39` chỉ là docs) chưa từng được audit, touches data integrity ⇒ audit riêng.
+**Phương pháp:** đọc trực tiếp code hiện hành tại HEAD (sau Nhóm B `c2234f0`), trace data flow UI → runtime → fs cho cả 2 lệnh. KHÔNG sửa code trong vòng này (deliverable = findings).
+
+**Đối tượng:**
+- `/delete`: `InteractiveController.handleDelete` ([interactive-controller.ts:2225-2260](../src/modes/interactive/interactive-controller.ts)) + `SessionManager.deleteSession` ([session-manager.ts:257-274](../src/session/session-manager.ts)) + `PlatformAdapter.confirm`.
+- `/export`: `InteractiveController.handleExportCommand` ([interactive-controller.ts:2606-2626](../src/modes/interactive/interactive-controller.ts)).
+- Liên quan: `exportSessionToJsonl` ([session-export.ts:51](../src/session/session-export.ts)), `shareSession` ([session-share.ts](../src/session/session-share.ts)).
+
+---
+
+## Findings
+
+### G-01 (MEDIUM — data integrity / kỳ vọng erasure) — `/delete` giữa lúc agent đang chạy ⇒ file "sống lại"
+
+- **Vị trí:** `handleDelete` không kiểm tra trạng thái phiên đang xử lý; `deleteSession` chỉ làm `unlinkSync(file)` rồi `newSession()`.
+- **Cơ chế:** agent loop append entry qua `_persist` **trong lúc chạy**. User gọi `/delete` khi agent đang chạy → file bị unlink → append kế tiếp **tạo lại file** với nội dung một phần. User nhận toast "Đã xóa phiên" nhưng dữ liệu vẫn còn trên đĩa — erasure sai kỳ vọng.
+- **Tác hại:** tính năng xóa vĩnh viễn báo successful trong khi dữ liệu còn đó; user có thể tưởng đã scrub xong (GDPR erasure expectation).
+- **Sửa:** từ chối `/delete` khi phiên đang processing (toast "agent đang chạy — Ctrl-C trước"), HOẶC abort run trước rồi mới xóa; sau khi unlink nên verify file không tồn tại.
+- **Test:** chạy agent dài → `/delete` giữa chừng → assert file KHÔNG tái xuất hiện / toast báo rõ.
+
+### G-02 (MEDIUM — data safety) — `/export` ghi đè đường dẫn tùy ý không xác nhận + permissions world-readable
+
+- **Vị trí:** `handleExportCommand:2621` — `this.fs.writeFile(path, ...)` không check file tồn tại, không confirm; `writeFileSync` mặc định mode 0644.
+- **Tác hại:** (a) gõ nhầm `/export ~/important.jsonl` → file khác **bị ghi đè không warning**; (b) file export chứa nguyên session (tool output có thể kèm secret — F-35) nhưng world-readable trên máy nhiều user.
+- **Sửa:** nếu path đã tồn tại → confirm y/N (tái dùng `PlatformAdapter.confirm`) HOẶC từ chối; ghi với mode `0o600`.
+- **Test:** export lên file có sẵn → bị chặn/hỏi; file mới sinh ra mode 0600.
+
+### G-03 (LOW — erasure scope) — `/delete` không chạm bản export, không có audit log
+
+- Xóa file session không xóa các bản đã export (`/export` ra file, `/share` lên gist) — vẫn chứa dữ liệu đã "xóa". Tối thiểu: cảnh báo user "các bản export khác vẫn còn".
+- Không có log ghi nhận hành vi xóa (khi nào / xóa session nào) — GDPR erasure nên có audit trail.
+
+### G-04 (LOW — edge) — `deleteSession`: hủy trước, reset sau
+
+- `unlinkSync` thành công nhưng `newSession()` throw ⇒ manager giữ sessionId cũ, file đã mất; append kế tiếp tái tạo file với id cũ. Cửa sổ cực nhỏ (thao tác in-memory) nhưng thứ tự nên là reset-trước-hủy-sau hoặc xử lý nhánh lỗi tường minh.
+
+### G-05 (LOW — maintainability) — `/export` tự dựng JSONL, trùng logic `exportSessionToJsonl`
+
+- Controller:2613-2620 build header+entries inline thay vì dùng `exportSessionToJsonl` (session-export.ts) — 2 nơi giữ 2 bản serialize, dễ lệch (share flow có trailing entry, export thì không). Không phải security; nên gộp về một đường.
+
+---
+
+## Điểm làm tốt (không phá khi sửa)
+
+1. **Confirm fail-closed:** `platform?.confirm?.(...)` trả undefined (không platform) ⇒ falsy ⇒ hủy. Mặc định `(y/N)` — enter là cancel. Đúng chuẩn blast-radius.
+2. **In-memory session bị từ chối** với error rõ ràng ("Cannot delete an in-memory session").
+3. **Error wrapping `{ cause }`** + toast cho mọi nhánh (hủy / lỗi / thành công).
+4. `/delete` **không nhận path từ user** — chỉ xóa `sessionFile` do SessionManager quản lý ⇒ không có path traversal từ input.
+5. `/export` có usage message + try/catch + toast lỗi.
+
+## Quan sát liên quan (ngoài scope 2 lệnh — thuộc Nhóm A)
+
+- `src/tui/ink/core/SessionShare.ts` là bản share THỨ HAI — **chết** (0 importer) và hỏng: upload HTML **placeholder không chứa session** (dữ liệu không bao giờ được upload), URL giả `gist.picro.dev/<id>`, Radius gateway `.example` (domain placeholder). Nếu wire bản TUI này mà không sửa = tính năng share hỏng hoàn toàn. Đưa vào quyết định attic/wire của F-09.
+
+## Kết luận
+
+- 2 MEDIUM (G-01, G-02) + 3 LOW (G-03, G-04, G-05). **Không có critical** — cả 2 lệnh đều fail-safe mặc định, không path traversal, confirm đúng chuẩn.
+- Điểm audit vòng 3 (71/100) **không đổi** — đây là findings mới, không nằm trong 35 findings cũ.
+- **Đề xuất:** G-01 + G-02 sửa trước khi production (data integrity là ưu tiên số 1 của governance — cả 2 fix nhỏ, ~30 dòng + test); G-03 P2; G-04/G-05 P3.
+
+*Viết bởi lead agent — audit GDPR, 2026-12-28, đọc trực tiếp code tại HEAD sau commit `c2234f0`.*

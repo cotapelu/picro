@@ -238,3 +238,30 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
 ---
 
 **File được viết lại bởi lead agent (pi-cro audit) — vòng 3, ngày 2026-12-28, dựa trên re-verify từng finding đối chiếu code hiện hành + chạy typecheck/test thật.**
+
+---
+
+## PHỤ LỤC — SAU VÒNG 3 (cập nhật 2026-12-28, thực thi §11 theo yêu cầu user)
+
+### Đã thực hiện
+
+- **Nhóm B — HOÀN TẤT** (commit `c2234f0`):
+  - **F-11**: Web URL dùng ticket one-time (TTL 60s) qua `POST /api/auth/exchange`; bridge chuyển 7 fetch sang `Authorization: Bearer` — token không còn trong HTTP URL. Residual có ghi nhận: WS handshake vẫn `?token=` (browser không set header; first-message auth = protocol change để làm riêng); mode http/rpc vẫn in token ra stdout (kênh giao token duy nhất cho client ngoài — lý do ghi trong code).
+  - **F-20**: clipboard runtime pipe stdin; clipboard-image macOS ghi file trực tiếp (bỏ `do shell script`), win32 env var + validate ext + `-LiteralPath`.
+  - **F-22**: export AES-256-GCM + scrypt (wrapper v2); import giữ tương thích ngược wrapper v1 XOR (deprecated).
+  - **F-18**: `.env` từ chối + warn key nguy hiểm (NODE_OPTIONS/LD_*/DYLD_*/BASH_ENV/ENV/SHELLOPTS/PS4).
+  - **F-08 còn mở**: bash child process lọc env nguy hiểm (`filterDangerousEnv`).
+  - Verify: typecheck 0; full suite 5278/5278 (285 files).
+
+- **§11 mục 15 — GDPR `/delete` + `/export` — HOÀN TẤT**: báo cáo riêng [docs/GDPR-AUDIT.md](docs/GDPR-AUDIT.md). Kết quả: 2 MEDIUM (G-01 `/delete` khi agent đang chạy ⇒ file tái tạo; G-02 `/export` ghi đè không confirm + mode 0644) + 3 LOW (G-03 erasure không chạm bản export/không log; G-04 thứ tự unlink/reset; G-05 trùng logic serialize). Không critical — confirm fail-closed, không path traversal. Điểm 71/100 không đổi (findings mới, ngoài 35 cũ).
+
+- **F-17 — FIXED**: wire `resilience/idempotency.ts` (module F-09 "sống lại") cho `/api/action` — header `x-idempotency-key` tùy chọn (backward compatible: không key = hành vi cũ), dedup replay + cờ `idempotentReplay`, action thất bại không bị cache (retry được), key >128 ký tự → 400, concurrent duplicate → 409. 5 test mới.
+
+- **F-21 — FIXED**: `/share` escape HTML (session chứa `</pre><script>` bất hoạt), copy URL gist THẬT (bỏ `pi.dev/share` giả), quét secret pattern (`scanForSecrets`: OpenAI/Anthropic, GitHub, AWS, Slack, Google, PEM) + confirm trước upload — fail-closed nếu caller không có callback confirm; controller truyền `platform.confirm`. 5 test mới. Quan sát: `tui/ink/core/SessionShare.ts` là bản share thứ hai — chết (0 importer) và hỏng (upload placeholder không chứa session, URL giả, gateway `.example`) → thuộc quyết định attic/wire của F-09.
+
+- Verify toàn bộ: typecheck 0 errors; full suite **285 files / 5288 passed / 3 skipped / 0 failed** (+10 test).
+
+### Trạng thái findings sau phụ lục
+
+- **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22.
+- **Còn mở:** Nhóm A — F-03 + F-09/F-10 (chờ quyết định user); Nhóm C — F-13, F-19, F-23, F-29, F-30 (UndoStack + histogram leak — histogram thuộc phần wire F-10), F-31, F-33, F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth).
