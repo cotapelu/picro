@@ -347,5 +347,26 @@ describe('InteractiveController', () => {
       expect(toasts.some((t) => t.message.includes('in-memory'))).toBe(true);
       controller.dispose();
     });
+
+    it('từ chối xóa khi phiên đang stream (G-01)', async () => {
+      const controller = new InteractiveController({ runtime });
+      const sm = runtime.sessionManager as any;
+      let deleted = false;
+      sm.deleteSession = () => { deleted = true; return true; };
+      (controller as any).platform.confirm = vi.fn().mockResolvedValue(true);
+      // G-01: phiên đang stream ⇒ không được xóa, file không bị xóa.
+      (runtime.session as any).isStreaming = true;
+
+      const toasts: any[] = [];
+      controller.onToastCallback = (t: any) => toasts.push(t);
+
+      await controller.runCommand('delete');
+
+      expect(deleted).toBe(false);
+      expect(
+        toasts.some((t) => t.message.includes('Không thể xóa phiên')),
+      ).toBe(true);
+      controller.dispose();
+    });
   });
 });

@@ -123,6 +123,7 @@ function makePlatform(o: Record<string, any> = {}): PlatformAdapter {
     onceSignal: vi.fn(),
     offSignal: vi.fn(),
     copyToClipboard: vi.fn(async () => true),
+    confirm: vi.fn(async () => true),
     openExternalEditor: vi.fn(async () => ({ ok: true, content: 'from editor' })),
     applyTheme: vi.fn(),
     ...o,
@@ -2348,6 +2349,53 @@ describe('InteractiveController — runCommand', () => {
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
     await c.runCommand('export', '   ');
     expect(lastToast(c)).toBe('Cách dùng: /export <file.jsonl>');
+  });
+
+  it('/export lên file đã tồn tại, người dùng từ chối ghi đè → không ghi (G-02)', async () => {
+    const fs = makeFs();
+    const platform = makePlatform({ confirm: vi.fn(async () => false) });
+    const { runtime } = harness({
+      runtime: {
+        sessionManager: {
+          getEntries: () => [{ a: 1 }],
+          getSessionId: () => 'sess-9',
+          getCwd: () => '/test/cwd',
+          getSessionName: () => undefined,
+          setSessionName: () => {},
+          getHeader: () => ({ type: 'session', id: 'sess-9' }),
+        },
+      },
+    });
+    const c = track(new InteractiveController({ runtime, platform, fs }));
+    await c.runCommand('export', '/tmp/existing.jsonl');
+
+    expect(fs.writeFile).not.toHaveBeenCalled();
+    expect(lastToast(c)).toBe('Đã hủy xuất phiên.');
+  });
+
+  it('/export lên file đã tồn tại, người dùng đồng ý → ghi đè (G-02)', async () => {
+    const fs = makeFs();
+    const platform = makePlatform({ confirm: vi.fn(async () => true) });
+    const { runtime } = harness({
+      runtime: {
+        sessionManager: {
+          getEntries: () => [{ a: 1 }],
+          getSessionId: () => 'sess-9',
+          getCwd: () => '/test/cwd',
+          getSessionName: () => undefined,
+          setSessionName: () => {},
+          getHeader: () => ({ type: 'session', id: 'sess-9' }),
+        },
+      },
+    });
+    const c = track(new InteractiveController({ runtime, platform, fs }));
+    await c.runCommand('export', '/tmp/existing.jsonl');
+
+    expect(fs.writeFile).toHaveBeenCalledWith(
+      '/tmp/existing.jsonl',
+      '{"type":"session","id":"sess-9"}\n{"a":1}\n',
+    );
+    expect(lastToast(c)).toBe('Đã xuất phiên ra: /tmp/existing.jsonl');
   });
 
   it('/import reports a runtime that cannot import', async () => {

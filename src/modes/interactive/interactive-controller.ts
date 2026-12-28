@@ -2223,6 +2223,15 @@ export class InteractiveController {
   // ─── delete ──────────────────────────────────────────────────────────────
 
   private async handleDelete(): Promise<void> {
+    // G-01 (GDPR): từ chối xóa khi phiên đang stream — append kế tiếp qua
+    // _persist sẽ tái tạo file vừa unlink ⇒ erasure không đạt kỳ vọng.
+    if (this.isStreaming()) {
+      this.addToast(
+        'Không thể xóa phiên khi agent đang xử lý. Dừng/Ctrl-C trước rồi thử lại.',
+        'error',
+      );
+      return;
+    }
     const sessionManager = this.runtime.sessionManager as {
       getSessionFile?: () => string | undefined;
       getSessionId?: () => string;
@@ -2610,6 +2619,28 @@ export class InteractiveController {
       return;
     }
     try {
+      // G-02 (GDPR): nếu file đã tồn tại → phải xác nhận trước khi ghi đè;
+      // nền tảng không hỗ trợ confirm ⇒ từ chối (fail-safe, không ghi đè lầm).
+      try {
+        await this.fs.readFile(path);
+        const confirm = this.platform?.confirm;
+        if (typeof confirm !== 'function') {
+          this.addToast(
+            `Không thể xuất ra "${path}": file đã tồn tại và nền tảng không hỗ trợ xác nhận ghi đè.`,
+            'error',
+          );
+          return;
+        }
+        const overwritten = await confirm(
+          `File "${path}" đã tồn tại. Ghi đè? Dữ liệu cũ sẽ bị mất vĩnh viễn. (y/N)`,
+        );
+        if (!overwritten) {
+          this.addToast('Đã hủy xuất phiên.', 'info');
+          return;
+        }
+      } catch {
+        // readFile ném (vd. ENOENT) ⇒ file chưa tồn tại ⇒ tiếp tục ghi mới.
+      }
       const entries = (this.runtime.sessionManager as any).getEntries?.() ?? [];
       const header = (this.runtime.sessionManager as any).getHeader?.() ?? {
         type: 'session',

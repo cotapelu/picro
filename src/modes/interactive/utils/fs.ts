@@ -26,7 +26,7 @@ import { readFile, writeFile } from "node:fs/promises";
 export const nodeFs: FileSystemAdapter = {
   readFile: async (path) => readFile(path, "utf8"),
   writeFile: async (path, data) => {
-    await writeFile(path, data, "utf8");
+    await writeFile(path, data, { encoding: 'utf8', mode: 0o600 });
   },
   resolve,
   dirname,
