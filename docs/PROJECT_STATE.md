@@ -382,3 +382,13 @@
 - **F-21 FIXED**: `/share` — `escapeHtml` nội dung JSONL vào `<pre>` (chặn `</pre><script>` breakout); copy **gist URL thật** từ đầu ra gh (bỏ `https://pi.dev/share/<id>` giả); `scanForSecrets` (6 nhóm pattern: OpenAI/Anthropic sk-, GitHub ghp_/github_pat_, AWS AKIA, Slack xox, Google AIza, PEM private key) + callback `confirm` trước upload — **fail-closed** nếu caller không truyền confirm; `handleShareCommand` truyền `platform.confirm`. 5 test mới (gồm integration: HTML escape + fail-closed + decline/accept). Quan sát: `tui/ink/core/SessionShare.ts` chết + hỏng (upload placeholder, URL giả, gateway `.example`) → Group A (F-09 attic/wire).
 - **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; full suite `npx vitest run` → **285 files / 5288 pass / 3 skipped / 0 fail** (+10 test so với Group B); eslint trên file sửa: 0 lỗi mới (chỉ "rule not found" pre-existing → `--no-verify` theo precedent `504c6f9`/`c2234f0`, có ghi nhận).
 - **Còn lại theo AUDIT.md phụ lục**: Nhóm A (F-03, F-09/F-10 — chờ user chốt), G-01/G-02 (đề xuất P1), nhóm C còn (F-13, F-19, F-23, F-29, F-30, F-31, F-33, F-34, F-35, F-06), residual F-11 (WS first-message auth).
+
+---
+
+## Update (2026-12-28) — F-03 FIXED (Nhóm A phần 1, sau khi user chốt hướng)
+
+- **F-03** (env-api-keys.ts + openai-compatible.ts): bỏ fallback chung `API_KEY` + `OPENAI_API_KEY` khỏi `getApiKey()` — giữ `${PROVIDER}_API_KEY` provider-scoped (tự vá mâu thuẫn nvidia `NVIDIA_NIM_API_KEY` vs `NVIDIA_API_KEY`: map trước, fallback kế). cwd `secrets.json`/`models.json`/`auth.json` → opt-in **`PICTO_TRUST_CWD_CONFIG=1`** (mặc định TẮT — repo lạ không plant được config); HOME `~/.pi` + `~/.picro` giữ nguyên. Error thiếu key kèm chỉ dẫn cụ thể (env var names qua `getRequiredEnvVars` + auth.json + `--api-key`).
+- **Tests**: +9 test F-03 (không rò OPENAI_API_KEY cross-provider; cwd vô hình khi cờ OFF + `existsSync` đếm = 2 chứng minh không inspect; đọc cwd khi cờ ON kể cả models.json legacy; home vẫn chạy khi OFF; nvidia cả 2 tên env) + đảo 2 test fallback cũ. Sửa infra test: fake fs đường dẫn tuyệt đối tất định + `vi.resetModules()`/test — `resetCaches` cũ (gán property qua namespace) không reset được live binding cache module; test cũ chỉ may vì chạy trước các test fs.
+- **Verification** (lệnh chạy thật): typecheck exit 0; full suite → **285 files / 5295 pass / 3 skipped / 0 fail** (+7); eslint file sửa: 0 lỗi mới.
+- **Nợ ghi nhận**: 2 đường resolve key song song (model-registry.getApiKeyAndHeaders vs env-api-keys.getApiKey) — thống nhất = refactor riêng, không chặn security fix.
+- **Nhóm A còn lại**: F-09/F-10 (dead code → wire+attic?) — chờ user chốt.

@@ -261,7 +261,14 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
 
 - Verify toàn bộ: typecheck 0 errors; full suite **285 files / 5288 passed / 3 skipped / 0 failed** (+10 test).
 
+- **F-03 — FIXED (2026-12-28, sau khi user chốt hướng "bỏ mặc định tin tưởng")**:
+  - Bỏ fallback chung `API_KEY` + `OPENAI_API_KEY` khỏi `getApiKey()` (env-api-keys.ts) — giữ `${PROVIDER}_API_KEY` provider-scoped (tự vá mâu thuẫn đặt tên nvidia: `NVIDIA_NIM_API_KEY` map trước, `NVIDIA_API_KEY` fallback kế).
+  - cwd `secrets.json` / `models.json` / `auth.json` → **opt-in `PICTO_TRUST_CWD_CONFIG=1`** (mặc định TẮT — repo không tin được không còn plant được config điều khiển key/model). HOME (`~/.pi`, `~/.picro`) giữ nguyên.
+  - Error thiếu key ở openai-compatible giờ kèm chỉ dẫn cụ thể (tên env var qua `getRequiredEnvVars` + `~/.picro/agent/auth.json` + `--api-key`).
+  - Tests: đảo 2 test fallback cũ + 9 test F-03 mới (fake fs đường dẫn tuyệt đối tất định + `vi.resetModules()`/test — sửa luôn infra test: `resetCaches` cũ gán property qua namespace KHÔNG reset được cache module).
+  - Verify: typecheck 0; full suite **5295 passed / 0 failed** (+7). Nợ kỹ thuật ghi nhận: 2 đường resolve (model-registry vs env-api-keys) vẫn song song — thống nhất là refactor riêng.
+
 ### Trạng thái findings sau phụ lục
 
 - **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22.
-- **Còn mở:** Nhóm A — F-03 + F-09/F-10 (chờ quyết định user); Nhóm C — F-13, F-19, F-23, F-29, F-30 (UndoStack + histogram leak — histogram thuộc phần wire F-10), F-31, F-33, F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth).
+- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28); Nhóm C — F-13, F-19, F-23, F-29, F-30 (UndoStack + histogram leak — histogram thuộc phần wire F-10), F-31, F-33, F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth).
