@@ -389,13 +389,30 @@ export const noopRetryMetrics: RetryMetrics = {};
  * Simple Prometheus-compatible metrics collector.
  * Provides counters, histograms, and gauges with text format export.
  */
+type HistogramEntry = {
+  name: string;
+  values: number[];
+  labels: Record<string, string>;
+  help: string;
+  buckets: number[];
+  maxValues: number;
+  count: number;
+};
+
 export class PrometheusMetrics {
   private counters: Map<string, { name: string; value: number; labels: Record<string, string>; help: string }> = new Map();
-  private histograms: Map<string, { name: string; values: number[]; labels: Record<string, string>; help: string; buckets: number[] }> = new Map();
+  private histograms: Map<string, HistogramEntry> = new Map();
   private gauges: Map<string, { name: string; value: number; labels: Record<string, string>; help: string }> = new Map();
 
   /** Default histogram buckets for latency (ms) */
   private static readonly DEFAULT_BUCKETS = [10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, 60000];
+
+  /** Max samples per histogram series (reservoir cap to bound memory). */
+  private readonly maxHistogramValues: number;
+
+  constructor(maxHistogramValues = 1000) {
+    this.maxHistogramValues = maxHistogramValues;
+  }
 
   /** Increment a counter */
   incCounter(name: string, labels: Record<string, string> = {}, value = 1, help = ''): void {
@@ -413,9 +430,25 @@ export class PrometheusMetrics {
     const key = this.metricKey(name, labels);
     const existing = this.histograms.get(key);
     if (existing) {
-      existing.values.push(value);
+      this.observeHistogramReservoir(existing, value);
     } else {
-      this.histograms.set(key, { name, values: [value], labels: { ...labels }, help, buckets });
+      this.histograms.set(key, { name, values: [value], labels: { ...labels }, help, buckets, maxValues: this.maxHistogramValues, count: 1 });
+    }
+  }
+
+  private observeHistogramReservoir(entry: HistogramEntry, value: number): void {
+    entry.count += 1;
+    const n = entry.count;
+    const { values, maxValues } = entry;
+    if (values.length < maxValues) {
+      values.push(value);
+      return;
+    }
+    // Reservoir sampling (Algorithm R): keep each value with prob maxValues/n,
+    // replacing a uniformly chosen existing sample.
+    const j = Math.floor(Math.random() * n);
+    if (j < maxValues) {
+      values[j] = value;
     }
   }
 
@@ -438,7 +471,7 @@ export class PrometheusMetrics {
     }
 
     // Histograms
-    for (const { name, values, labels, help, buckets } of this.histograms.values()) {
+    for (const { name, values, labels, help, buckets, count } of this.histograms.values()) {
       const line = this.formatMetricLine(name, labels);
       if (help) lines.push(`# HELP ${line} ${help}`);
       lines.push(`# TYPE ${line} histogram`);
@@ -458,9 +491,9 @@ export class PrometheusMetrics {
         const bucketLabels = { ...labels, le: bucket.toString() };
         lines.push(`${this.formatMetricLine(`${name}_bucket`, bucketLabels)} ${count}`);
       }
-      lines.push(`${this.formatMetricLine(`${name}_bucket`, { ...labels, le: '+Inf' })} ${values.length}`);
+      lines.push(`${this.formatMetricLine(`${name}_bucket`, { ...labels, le: '+Inf' })} ${count}`);
       lines.push(`${this.formatMetricLine(`${name}_sum`, labels)} ${values.reduce((a, b) => a + b, 0)}`);
-      lines.push(`${this.formatMetricLine(`${name}_count`, labels)} ${values.length}`);
+      lines.push(`${this.formatMetricLine(`${name}_count`, labels)} ${count}`);
     }
 
     // Gauges

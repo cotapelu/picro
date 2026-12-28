@@ -982,6 +982,32 @@ describe('PrometheusMetrics', () => {
     expect(text).toContain('latency_ms_sum 6');
   });
 
+  it('defaults maxHistogramValues to 1000', () => {
+    const prom = new PrometheusMetrics();
+    expect((prom as any).maxHistogramValues).toBe(1000);
+  });
+
+  it('caps histogram series at maxValues via reservoir sampling', () => {
+    const prom = new PrometheusMetrics(3);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    for (let i = 1; i <= 100; i++) {
+      prom.observeHistogram('h', i);
+    }
+    const entry = Array.from((prom as any).histograms.entries()).find(([k]) => k === 'h')?.[1];
+    expect(entry!.values.length).toBeLessThanOrEqual(3);
+    expect(entry!.count).toBe(100);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps count correct after histogram cap', () => {
+    const prom = new PrometheusMetrics(2);
+    for (let i = 1; i <= 50; i++) {
+      prom.observeHistogram('h', i);
+    }
+    expect(prom.toTextFormat()).toContain('h_count 50');
+    expect((prom as any).histograms.get('h')!.values.length).toBeLessThanOrEqual(2);
+  });
+
   it('sets and overwrites gauges', () => {
     prom.setGauge('agent_circuit_breaker_failures', 5);
     expect(prom.toTextFormat()).toContain('agent_circuit_breaker_failures 5');
