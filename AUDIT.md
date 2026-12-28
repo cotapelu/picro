@@ -268,6 +268,8 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
   - Tests: đảo 2 test fallback cũ + 9 test F-03 mới (fake fs đường dẫn tuyệt đối tất định + `vi.resetModules()`/test — sửa luôn infra test: `resetCaches` cũ gán property qua namespace KHÔNG reset được cache module).
   - Verify: typecheck 0; full suite **5295 passed / 0 failed** (+7). Nợ kỹ thuật ghi nhận: 2 đường resolve (model-registry vs env-api-keys) vẫn song song — thống nhất là refactor riêng.
 
+- **F-09 — SỬA CON SỐ (đo đạc 2026-12-28, thay vì ước lượng):** "~40% dead code" trong §4 **không có backing đo đạc**. Đo thật tại HEAD (lệnh `wc -l` + grep importer): **32/370 file non-test (8.6%) và 4,813/79,508 LOC non-test (6.1%)**; verify lại 0 importer ngoài module cho toàn bộ danh sách (trừ `resilience/idempotency.ts` đã wire ở F-17). Phân bổ: subsystem ported không wire (observability/ + memory/ + resilience/) = 3,064 LOC (64% dead); tools thế hệ cũ bị thay = 1,142 LOC (24%); barrel + util + `tui/ink/core/SessionShare.ts` = 607 LOC (13%). Finding vẫn đúng về bản chất (dead code thật + cần quyết định wire/attic) — chỉ con số "~40%" là sai, đã sửa tại đây.
+
 ### Trạng thái findings sau phụ lục
 
 - **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22.
