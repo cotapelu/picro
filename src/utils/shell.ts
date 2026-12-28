@@ -3,10 +3,8 @@
  * Shell utilities for cross-platform command execution
  */
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
-
 import { spawn, spawnSync } from 'child_process';
 import { existsSync } from 'fs';
-
 /**
  * Shell configuration
  */
@@ -14,14 +12,12 @@ export interface ShellConfig {
   shell: string;
   args: string[];
 }
-
 /**
  * Find bash executable on PATH (cross-platform)
  */
 function findBashOnPath(): string | null {
   if (process.platform === 'win32') {
     try {
-      // eslint-disable-next-line node/no-sync
       const result = spawnSync('where', ['bash.exe'], { encoding: 'utf-8', timeout: 5000 });
       if (result.status === 0 && result.stdout) {
         const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
@@ -32,10 +28,8 @@ function findBashOnPath(): string | null {
     } catch {}
     return null;
   }
-
   // Unix: Use 'which' and trust its output
   try {
-    // eslint-disable-next-line node/no-sync
     const result = spawnSync('which', ['bash'], { encoding: 'utf-8', timeout: 5000 });
     if (result.status === 0 && result.stdout) {
       const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
@@ -46,20 +40,17 @@ function findBashOnPath(): string | null {
   } catch {}
   return null;
 }
-
 /**
  * Resolve shell configuration based on platform and optional custom shell path.
  */
 export function getShellConfig(customShellPath?: string): ShellConfig {
   // 1. Check user-specified shell path
   if (customShellPath !== undefined && customShellPath !== "") {
-    // eslint-disable-next-line node/no-sync
     if (existsSync(customShellPath)) {
       return { shell: customShellPath, args: ['-c'] };
     }
     throw new Error(`Custom shell path not found: ${customShellPath}`);
   }
-
   if (process.platform === 'win32') {
     // 2. Try Git Bash in known locations
     const paths: string[] = [];
@@ -71,39 +62,30 @@ export function getShellConfig(customShellPath?: string): ShellConfig {
     if (programFilesX86 !== undefined && programFilesX86 !== "") {
       paths.push(`${programFilesX86}\\Git\\bin\\bash.exe`);
     }
-
     for (const path of paths) {
-      // eslint-disable-next-line node/no-sync
       if (existsSync(path)) {
         return { shell: path, args: ['-c'] };
       }
     }
-
     // 3. Fallback: search bash.exe on PATH
     const bashOnPath = findBashOnPath();
     if (bashOnPath !== undefined && bashOnPath !== null && bashOnPath !== "") {
       return { shell: bashOnPath, args: ['-c'] };
     }
-
     throw new Error(
       `No bash shell found. Install Git for Windows or add bash to PATH.`
     );
   }
-
   // Unix: try /bin/bash, then bash on PATH, then fallback to sh
-  // eslint-disable-next-line node/no-sync
   if (existsSync('/bin/bash')) {
     return { shell: '/bin/bash', args: ['-c'] };
   }
-
   const bashOnPath2 = findBashOnPath();
   if (bashOnPath2 !== undefined && bashOnPath2 !== null && bashOnPath2 !== "") {
     return { shell: bashOnPath2, args: ['-c'] };
   }
-
   return { shell: 'sh', args: ['-c'] };
 }
-
 /**
  * Get shell environment with updated PATH
  */
@@ -112,7 +94,6 @@ export function getShellEnv(): NodeJS.ProcessEnv {
   // Could add bin directory to PATH if needed
   return { ...process.env };
 }
-
 /**
  * Sanitize binary output for display/storage.
  * Removes characters that could crash string-width or cause display issues.
@@ -136,20 +117,16 @@ export function sanitizeBinaryOutput(str: string): string {
     })
     .join('');
 }
-
 /**
  * Detached child processes must be tracked so they can be killed on shutdown.
  */
 const trackedDetachedChildPids = new Set<number>();
-
 export function trackDetachedChildPid(pid: number): void {
   trackedDetachedChildPids.add(pid);
 }
-
 export function untrackDetachedChildPid(pid: number): void {
   trackedDetachedChildPids.delete(pid);
 }
-
 /**
  * Kill a process and all its children (cross-platform)
  */
@@ -175,7 +152,6 @@ export function killProcessTree(pid: number): void {
     }
   }
 }
-
 export function killTrackedDetachedChildren(): void {
   for (const pid of trackedDetachedChildPids) {
     killProcessTree(pid);

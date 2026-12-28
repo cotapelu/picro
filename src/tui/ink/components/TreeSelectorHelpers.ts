@@ -1,6 +1,5 @@
 // TreeSelector - Helper functions
 // Pure logic extracted from TreeSelector.tsx
-/* eslint-disable typescript/strict-boolean-expressions */
 
 import {
   findVisibleParent,

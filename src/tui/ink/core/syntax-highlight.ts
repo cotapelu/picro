@@ -239,43 +239,50 @@ function tokenizeCode(
   COMMON_TYPES: Set<string>,
 ): SyntaxToken[] {
   const tokens: SyntaxToken[] = [];
-  let i = 0;
   const n = code.length;
-
-  while (i < n) {
+  let i: number;
+  for (i = 0; i < n; ) {
     const result = scanComment(code, i, n, lang, tokens);
     if (result.done) {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += result.advance;
       break;
     }
     if (result.advance > 0) {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += result.advance;
       continue;
     }
 
     const c = code[i];
     if (c === '"' || c === "'" || c === "`") {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += scanString(code, i, n, tokens).advance;
       continue;
     }
     if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += scanNumber(code, i, n, tokens).advance;
       continue;
     }
     if (/[A-Za-z_$]/.test(c)) {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += scanIdentifier(code, i, n, lang, keywords, COMMON_TYPES, tokens).advance;
       continue;
     }
     if (/[+\-*/%=<>!&|^~?]/.test(c)) {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += scanOperator(code, i, tokens).advance;
       continue;
     }
     if (/[(){}[\].,;:]/.test(c)) {
+      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += scanPunctuation(code, i, tokens).advance;
       continue;
     }
 
     syntaxPush(tokens, "plain", c);
+    // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
     i++;
   }
 

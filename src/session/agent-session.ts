@@ -12,7 +12,7 @@
  * Designed as a clean-room implementation inspired by pi-agent-legacy
  * but with different internal architecture.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { randomUUID } from "node:crypto";
 import type {

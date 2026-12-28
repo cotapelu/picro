@@ -4,7 +4,7 @@
  * Agent: main public API.
  * Different design: separates concerns with AgentLoop.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import type {
   ConversationTurn,

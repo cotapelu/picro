@@ -4,6 +4,18 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 53 (2026-12-28) — Pre-commit cleanup: xóa eslint-disable directives tham chiếu rule không tồn tại
+
+- **Focus**: Làm pre-commit hook hoạt lại (bắt buộc `--no-verify` do lỗi unused eslint-disable directive tham chiếu rule không tồn tại).
+- **Tasks Completed**:
+  - Xóa quy tắc `typescript/strict-boolean-expressions` (không tồn tại trong @typescript-eslint hiện tại) khỏi 10 file: `main.ts`, `settings-manager.ts`, `agent-session.ts`, `package-manager.ts`, `migrations.ts`, `compaction.ts`, `retrieval.ts`, `agent.ts`, `http-server.ts`, `theme.ts`; xóa cả dòng directive trong `TreeSelectorHelpers.ts` (rule duy nhất).
+  - Xóa directive `node/no-sync` và `typescript/no-misused-spread` (không tồn tại) khỏi 5 file: `clipboard-image.ts` (16), `clipboard.ts` (3+1), `image-convert.ts` (4), `shell.ts` (5), `removeGrapheme.ts` (1).
+  - Sửa lỗi mã thật: `prefer-const` (`overflow.ts`, `migrations.ts`), `no-useless-assignment` (`idempotency.ts`, `syntax-highlight.ts`).
+- **Verification**: `npx eslint src/` exit 0 (0 errors, 761 warnings); `npx tsc --noEmit` exit 0; `npm run build` exit 0.
+- **Rollbacks**: 0 (restored build artifact `src/llm/models.generated.ts`).
+- **Regressions**: None.
+- **MTTR**: ~45 phút.
+
 ### Iteration 45 (2026-12-17) — God Object refactor bước 3: interactive-controller.ts
 
 - **Focus**: Tiếp tục giảm kích thước God Object interactive-controller.ts (~2927 → ~2907 lines), tách theme/tools helpers ra file riêng

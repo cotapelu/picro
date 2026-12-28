@@ -2,7 +2,7 @@
  * Retrieval Layer
  * Search and filter memories
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
 
 import type { AgentAction } from './types.js';
 import { performance } from 'perf_hooks';

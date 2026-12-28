@@ -1,15 +1,12 @@
 // removeGrapheme — tách từ component TextInput.tsx (logic thuần).
-
 /** Tách chuỗi theo grapheme để con trỏ không cắt giữa ký tự. */
 export function toGraphemes(text: string): string[] {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
     const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
     return [...seg.segment(text)].map((s) => s.segment);
   }
-  // eslint-disable-next-line typescript/no-misused-spread
   return [...text];
 }
-
 /**
  * Remove one grapheme from `text`, either side of `cursor`.
  *

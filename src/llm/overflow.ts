@@ -142,7 +142,7 @@ function computeTruncationParams(
   reservedOutputTokens: number,
 ): { availableTokens: number; currentTokens: number; systemPromptTokens: number; availableForMessages: number } {
   const availableTokens = maxTokens - reservedOutputTokens;
-  let currentTokens = estimateContextTokens(context);
+  const currentTokens = estimateContextTokens(context);
   const systemPromptTokens = context.systemPrompt ? estimateTokens(context.systemPrompt) : 0;
   const availableForMessages = availableTokens - systemPromptTokens;
   return { availableTokens, currentTokens, systemPromptTokens, availableForMessages };

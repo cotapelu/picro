@@ -77,10 +77,8 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
 
   async setIfAbsent(record: IdempotencyRecord): Promise<boolean> {
     // Per-key mutex prevents two concurrent setIfAbsent calls from racing
-    let release = this.lock.get(record.key);
-    if (!release) {
+    if (!this.lock.get(record.key)) {
       const p = Promise.resolve();
-      release = p;
       this.lock.set(record.key, p);
     }
 

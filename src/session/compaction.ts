@@ -9,7 +9,7 @@
  * - Compaction preparation
  * - Summarization (stub)
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 
 import type { AgentMessage, AssistantMessage } from "./agent-types.js";
 import type { SessionEntry } from "../session/session-manager.js";

@@ -4,7 +4,7 @@
 // Đây là KÊNH VẬN CHUYỂN chính thức cho Web UI (picro --web): Web gọi contract
 // `InteractiveControllerLike` qua HTTP/WS; controller (backend) không biết UI là ai.
 // Viết lại bằng TypeScript, không copy code.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
 import http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";

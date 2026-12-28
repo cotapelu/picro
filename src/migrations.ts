@@ -4,7 +4,7 @@
  * Startup migrations for upgrading from older versions.
  * These are safe to run on every startup; they skip if already done.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, typescript/strict-boolean-expressions */
+/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -56,7 +56,7 @@ export function migrateAuthToAuthJson(): string[] {
   // ORDER MATTERS: auth.json must be written BEFORE apiKeys are removed from
   // settings.json. The old order (delete → write auth.json) left a crash window
   // where the keys existed in neither file.
-  let pendingSettingsKeys: Record<string, string> = {};
+  const pendingSettingsKeys: Record<string, string> = {};
   if (existsSync(settingsPath)) {
     try {
       const content = readFileSync(settingsPath, "utf-8");

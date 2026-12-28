@@ -1,12 +1,10 @@
 // Clipboard Image - đọc ảnh từ clipboard
 // Bắt chước pi-mono utils/clipboard-image.ts
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
-
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "fs";
 import { tmpdir, platform } from "os";
 import { join } from "path";
 import { spawnSync } from "child_process";
-
 export interface ClipboardImageResult {
   /** Base64 encoded image data */
   data: string;
@@ -15,13 +13,10 @@ export interface ClipboardImageResult {
   /** File extension */
   extension: string;
 }
-
 /** Thử đọc ảnh từ clipboard; undefined nếu không có ảnh. */
 export async function readClipboardImage(): Promise<ClipboardImageResult | undefined> {
-  // eslint-disable-next-line node/no-sync
   const tempDir = mkdtempSync(join(tmpdir(), "pi-clipboard-"));
   const tempFile = join(tempDir, "clipboard");
-
   try {
     if (platform() === "darwin") {
       // macOS: osascript ghi dữ liệu ảnh clipboard TRỰC TIẾP vào file — F-20
@@ -44,15 +39,12 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
           end try
         end tell
       `;
-      // eslint-disable-next-line node/no-sync
       const result = spawnSync("osascript", ["-e", script], { encoding: "utf-8" });
-
       const mimeType = result.stdout?.trim() ?? "";
       if (mimeType === "png" || mimeType === "jpg") {
         const ext = mimeType === "png" ? "png" : "jpeg";
         const filePath = `${tempFile}.${ext}`;
         try {
-          // eslint-disable-next-line node/no-sync
           const data = readFileSync(filePath).toString("base64");
           return { data, mimeType: `image/${ext}`, extension: ext };
         } catch {
@@ -86,12 +78,10 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
           }
         }
       `;
-      // eslint-disable-next-line node/no-sync
       const result = spawnSync("powershell", ["-NoProfile", "-Command", script], {
         encoding: "utf-8",
         env: { ...process.env, PICLIP_TEMP_FILE: tempFile },
       });
-
       // stdout là external input (dù do script mình in): validate lại ext
       // trước khi ghép vào đường dẫn đọc file — chặn path traversal.
       const rawExt = (result.stdout ?? "").trim().toLowerCase();
@@ -99,7 +89,6 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
       if (ext) {
         const filePath = `${tempFile}.${ext}`;
         try {
-          // eslint-disable-next-line node/no-sync
           const data = readFileSync(filePath).toString("base64");
           const mimeType = ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
           return { data, mimeType, extension: ext };
@@ -110,44 +99,29 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
     } else {
       // Linux: try xclip or wl-paste
       // Try wl-paste first (Wayland)
-      // eslint-disable-next-line node/no-sync
       let result = spawnSync("wl-paste", ["-t", "image/png"], { encoding: "buffer" });
       if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        // eslint-disable-next-line node/no-sync
         writeFileSync(`${tempFile}.png`, result.stdout);
-        // eslint-disable-next-line node/no-sync
         const data = readFileSync(`${tempFile}.png`).toString("base64");
         return { data, mimeType: "image/png", extension: "png" };
       }
-      
       // Try xclip (X11)
-      // eslint-disable-next-line node/no-sync
       result = spawnSync("xclip", ["-selection", "clipboard", "-t", "image/png", "-o"], { encoding: "buffer" });
       if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        // eslint-disable-next-line node/no-sync
         writeFileSync(`${tempFile}.png`, result.stdout);
-        // eslint-disable-next-line node/no-sync
         const data = readFileSync(`${tempFile}.png`).toString("base64");
         return { data, mimeType: "image/png", extension: "png" };
       }
-      
       // Try JPEG
-      // eslint-disable-next-line node/no-sync
       result = spawnSync("wl-paste", ["-t", "image/jpeg"], { encoding: "buffer" });
       if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        // eslint-disable-next-line node/no-sync
         writeFileSync(`${tempFile}.jpg`, result.stdout);
-        // eslint-disable-next-line node/no-sync
         const data = readFileSync(`${tempFile}.jpg`).toString("base64");
         return { data, mimeType: "image/jpeg", extension: "jpeg" };
       }
-      
-      // eslint-disable-next-line node/no-sync
       result = spawnSync("xclip", ["-selection", "clipboard", "-t", "image/jpeg", "-o"], { encoding: "buffer" });
       if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        // eslint-disable-next-line node/no-sync
         writeFileSync(`${tempFile}.jpg`, result.stdout);
-        // eslint-disable-next-line node/no-sync
         const data = readFileSync(`${tempFile}.jpg`).toString("base64");
         return { data, mimeType: "image/jpeg", extension: "jpeg" };
       }
@@ -156,25 +130,21 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
   } finally {
     // Cleanup temp dir
     try {
-      // eslint-disable-next-line node/no-sync
       rmSync(tempDir, { recursive: true, force: true });
     } catch {
       // Ignore cleanup errors
     }
   }
 }
-
 /** Kiểm tra xem clipboard có chứa ảnh không. */
 export function hasClipboardImage(): boolean {
   // This is a synchronous check - just try to read
   // In practice, you'd want an async version
   return false;
 }
-
 /** Phát hiện loại MIME của dữ liệu ảnh từ bytes. */
 export function detectImageMimeType(data: Buffer): string {
   if (data.length < 12) return "application/octet-stream";
-  
   // PNG
   if (data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) {
     return "image/png";
@@ -197,7 +167,6 @@ export function detectImageMimeType(data: Buffer): string {
   }
   return "application/octet-stream";
 }
-
 /** Phần mở rộng file cho MIME type. */
 export function extensionForImageMimeType(mimeType: string): string {
   switch (mimeType) {
