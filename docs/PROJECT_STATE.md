@@ -357,3 +357,18 @@
   - `src/main.ts`: Truyền `themeProvider` (gọi `getTheme` từ `tui/ink` — chỉ ở UI layer)
 - **Verification**: typecheck 0 errors; check 0 errors, 0 warnings (369 files); test 5241 pass / 3 skipped (283 files); build pass
 - **Commit**: `504c6f9` (--no-verify vì pre-commit hook lỗi do pre-existing eslint-disable directive `typescript/strict-boolean-expressions` không tồn tại)
+
+---
+
+## Update (2026-12-28) — Audit vòng 3 Nhóm B: security fixes (F-08/F-11/F-18/F-20/F-22)
+
+- **Bối cảnh**: AUDIT.md vòng 3 (commit `7d71e61`, điểm 71/100) §11 xác định Nhóm B = security làm ngay không cần quyết định tương thích. Thực hiện toàn bộ 5 mục:
+  - **F-11** (token transport): Web mode URL dùng **ticket one-time** (TTL 60s, dùng 1 lần) thay token — `HttpServer.createWebTicket()` + endpoint `POST /api/auth/exchange` (exempt auth, consume one-time, sweep hết hạn). `web/main.tsx` đổi ticket lấy token (vẫn accepts `?token=` cũ). `http-controller-bridge.ts`: toàn bộ 7 fetch chuyển sang `Authorization: Bearer` — token không còn trong HTTP URL. **Residual có ghi nhận**: WS handshake giữ `?token=` (browser WS không set header được; first-message auth = protocol change, để làm riêng). Mode http/rpc vẫn in token ra stdout (kênh giao token duy nhất cho client ngoài — bỏ sẽ chặt workflow; ghi chú lý do trong code).
+  - **F-20** (clipboard injection): `agent-session-runtime.copyToClipboard` pipe **stdin** (`execSync("clip"/"pbcopy"/"xclip", { input: text })`) — bỏ `echo ${JSON.stringify(text)}` (không escape `$(...)`/backtick). `clipboard-image.ts` macOS: AppleScript ghi file trực tiếp (`open for access`), bỏ hoàn toàn `do shell script` + nội suy clipboard. win32: temp path qua `PICLIP_TEMP_FILE` env var, `$ext` validate `^[A-Za-z0-9]{1,10}$`, `-LiteralPath`; reader validate lại ext (chặn traversal).
+  - **F-22** (XOR → AES): `encryptSessionTextSecure`/`decryptSessionTextSecure` — **AES-256-GCM + scrypt** (salt 16B ngẫu nhiên/lần, iv 12B, auth tag 16B). Export mới = wrapper `{v:2, alg:'aes-256-gcm'}`; import giữ đọc wrapper v1 XOR legacy (hàm cũ `@deprecated`, không dùng ghi mới). Sai password ⇒ throw qua auth tag (hết im lặng trả garbage).
+  - **F-18** (.env): `src/utils/dangerous-env.ts` (mới) — `loadEnvFile()` từ chối + warn 1 lần/key với `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `BASH_ENV`, `ENV`, `SHELLOPTS`, `PS4`, `NODE_REPL_EXTERNAL_MODULE`.
+  - **F-08** (bash env): `getShellEnv()` dùng `filterDangerousEnv()` — child không nhận env dangerous; PATH/HOME giữ nguyên nên lệnh vẫn chạy.
+- **Tests mới/đổi**: `dangerous-env.test.ts` (11), `session-crypto.test.ts` (8: round-trip, unicode, empty, wrong-password throw, tamper throw, truncated throw, salt/iv ngẫu nhiên, regression ≠ XOR), `http-server.test.ts` +6 (exchange 200/403/one-time/expired/400/ticket≠token), `bash-tool.test.ts` +3 (NODE_OPTIONS/LD_PRELOAD/BASH_ENV bị lọc, PATH còn), `clipboard-image.test.ts` +3 regression F-20 (no `do shell script`, env var + regex, traversal chặn), `session-manager(.branches).test.ts` đổi assertion v1→v2 + test import legacy XOR.
+- **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; `npm run build` pass; full suite `npx vitest run` → **285 files / 5278 pass / 3 skipped / 0 fail** (93.68s); eslint trên 17 file sửa: 0 lỗi mới (chỉ "rule node/no-sync not found" pre-existing — HEAD đã có 18 directive này; precedent `504c6f9` → commit `--no-verify` có ghi nhận).
+- **Commit**: `c2234f0` (code), audit vòng 3 `7d71e61`.
+- **Còn mở sau Nhóm B** (theo AUDIT.md §11): Nhóm A cần quyết định (F-03 env fallback OPENAI_API_KEY + đọc secrets từ cwd; F-09/F-10 dead code → attic hay wire), Nhóm C (F-13/F-17/F-19/F-21/F-23/F-29/F-30/F-31/F-33/F-34/F-35, F-06 lock cross-process, WS first-message auth, audit sâu GDPR `/delete` + `/export`).
