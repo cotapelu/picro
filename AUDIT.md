@@ -259,7 +259,16 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
 
 - **F-21 — FIXED**: `/share` escape HTML (session chứa `</pre><script>` bất hoạt), copy URL gist THẬT (bỏ `pi.dev/share` giả), quét secret pattern (`scanForSecrets`: OpenAI/Anthropic, GitHub, AWS, Slack, Google, PEM) + confirm trước upload — fail-closed nếu caller không có callback confirm; controller truyền `platform.confirm`. 5 test mới. Quan sát: `tui/ink/core/SessionShare.ts` là bản share thứ hai — chết (0 importer) và hỏng (upload placeholder không chứa session, URL giả, gateway `.example`) → thuộc quyết định attic/wire của F-09.
 
-- Verify toàn bộ: typecheck 0 errors; full suite **285 files / 5288 passed / 3 skipped / 0 failed** (+10 test).
+- **F-09 — THỰC HIỆN PHẦN 1 (xóa dead code + port tính năng hay từ bản cũ)**:
+  - Đã đọc trọn vẹn 8 file tool cũ + 2 file runtime cũ, so sánh từng cặp với bản mới (read-tool↔read, write-tool↔write, edit-tool↔edit, ls-tool↔ls, bash-executor+bash↔bash-tool, file-mutation-queue↔write.js/edit.js, truncate↔utils/truncate).
+  - Bản mới thắng ở containment, OOM cap, timeout clamp, AbortSignal, Result<T,E>.
+  - Bản cũ có 4 tính năng hay đã **port vào bản mới**:
+    * `read.ts`: truncation hint `"[Showing lines X-Y of Z. Use offset=N to continue.]"` (từ read-tool.ts)
+    * `ls.ts`: sort alphabet case-insensitive + limit mặc định 500 + hint (từ ls-tool.ts)
+    * `bash-tool.ts`: sanitize output binary/control char + full-output temp file backup (từ bash-executor.ts)
+  - **Xóa sạch 10 file tool cũ + 2 file runtime cũ + 3 test file đi kèm (916 dòng test)**, 0 importer trong toàn bộ git history. Xóa 2 block export chết khỏi `runtime/index.ts`.
+  - Verify: typecheck 0; lint 0; full suite **282 files / 5243 passed / 3 skipped / 0 failed**.
+  - Con số dead code cập nhật: trước 32 files / 4.813 LOC (6.1%); sau xóa 12 file source → **20 files / ~3.600 LOC (~4.5%)**.
 
 - **F-03 — FIXED (2026-12-28, sau khi user chốt hướng "bỏ mặc định tin tưởng")**:
   - Bỏ fallback chung `API_KEY` + `OPENAI_API_KEY` khỏi `getApiKey()` (env-api-keys.ts) — giữ `${PROVIDER}_API_KEY` provider-scoped (tự vá mâu thuẫn đặt tên nvidia: `NVIDIA_NIM_API_KEY` map trước, `NVIDIA_API_KEY` fallback kế).
