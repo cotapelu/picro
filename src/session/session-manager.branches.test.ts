@@ -976,16 +976,31 @@ describe('SessionManager branch tests', () => {
       expect(() => SessionManager.importSession('/cwd', dir, encrypted, 'nope')).toThrow(/decrypt/);
     });
 
-    it('treats the v:1 wrapper as an encrypted session', () => {
+    it('exports the v:2 AES wrapper (F-22) and requires a password', () => {
       const manager = buildManager();
       const encrypted = manager.exportSession(true, 'pw');
       const wrapper = JSON.parse(encrypted);
-      expect(wrapper.v).toBe(1);
-      expect(wrapper.alg).toBe('xor');
-      const dir = join(tempDir, 'import-v1');
-      expect(() => SessionManager.importSession('/cwd', dir, JSON.stringify({ v: 1, data: wrapper.data }))).toThrow('Password required');
+      expect(wrapper.v).toBe(2);
+      expect(wrapper.alg).toBe('aes-256-gcm');
+      const dir = join(tempDir, 'import-v2');
+      expect(() => SessionManager.importSession('/cwd', dir, JSON.stringify({ v: 2, alg: 'aes-256-gcm', data: wrapper.data }))).toThrow('Password required');
       const ok = SessionManager.importSession('/cwd', dir, JSON.stringify(wrapper), 'pw');
       expect(ok.getSessionId()).toBe(manager.getSessionId());
+    });
+
+    it('still imports a legacy v:1 XOR wrapper (backward compat, F-22)', () => {
+      const manager = buildManager();
+      const dir = join(tempDir, 'import-v1-legacy');
+      // Wrapper v1 cũ đúng định dạng lịch sử: payload JSON thật mã hóa XOR.
+      const legacy = JSON.stringify({
+        v: 1,
+        alg: 'xor',
+        data: encryptSessionText(manager.exportSession(false), 'pw'),
+      });
+      expect(() => SessionManager.importSession('/cwd', dir, legacy)).toThrow('Password required');
+      const ok = SessionManager.importSession('/cwd', dir, legacy, 'pw');
+      expect(ok.getSessionId()).toBe(manager.getSessionId());
+      expect(ok.getEntries()).toHaveLength(manager.getEntries().length);
     });
 
     it('imports a JSONL document that is not a JSON object', () => {

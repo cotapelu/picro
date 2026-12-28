@@ -10,6 +10,7 @@ import { spawn } from "child_process";
 import { existsSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { truncateHead } from '../utils/truncate.js';
+import { filterDangerousEnv } from '../utils/dangerous-env.js';
 import type { ToolDefinition, ToolHandler, ToolContext } from '../agent/index.js';
 
 /** Extra bytes retained past the display limit so multi-byte boundaries stay intact. */
@@ -57,10 +58,12 @@ function getShellConfig(): { shell: string; args: string[] } {
 }
 
 /**
- * Get shell environment
+ * Get shell environment — F-08 (AUDIT.md): lọc env nguy hiểm (NODE_OPTIONS,
+ * LD_*, DYLD_*, BASH_ENV, SHELLOPTS/PS4...) trước khi trao cho tiến trình con.
+ * Không lọc các biến cần thiết (PATH, HOME...) — bash tool vẫn chạy bình thường.
  */
 function getShellEnv(): NodeJS.ProcessEnv {
-  return { ...process.env };
+  return filterDangerousEnv({ ...process.env });
 }
 
 /**

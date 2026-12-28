@@ -1876,3 +1876,67 @@ describe('HttpServer — WS send guard khi client không OPEN', () => {
     ws.close();
   });
 });
+
+describe('HttpServer — one-time Web ticket exchange (F-11)', () => {
+  const exchange = async (port: number, body: unknown): Promise<{ status: number; json: any }> => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/auth/exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+
+  it('exchanges a valid ticket for the token — endpoint không cần token auth', async () => {
+    const port = await startServer();
+    const ticket = server!.createWebTicket();
+    const res = await exchange(port, { ticket });
+    expect(res.status).toBe(200);
+    expect(res.json.token).toBe(TOKEN);
+    // Token đổi được dùng lại cho API (Bearer header).
+    const state = await fetch(`http://127.0.0.1:${port}/api/state`, {
+      headers: { Authorization: `Bearer ${res.json.token}` },
+    });
+    expect(state.status).toBe(200);
+  });
+
+  it('rejects reuse of a ticket (one-time)', async () => {
+    const port = await startServer();
+    const ticket = server!.createWebTicket();
+    expect((await exchange(port, { ticket })).status).toBe(200);
+    expect((await exchange(port, { ticket })).status).toBe(403);
+  });
+
+  it('rejects unknown, non-string, and empty tickets', async () => {
+    const port = await startServer();
+    expect((await exchange(port, { ticket: 'nope' })).status).toBe(403);
+    expect((await exchange(port, { ticket: 42 })).status).toBe(403);
+    expect((await exchange(port, {})).status).toBe(403);
+    expect((await exchange(port, { ticket: '' })).status).toBe(403);
+  });
+
+  it('rejects an expired ticket', async () => {
+    const port = await startServer();
+    const ticket = server!.createWebTicket();
+    // Đẩy expiry về quá khứ (tránh fake timers quanh fetch thật).
+    (server as any).webTickets.set(ticket, Date.now() - 1);
+    expect((await exchange(port, { ticket })).status).toBe(403);
+  });
+
+  it('rejects a malformed JSON body with 400', async () => {
+    const port = await startServer();
+    const res = await fetch(`http://127.0.0.1:${port}/api/auth/exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{not json',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('ticket is not a token — ticket string không auth được API', async () => {
+    const port = await startServer();
+    const ticket = server!.createWebTicket();
+    const res = await fetch(`http://127.0.0.1:${port}/api/state?token=${ticket}`);
+    expect(res.status).toBe(401);
+  });
+});

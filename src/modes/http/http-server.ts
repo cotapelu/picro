@@ -19,6 +19,10 @@ import { fileURLToPath } from "node:url";
 // Named constants replacing magic numbers
 const KILOBYTE = 1024;
 const AUTH_TOKEN_BYTES = 32;
+/** Ticket one-time cho URL Web UI (F-11): 32 byte ngẫu nhiên, hex. */
+const WEB_TICKET_BYTES = 32;
+/** Ticket chỉ sống ngắn như vậy và chỉ dùng được MỘT lần. */
+const WEB_TICKET_TTL_MS = 60_000;
 
 interface HttpServerOptions {
   port?: number;
@@ -55,6 +59,8 @@ export class HttpServer {
    * (getEditorText/getEditorCursor) đọc từ cache này vì không đọc được DOM.
    */
   private editorState: { text: string; cursor: number } = { text: "", cursor: 0 };
+  /** Ticket one-time → token (F-11): ticket → thời điểm hết hạn (ms epoch). */
+  private webTickets = new Map<string, number>();
   /** Thư mục bundle Web UI (dist/web) — tính từ vị trí file đã build. */
   private readonly webDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
 
@@ -111,6 +117,31 @@ export class HttpServer {
     return this.authToken;
   }
 
+  /**
+   * Ticket one-time cho Web UI (F-11 — AUDIT.md): URL mở Chrome chứa ticket
+   * ngắn hạn thay vì token dài hạn; trang web đổi ticket qua
+   * POST /api/auth/exchange. Sweep ticket hết hạn mỗi lần tạo (store chỉ lớn
+   * bằng số lần khởi động web mode — không unbounded).
+   */
+  createWebTicket(): string {
+    const now = Date.now();
+    for (const [ticket, expiresAt] of this.webTickets) {
+      if (expiresAt <= now) this.webTickets.delete(ticket);
+    }
+    const ticket = randomBytes(WEB_TICKET_BYTES).toString("hex");
+    this.webTickets.set(ticket, now + WEB_TICKET_TTL_MS);
+    return ticket;
+  }
+
+  /** True chỉ khi ticket còn hạn CHƯA dùng — consume one-time ngay khi kiểm tra. */
+  private consumeWebTicket(ticket: unknown): boolean {
+    if (typeof ticket !== "string" || ticket.length === 0) return false;
+    const expiresAt = this.webTickets.get(ticket);
+    if (expiresAt === undefined) return false;
+    this.webTickets.delete(ticket);
+    return expiresAt > Date.now();
+  }
+
   async start(): Promise<void> {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => {
@@ -126,6 +157,12 @@ export class HttpServer {
         // tĩnh trên server loopback.
         const staticPath = (req.url || "/").split("?")[0];
         if (req.method === "GET" && (staticPath === "/" || staticPath === "/index.html" || staticPath === "/app.js")) {
+          void this.handleHttpRequest(req, res);
+          return;
+        }
+        // F-11: ticket exchange exempt khỏi token auth — bản thân ticket là
+        // credential one-time ngắn hạn (xem consumeWebTicket + route bên dưới).
+        if (staticPath === "/api/auth/exchange" && req.method === "POST") {
           void this.handleHttpRequest(req, res);
           return;
         }
@@ -321,6 +358,27 @@ export class HttpServer {
     if (path === "/health" && method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: "ok", timestamp: Date.now() }));
+      return;
+    }
+
+    // Đổi ticket one-time lấy token cho Web UI (F-11 — AUDIT.md): URL mở
+    // Chrome chỉ chứa ticket; token dài hạn không bao giờ đi qua URL.
+    if (path === "/api/auth/exchange" && method === "POST") {
+      try {
+        const body = JSON.parse(await this.readBody(req)) as { ticket?: unknown };
+        if (!this.consumeWebTicket(body.ticket)) {
+          res.writeHead(403, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Invalid, expired, or already-used ticket" }));
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ token: this.authToken }));
+      } catch (err: any) {
+        // JSON hỏng là lỗi client (400), không phải lỗi server (500).
+        const isBadRequest = err?.statusCode === 400 || err instanceof SyntaxError;
+        res.writeHead(isBadRequest ? 400 : 500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message || "Ticket exchange failed" }));
+      }
       return;
     }
 

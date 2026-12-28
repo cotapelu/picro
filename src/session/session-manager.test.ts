@@ -312,11 +312,11 @@ describe('SessionManager - export/import', () => {
     expect(data.labels).toEqual({ [manager.getEntries()[0].id]: 'note' });
   });
 
-  it('exportSession(true) returns encrypted wrapper', () => {
+  it('exportSession(true) returns AES-256-GCM wrapper (F-22)', () => {
     const enc = manager.exportSession(true, 'pwd');
     const wrapper = JSON.parse(enc);
-    expect(wrapper.v).toBe(1);
-    expect(wrapper.alg).toBe('xor');
+    expect(wrapper.v).toBe(2);
+    expect(wrapper.alg).toBe('aes-256-gcm');
     expect(wrapper.data).toBeDefined();
   });
 

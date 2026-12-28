@@ -325,6 +325,14 @@ describe('readClipboardImage', () => {
       // no file staged -> readFileSync throws inside the try/catch
       expect(await readClipboardImage()).toBeUndefined();
     });
+
+    it('F-20: AppleScript writes the file directly — no `do shell script`', async () => {
+      mocks.spawnSync.mockReturnValue({ status: 0, stdout: 'none' });
+      await readClipboardImage();
+      const script = mocks.spawnSync.mock.calls[0][1][1] as string;
+      expect(script).not.toContain('do shell script');
+      expect(script).toContain('open for access');
+    });
   });
 
   describe('win32 (powershell)', () => {
@@ -336,7 +344,11 @@ describe('readClipboardImage', () => {
       mocks.spawnSync.mockReturnValue({ status: 0, stdout: 'PNG' });
       stageFile(`${CLIPBOARD_FILE}.png`, 'win-png');
       const result = await readClipboardImage();
-      expect(mocks.spawnSync).toHaveBeenCalledWith('powershell', ['-NoProfile', '-Command', expect.any(String)], { encoding: 'utf-8' });
+      // F-20: temp path đi qua env var PICLIP_TEMP_FILE, không nội suy vào script.
+      expect(mocks.spawnSync).toHaveBeenCalledWith('powershell', ['-NoProfile', '-Command', expect.any(String)], {
+        encoding: 'utf-8',
+        env: expect.objectContaining({ PICLIP_TEMP_FILE: CLIPBOARD_FILE }),
+      });
       expect(result).toEqual({
         data: Buffer.from('win-png').toString('base64'),
         mimeType: 'image/png',
@@ -382,6 +394,27 @@ describe('readClipboardImage', () => {
     it('returns undefined when the copied file is missing', async () => {
       mocks.spawnSync.mockReturnValue({ status: 0, stdout: 'png' });
       expect(await readClipboardImage()).toBeUndefined();
+    });
+
+    it('F-20: PowerShell script uses env var for temp path and validates $ext', async () => {
+      mocks.spawnSync.mockReturnValue({ status: 0, stdout: '' });
+      await readClipboardImage();
+      const script = mocks.spawnSync.mock.calls[0][1][2] as string;
+      expect(script).toContain('$env:PICLIP_TEMP_FILE');
+      expect(script).toContain("'^[A-Za-z0-9]{1,10}$'");
+      expect(script).toContain('-LiteralPath');
+      // không còn nội suy đường dẫn temp vào text script
+      expect(script).not.toContain(TMP);
+    });
+
+    it('F-20: rejects a malicious extension reported by PowerShell', async () => {
+      mocks.spawnSync.mockReturnValue({ status: 0, stdout: '../../evil' });
+      // Stage đúng đường dẫn mà code SẼ đọc nếu validation lọt qua
+      // (`${CLIPBOARD_FILE}.${'../../evil'}`) — nếu result khác undefined
+      // nghĩa là path traversal đã thoát regex.
+      stageFile(`${CLIPBOARD_FILE}.../evil`, 'x');
+      const result = await readClipboardImage();
+      expect(result).toBeUndefined();
     });
   });
 

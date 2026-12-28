@@ -24,11 +24,14 @@ import { SessionManager } from "./session/session-manager.js";
 import { AgentSessionRuntime } from "./runtime/agent-session-runtime.js";
 import { getAgentDir, VERSION } from "./config.js";
 import { resetTimings, time, printTimings } from "./utils/timings.js";
+import { isDangerousEnvKey } from "./utils/dangerous-env.js";
 
 /**
  * Web mode (`--mode web` / `--web`): dựng backend + kênh HTTP/WS rồi mở
- * Chrome --app với token nhúng trong URL. Token KHÔNG log; nếu không mở được
- * Chrome thì in URL để người dùng tự mở.
+ * Chrome --app với TICKET MỘT LẦN nhúng trong URL (F-11 — AUDIT.md): trang
+ * đổi ticket lấy token qua POST /api/auth/exchange, nên token dài hạn không
+ * bao giờ xuất hiện trong URL/browser history/ps. Token KHÔNG log; nếu không
+ * mở được Chrome thì in URL (ticket) để người dùng tự mở trong 60s.
  */
 async function startWebMode(
   runtime: import("./runtime/index.js").AgentSessionRuntimeInterface,
@@ -43,7 +46,10 @@ async function startWebMode(
   await server.start();
   const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
   const actualPort = typeof bound === "object" && bound ? bound.port ?? port : port;
-  const url = `http://${host}:${actualPort}/?token=${authToken}`;
+  // F-11: URL mở Chrome chỉ chứa ticket one-time (TTL 60s, dùng một lần) —
+  // KHÔNG chứa token. Trang web đổi ticket lấy token qua /api/auth/exchange.
+  const ticket = server.createWebTicket();
+  const url = `http://${host}:${actualPort}/?ticket=${ticket}`;
 
   console.log(`Web UI đang chạy: ${url}`);
   try {
@@ -96,6 +102,7 @@ function loadEnvFile(): void {
   const envPath = join(process.cwd(), ".env");
   if (existsSync(envPath)) {
     const content = readFileSync(envPath, "utf-8");
+    const warnedKeys = new Set<string>();
     for (const line of content.split("\n")) {
       const trimmed = line.trim();
       if (trimmed && !trimmed.startsWith("#")) {
@@ -103,6 +110,15 @@ function loadEnvFile(): void {
         if (key && valueParts.length > 0) {
           // Không ghi đè env var đã có sẵn từ bên ngoài (đối tượng ưu tiên cao hơn)
           if (process.env[key] !== undefined) continue;
+          // F-18: từ chối key nguy hiểm — NODE_OPTIONS/LD_*/BASH_ENV... cho phép
+          // code injection vào mọi tiến trình con (kể cả bash tool). Warn 1 lần/key.
+          if (isDangerousEnvKey(key)) {
+            if (!warnedKeys.has(key)) {
+              warnedKeys.add(key);
+              console.warn(`[security] .env: bỏ qua key nguy hiểm "${key}" (vector code injection)`);
+            }
+            continue;
+          }
           const value = valueParts.join("=").trim();
           const cleaned = value.replace(/^["']|["']$/g, "");
           process.env[key] = cleaned;
@@ -497,6 +513,10 @@ async function main(): Promise<void> {
     }).then((actualPort) => {
       // In cổng THỰC (với --port 0 đây là cổng OS chọn, không phải 0).
       console.log(`HTTP API server running on ${host}:${actualPort}`);
+      // Mode http/rpc: stdout là KÊNH DUY NHẤT giao token cho client của chính
+      // người dùng (script ngoài) — bỏ dòng này sẽ chặt workflows đang dùng.
+      // Web mode KHÔNG in token (URL chỉ chứa ticket one-time). Rủi ro còn
+      // nhận: stdout pipe vào log file thì token lộ — xem AUDIT.md F-11.
       console.log(`HTTP API auth token: ${authToken}`);
     }).catch((err) => {
       console.error("Failed to start HTTP server:", err);

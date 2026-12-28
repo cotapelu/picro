@@ -10,7 +10,7 @@
  */
 /* eslint-disable @typescript-eslint/no-unused-vars, max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any */
 
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes, scryptSync, createCipheriv, createDecipheriv } from "node:crypto";
 import {
   appendFileSync,
   closeSync,
@@ -432,13 +432,20 @@ export function buildSessionContext(
 }
 
 // ============================================================================
-// Session encryption (XOR-based, extracted from SessionManager)
+// Session encryption — XOR LEGACY (chỉ giữ để IMPORT export v1 cũ)
+//
+// F-22 (AUDIT.md): XOR charCode không KDF/salt là security theater — crack tức
+// thì. Export mới dùng encryptSessionTextSecure (AES-256-GCM) ở section dưới.
+// Các hàm trong section này KHÔNG được dùng cho export mới.
 // ============================================================================
 
 /** Độ dài mục tiêu của mảng khóa XOR (băm mật khẩu). */
 export const SESSION_KEY_TARGET_LENGTH = 32;
 
-/** Băm mật khẩu thành mảng số dài SESSION_KEY_TARGET_LENGTH (lặp khóa nếu ngắn). */
+/**
+ * Băm mật khẩu thành mảng số dài SESSION_KEY_TARGET_LENGTH (lặp khóa nếu ngắn).
+ * @deprecated Legacy XOR (export v1) — chỉ dùng để import dữ liệu cũ; xem F-22.
+ */
 export function hashSessionPassword(password: string): number[] {
   const key: number[] = [];
   for (let i = 0; i < password.length; i++) {
@@ -451,7 +458,11 @@ export function hashSessionPassword(password: string): number[] {
   return key;
 }
 
-/** Mã hóa XOR text bằng password, trả về base64. */
+/**
+ * Mã hóa XOR text bằng password, trả về base64.
+ * @deprecated Legacy XOR (export v1) — chỉ giữ để import dữ liệu cũ; dùng
+ * encryptSessionTextSecure cho export mới (F-22).
+ */
 export function encryptSessionText(text: string, password: string): string {
   const key = hashSessionPassword(password);
   const result: number[] = [];
@@ -461,7 +472,11 @@ export function encryptSessionText(text: string, password: string): string {
   return Buffer.from(result).toString('base64');
 }
 
-/** Giải mã base64 XOR bằng password. */
+/**
+ * Giải mã base64 XOR bằng password.
+ * @deprecated Legacy XOR (export v1) — chỉ giữ để import dữ liệu cũ; dùng
+ * decryptSessionTextSecure cho dữ liệu mới (F-22).
+ */
 export function decryptSessionText(encrypted: string, password: string): string {
   const key = hashSessionPassword(password);
   const buffer = Buffer.from(encrypted, 'base64');
@@ -470,4 +485,49 @@ export function decryptSessionText(encrypted: string, password: string): string 
     result += String.fromCharCode(buffer[i] ^ key[i % key.length]);
   }
   return result;
+}
+
+// ============================================================================
+// Session encryption — AES-256-GCM (F-22, thay XOR)
+//
+// Blob = salt(16) ‖ iv(12) ‖ authTag(16) ‖ ciphertext, base64. Key suy ra từ
+// password qua scrypt (KDF thật, salt ngẫu nhiên mỗi lần mã hóa). Sai password
+// hoặc dữ liệu hỏng → GCM auth tag fail → throw (không im lặng trả garbage
+// như XOR).
+// ============================================================================
+
+const AES_SALT_BYTES = 16;
+const AES_IV_BYTES = 12;
+const AES_TAG_BYTES = 16;
+const AES_KEY_BYTES = 32;
+/** scrypt CPU/memory cost N — 2^14 (mặc định Node); ghi rõ để tránh magic number. */
+const AES_SCRYPT_N = 16384;
+
+/** Mã hóa AES-256-GCM: blob = salt‖iv‖tag‖ciphertext (base64). */
+export function encryptSessionTextSecure(text: string, password: string): string {
+  const salt = randomBytes(AES_SALT_BYTES);
+  const iv = randomBytes(AES_IV_BYTES);
+  const key = scryptSync(password, salt, AES_KEY_BYTES, { N: AES_SCRYPT_N });
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  const blob = Buffer.concat([salt, iv, cipher.getAuthTag(), ciphertext]);
+  return blob.toString('base64');
+}
+
+/** Giải mã blob AES-256-GCM; throw nếu sai password hoặc dữ liệu hỏng. */
+export function decryptSessionTextSecure(encrypted: string, password: string): string {
+  const blob = Buffer.from(encrypted, 'base64');
+  const headerBytes = AES_SALT_BYTES + AES_IV_BYTES + AES_TAG_BYTES;
+  // `<` (không phải `<=`): ciphertext rỗng hợp lệ — blob đúng bằng header.
+  if (blob.length < headerBytes) {
+    throw new Error('encrypted payload too short');
+  }
+  const salt = blob.subarray(0, AES_SALT_BYTES);
+  const iv = blob.subarray(AES_SALT_BYTES, AES_SALT_BYTES + AES_IV_BYTES);
+  const tag = blob.subarray(AES_SALT_BYTES + AES_IV_BYTES, headerBytes);
+  const ciphertext = blob.subarray(headerBytes);
+  const key = scryptSync(password, salt, AES_KEY_BYTES, { N: AES_SCRYPT_N });
+  const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
 }

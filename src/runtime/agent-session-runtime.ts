@@ -53,6 +53,9 @@ export interface SessionStartEvent {
   previousSessionFile?: string;
 }
 
+/** Timeout lệnh clipboard native (ms) — cùng giá trị với utils/clipboard.ts. */
+const CLIPBOARD_EXEC_TIMEOUT_MS = 2000;
+
 /**
  * AgentSessionRuntime - The top-level runtime that owns everything
  */
@@ -149,11 +152,14 @@ export class AgentSessionRuntime {
       const clipboardy = await import("clipboardy");
       await clipboardy.default.write(text);
     } catch {
-      // Fallback to native commands
+      // Fallback to native commands — F-20 (AUDIT.md): nội dung đi qua STDIN,
+      // KHÔNG nội suy vào chuỗi lệnh. Bản cũ `echo ${JSON.stringify(text)} | clip`
+      // cho phép injection: JSON.stringify không escape $(...) / backtick, nên
+      // text chứa chúng sẽ thực thi lệnh khi shell chạy.
       const isWin = process.platform === "win32";
       if (isWin) {
         const { execSync } = await import("node:child_process");
-        execSync(`echo ${JSON.stringify(text)} | clip`, { stdio: "ignore" });
+        execSync("clip", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
       } else {
         const { execSync } = await import("node:child_process");
         if (process.env.CI) {
@@ -161,10 +167,10 @@ export class AgentSessionRuntime {
           console.log("[clipboard] ", text);
         } else {
           try {
-            execSync(`echo ${JSON.stringify(text)} | pbcopy`, { stdio: "ignore" });
+            execSync("pbcopy", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
           } catch {
             try {
-              execSync(`echo ${JSON.stringify(text)} | xclip -selection clipboard`, { stdio: "ignore" });
+              execSync("xclip -selection clipboard", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
             } catch {
               console.warn("Clipboard not available");
             }

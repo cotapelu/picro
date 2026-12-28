@@ -28,8 +28,9 @@ import {
   loadEntriesFromFile,
   readSessionVersionOnDisk,
   buildSessionContext,
-  encryptSessionText,
   decryptSessionText,
+  encryptSessionTextSecure,
+  decryptSessionTextSecure,
 } from "./session-manager-helpers.js";
 export * from "./session-manager-helpers.js";
 import {
@@ -475,9 +476,10 @@ export class SessionManager {
     const json = JSON.stringify(sessionData, null, 2);
 
     if (encrypt && password) {
-      // Simple XOR-based encryption (use webcrypto in production)
-      const encrypted = encryptSessionText(json, password);
-      return JSON.stringify({ v: 1, alg: 'xor', data: encrypted });
+      // F-22 (AUDIT.md): AES-256-GCM + scrypt KDF — wrapper v1 XOR chỉ còn
+      // được ĐỌC khi import (decryptSessionData), không bao giờ ghi mới.
+      const encrypted = encryptSessionTextSecure(json, password);
+      return JSON.stringify({ v: 2, alg: 'aes-256-gcm', data: encrypted });
     }
 
     return json;
@@ -558,14 +560,25 @@ export class SessionManager {
     wrapper: Record<string, unknown>,
     password?: string
   ): Record<string, unknown> {
-    if (!(wrapper.encrypted || wrapper.v === 1)) {
+    const alg = wrapper.alg;
+    const isEncrypted =
+      alg === "aes-256-gcm" || alg === "xor" || wrapper.encrypted || wrapper.v === 1;
+    if (!isEncrypted) {
       return wrapper;
     }
     if (!password) {
       throw new Error("Password required for encrypted session");
     }
-    const decrypted = decryptSessionText(wrapper.data as string, password);
+    if (typeof wrapper.data !== "string") {
+      throw new Error("Failed to decrypt session: invalid password or corrupted data");
+    }
     try {
+      // F-22: v2 = AES-256-GCM (throw khi sai password qua auth tag);
+      // v1/không alg = XOR legacy (giữ tương thích ngược export cũ).
+      const decrypted =
+        alg === "aes-256-gcm"
+          ? decryptSessionTextSecure(wrapper.data, password)
+          : decryptSessionText(wrapper.data, password);
       const parsed = JSON.parse(decrypted);
       if (
         typeof parsed !== "object" ||

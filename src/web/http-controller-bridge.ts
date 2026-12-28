@@ -95,6 +95,15 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     this.wsFactory = options.wsFactory ?? ((url: string) => new WebSocket(url));
   }
 
+  /**
+   * Header auth cho request HTTP — Bearer thay cho `?token=` (F-11 — AUDIT.md):
+   * token không được xuất hiện trong URL (browser history, proxy, access log).
+   * Server chấp nhận cả hai; endpoint nào còn dùng query token là nợ kỹ thuật.
+   */
+  private authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    return { ...extra, Authorization: `Bearer ${this.token}` };
+  }
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -104,11 +113,17 @@ export class HttpControllerBridge implements InteractiveControllerLike {
    * mount; sau đó mọi getX() đồng bộ đọc cache.
    */
   async ready(): Promise<void> {
-    const res = await this.fetchFn(`${this.baseUrl}/api/state?token=${encodeURIComponent(this.token)}`);
+    const res = await this.fetchFn(`${this.baseUrl}/api/state`, {
+      headers: this.authHeaders(),
+    });
     if (!res.ok) throw new Error(`bridge ready failed: HTTP ${res.status}`);
     const data = await res.json();
     this.applySnapshot(data.state ?? {});
 
+    // WS handshake vẫn cần token trong URL: browser WebSocket API không set
+    // được header lúc handshake. First-message auth là thay đổi protocol —
+    // để làm riêng (rủi ro race trước khi auth xong); loopback-only nên chấp
+    // nhận có ghi nhận (AUDIT.md F-11 residual).
     const wsUrl = `${this.baseUrl.replace(/^http/, "ws")}/?token=${encodeURIComponent(this.token)}`;
     await new Promise<void>((resolve, reject) => {
       const ws = this.wsFactory(wsUrl);
@@ -193,9 +208,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   }
 
   async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
-    const res = await this.fetchFn(
-      `${this.baseUrl}/api/sessions?scope=${scope}&token=${encodeURIComponent(this.token)}`,
-    );
+    const res = await this.fetchFn(`${this.baseUrl}/api/sessions?scope=${scope}`, {
+      headers: this.authHeaders(),
+    });
     if (!res.ok) throw new Error(`getSessions failed: HTTP ${res.status}`);
     const data = await res.json();
     return (data.sessions ?? []) as SessionInfo[];
@@ -207,13 +222,13 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     sortMode?: SessionSortMode,
     nameFilter?: SessionNameFilter,
   ): Promise<SessionTreeResult> {
-    const params = new URLSearchParams({ scope, token: this.token });
+    const params = new URLSearchParams({ scope });
     if (query) params.set("query", query);
     if (sortMode) params.set("sortMode", sortMode);
     if (nameFilter) params.set("nameFilter", nameFilter);
-    const res = await this.fetchFn(
-      `${this.baseUrl}/api/session-tree?${params.toString()}`,
-    );
+    const res = await this.fetchFn(`${this.baseUrl}/api/session-tree?${params.toString()}`, {
+      headers: this.authHeaders(),
+    });
     if (!res.ok) throw new Error(`getSessionTree failed: HTTP ${res.status}`);
     return (await res.json()) as SessionTreeResult;
   }
@@ -225,7 +240,8 @@ export class HttpControllerBridge implements InteractiveControllerLike {
 
   async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
     const res = await this.fetchFn(
-      `${this.baseUrl}/api/path-suggestions?prefix=${encodeURIComponent(prefix)}&token=${encodeURIComponent(this.token)}`,
+      `${this.baseUrl}/api/path-suggestions?prefix=${encodeURIComponent(prefix)}`,
+      { headers: this.authHeaders() },
     );
     if (!res.ok) throw new Error(`getPathSuggestions failed: HTTP ${res.status}`);
     return (await res.json()) as Array<{ value: string; label: string }>;
@@ -253,9 +269,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   // ---------------------------------------------------------------------------
 
   private async action(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
-    const res = await this.fetchFn(`${this.baseUrl}/api/action?token=${encodeURIComponent(this.token)}`, {
+    const res = await this.fetchFn(`${this.baseUrl}/api/action`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: this.authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ action: name, ...args }),
     });
     const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
@@ -305,7 +321,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   async setApiKey(provider: string, apiKey: string): Promise<void> {
     await this.action("setApiKey", { provider, apiKey });
     // Làm mới trạng thái key ngay (không chờ event).
-    const res = await this.fetchFn(`${this.baseUrl}/api/state?token=${encodeURIComponent(this.token)}`);
+    const res = await this.fetchFn(`${this.baseUrl}/api/state`, {
+      headers: this.authHeaders(),
+    });
     if (res.ok) {
       const data = await res.json();
       this.applySnapshot(data.state ?? {});
@@ -314,7 +332,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
 
   async removeApiKey(provider: string): Promise<void> {
     await this.action("removeApiKey", { provider });
-    const res = await this.fetchFn(`${this.baseUrl}/api/state?token=${encodeURIComponent(this.token)}`);
+    const res = await this.fetchFn(`${this.baseUrl}/api/state`, {
+      headers: this.authHeaders(),
+    });
     if (res.ok) {
       const data = await res.json();
       this.applySnapshot(data.state ?? {});

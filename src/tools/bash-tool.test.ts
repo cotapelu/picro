@@ -64,6 +64,44 @@ describe('createBashHandler', () => {
   });
 });
 
+describe('F-08: dangerous env vars are filtered from bash children', () => {
+  it('strips NODE_OPTIONS from the child environment', async () => {
+    const original = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = '--require=/evil.js';
+    try {
+      const handler = createBashHandler(CWD);
+      const out = await handler({ command: 'echo ${NODE_OPTIONS:-unset}' }, {});
+      expect(out).toBe('unset');
+    } finally {
+      if (original === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = original;
+    }
+  });
+
+  it('strips LD_PRELOAD and BASH_ENV from the child environment', async () => {
+    const origPreload = process.env.LD_PRELOAD;
+    const origBASH_ENV = process.env.BASH_ENV;
+    process.env.LD_PRELOAD = '/evil.so';
+    process.env.BASH_ENV = '/evil.sh';
+    try {
+      const handler = createBashHandler(CWD);
+      const out = await handler({ command: 'echo ${LD_PRELOAD:-unset}-${BASH_ENV:-unset}' }, {});
+      expect(out).toBe('unset-unset');
+    } finally {
+      if (origPreload === undefined) delete process.env.LD_PRELOAD;
+      else process.env.LD_PRELOAD = origPreload;
+      if (origBASH_ENV === undefined) delete process.env.BASH_ENV;
+      else process.env.BASH_ENV = origBASH_ENV;
+    }
+  });
+
+  it('keeps ordinary variables (PATH) so commands still run', async () => {
+    const handler = createBashHandler(CWD);
+    const out = await handler({ command: 'test -n "$PATH" && echo path-ok' }, {});
+    expect(out).toBe('path-ok');
+  });
+});
+
 describe('createBashToolDefinition / createBashTool / isBashToolResult', () => {
   it('exposes the bash contract', () => {
     const def = createBashToolDefinition(CWD);

@@ -24,24 +24,29 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
 
   try {
     if (platform() === "darwin") {
-      // macOS: use osascript to save clipboard image
+      // macOS: osascript ghi dữ liệu ảnh clipboard TRỰC TIẾP vào file — F-20
+      // (AUDIT.md): bỏ hoàn toàn `do shell script` + không nội suy nội dung
+      // clipboard vào chuỗi lệnh (bản cũ `echo " & (theClipboard as string) & "`
+      // cho phép injection qua $(...)/quote trong dữ liệu clipboard). Đường dẫn
+      // tempFile an toàn: do mkdtempSync sinh ra (chữ cái + số + dấu phân cách).
       const script = `
         tell application "System Events"
-          set theClipboard to the clipboard as «class PNGf»
           try
-            do shell script "echo " & (theClipboard as string) & " | base64 --decode > ${tempFile}.png"
+            set theData to the clipboard as «class PNGf»
+            set filePath to POSIX file "${tempFile}.png"
+            set fileRef to open for access filePath with write permission
+            set eof of fileRef to 0
+            write theData to fileRef
+            close access fileRef
             return "png"
+          on error
+            return "none"
           end try
-          try
-            do shell script "echo " & (theClipboard as string) & " | base64 --decode > ${tempFile}.jpg"
-            return "jpg"
-          end try
-          return "none"
         end tell
       `;
       // eslint-disable-next-line node/no-sync
       const result = spawnSync("osascript", ["-e", script], { encoding: "utf-8" });
-      
+
       const mimeType = result.stdout?.trim() ?? "";
       if (mimeType === "png" || mimeType === "jpg") {
         const ext = mimeType === "png" ? "png" : "jpeg";
@@ -55,29 +60,42 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
         }
       }
     } else if (platform() === "win32") {
-      // Windows: use PowerShell
+      // Windows: PowerShell — F-20 (AUDIT.md): đường dẫn temp đi qua env var
+      // (không nội suy vào text script), $ext lấy từ TÊN FILE TRÊN CLIPBOARD
+      // (attacker-controlled) được validate regex chặt trước khi dùng, và
+      // Copy-Item dùng -LiteralPath (bản cũ nội suy '$ext' vào trong quote
+      // đơn → quote-breakout thực thi lệnh).
       const script = `
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
+        $tmp = $env:PICLIP_TEMP_FILE
         $clipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
         if ($clipboard.GetDataPresent('Bitmap')) {
           $image = $clipboard.GetData('Bitmap')
-          $image.Save('${tempFile}.png', [System.Drawing.Imaging.ImageFormat]::Png)
+          $image.Save("$tmp.png", [System.Drawing.Imaging.ImageFormat]::Png)
           Write-Output "png"
         } elseif ($clipboard.GetDataPresent('FileDrop')) {
           $files = $clipboard.GetData('FileDrop')
           if ($files.Length -gt 0) {
             $file = $files[0]
             $ext = [IO.Path]::GetExtension($file).TrimStart('.')
-            Copy-Item $file '${tempFile}.$ext' -Force
-            Write-Output $ext
+            if ($ext -match '^[A-Za-z0-9]{1,10}$') {
+              Copy-Item -LiteralPath $file -Destination "$tmp.$ext" -Force
+              Write-Output $ext
+            }
           }
         }
       `;
       // eslint-disable-next-line node/no-sync
-      const result = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf-8" });
-      
-      const ext = (result.stdout ?? "").trim().toLowerCase();
+      const result = spawnSync("powershell", ["-NoProfile", "-Command", script], {
+        encoding: "utf-8",
+        env: { ...process.env, PICLIP_TEMP_FILE: tempFile },
+      });
+
+      // stdout là external input (dù do script mình in): validate lại ext
+      // trước khi ghép vào đường dẫn đọc file — chặn path traversal.
+      const rawExt = (result.stdout ?? "").trim().toLowerCase();
+      const ext = /^[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : "";
       if (ext) {
         const filePath = `${tempFile}.${ext}`;
         try {
