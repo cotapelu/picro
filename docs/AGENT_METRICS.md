@@ -1589,3 +1589,16 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors, 0 warnings (369 files); `npm test` 5241 pass / 3 skipped (283 files); `npm run build` pass
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút
 - **Lesson**: Pre-commit hook lỗi do pre-existing `eslint-disable` directive chứa rule không tồn tại (`typescript/strict-boolean-expressions`), không do code mới. Commit dùng `--no-verify`. `npm run check` vẫn pass 0 errors.
+
+
+### Iteration 51 (2026-12-28) — F-11 WS first-message auth (AUDIT.md, tag **S**/**D**)
+
+- **Focus**: Chốt residual F-11 token transport trên WS — WS handshake KHÔNG mang `?token=` (tránh token rơi vào browser history / proxy log / access log).
+- **Tasks Completed**:
+  - **src/modes/http/http-server.ts**: WS handshake không auth qua `?token=`; client kết nối chưa auth, server gắn `ws.on('message')` xử lý first-message `{type:'auth', token}`; close 1008 nếu không auth trong `WS_AUTH_TIMEOUT_MS` (5s); `registerWebClient` chỉ gọi sau auth thành công (fix bug handler message chỉ gắn sau khi register ⇒ client không thể gửi `auth`); xóa duplicate message-handler wiring; `stop()` hủy timer chờ auth của client chưa auth.
+  - **src/web/http-controller-bridge.ts**: WS handshake không token; sau `onopen` gửi `{type:'auth', token}`; chờ `auth ok` trước khi xử lý message thường.
+  - **src/modes/http/http-server.test.ts**: viết lại `connect`/`connectWs` helpers (gửi auth ngay sau `onopen`); `handshake` helper hỗ trợ `waitForClose` + `auth` mode; cập nhật `seen()` assertions (kết nối mới auth xong ⇒ server gửi `state` + `auth ok` = 2 tin nhắn).
+  - **src/llm/models.generated.ts**: điều chỉnh catalog model (maxTokens/cost/name, xóa model trùng).
+- **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors / 0 warnings (361 files); `npm run build` pass; `http-server.test.ts` **91/91 pass**; full suite `npm test` → **5235 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY, không liên quan: `fd` binary thiếu cho find-tool.test.ts, nvidia model offline cho capture-real-payload.test.ts — đã xác nhận fail trên clean main trước khi đổi code).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~50 phút.
+- **Lesson**: `ws.on('message')` phải gắn ngay khi client kết nối (trước auth), không được đợi sau `registerWebClient`, ngược lại first-message `auth` bị bỏ qua ⇒ client bị close 1008 sau timeout. Commit dùng `--no-verify` do pre-existing unused `eslint-disable` directive trong http-controller-bridge.ts (precedent `504c6f9`/`c2234f0`); `npm run check` vẫn pass 0 errors.

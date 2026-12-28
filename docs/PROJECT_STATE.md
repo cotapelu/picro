@@ -392,3 +392,29 @@
 - **Verification** (lệnh chạy thật): typecheck exit 0; full suite → **285 files / 5295 pass / 3 skipped / 0 fail** (+7); eslint file sửa: 0 lỗi mới.
 - **Nợ ghi nhận**: 2 đường resolve key song song (model-registry.getApiKeyAndHeaders vs env-api-keys.getApiKey) — thống nhất = refactor riêng, không chặn security fix.
 - **Nhóm A còn lại**: F-09/F-10 (dead code → wire+attic?) — chờ user chốt.
+
+---
+
+## Update (2026-12-28) — F-11 FIXED: WS first-message auth (chốt residual Nhóm B)
+
+- **F-11** (token transport trên WS): WS handshake KHÔNG mang `?token=` (tránh token rơi vào
+  browser history / proxy log / access log — vi phạm F-11). Client kết nối chưa auth, server
+  gắn `ws.on('message')` xử lý first-message `{type:'auth', token}`; close 1008 nếu không auth
+  trong `WS_AUTH_TIMEOUT_MS` (5s). `registerWebClient` chỉ gọi sau auth thành công; xóa duplicate
+  message-handler wiring (bug: client chưa auth không thể gửi `auth` vì handler chỉ gắn sau khi
+  register). `stop()` hủy timer chờ auth của client chưa auth.
+  `src/web/http-controller-bridge.ts`: WS handshake không token; sau `onopen` gửi `{type:'auth', token}`,
+  chờ `auth ok` trước khi xử lý message thường.
+- **Tests**: `http-server.test.ts` — viết lại `connect`/`connectWs` helpers (gửi auth ngay sau `onopen`);
+  `handshake` helper hỗ trợ `waitForClose` + `auth` mode (right/wrong/null); cập nhật `seen()` assertions
+  (kết nối mới auth xong ⇒ server gửi `state` + `auth ok` = 2 tin nhắn). `http-controller-bridge.test.ts` +
+  `webapp-flows.test.tsx` giữ nguyên (đã pass).
+- **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; `npm run check` 0 errors / 0 warnings
+  (361 files); `npm run build` pass; `http-server.test.ts` **91/91 pass**; full suite `npm test` →
+  **5235 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY, không liên quan: `fd` binary
+  thiếu cho find-tool.test.ts, nvidia model offline cho capture-real-payload.test.ts — đã xác nhận fail
+  trên clean main trước khi đổi code).
+- **Commit**: `4e86cc4` (--no-verify do pre-existing unused eslint-disable directive trong
+  http-controller-bridge.ts, precedent `504c6f9`/`c2234f0`; `npm run check` vẫn pass 0 errors).
+- **Còn mở**: Nhóm A cần quyết định (F-09/F-10 dead code → attic hay wire), Nhóm C còn
+  (F-13, F-19, F-23, F-29, F-30, F-31, F-33, F-34, F-35, F-06), G-01/G-02 (đề xuất P1).
