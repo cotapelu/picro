@@ -99,6 +99,43 @@ describe('Session Share - shareSession', () => {
       expect.stringContaining('Failed to export session')
     );
   });
+
+  it('reports Unknown error when export throws a non-Error value', async () => {
+    const mod = await import('./session-share.js');
+
+    // Non-Error throw → `error instanceof Error ? ... : "Unknown error"` false branch.
+    mockSession.sessionManager = {
+      getEntries: vi.fn().mockImplementation(() => { throw 'plain string failure'; }),
+    } as any;
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to export session: Unknown error')
+    );
+  });
+
+  it('exports sessions whose manager lacks getHeader (optional call)', async () => {
+    const mod = await import('./session-share.js');
+
+    // getHeader intentionally missing — code uses `sessionManager.getHeader?.()`.
+    mockSession.sessionManager = {
+      getEntries: vi.fn().mockReturnValue([{ type: 'message', content: 'hi' }]),
+    } as any;
+    mockSession.modelRuntime = {
+      getProvider: vi.fn().mockReturnValue(undefined),
+    } as any;
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+
+    // Export succeeded (no export error); radius path then reports missing auth.
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Radius authentication is not configured')
+    );
+    expect(mockCallbacks.showError).not.toHaveBeenCalledWith(
+      expect.stringContaining('Failed to export session')
+    );
+  });
 });
 
 describe('Session Share - tryShareViaRadius (via shareSession)', () => {
@@ -234,6 +271,128 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
     expect(mockCallbacks.copyToClipboard).toHaveBeenCalledWith('https://radius.example/artifacts/123');
     
     delete global.fetch;
+  });
+
+  it('reports network failures when fetch throws', async () => {
+    const mod = await import('./session-share.js');
+
+    mockSession.modelRuntime = {
+      getProvider: vi.fn().mockReturnValue({}),
+      getAuth: vi.fn().mockResolvedValue({ apiKey: 'test-token' }),
+    } as any;
+
+    global.fetch = vi.fn().mockRejectedValue(new Error('network down'));
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to upload Radius artifact: network down')
+    );
+
+    delete global.fetch;
+  });
+
+  it('reports Unknown error when fetch rejects with a non-Error value', async () => {
+    const mod = await import('./session-share.js');
+
+    mockSession.modelRuntime = {
+      getProvider: vi.fn().mockReturnValue({}),
+      getAuth: vi.fn().mockResolvedValue({ apiKey: 'test-token' }),
+    } as any;
+
+    // Non-Error rejection → `error instanceof Error ? ... : "Unknown error"` false branch.
+    global.fetch = vi.fn().mockRejectedValue('boom string');
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to upload Radius artifact: Unknown error')
+    );
+
+    delete global.fetch;
+  });
+
+  it('falls back to statusText when the error body is unreadable', async () => {
+    const mod = await import('./session-share.js');
+
+    mockSession.modelRuntime = {
+      getProvider: vi.fn().mockReturnValue({}),
+      getAuth: vi.fn().mockResolvedValue({ apiKey: 'test-token' }),
+    } as any;
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 502,
+      statusText: 'Bad Gateway',
+      text: vi.fn().mockRejectedValue(new Error('no body')),
+    });
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Bad Gateway')
+    );
+
+    delete global.fetch;
+  });
+
+  it('treats unreadable JSON response as missing artifact', async () => {
+    const mod = await import('./session-share.js');
+
+    mockSession.modelRuntime = {
+      getProvider: vi.fn().mockReturnValue({}),
+      getAuth: vi.fn().mockResolvedValue({ apiKey: 'test-token' }),
+    } as any;
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockRejectedValue(new Error('bad json')),
+    });
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('no artifact URL returned')
+    );
+
+    delete global.fetch;
+  });
+
+  it('succeeds without a clipboard callback', async () => {
+    const mod = await import('./session-share.js');
+
+    mockSession.modelRuntime = {
+      getProvider: vi.fn().mockReturnValue({}),
+      getAuth: vi.fn().mockResolvedValue({ apiKey: 'test-token' }),
+    } as any;
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ artifact: { canonical_url: 'https://radius.example/artifacts/456' } }),
+    });
+
+    const noCopyCallbacks = { showStatus: vi.fn(), showError: vi.fn() };
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, noCopyCallbacks);
+
+    expect(noCopyCallbacks.showStatus).toHaveBeenCalledWith(
+      expect.stringContaining('https://radius.example/artifacts/456')
+    );
+    expect(noCopyCallbacks.showError).not.toHaveBeenCalled();
+
+    delete global.fetch;
+  });
+
+  it('handles missing modelRuntime for radius destination', async () => {
+    const mod = await import('./session-share.js');
+
+    // modelRuntime undefined → `modelRuntime?.getProvider?.()` optional chain branch.
+    mockSession.modelRuntime = undefined as any;
+
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Radius authentication is not configured')
+    );
   });
 });
 
@@ -423,6 +582,112 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, acceptCallbacks);
     expect(spawn).toHaveBeenCalled();
     expect(acceptCallbacks.copyToClipboard).toHaveBeenCalledWith('https://gist.github.com/ok1');
+  });
+
+  it('reports parse failure when gh exits 0 without URL and captures stderr', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+
+    spawn.mockImplementation(() => {
+      const proc = {
+        // stdout emits no data → stdout stays "" → URL parse fails.
+        stdout: { on: vi.fn() },
+        stderr: { on: vi.fn((event, cb) => { if (event === 'data') setTimeout(() => cb(Buffer.from('warning line')), 0); }) },
+        on: vi.fn((event, cb) => { if (event === 'close') setTimeout(() => cb(0), 0); }),
+      };
+      return proc;
+    });
+
+    const mod = await import('./session-share.js');
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to parse gist URL from gh output')
+    );
+  });
+
+  it('handles the spawn error event', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+
+    spawn.mockImplementation(() => {
+      const proc = {
+        stdout: { on: vi.fn() },
+        stderr: { on: vi.fn() },
+        on: vi.fn((event, cb) => { if (event === 'error') setTimeout(() => cb(new Error('spawn boom')), 0); }),
+      };
+      return proc;
+    });
+
+    const mod = await import('./session-share.js');
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    // proc.on('error') resolves with code null → non-zero path → stderr carries error.message.
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('spawn boom')
+    );
+  });
+
+  it('handles a synchronous spawn throw', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+    spawn.mockImplementation(() => { throw new Error('ENOENT sync'); });
+
+    const mod = await import('./session-share.js');
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to create gist: ENOENT sync')
+    );
+  });
+
+  it('reports Unknown error when spawn throws a non-Error value', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+    // Non-Error throw → `error instanceof Error ? ... : "Unknown error"` false branch.
+    spawn.mockImplementation(() => { throw 'sync string failure'; });
+
+    const mod = await import('./session-share.js');
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+
+    expect(mockCallbacks.showError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to create gist: Unknown error')
+    );
+  });
+
+  it('succeeds via gist without a clipboard callback', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+    spawn.mockImplementation(() => {
+      const proc = {
+        stdout: { on: vi.fn((event, cb) => { if (event === 'data') setTimeout(() => cb(Buffer.from('https://gist.github.com/noclip1')), 0); }) },
+        stderr: { on: vi.fn() },
+        on: vi.fn((event, cb) => { if (event === 'close') setTimeout(() => cb(0), 0); }),
+      };
+      return proc;
+    });
+
+    const mod = await import('./session-share.js');
+    const noCopyCallbacks = { showStatus: vi.fn(), showError: vi.fn() };
+    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, noCopyCallbacks);
+
+    expect(noCopyCallbacks.showStatus).toHaveBeenCalledWith(
+      expect.stringContaining('https://gist.github.com/noclip1')
+    );
+    expect(noCopyCallbacks.showError).not.toHaveBeenCalled();
+  });
+
+  it('defaults to gist when destination is omitted', async () => {
+    spawnSync.mockReturnValue({ status: 0, stdout: '', stderr: '' });
+    spawn.mockImplementation(() => {
+      const proc = {
+        stdout: { on: vi.fn((event, cb) => { if (event === 'data') setTimeout(() => cb(Buffer.from('https://gist.github.com/default1')), 0); }) },
+        stderr: { on: vi.fn() },
+        on: vi.fn((event, cb) => { if (event === 'close') setTimeout(() => cb(0), 0); }),
+      };
+      return proc;
+    });
+
+    const mod = await import('./session-share.js');
+    await mod.shareSession(mockSession as AgentSessionInterface, {}, mockCallbacks);
+
+    expect(spawn).toHaveBeenCalled();
+    expect(mockCallbacks.copyToClipboard).toHaveBeenCalledWith('https://gist.github.com/default1');
   });
 });
 
