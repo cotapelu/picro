@@ -1694,3 +1694,25 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: model-catalog 38 pass / 0 fail; typecheck 0; eslint 0 errors; build pass.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút.
 - **Lesson**: Model Catalog Auto-Refresh đã hiện có trong codebase (ETag/Last-Modified, timer 24h, `onUpdate` callback, `countModelDiff` tránh báo (0,0) sai). Task chỉ cần verify; không commit code vì không có thay đổi.
+
+### Iteration 61 (2026-12-29) — SOC2 Controls audit mapping (tag **D**)
+
+- **Focus**: Chốt task B trong docs/TODO.md — SOC2 Controls formal audit control mapping.
+- **Tasks Completed**:
+  - Tạo `docs/SOC2-AUDIT.md`: mapping 16 điều khiển SOC2 (Security CC6.x/CC7.x, Availability A1.x, Confidentiality, Processing Integrity, Change Management CC8.1) vào code thực tế đã survey:
+    - CC6.1 AuthStorage setApiKey/removeApiKey + controller-bridge contract; F-03 cwd trust opt-in.
+    - CC6.1 Web auth (F-11): one-time ticket, WS first-message auth, Authorization: Bearer.
+    - CC6.1 Bash env injection (F-08): filterDangerousEnv.
+    - CC6.6 Clipboard injection (F-20): stdin pipe, AppleScript file write, win32 `-LiteralPath` + ext regex.
+    - CC6.6 Session encryption (F-22): AES-256-GCM + scrypt, v:2 wrapper, legacy XOR read-only.
+    - CC7.2 EventRecorder audit trail + memory/events.ts.
+    - CC6.6 /export mode 0o600 (G-02 GDPR).
+    - CC6.6 /delete guard khi stream (G-01 GDPR).
+    - CC7.1 /api/action idempotency (x-idempotency-key, InMemoryIdempotencyStore, TTL 24h).
+    - CC7.1 Retry + circuit breaker (retry-policy.ts).
+    - CC8.1 Conventional commits + husky pre-commit + main protected.
+    - Availability: itemLineCount LRU cache 2000; ToolExecutor cacheTtlMs.
+  - Báo cáo tóm tắt: 16/16 implemented, 0 partial, 0 not implemented; gaps G-1 (auto-compaction blocked), G-2 (npm audit glob@15 deferred), G-3 (WS ?token= backlog).
+- **Verification**: Đây là docs (không code TS mới); `npx tsrs --noEmit` 0 lỗi, `npx eslint` 0 errors, `npm run build` pass (toàn repo không thay đổi code).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~40 phút (survey + viết docs).
+- **Lesson**: SOC2 mapping viết từ code thực sự survey (file + dòng số tham chiếu), không halu control nào chưa có code.

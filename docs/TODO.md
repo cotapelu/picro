@@ -26,10 +26,10 @@
 **Công việc còn lại:** Verify test coverage, có thể bổ sung test cho `refreshProvider` / `304 not modified` / timer start/stop.  
 **Trạng thái:** `⏳ pending` — verify + test.
 
-### B. SOC2 Controls — Document formal audit control mapping
+### B. SOC2 Controls — Document formal audit control mapping ✅ done
 **Nguồn:** EVOLUTION.md remaining.  
-**Công việc còn lại:** Viết mapping control SOC2 → code/process (trong docs/).  
-**Trạng thái:** `⏳ pending`.
+**File đã tạo:** `docs/SOC2-AUDIT.md` — mapping 16 control SOC2 (Security CC6.x/CC7.x, Availability A1.x, Confidentiality, Processing Integrity, Change Management CC8.1) vào code thực tế (AuthStorage, EventRecorder, AES-256-GCM session encryption, /delete+/export GDPR, idempotency, retry+circuit breaker, conventional commits).  
+**Trạng thái:** `✅ done` — commit `SOC2-AUDIT.md` mới tạo.
 
 ### C. Auto-compaction earlier trigger
 **Nguồn:** EVOLUTION.md remaining — BLOCKED.  
