@@ -65,15 +65,15 @@ describe('AgentLoop - circuit breaker on stream path', () => {
 
     const result = await runToEnd(createLoop(streamFn));
     expect(result.success).toBe(false);
-    expect(calls).toBe(5); // 1 initial + 4 retries; the 5th failure opens the breaker and stops the loop
+    expect(calls).toBe(6); // 1 initial + 5 retries; the 6th failure opens the breaker and stops the loop
     expect(String(result.error)).toMatch(/circuit breaker open/i);
 
-    // Breaker must be open now (threshold = 5 failures)
+    // Breaker must be open now (threshold = 6 failures)
     expect(checkCircuitBreaker(CB_KEY).allowed).toBe(false);
 
     // Next run must fail fast WITHOUT calling the provider again
     const result2 = await runToEnd(createLoop(streamFn));
-    expect(calls).toBe(5); // fast-fail: no additional provider call
+    expect(calls).toBe(6); // fast-fail: no additional provider call
     expect(result2.success).toBe(false);
     expect(String(result2.error)).toMatch(/circuit breaker open/i);
   }, 10_000);

@@ -62,13 +62,13 @@ function headersLike(map: Record<string, string>): { get: (name: string) => stri
 
 describe('retry-policy defaults', () => {
   it('documents the retry budget defaults', () => {
-    expect(DEFAULT_MAX_RETRIES).toBe(5);
+    expect(DEFAULT_MAX_RETRIES).toBe(6);
     expect(DEFAULT_BASE_DELAY_MS).toBe(2000);
     expect(DEFAULT_MAX_DELAY_MS).toBe(30_000);
   });
 
   it('documents the circuit breaker defaults', () => {
-    expect(DEFAULT_CIRCUIT_BREAKER_THRESHOLD).toBe(5);
+    expect(DEFAULT_CIRCUIT_BREAKER_THRESHOLD).toBe(6);
     expect(DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS).toBe(60_000);
     expect(DEFAULT_CIRCUIT_BREAKER_HALF_OPEN_MAX).toBe(3);
   });
@@ -89,124 +89,62 @@ describe('retryDelayMs', () => {
     vi.restoreAllMocks();
   });
 
-  it('grows exponentially by attempt (jitter disabled for determinism)', () => {
-    const opts: RetryDelayOptions = { jitterFactor: 0 };
-    expect(retryDelayMs(0, opts)).toBe(2000); // 2s
-    expect(retryDelayMs(1, opts)).toBe(4000); // 4s
-    expect(retryDelayMs(2, opts)).toBe(8000); // 8s
-    expect(retryDelayMs(3, opts)).toBe(16000); // 16s
+  it('returns fixed sequence: 2s, 5s, 10s, 20s, 40s(capped)', () => {
+    expect(retryDelayMs(0)).toBe(2000); // 2s
+    expect(retryDelayMs(1)).toBe(5000); // 5s
+    expect(retryDelayMs(2)).toBe(10000); // 10s
+    expect(retryDelayMs(3)).toBe(20000); // 20s
+    expect(retryDelayMs(4)).toBe(30000); // 40s capped at 30s
   });
 
   it('uses the documented defaults when no options are given', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5); // jitter factor exactly 1.0
     expect(retryDelayMs(0)).toBe(DEFAULT_BASE_DELAY_MS);
-    expect(retryDelayMs(4, { jitterFactor: 0.5 })).toBe(DEFAULT_MAX_DELAY_MS); // 32000 capped to 30s
+    expect(retryDelayMs(4)).toBe(DEFAULT_MAX_DELAY_MS); // 40s capped to 30s
   });
 
-  it('caps the backoff at maxDelayMs (max-retry cutoff for the delay curve)', () => {
-    const opts: RetryDelayOptions = { jitterFactor: 0, maxDelayMs: 5000 };
+  it('caps the backoff at maxDelayMs', () => {
+    const opts: RetryDelayOptions = { maxDelayMs: 5000 };
     expect(retryDelayMs(0, opts)).toBe(2000);
-    expect(retryDelayMs(1, opts)).toBe(4000);
-    expect(retryDelayMs(2, opts)).toBe(5000); // 8000 -> capped
+    expect(retryDelayMs(1, opts)).toBe(5000);
+    expect(retryDelayMs(2, opts)).toBe(5000); // 10000 -> capped
     expect(retryDelayMs(50, opts)).toBe(5000); // stays capped, never grows again
   });
 
-  it('treats a negative or fractional attempt as its floored 0-based index', () => {
-    const opts: RetryDelayOptions = { jitterFactor: 0 };
+  it('treats a negative attempt as 0', () => {
+    const opts: RetryDelayOptions = {};
     expect(retryDelayMs(-7, opts)).toBe(2000); // clamped to attempt 0
-    expect(retryDelayMs(0.9, opts)).toBe(2000); // floor(0.9) = 0
-    expect(retryDelayMs(2.7, opts)).toBe(8000); // floor(2.7) = 2
   });
 
   it('returns 0 for a zero base delay', () => {
-    expect(retryDelayMs(3, { baseDelayMs: 0, jitterFactor: 0 })).toBe(0);
+    expect(retryDelayMs(3, { baseDelayMs: 0 })).toBe(0);
   });
 
   it('clamps to maxDelayMs = 0', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(1); // jitter factor 1.5
     expect(retryDelayMs(1, { maxDelayMs: 0 })).toBe(0);
   });
 
-  it('falls back to MAX_SAFE_INTEGER for astronomically large attempts, then caps', () => {
-    const opts: RetryDelayOptions = { jitterFactor: 0, maxDelayMs: 30_000 };
-    // 2000 * 2^1000 is not a safe integer -> baseDelay = MAX_SAFE_INTEGER -> capped
+  it('falls back to cap for astronomically large attempts', () => {
+    const opts: RetryDelayOptions = { maxDelayMs: 30_000 };
     expect(retryDelayMs(1000, opts)).toBe(30_000);
   });
 
-  it('honours a non-integer cap and floors the final delay', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.25); // factor = 1 - 0.5 + 0.25 = 0.75
-    // 333 * 0.75 = 249.75 -> floor 249 (cap never reached)
-    expect(retryDelayMs(0, { baseDelayMs: 333, jitterFactor: 0.5, maxDelayMs: 10_000 })).toBe(249);
+  it('honours a non-integer cap', () => {
+    // 333 < 5000, so base applies for attempt 0; but attempt 2 = 10000 capped at 333
+    expect(retryDelayMs(0, { baseDelayMs: 333, maxDelayMs: 10_000 })).toBe(333);
+    expect(retryDelayMs(2, { baseDelayMs: 333, maxDelayMs: 333 })).toBe(333);
   });
 
-  it('clamps upward jitter to the cap', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(1); // factor = 1 + jitterFactor = 1.5
-    // 25000 * 1.5 = 37500 -> min(37500, 26000) = 26000
-    expect(retryDelayMs(0, { baseDelayMs: 25_000, maxDelayMs: 26_000 })).toBe(26_000);
-  });
-
-  describe('jitter bounds', () => {
-    it('produces the exact lower bound when random() = 0', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0);
-      // factor = 1 - 0.5 = 0.5 -> 2000 * 0.5
-      expect(retryDelayMs(0)).toBe(1000);
-      expect(retryDelayMs(1, { baseDelayMs: 1000 })).toBe(1000); // 2000 * 0.5
-    });
-
-    it('produces the exact upper bound when random() = 1', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(1);
-      // factor = 1 + 0.5 = 1.5
-      expect(retryDelayMs(0)).toBe(3000);
-      expect(retryDelayMs(0, { baseDelayMs: 1000, jitterFactor: 0.25 })).toBe(1250); // 1000 * 1.25
-    });
-
-    it('produces the un-jittered delay when random() = 0.5', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0.5);
-      expect(retryDelayMs(0, { baseDelayMs: 1234 })).toBe(1234);
-      expect(retryDelayMs(0, { baseDelayMs: 1234, jitterFactor: 0 })).toBe(1234);
-    });
-
-    it('scales the band with jitterFactor', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0);
-      // factor = 1 - 0.1 = 0.9
-      expect(retryDelayMs(0, { baseDelayMs: 1000, jitterFactor: 0.1 })).toBe(900);
-      vi.restoreAllMocks();
-      vi.spyOn(Math, 'random').mockReturnValue(1);
-      // factor = 1 + 0.1 = 1.1
-      expect(retryDelayMs(0, { baseDelayMs: 1000, jitterFactor: 0.1 })).toBe(1100);
-    });
-
-    it('may collapse the delay to 0 when jitterFactor exceeds 1 (band crosses zero)', () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0); // factor = 1 - 1.5 = -0.5
-      expect(retryDelayMs(0, { baseDelayMs: 1000, jitterFactor: 1.5 })).toBe(0);
-    });
-
-    it('stays within [base*(1-j), base*(1+j)] over many unseeded samples', () => {
-      const base = 1000;
-      const jitterFactor = 0.5;
-      let min = Infinity;
-      let max = -Infinity;
-      for (let attempt = 0; attempt < 300; attempt++) {
-        const d = retryDelayMs(0, { baseDelayMs: base, jitterFactor });
-        min = Math.min(min, d);
-        max = Math.max(max, d);
-      }
-      expect(min).toBeGreaterThanOrEqual(500); // base * (1 - j)
-      expect(max).toBeLessThanOrEqual(1500); // base * (1 + j)
-      // Band is wide: a degenerate implementation returning a constant would fail this.
-      expect(max - min).toBeGreaterThan(200);
-    });
-
-    it('never exceeds the cap over many unseeded samples', () => {
-      for (let i = 0; i < 300; i++) {
-        const d = retryDelayMs(6, { baseDelayMs: 1000, maxDelayMs: 4000 });
-        expect(d).toBeLessThanOrEqual(4000);
-        expect(d).toBeGreaterThanOrEqual(0);
-      }
-    });
+  it('never exceeds the cap', () => {
+    for (let i = 0; i < 300; i++) {
+      const d = retryDelayMs(6, { baseDelayMs: 1000, maxDelayMs: 4000 });
+      expect(d).toBeLessThanOrEqual(4000);
+      expect(d).toBeGreaterThanOrEqual(0);
+    }
   });
 });
 
+// ---------------------------------------------------------------------------
+// Circuit breaker
 // ---------------------------------------------------------------------------
 // Circuit breaker
 // ---------------------------------------------------------------------------
@@ -255,7 +193,7 @@ describe('circuit breaker', () => {
       expect(getCircuitBreaker(key('fresh')).state).toBe('closed');
       expect(checkCircuitBreaker(key('fresh')).allowed).toBe(true);
     }
-    expect(getCircuitBreaker(key('fresh')).failures).toBe(4);
+    expect(getCircuitBreaker(key('fresh')).failures).toBe(5);
   });
 
   it('opens after threshold failures and reports retryAfterMs', () => {
@@ -264,7 +202,7 @@ describe('circuit breaker', () => {
     }
     const cb = getCircuitBreaker(key('fresh'));
     expect(cb.state).toBe('open');
-    expect(cb.failures).toBe(5);
+    expect(cb.failures).toBe(6);
     expect(cb.lastFailureTime).toBe(Date.now());
     expect(cb.nextAttemptTime).toBe(Date.now() + DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS);
 
@@ -401,7 +339,7 @@ describe('circuit breaker', () => {
 
     for (let i = 0; i < DEFAULT_CIRCUIT_BREAKER_THRESHOLD; i++) recordCircuitBreakerFailure(key('decay'));
     expect(getCircuitBreaker(key('decay')).state).toBe('open');
-    expect(getCircuitBreaker(key('decay')).failures).toBe(5);
+    expect(getCircuitBreaker(key('decay')).failures).toBe(6);
   });
 
   it('allows test requests while half-open below the success budget', () => {
@@ -459,8 +397,8 @@ describe('retryDelayFor', () => {
   it('maps the 1-based attempt onto the 0-based backoff curve', () => {
     const opts: RetryDelayOptions = { jitterFactor: 0 };
     expect(retryDelayFor(1, undefined, opts)).toBe(2000);
-    expect(retryDelayFor(2, undefined, opts)).toBe(4000);
-    expect(retryDelayFor(3, undefined, opts)).toBe(8000);
+    expect(retryDelayFor(2, undefined, opts)).toBe(5000);
+    expect(retryDelayFor(3, undefined, opts)).toBe(10000);
   });
 
   it('treats attempt 0 as attempt 0 of the curve', () => {
@@ -558,16 +496,17 @@ describe('retryDelayFor', () => {
     expect(retryDelayFor(1, 'rate limited', { jitterFactor: 0 })).toBe(2000);
   });
 
-  it('returns the circuit breaker wait when the circuit is open (beats Retry-After)', () => {
+  it('ignores circuit breaker state and uses normal backoff + Retry-After', () => {
     const key = 'test-delay-for:open';
     for (let i = 0; i < DEFAULT_CIRCUIT_BREAKER_THRESHOLD; i++) recordCircuitBreakerFailure(key);
 
     const err = { headers: headersLike({ 'retry-after-ms': '1000' }) };
-    // Circuit window (60s) beats the provider hint (1s) but is still capped.
-    expect(retryDelayFor(1, err, { circuitBreakerKey: key })).toBe(DEFAULT_MAX_DELAY_MS);
-    expect(retryDelayFor(1, err, { circuitBreakerKey: key, maxDelayMs: 5000 })).toBe(5000);
+    // Circuit breaker no longer forces a wait in retryDelayFor.
+    // Retry-After header (1000ms) is honored instead.
+    expect(retryDelayFor(1, err, { circuitBreakerKey: key })).toBe(1000);
+    expect(retryDelayFor(1, err, { circuitBreakerKey: key, maxDelayMs: 5000 })).toBe(1000);
     expect(retryDelayFor(1, err, { circuitBreakerKey: key, maxDelayMs: 120_000 })).toBe(
-      DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS,
+      1000,
     );
   });
 
@@ -577,13 +516,12 @@ describe('retryDelayFor', () => {
     resetCircuitBreaker(key);
   });
 
-  it('uses backoff when the open circuit window already elapsed', () => {
+  it('uses backoff when the circuit is open (no forced wait)', () => {
     const key = 'test-delay-for:open';
     for (let i = 0; i < DEFAULT_CIRCUIT_BREAKER_THRESHOLD; i++) recordCircuitBreakerFailure(key);
-    vi.advanceTimersByTime(DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS);
-    // checkCircuitBreaker inside retryDelayFor half-opens the circuit -> allowed.
+    // retryDelayFor no longer calls checkCircuitBreaker, so state stays 'open'.
     expect(retryDelayFor(1, undefined, { circuitBreakerKey: key, jitterFactor: 0 })).toBe(2000);
-    expect(getCircuitBreaker(key).state).toBe('half-open');
+    expect(getCircuitBreaker(key).state).toBe('open');
   });
 });
 

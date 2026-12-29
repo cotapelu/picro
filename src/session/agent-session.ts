@@ -64,15 +64,6 @@ import { EventEmitter } from "../events/event-emitter.js";
 import type { SessionStats } from "./agent-session-types.js";
 import {
   isRetryableLLMError,
-  retryDelayFor,
-  abortableSleep,
-  checkCircuitBreaker,
-  recordCircuitBreakerFailure,
-  recordCircuitBreakerSuccess,
-  generateRequestId,
-  createPrometheusRetryMetrics,
-  globalRetryMetrics,
-  RetryMetrics,
   isStreamRetryExhaustedMessage,
   stripStreamRetryMarker,
 } from "../agent/retry-policy.js";
@@ -190,8 +181,6 @@ export class AgentSession {
   private _currentRetryRequestId: string | undefined;
   private _currentRetryCircuitBreakerKey: string | undefined;
   // Retry metrics for Prometheus
-  private readonly retryMetrics: RetryMetrics = createPrometheusRetryMetrics(globalRetryMetrics, { component: 'agent_session' });
-
   // Tool registry
   private _toolRegistry: Map<string, AgentTool> = new Map();
   private _toolDefinitions: Map<string, ToolDefinition> = new Map();
@@ -1727,27 +1716,8 @@ export class AgentSession {
   }
 
   private _createRetryPromiseForAgentEnd(event: any): void {
-    if (event.type !== "agent:end" || this._retryPromise) {
-      return;
-    }
-
-    const settings = this.settingsManager.getRetrySettings();
-    if (!settings.enabled) {
-      return;
-    }
-
-    const messages = this._agentState.history;
-    const lastAssistant = this._findLastAssistantInMessages(messages);
-    if (!lastAssistant || !this._isRetryableError(lastAssistant)) {
-      return;
-    }
-
-    this._retryMaxAttempts = settings.maxRetries;
-    this._retryDelayMs = settings.baseDelayMs;
-
-    this._retryPromise = new Promise<void>((resolve) => {
-      this._retryResolve = resolve;
-    });
+    // Session-level retry is disabled — agent-loop is the single retry layer.
+    return;
   }
 
   private _findLastAssistantInMessages(messages: any[]): any | undefined {
@@ -1920,122 +1890,8 @@ export class AgentSession {
   }
 
   private async _handleRetryableError(message: any): Promise<boolean> {
-    const settings = this.settingsManager.getRetrySettings();
-    if (!settings.enabled) return false;
-
-    const maxAttempts = this._retryMaxAttempts ?? settings.maxRetries;
-    const baseDelayMs = settings.baseDelayMs;
-    const maxDelayMs = settings.maxDelayMs;
-
-    if (this._retryAttempt >= maxAttempts) {
-      return false;
-    }
-
-    this._retryAttempt++;
-    const attempt = this._retryAttempt;
-    const requestId = generateRequestId();
-    const circuitBreakerKey = this._getCircuitBreakerKey();
-    // Store for auto_retry_end correlation
-    this._currentRetryRequestId = requestId;
-    this._currentRetryCircuitBreakerKey = circuitBreakerKey;
-    const originalError = this._stripStreamRetryMarker(message.errorMessage);
-    const err: any = new Error(originalError);
-    if (message.status) err.status = message.status;
-    if (message.code) err.code = message.code;
-
-    // Check circuit breaker before attempting retry
-    const cbCheck = checkCircuitBreaker(circuitBreakerKey);
-    if (!cbCheck.allowed) {
-      // Emit retry event with circuit breaker info
-      this._emit({
-        type: "auto_retry_start",
-        attempt,
-        maxAttempts,
-        delayMs: cbCheck.retryAfterMs ?? maxDelayMs,
-        errorMessage: `Circuit breaker open: ${cbCheck.reason}`,
-        requestId,
-        circuitBreakerKey,
-      });
-
-      if (cbCheck.retryAfterMs) {
-        await abortableSleep(cbCheck.retryAfterMs);
-      }
-      // Don't increment retry attempt for circuit breaker wait
-      this._retryAttempt--;
-      return await this._handleRetryableError(message);
-    }
-
-    // Calculate delay with shared policy (includes jitter, Retry-After, circuit breaker)
-    const delay = retryDelayFor(attempt, err, {
-      baseDelayMs,
-      maxDelayMs,
-      circuitBreakerKey,
-    });
-
-    // Emit retry metrics
-    this.retryMetrics.onRetryStart?.({
-      requestId,
-      attempt,
-      maxAttempts,
-      delayMs: delay,
-      errorMessage: originalError,
-      circuitBreakerKey,
-    });
-
-    this._retryAbortController = new AbortController();
-
-    this._emit({
-      type: "auto_retry_start",
-      attempt,
-      maxAttempts,
-      delayMs: delay,
-      errorMessage: originalError,
-      requestId,
-      circuitBreakerKey,
-    });
-
-    try {
-      await abortableSleep(delay, this._retryAbortController.signal);
-    } catch (e: any) {
-      if (e.name === "AbortError") {
-        return false;
-      }
-      throw e;
-    }
-
-    if (this._retryAbortController?.signal.aborted) {
-      return false;
-    }
-
-    try {
-      await this.agent.resume();
-      // Record success for circuit breaker
-      recordCircuitBreakerSuccess(circuitBreakerKey);
-      // Emit retry success metrics
-      this.retryMetrics.onRetrySuccess?.({
-        requestId,
-        totalAttempts: this._retryAttempt,
-        totalDelayMs: delay, // Note: only last delay, could track cumulative
-      });
-      this._resolveRetry();
-      return true;
-    } catch (resumeErr: any) {
-      // Record failure for circuit breaker
-      recordCircuitBreakerFailure(circuitBreakerKey);
-      // Emit retry exhausted metrics if this was the last attempt
-      const settings = this.settingsManager.getRetrySettings();
-      const maxAttempts = this._retryMaxAttempts ?? settings.maxRetries;
-      if (this._retryAttempt >= maxAttempts) {
-        this.retryMetrics.onRetryExhausted?.({
-          requestId,
-          totalAttempts: this._retryAttempt,
-          totalDelayMs: delay, // Note: only last delay
-          finalError: String(resumeErr?.message ?? resumeErr),
-        });
-      }
-      this._resolveRetry();
-      return false;
-    }
+    // Session-level retry is disabled — agent-loop is the single retry layer.
+    return false;
   }
 
   private _resolveRetry(): void {

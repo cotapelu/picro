@@ -245,21 +245,10 @@ describe('AgentSession._handleRetryableError', () => {
     expect(didRetry).toBe(false);
   });
 
-  it('performs a retry and returns true', async () => {
-    // The retry-policy module is already imported; just test the behavior
-    const retryPromise = (session as any)._handleRetryableError({ errorMessage: 'overloaded' });
-    const result = await retryPromise;
-    
-    expect(result).toBe(true);
-    expect((session as any)._retryAttempt).toBe(1);
-    expect((session as any)._emit).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'auto_retry_start',
-      attempt: 1,
-      maxAttempts: 3,
-      errorMessage: 'overloaded',
-      requestId: expect.any(String),
-      circuitBreakerKey: expect.any(String),
-    }));
+  it('returns false immediately (session retry disabled)', async () => {
+    const result = await (session as any)._handleRetryableError({ errorMessage: 'overloaded' });
+    expect(result).toBe(false);
+    expect((session as any)._emit).not.toHaveBeenCalled();
   });
 
   // Note: abort scenario requires interacting with abortRetry(); omitted for now.

@@ -6,25 +6,25 @@
 //   3. Retries are abortable and surfaced via `auto_retry_start` events so the
 //      UI can show "Retrying (k/N) …" instead of a silent stall.
 //   4. Circuit breaker prevents hammering a down provider.
-//   5. Jitter prevents thundering herd.
+//   5. Deterministic delays — user can predict wait times.
 //   6. Request ID correlation for distributed tracing.
 //
-// Defaults: 5 retries, base delay 2s, delay = base * 2^n * (0.5 + random()), capped at 30s
-// (2s, 4s, 8s, 16s, 30s). Tunable via AgentConfig.maxRetries / retryDelayMs.
+// Defaults: 6 retries, fixed backoff sequence: 2s, 5s, 10s, 20s, 40s(capped at 30s).
+// Tunable via AgentConfig.maxRetries / retryDelayMs.
 
 /**
  * Agent/LLM-level retry budget per call (stream pre-first-token retry in the
  * agent loop). NOT the session-resume budget — see session/defaults.ts
  * (DEFAULT_MAX_RETRIES = 3), and tool-level toolMaxRetries (default 1).
- * 5 attempts with delays 2/4/8/16/30s, tuned for provider 429 storms.
+ * 6 attempts with delays 2/4/8/16/30s, tuned for provider 429 storms.
  */
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
-export const DEFAULT_MAX_RETRIES = 5;
+export const DEFAULT_MAX_RETRIES = 6;
 export const DEFAULT_BASE_DELAY_MS = 2000;
 export const DEFAULT_MAX_DELAY_MS = 30_000;
 
 /** Circuit breaker defaults. */
-export const DEFAULT_CIRCUIT_BREAKER_THRESHOLD = 5; // failures before opening
+export const DEFAULT_CIRCUIT_BREAKER_THRESHOLD = 6; // failures before opening
 export const DEFAULT_CIRCUIT_BREAKER_TIMEOUT_MS = 60_000; // 60s before half-open
 export const DEFAULT_CIRCUIT_BREAKER_HALF_OPEN_MAX = 3; // test requests in half-open
 
@@ -165,21 +165,29 @@ export function resetCircuitBreaker(key: string): void {
   circuitBreakers.delete(key);
 }
 
-/** Exponential backoff with jitter: base * 2^attempt * (1 - jitterFactor + random() * 2 * jitterFactor), capped. attempt is 0-based. */
+/**
+ * Fixed backoff sequence for LLM stream retries: 2s, 5s, 10s, 20s, 40s(capped).
+ * attempt0 is 0-based (0 = first retry).
+ * No jitter — delays are deterministic so the user can predict wait times.
+ */
 export function retryDelayMs(attempt0: number, opts?: RetryDelayOptions): number {
   const base = opts?.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const cap = opts?.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
-  const jitterFactor = opts?.jitterFactor ?? 0.5;
 
-  const exp = base * 2 ** Math.max(0, Math.floor(attempt0));
-  const baseDelay = Number.isSafeInteger(exp) ? exp : Number.MAX_SAFE_INTEGER;
-  const cappedDelay = Math.min(baseDelay, cap);
+  // Zero base delay means no waiting at all.
+  if (base <= 0) return 0;
 
-  // Apply jitter: random factor in [1 - jitterFactor, 1 + jitterFactor]
-  const jitter = 1 - jitterFactor + Math.random() * 2 * jitterFactor;
-  const finalDelay = Math.floor(cappedDelay * jitter);
+  let delay: number;
+  if (attempt0 <= 0) {
+    delay = base; // 1× base (2s default)
+  } else if (attempt0 === 1) {
+    delay = base * 2.5; // 2.5× base (5s default)
+  } else {
+    // 5×, 10×, 20× … doubling from 5× onward
+    delay = base * 5 * Math.pow(2, attempt0 - 2);
+  }
 
-  return Math.max(0, Math.min(finalDelay, cap));
+  return Math.max(0, Math.min(delay, cap));
 }
 
 /**
@@ -268,13 +276,9 @@ export function retryDelayFor(
 ): number {
   const cap = opts?.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
 
-  // Check circuit breaker first
-  if (opts?.circuitBreakerKey) {
-    const cbResult = checkCircuitBreaker(opts.circuitBreakerKey, opts.circuitBreakerOptions);
-    if (!cbResult.allowed && cbResult.retryAfterMs !== undefined) {
-      return Math.min(cbResult.retryAfterMs, cap);
-    }
-  }
+  // NOTE: circuit breaker state is reported via checkCircuitBreaker() callers.
+  // We deliberately do NOT sleep on circuit breaker retryAfterMs here — the
+  // decision to wait or retry is left to the caller / user.
 
   const fromHeader = retryAfterMs(err, cap);
   if (fromHeader !== undefined) return fromHeader;

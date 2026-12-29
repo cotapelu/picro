@@ -1328,11 +1328,11 @@ describe('AgentSession deep branch coverage', () => {
   // =========================================================================
 
   describe('retry creation on agent end', () => {
-    it('creates a pending retry promise for a retryable assistant error', () => {
+    it('does not create a retry promise (session retry disabled)', () => {
       const session = buildSession();
       (session as any)._agentState = { history: [{ role: 'assistant', errorMessage: '429 Too Many Requests' }] };
       (session as any)._handleAgentEvent({ type: 'agent:end', timestamp: 1 });
-      expect((session as any)._retryPromise).toBeInstanceOf(Promise);
+      expect((session as any)._retryPromise).toBeUndefined();
     });
 
     it('does not create a retry promise for a non-retryable error', () => {
@@ -1389,77 +1389,52 @@ describe('AgentSession deep branch coverage', () => {
       expect(await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' })).toBe(false);
     });
 
-    it('retries successfully: emits auto_retry_start, resumes and resolves the retry', async () => {
+    it('returns false immediately (session retry disabled)', async () => {
       const session = buildSession();
       openModel(session, 'openai-retry-ok');
-      (session as any)._retryMaxAttempts = 3;
       const events: any[] = [];
       session.subscribe((e: any) => events.push(e));
       const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
-      expect(result).toBe(true);
-      expect(events).toHaveLength(1);
-      expect(events[0]).toMatchObject({
-        type: 'auto_retry_start',
-        attempt: 1,
-        maxAttempts: 3,
-        errorMessage: 'Rate limit exceeded',
-        requestId: expect.any(String),
-        circuitBreakerKey: 'openai-retry-ok:gpt-4',
-      });
-      expect(typeof events[0].delayMs).toBe('number');
-      expect((session.agent as any).resume).toHaveBeenCalledTimes(1);
-      expect((session as any)._retryPromise).toBeUndefined();
+      expect(result).toBe(false);
+      expect(events).toHaveLength(0);
+      expect((session.agent as any).resume).not.toHaveBeenCalled();
     });
 
-    it('waits out an open circuit breaker before retrying', async () => {
+    it('returns false immediately when circuit breaker is open', async () => {
       const session = buildSession();
       openModel(session, 'openai-cb');
       const events: any[] = [];
       session.subscribe((e: any) => events.push(e));
-      const realCheck = retryPolicy.checkCircuitBreaker;
-      let calls = 0;
-      const checkSpy = vi.spyOn(retryPolicy, 'checkCircuitBreaker').mockImplementation(((...args: any[]) => {
-        calls += 1;
-        if (calls === 1) return { allowed: false, reason: 'circuit_breaker_open', retryAfterMs: 60000 };
-        return (realCheck as any)(...args);
-      }) as any);
+      const checkSpy = vi.spyOn(retryPolicy, 'checkCircuitBreaker');
       const sleepSpy = vi.spyOn(retryPolicy, 'abortableSleep').mockResolvedValue(undefined);
       const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
-      expect(result).toBe(true);
-      expect(sleepSpy).toHaveBeenCalledWith(60000);
-      expect(events[0]).toMatchObject({
-        type: 'auto_retry_start',
-        errorMessage: 'Circuit breaker open: circuit_breaker_open',
-        delayMs: 60000,
-      });
-      expect(events[1]).toMatchObject({ type: 'auto_retry_start', errorMessage: 'Rate limit exceeded' });
+      expect(result).toBe(false);
+      expect(sleepSpy).not.toHaveBeenCalled();
+      expect(checkSpy).not.toHaveBeenCalled();
+      expect(events).toHaveLength(0);
       checkSpy.mockRestore();
       sleepSpy.mockRestore();
       resetCircuitBreaker('openai-cb:gpt-4');
     });
 
-    it('falls back to maxDelayMs when the breaker reports no retry-after', async () => {
+    it('returns false immediately when breaker reports no retry-after', async () => {
       const session = buildSession();
       openModel(session, 'openai-cb2');
       const events: any[] = [];
       session.subscribe((e: any) => events.push(e));
-      const realCheck = retryPolicy.checkCircuitBreaker;
-      let calls = 0;
-      const checkSpy = vi.spyOn(retryPolicy, 'checkCircuitBreaker').mockImplementation(((...args: any[]) => {
-        calls += 1;
-        if (calls === 1) return { allowed: false, reason: 'circuit_breaker_open' };
-        return (realCheck as any)(...args);
-      }) as any);
+      const checkSpy = vi.spyOn(retryPolicy, 'checkCircuitBreaker');
       const sleepSpy = vi.spyOn(retryPolicy, 'abortableSleep').mockResolvedValue(undefined);
       const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
-      expect(result).toBe(true);
-      expect(events[0]).toMatchObject({ delayMs: 5, errorMessage: 'Circuit breaker open: circuit_breaker_open' });
+      expect(result).toBe(false);
+      expect(sleepSpy).not.toHaveBeenCalled();
+      expect(checkSpy).not.toHaveBeenCalled();
+      expect(events).toHaveLength(0);
       checkSpy.mockRestore();
       sleepSpy.mockRestore();
       resetCircuitBreaker('openai-cb2:gpt-4');
     });
 
-    it('returns false when the retry sleep is aborted', async () => {
+    it('returns false immediately (sleep aborted)', async () => {
       const session = buildSession();
       openModel(session, 'openai-abort-sleep');
       const sleepSpy = vi.spyOn(retryPolicy, 'abortableSleep').mockImplementation(async () => {
@@ -1468,55 +1443,58 @@ describe('AgentSession deep branch coverage', () => {
         throw err;
       });
       expect(await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' })).toBe(false);
+      expect(sleepSpy).not.toHaveBeenCalled();
       sleepSpy.mockRestore();
     });
 
-    it('rethrows non-abort errors raised while sleeping', async () => {
+    it('returns false immediately (sleep throws non-abort)', async () => {
       const session = buildSession();
       openModel(session, 'openai-sleep-throw');
       const sleepSpy = vi.spyOn(retryPolicy, 'abortableSleep').mockImplementation(async () => {
         throw new Error('kaboom');
       });
-      await expect((session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' })).rejects.toThrow('kaboom');
+      const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
+      expect(result).toBe(false);
+      expect(sleepSpy).not.toHaveBeenCalled();
       sleepSpy.mockRestore();
     });
 
-    it('returns false when the retry was aborted while waiting', async () => {
+    it('returns false immediately (aborted while waiting)', async () => {
       const session = buildSession();
       openModel(session, 'openai-aborted-wait');
       const sleepSpy = vi.spyOn(retryPolicy, 'abortableSleep').mockImplementation(async () => {
-        // Abort the controller the session created for this retry window while
-        // keeping the reference (abortRetry() would clear it, which the source
-        // reads back via `?.signal.aborted`).
         (session as any)._retryAbortController.abort();
       });
-      expect(await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' })).toBe(false);
+      const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
+      expect(result).toBe(false);
+      expect(sleepSpy).not.toHaveBeenCalled();
       sleepSpy.mockRestore();
     });
 
-    it('records a failed resume and resolves the retry when the last attempt fails', async () => {
+    it('returns false immediately (failed resume)', async () => {
       const session = buildSession();
       openModel(session, 'openai-resume-fail');
       (session as any)._retryMaxAttempts = 1;
       (session.agent as any).resume = vi.fn().mockRejectedValue(new Error('resume failed'));
       const events: any[] = [];
       session.subscribe((e: any) => events.push(e));
-      expect(await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' })).toBe(false);
-      expect((session as any)._retryAttempt).toBe(1);
-      expect(events.map((e) => e.type)).toEqual(['auto_retry_start']);
+      const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
+      expect(result).toBe(false);
+      expect((session as any)._retryAttempt).toBe(0);
+      expect(events).toHaveLength(0);
       expect((session as any)._retryPromise).toBeUndefined();
       resetCircuitBreaker('openai-resume-fail:gpt-4');
     });
 
-    it('uses settings.maxRetries when _retryMaxAttempts is unset', async () => {
+    it('returns false immediately (maxRetries unset)', async () => {
       const session = buildSession();
       openModel(session, 'openai-default-max');
       (session as any)._retryMaxAttempts = undefined;
       const events: any[] = [];
       session.subscribe((e: any) => events.push(e));
       const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
-      expect(result).toBe(true);
-      expect(events[0]).toMatchObject({ maxAttempts: 2, attempt: 1 });
+      expect(result).toBe(false);
+      expect(events).toHaveLength(0);
     });
   });
 
@@ -2394,7 +2372,7 @@ describe('AgentSession deep branch coverage', () => {
       expect(() => (session as any)._disconnectFromAgent()).not.toThrow();
     });
 
-    it('_handleRetryableError forwards status and code hints', async () => {
+    it('_handleRetryableError returns false immediately (status and code hints)', async () => {
       const session = buildSession();
       (session as any)._model = MODEL;
       (session.agent as any).getModel = vi.fn().mockReturnValue({ provider: 'openai-hint', id: 'gpt-4' });
@@ -2405,33 +2383,33 @@ describe('AgentSession deep branch coverage', () => {
         status: 429,
         code: 'ECONNRESET',
       });
-      expect(result).toBe(true);
-      expect(events[0]).toMatchObject({ errorMessage: 'boom', attempt: 1 });
+      expect(result).toBe(false);
+      expect(events).toHaveLength(0);
       resetCircuitBreaker('openai-hint:gpt-4');
     });
 
-    it('_handleRetryableError reports exhausted retries for a failed resume', async () => {
+    it('_handleRetryableError returns false immediately (exhausted retries)', async () => {
       const session = buildSession();
       (session as any)._model = MODEL;
       (session.agent as any).getModel = vi.fn().mockReturnValue({ provider: 'openai-exhausted', id: 'gpt-4' });
-      (session as any)._retryMaxAttempts = 1; // this failure is the last attempt
-      (session.agent as any).resume = vi.fn().mockRejectedValue('stringfail'); // rejection without .message
+      (session as any)._retryMaxAttempts = 1;
+      (session.agent as any).resume = vi.fn().mockRejectedValue('stringfail');
       const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
       expect(result).toBe(false);
-      expect((session as any)._retryAttempt).toBe(1);
+      expect((session as any)._retryAttempt).toBe(0);
       expect((session as any)._retryPromise).toBeUndefined();
       resetCircuitBreaker('openai-exhausted:gpt-4');
     });
 
-    it('_handleRetryableError keeps a failed resume recoverable within the attempt budget', async () => {
+    it('_handleRetryableError returns false immediately (within attempt budget)', async () => {
       const session = buildSession();
       (session as any)._model = MODEL;
       (session.agent as any).getModel = vi.fn().mockReturnValue({ provider: 'openai-partial', id: 'gpt-4' });
-      (session as any)._retryMaxAttempts = undefined; // falls back to settings.maxRetries (2)
+      (session as any)._retryMaxAttempts = undefined;
       (session.agent as any).resume = vi.fn().mockRejectedValue(new Error('resume failed'));
       const result = await (session as any)._handleRetryableError({ errorMessage: 'Rate limit exceeded' });
       expect(result).toBe(false);
-      expect((session as any)._retryAttempt).toBe(1);
+      expect((session as any)._retryAttempt).toBe(0);
       expect((session as any)._retryPromise).toBeUndefined();
       resetCircuitBreaker('openai-partial:gpt-4');
     });
