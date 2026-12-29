@@ -58,7 +58,7 @@ export * from "./CustomMessage.js";
 export * from "./CustomEntry.js";
 export * from "./SummaryMessages.js";
 export * from "./SkillInvocation.js";
-export * from "./BashExecution.js";
+export * from "./CMDInappExecution.js";
 export * from "./ToolExecution.js";
 export * from "./AuthUrl.js";
 export * from "./StatusIndicator.js";

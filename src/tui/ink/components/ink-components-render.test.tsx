@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * Rendering tests for Ink components that lacked coverage:
- * BashExecution, AssistantMessage, UserMessage, MarkdownRenderer.
+ * CMDInappExecution, AssistantMessage, UserMessage, MarkdownRenderer.
  * Uses ink-testing-library like tool-execution-render.test.tsx.
  */
 
 import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { render } from 'ink-testing-library';
-import { BashExecution } from './BashExecution.js';
+import { CMDInappExecution } from './CMDInappExecution.js';
 import { AssistantMessage } from './AssistantMessage.js';
 import { UserMessage } from './UserMessage.js';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
@@ -26,10 +26,10 @@ async function frame(instance: { lastFrame: () => string | undefined }): Promise
   return instance.lastFrame() ?? '';
 }
 
-describe('BashExecution rendering', () => {
+describe('CMDInappExecution rendering', () => {
   it('shows command and output', async () => {
     const instance = render(
-      <BashExecution
+      <CMDInappExecution
         command="ls -la"
         output="a.ts\nb.ts\n"
         exitCode={0}
@@ -44,7 +44,7 @@ describe('BashExecution rendering', () => {
 
   it('shows spinner when running', async () => {
     const instance = render(
-      <BashExecution
+      <CMDInappExecution
         command="sleep 5"
         running
         width={70}
@@ -56,7 +56,7 @@ describe('BashExecution rendering', () => {
 
   it('shows error on non-zero exit code', async () => {
     const instance = render(
-      <BashExecution
+      <CMDInappExecution
         command="false"
         exitCode={1}
         width={70}

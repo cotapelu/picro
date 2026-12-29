@@ -17,7 +17,7 @@ import { UserMessage } from "./UserMessage.js";
 import { markdownToLines } from "./MarkdownRenderer.js";
 import { AssistantMessage } from "./AssistantMessage.js";
 import { ToolExecution } from "./ToolExecution.js";
-import { BashExecution } from "./BashExecution.js";
+import { CMDInappExecution } from "./CMDInappExecution.js";
 import { CustomMessage } from "./CustomMessage.js";
 import { SkillInvocation } from "./SkillInvocation.js";
 import { SummaryMessages } from "./SummaryMessages.js";
@@ -126,7 +126,7 @@ function itemToLines(item: TranscriptItem, width: number): string[] {
         [`$ ${item.command ?? ""}`, item.output ?? ""].filter(Boolean).join("\n"),
         w,
       );
-      // BashExecution luôn render 1 dòng trạng thái ("✓ xong"/"○ Đã hủy"/"✗ …").
+      // CMDInappExecution luôn render 1 dòng trạng thái ("✓ xong"/"○ Đã hủy"/"✗ …").
       lines.push("✓ xong");
       return lines;
     }
@@ -208,7 +208,7 @@ const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpand
 
     case "bash":
       return (
-        <BashExecution
+        <CMDInappExecution
           command={item.command ?? ""}
           output={item.output}
           excludeFromContext={item.excludeFromContext}

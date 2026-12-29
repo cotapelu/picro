@@ -1,9 +1,10 @@
-// BashExecution - hiển thị lệnh bash và đầu ra dạng stream (gọn, không viền)
+// CMDInappExecution - hiển thị lệnh bash chạy trong app (!cmd / !!cmd) và đầu ra dạng stream (gọn, không viền)
 // Bắt chước nguyên tắc pi-mono (bash-execution.ts):
 //   - Một dòng header: trạng thái + lệnh ($ <command>)
 //   - Output preview thụt lề, tối đa PREVIEW_LINES dòng khi thu gọn (Ctrl+T mở rộng)
 //   - Đang chạy: spinner + thời gian; xong: exit code; lỗi: gợi ý khắc phục
 // Port sang Ink TSX.
+// CHỈ dùng cho !cmd / !!cmd từ ô nhập TUI. Khi LLM gọi tool `bash` thì dùng ToolExecution (không phải file này).
 
 import React, { useMemo, memo } from "react";
 import { Box, Text } from "ink";
@@ -24,7 +25,7 @@ export interface TruncationResult {
   content?: string;
 }
 
-export interface BashExecutionProps {
+export interface CMDInappExecutionProps {
   command: string;
   /** Lệnh "!!" — đầu ra loại khỏi ngữ cảnh mô hình. */
   excludeFromContext?: boolean;
@@ -180,7 +181,7 @@ function renderHiddenAndTruncated({
   return <>{parts}</>;
 }
 
-const BashExecutionInner: React.FC<BashExecutionProps> = ({
+const CMDInappExecutionInner: React.FC<CMDInappExecutionProps> = ({
   command,
   excludeFromContext = false,
   outputPad = 1,
@@ -221,13 +222,13 @@ const BashExecutionInner: React.FC<BashExecutionProps> = ({
   );
 };
 
-export interface BashExecutionHandle {
+export interface CMDInappExecutionHandle {
   append(chunk: string): void;
 }
 
-export function createBashExecutionHandle(
+export function createCMDInappExecutionHandle(
   setter: React.Dispatch<React.SetStateAction<string[]>>,
-): BashExecutionHandle {
+): CMDInappExecutionHandle {
   return {
     append(chunk: string) {
       setter((prev) => [...prev, ...chunk.split("\n")]);
@@ -235,6 +236,6 @@ export function createBashExecutionHandle(
   };
 }
 
-const BashExecutionMemo = memo(BashExecutionInner);
-export default BashExecutionMemo;
-export { BashExecutionInner, BashExecutionMemo as BashExecution };
+const CMDInappExecutionMemo = memo(CMDInappExecutionInner);
+export default CMDInappExecutionMemo;
+export { CMDInappExecutionInner, CMDInappExecutionMemo as CMDInappExecution };

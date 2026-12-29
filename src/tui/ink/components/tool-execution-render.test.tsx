@@ -78,8 +78,9 @@ describe('Transcript tool rows', () => {
       />,
     );
     const out = strip(await frame(instance));
-    expect(out).toContain('bash');
-    expect(out).toContain('ls');
+    // Bash render dưới prompt shell `$: ` (không lặp lại tên tool) — xem
+    // tool-renderers.ts: bash.renderCall trả `$: <command>`.
+    expect(out).toContain('$: ls');
     expect(out).toContain('a.ts');
   });
 });
