@@ -1716,3 +1716,15 @@ management, and OOM safeguards all ported and working.
 - **Verification**: Đây là docs (không code TS mới); `npx tsrs --noEmit` 0 lỗi, `npx eslint` 0 errors, `npm run build` pass (toàn repo không thay đổi code).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~40 phút (survey + viết docs).
 - **Lesson**: SOC2 mapping viết từ code thực sự survey (file + dòng số tham chiếu), không halu control nào chưa có code.
+
+### Iteration 62 (2026-12-29) — npm audit task D confirm deferred (tag **S**)
+
+- **Focus**: Xác thực task D trong docs/TODO.md — npm audit remaining 2 moderate (glob / minimatch).
+- **Tasks Completed**:
+  - Chạy `npm audit` → xác nhận 2 moderate: glob (GHSA-qxr8-q827-836c), minimatch (GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4).
+  - Chạy `npm audit fix` (không force, an toàn, reversible) → **không thay đổi gì** (vẫn 2 moderate, cần `--force`).
+  - Xác nhận: chỉ có thể sửa qua `npm audit fix --force` → cài `glob@15.0.19` (**breaking major**, có thể ảnh hưởng workflow).
+- **Kết luận**: Task D cần quyết định từ người dùng (breaking change ngoài scope được giao). Theo AGENTS.md §29 hard limit, không tự ý thực hiện.
+- **Verification**: `npm audit` exit 1 (2 moderate còn lại, như đã biết từ iteration 54).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~10 phút.
+- **Lesson**: `npm audit fix` không tự nâng breaking major; cần `--force` và quyết định người dùng.
