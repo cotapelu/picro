@@ -1672,3 +1672,15 @@ management, and OOM safeguards all ported and working.
 - **Verification**: `npx vitest run status-bar-full.test.tsx` → **4 pass / 4**; `npx tsrs --noEmit` → 0 lỗi; `npx eslint StatusBar.tsx` → 0 errors (chỉ 3 warnings complexity pre-existing, không liên quan task này); `npm run build` → pass.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút.
 - **Lesson**: StatusBar đã hoàn thiện trước đó, task #3 chỉ cần verify lại (không code mới). Không commit code vì không có thay đổi; chỉ ghi nhận metrics.
+
+### Iteration 59 (2026-12-29) — Tree Selector / Login / Logout / Thinking Selector verify (tag **R**/**U**)
+
+- **Focus**: Chốt Next Steps #5 trong docs/PROJECT_STATE.md — Tree Selector, Login/Logout, Thinking Selector.
+- **Tình trạng**: Tất cả 4 component đã tồn tại đầy đủ:
+  - `TreeSelector.tsx`: làm phẳng cây (indent, connector ├─/└─), gấp/mở nhánh, bộ lọc, nhãn [label], cuộn ngang, nhảy theo segment.
+  - `LoginDialog.tsx`: hộp thoại đăng nhập provider, onSubmitInput, onComplete.
+  - `LoginPanel.tsx`: quản lý API key theo provider (overlay /login, /logout), gọi controller setApiKey/removeApiKey.
+  - `ThinkingSelector.tsx`: danh sách cấp độ kèm mô tả, đánh dấu hiện tại, ô tìm kiếm lọc mờ, Enter chọn, đặt làm mặc định, Esc hủy.
+- **Verification**: `npx tsrs --noEmit` → 0 lỗi; `npx eslint` 4 file → 0 errors (chỉ 2 warnings `any` pre-existing trong LoginPanel, không liên quan task này); `npm run build` → pass. Không có test file riêng cho 4 component này (verify qua typecheck/eslint/build).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút.
+- **Lesson**: Các Selector/Dialog này đã hoàn thiện từ các iteration trước, task #5 chỉ cần verify lại (không code mới). Không commit code vì không có thay đổi; chỉ ghi nhận metrics.
