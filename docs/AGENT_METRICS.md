@@ -1775,3 +1775,13 @@ management, and OOM safeguards all ported and working.
 - **Verification:** typecheck 0; eslint 0 errors (chỉ warnings pre-existing); vitest interactive-controller 44 pass / 0 fail (2 files); build pass.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Cancelation Support đã có sẵn `runtime.abort()` và `platform.onSignal`, chỉ cần gắn nút Ctrl+C vào đường dẫn abort khi đang stream.
+
+### Iteration 67 (2026-12-29) — Task F: Model Cycling in Print Mode (tag **P**)
+
+- **Focus:** Hoàn thành task F trong docs/TODO.md — Model Cycling in Print Mode từ docs/EVOLUTION.md Planned.
+- **Tasks Completed:**
+  - `src/runtime/cli-args.ts`: thêm `mode?: "tty" | "http" | "rpc" | "web" | "print"`; `--mode print` / `--print` set mode="print"; thêm vào HELP_LINES.
+  - `src/main.ts`: thêm nhánh `parsed.mode === "print"` — gọi `runtime.cycleModel("forward")`, in `${model.id} (${provider}) thinking=${level}` ra stdout rồi `process.exit(0)`; nếu không có model → in thông báo + `process.exit(1)`.
+- **Verification:** typecheck 0; eslint 0 errors; build pass; chạy thực tế `node dist/cli.js --mode print --models openai/gpt-4o,anthropic/claude-3` → in `poolside/laguna-xs-2.1 (nvidia) thinking=high` rồi thoát exit 0.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** `runtime.cycleModel()` đã có sẵn từ trước, chỉ cần wiring CLI mode print để expose qua headless CLI.
