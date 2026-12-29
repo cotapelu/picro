@@ -63,12 +63,7 @@ export const SmoothTranscriptRow = memo(function SmoothTranscriptRowComponent({
   hiddenThinkingLabel = "Thinking...",
   markdownTransformers = [],
 }: SmoothTranscriptRowProps) {
-  const key = useMemo(() => `${item.id ?? item.kind}-${item.text?.length ?? 0}-${item.thinking?.length ?? 0}`, [
-    item.id,
-    item.kind,
-    item.text,
-    item.thinking,
-  ]);
+  const key = useMemo(() => `${item.id ?? item.kind}`, [item.id, item.kind]);
 
   return (
     <TranscriptRow

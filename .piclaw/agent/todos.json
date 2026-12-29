@@ -3,27 +3,42 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Fix npm run check errors and warnings",
+      "name": "Verify staged flicker-stream fix",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Sửa WebApp.tsx: tách component thành các hàm nhỏ hơn (<50 dòng)",
-          "status": "completed"
+          "content": "typecheck staged changes (tsrs --noEmit)",
+          "status": "in_progress",
+          "details": "Chạy typecheck trên working tree với staged changes"
         },
         {
           "id": "task-2",
-          "content": "Sửa agent-session.ts: xóa 3 thành viên private không sử dụng",
-          "status": "completed"
+          "content": "build (tsrs + copy-assets)",
+          "status": "pending",
+          "details": "npm run build"
         },
         {
           "id": "task-3",
-          "content": "Chạy lại npm run check để xác minh",
-          "status": "in_progress"
+          "content": "test liên quan Transcript/SmoothTranscriptRow",
+          "status": "pending",
+          "details": "Tìm và chạy test files cho 2 component"
+        },
+        {
+          "id": "task-4",
+          "content": "Commit staged changes nếu verify xanh",
+          "status": "pending",
+          "details": "git commit với conventional message"
+        },
+        {
+          "id": "task-5",
+          "content": "Đề xuất phase-2 từ PROJECT_STATE.md remaining",
+          "status": "pending",
+          "details": "Auto-compaction, SOC2, Model Catalog refresh, F-09/F-10, Nhóm C"
         }
       ]
     }
   ],
-  "nextTaskId": 4,
+  "nextTaskId": 6,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-29T09:45:47.884Z"
+  "updatedAt": "2026-12-29T10:21:54.945Z"
 }

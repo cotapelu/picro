@@ -138,23 +138,58 @@ function itemToLines(item: TranscriptItem, width: number): string[] {
 }
 
 /**
- * Cache số dòng theo THAM CHIẾU item: controller giữ nguyên object cho dòng
- * không đổi, nên đây là cache hit O(1) — không parse markdown lại toàn bộ
- * transcript mỗi 50ms trong lúc stream (nguyên nhân nháy khi transcript dài).
- * pi-mono: giữ kết quả render của subtree không đổi.
+ * Hash nhẹ của các trường ảnh hưởng số dòng render. Dùng làm cache key thay
+ * cho tham chiếu object — vì controller thường tạo object item mới trên mỗi
+ * stream delta (thinking dài dần), WeakMap keyed by reference sẽ miss cache
+ * mọi frame → parse lại markdown thinking dài hàng 50ms → nháy màn hình.
+ * Với content-hash, item có nội dung giống hệt (dù object mới) vẫn hit cache.
+ * Chỉ item đang stream (nội dung thay đổi mỗi chunk) mới miss cache — và
+ * đó chỉ là duy nhất 1 item cuối cùng.
  */
-const lineCountByWidth = new Map<number, WeakMap<TranscriptItem, number>>();
+function hashItemContent(item: TranscriptItem): string {
+  const parts: string[] = [];
+  if (item.kind) parts.push(`k:${item.kind}`);
+  if (item.text) parts.push(`t:${item.text}`);
+  if (item.thinking) parts.push(`th:${item.thinking}`);
+  if (item.summary) parts.push(`s:${item.summary}`);
+  if (item.label) parts.push(`l:${item.label}`);
+  if (item.stopReason) parts.push(`r:${item.stopReason}`);
+  if (item.errorMessage) parts.push(`e:${item.errorMessage}`);
+  if (item.toolName) parts.push(`tn:${item.toolName}`);
+  if (item.command) parts.push(`c:${item.command}`);
+  if (item.output) parts.push(`o:${item.output}`);
+  if (item.toolPartial !== undefined) parts.push(`p:${item.toolPartial}`);
+  if (item.running !== undefined) parts.push(`rn:${item.running}`);
+  if (item.exitCode !== undefined) parts.push(`ec:${item.exitCode}`);
+  if (item.cancelled !== undefined) parts.push(`ca:${item.cancelled}`);
+  if (item.toolExpanded !== undefined) parts.push(`te:${item.toolExpanded}`);
+  if (item.excludeFromContext !== undefined) parts.push(`ef:${item.excludeFromContext}`);
+  return parts.join("|");
+}
+
+/**
+ * Giới hạn kích thước cache để tránh unbounded growth khi transcript dài.
+ * LRU đơn giản: khi vượt giới hạn, xóa entry cũ nhất.
+ */
+const MAX_LINE_COUNT_CACHE = 2000;
+const lineCountCache = new Map<string, number>();
+const cacheOrder: string[] = [];
+
+function evictIfNeeded(): void {
+  while (cacheOrder.length > MAX_LINE_COUNT_CACHE) {
+    const oldest = cacheOrder.shift();
+    if (oldest) lineCountCache.delete(oldest);
+  }
+}
 
 export function itemLineCount(item: TranscriptItem, width: number): number {
-  let byItem = lineCountByWidth.get(width);
-  if (!byItem) {
-    byItem = new WeakMap();
-    lineCountByWidth.set(width, byItem);
-  }
-  const cached = byItem.get(item);
+  const cacheKey = `${item.id ?? "no-id"}:${width}:${hashItemContent(item)}`;
+  const cached = lineCountCache.get(cacheKey);
   if (cached !== undefined) return cached;
   const count = itemToLines(item, width).length;
-  byItem.set(item, count);
+  lineCountCache.set(cacheKey, count);
+  cacheOrder.push(cacheKey);
+  evictIfNeeded();
   return count;
 }
 
