@@ -82,9 +82,21 @@ function getImageInput(modalities) {
 
 async function generateModels() {
   console.log('Fetching models.dev experimental v2 catalog...');
-  const resp = await fetch('https://models.dev/experimental/v2.0/api.json');
-  if (!resp.ok) throw new Error(`Failed to fetch models.dev v2: ${resp.status}`);
-  const catalog = await resp.json();
+  let catalog;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const resp = await fetch('https://models.dev/experimental/v2.0/api.json', {
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!resp.ok) throw new Error(`Failed to fetch models.dev v2: ${resp.status}`);
+    catalog = await resp.json();
+  } catch (err) {
+    console.warn('[WARN] generate-models: không thể kết nối models.dev (không internet?), bỏ qua và giữ file cũ.');
+    console.warn(`    Chi tiết: ${err instanceof Error ? err.message : String(err)}`);
+    return;
+  }
 
   console.log(`Providers in v2 catalog: ${Object.keys(catalog).length}`);
 

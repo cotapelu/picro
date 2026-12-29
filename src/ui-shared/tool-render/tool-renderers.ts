@@ -106,7 +106,7 @@ const edit: ToolRenderers = {
 const bash: ToolRenderers = {
   renderCall: (args) => {
     const command = str((args as Record<string, unknown>)?.command) ?? str((args as Record<string, unknown>)?.cmd) ?? "";
-    return formatToolCallWithArgs("bash", { command }, undefined, false);
+    return `$: ${command}`;
   },
 };
 
