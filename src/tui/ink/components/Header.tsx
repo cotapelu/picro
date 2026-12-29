@@ -8,6 +8,7 @@
 import React, { memo } from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
+import { logoForHeader } from "./PiLogo.js";
 
 interface HeaderProps {
   title?: string;
@@ -53,14 +54,23 @@ const HeaderInner: React.FC<HeaderProps> = ({
   expanded = false,
 }) => {
   const hints = useKeyHints(expanded);
+  const [logoTop, logoBottom] = logoForHeader();
   // Derived data: tính TRỰC TIẾP khi render (không state + useEffect — tránh
   // thừa 1 nhịp render và lệch giá trị).
   const label = `${title}${version ? ` v${version}` : ""}`;
 
   return (
     <Box flexDirection="column" paddingX={1}>
-      <Text bold>{fg("accent", label)}</Text>
-      {cwd ? <Text>{fg("dim", cwd)}</Text> : null}
+      <Box flexDirection="row">
+        <Box flexDirection="column">
+          <Text>{logoTop}</Text>
+          <Text>{logoBottom}</Text>
+        </Box>
+        <Box paddingLeft={1} flexDirection="column">
+          <Text bold>{fg("accent", label)}</Text>
+          {cwd ? <Text>{fg("dim", cwd)}</Text> : null}
+        </Box>
+      </Box>
       <Box flexDirection="column">
         {hints.map((hint) => (
           <KeyHintRow key={hint.keys} {...hint} />
