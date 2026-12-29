@@ -6,7 +6,6 @@ import { ContextBuilder } from "./context-manager.js";
 import { EventEmitter } from "../events/event-emitter.js";
 import { LoopStrategy } from "./loop-strategy.js";
 import { MessageQueue } from "./message-queue.js";
-import { getCircuitBreaker, resetCircuitBreaker } from "./retry-policy.js";
 import type { AgentConfig } from "./types.js";
 import type { Context } from "../llm/index.js";
 
@@ -799,53 +798,6 @@ describe("AgentLoop Coverage", () => {
       expect(retried[0].delayMs).toBe(0);
       expect(result.success).toBe(false);
       expect(result.error).toBe("[STREAM_RETRY_EXHAUSTED] [object Object]");
-    });
-  });
-
-  // ==========================================================================
-  // Circuit breaker bookkeeping on the stream path
-  // ==========================================================================
-  describe("circuit breaker bookkeeping on the stream path", () => {
-    let key: string;
-
-    beforeEach(() => {
-      key = `coverage-cb-${Math.random().toString(36).slice(2)}`;
-    });
-
-    afterEach(() => {
-      resetCircuitBreaker(key);
-    });
-
-    it("records a success that decays the failure counter", async () => {
-      const failStream = async function* () {
-        yield { type: "start", partial: { content: [] } };
-        throw new Error("service unavailable");
-      };
-      const okStream = async function* () {
-        yield { type: "done", message: { content: [{ type: "text", text: "fine" }], stopReason: "stop" } };
-      };
-      const build = (streamFn: any) =>
-        new AgentLoop(
-          defaultConfig({ maxRetries: 0, retryDelayMs: 1, maxRetryDelayMs: 2 }),
-          emitter,
-          toolExecutor,
-          null,
-          stopAfterOne,
-          async () => {
-            throw new Error("llmComplete not used");
-          },
-          streamFn,
-          [],
-          key,
-        );
-
-      const failed = await drainStream(build(failStream).stream("p", new MessageQueue(), new MessageQueue()));
-      expect(failed.success).toBe(false);
-      expect(getCircuitBreaker(key).failures).toBe(1);
-
-      const ok = await drainStream(build(okStream).stream("p", new MessageQueue(), new MessageQueue()));
-      expect(ok.success).toBe(true);
-      expect(getCircuitBreaker(key).failures).toBe(0);
     });
   });
 

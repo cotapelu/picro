@@ -242,10 +242,11 @@ class FileSettingsStorage implements SettingsStorage {
     for (let i = 0; i < maxRetries; i++) {
       lockFd = acquireLock();
       if (lockFd !== undefined) break;
-      // Retry after delay
+      // Retry after delay — sync sleep without busy-wait (blocks thread, no CPU spin)
       const delay = LOCK_RETRY_DELAY_MS * (i + 1);
-      const start = Date.now();
-      while (Date.now() - start < delay) { /* chủ đích trống: busy-wait */ }
+      const sab = new SharedArrayBuffer(4);
+      const ia = new Int32Array(sab);
+      Atomics.wait(ia, 0, 0, delay);
     }
     if (lockFd === undefined) {
       throw new Error(`Failed to acquire lock for settings: ${path}`);

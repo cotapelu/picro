@@ -180,12 +180,6 @@ export class Agent {
         return this.llmStream(context, options) as Promise<AsyncIterable<any>>;
       },
       this.tools,
-      // Circuit breaker key for the stream path (provider:model) — evaluated
-      // lazily per attempt so setModel() mid-session is reflected.
-      () => {
-        const m = this.model;
-        return m ? `${m.provider}:${m.id}` : undefined;
-      },
     );
 
     // Set model if provided

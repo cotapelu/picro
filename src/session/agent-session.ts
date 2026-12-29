@@ -171,7 +171,6 @@ export class AgentSession {
   // Retry state
   private _retryAbortController: AbortController | undefined;
   private _retryAttempt = 0;
-  private _retryMaxAttempts = 3; // eslint-disable-line no-magic-numbers
   private _retryDelayMs = 1000; // eslint-disable-line no-unused-private-class-members
   private _retryPromise: Promise<void> | undefined;
   private _retryResolve: (() => void) | undefined;
@@ -1518,7 +1517,10 @@ export class AgentSession {
   }
 
   private _findLastAssistantMessage(): any | undefined { // eslint-disable-line no-unused-private-class-members
-    const messages = this._agentState.history;
+    return this._findLastAssistantInMessages(this._agentState.history);
+  }
+
+  private _findLastAssistantInMessages(messages: { role: string; content?: string }[]): { role: string; content?: string } | undefined {
     for (let i = messages.length - 1; i >= 0; i--) {
       const msg = messages[i];
       if (msg.role === "assistant") {
@@ -1720,17 +1722,6 @@ export class AgentSession {
     return;
   }
 
-  private _findLastAssistantInMessages(messages: any[]): any | undefined {
-    // messages is already an array of messages
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const message = messages[i];
-      if (message.role === "assistant") {
-        return message;
-      }
-    }
-    return undefined;
-  }
-
   private async _processAgentEvent(event: any): Promise<void> {
     // Reset retry abort flag when retry ends
     if (event.type === 'auto_retry_end') {
@@ -1856,19 +1847,6 @@ export class AgentSession {
    */
   private _stripStreamRetryMarker(errorMessage: string): string {
     return stripStreamRetryMarker(errorMessage);
-  }
-
-  /**
-   * Generate a circuit breaker key based on the current model/provider.
-   * This ensures circuit breaker is scoped per provider endpoint.
-   */
-  private _getCircuitBreakerKey(): string {
-    const model = this.agent.getModel?.();
-    if (model) {
-      return `${model.provider}:${model.id}`;
-    }
-    // Fallback to session ID for uniqueness
-    return `session:${this.sessionManager.getSessionId?.() ?? "unknown"}`;
   }
 
   private _isRetryableError(message: any): boolean {

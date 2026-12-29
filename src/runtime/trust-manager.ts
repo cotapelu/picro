@@ -80,10 +80,10 @@ function acquireTrustLockSync(path: string): () => void {
       if (code !== "ELOCKED" || attempt === maxAttempts) {
         throw error;
       }
-      const start = Date.now();
-      while (Date.now() - start < delayMs) {
-        // Sleep synchronously
-      }
+      // Sync sleep without busy-wait (blocks thread, no CPU spin)
+      const sab = new SharedArrayBuffer(4);
+      const ia = new Int32Array(sab);
+      Atomics.wait(ia, 0, 0, delayMs);
     }
   }
   throw new Error("Failed to acquire trust store lock");
