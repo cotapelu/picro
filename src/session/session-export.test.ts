@@ -11,7 +11,7 @@ import { tmpdir } from 'os';
 
 function createMockSessionManager() {
   const entries: any[] = [];
-  let header: any = { type: 'session', id: 'test-session', version: 3, timestamp: new Date().toISOString(), cwd: '/test' };
+  let header: any = { type: 'session', id: 'test-session', version: 4, timestamp: new Date().toISOString(), cwd: '/test' };
   let leafId: string | null = 'leaf-123';
 
   return {
@@ -104,7 +104,7 @@ describe('exportSessionToJsonl', () => {
 
   it('should handle empty entries with empty trailing generator', () => {
     mockSession.setEntries([]);
-    mockSession.setHeader({ type: 'session', id: 'test-session', version: 3, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
+    mockSession.setHeader({ type: 'session', id: 'test-session', version: 4, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
     exportSessionToJsonl(mockSession, testFile, () => []);
 
     const content = readFileSync(testFile, 'utf8');
@@ -115,7 +115,7 @@ describe('exportSessionToJsonl', () => {
 
   it('should include trailing entries when generator returns entries', () => {
     mockSession.setEntries([]);
-    mockSession.setHeader({ type: 'session', id: 'test-session', version: 3, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
+    mockSession.setHeader({ type: 'session', id: 'test-session', version: 4, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
     exportSessionToJsonl(mockSession, testFile, (parentId, timestamp) => [
       { type: 'custom', customType: 'pi.share', id: 'share1', parentId, timestamp, data: { systemPrompt: '', tools: [] } }
     ]);
@@ -140,7 +140,7 @@ describe('serializeSessionBranch', () => {
       { type: 'message', id: 'msg-1', parentId: null, timestamp: '2025-01-01T00:00:01Z', message: { role: 'user', content: 'Hello' } },
     ];
     mockSession.setEntries(entries);
-    mockSession.setHeader({ type: 'session', id: 'session-1', version: 3, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
+    mockSession.setHeader({ type: 'session', id: 'session-1', version: 4, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
 
     const result = serializeSessionBranch(mockSession, () => []);
 
@@ -153,7 +153,7 @@ describe('serializeSessionBranch', () => {
 
   it('should include trailing entries', () => {
     mockSession.setEntries([]);
-    mockSession.setHeader({ type: 'session', id: 'session-1', version: 3, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
+    mockSession.setHeader({ type: 'session', id: 'session-1', version: 4, timestamp: '2025-01-01T00:00:00Z', cwd: '/test' });
     const result = serializeSessionBranch(mockSession, (parentId, timestamp) => [
       { type: 'custom', customType: 'test', id: 't1', parentId, timestamp, data: {} }
     ]);

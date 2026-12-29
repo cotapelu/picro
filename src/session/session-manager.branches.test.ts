@@ -154,7 +154,7 @@ describe('SessionManager branch tests', () => {
 
     it('parses each line and skips blank and malformed ones', () => {
       const entries = parseSessionEntries(
-        JSON.stringify({ type: 'session', version: 3, id: 's', timestamp: 't', cwd: '/c' }) + '\n' +
+        JSON.stringify({ type: 'session', version: 4, id: 's', timestamp: 't', cwd: '/c' }) + '\n' +
         '   \n' +
         'not json\n' +
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: 'hi' } }) + '\n'
@@ -164,12 +164,12 @@ describe('SessionManager branch tests', () => {
       expect(entries[1].id).toBe('m1');
     });
 
-    it('leaves version 3 files untouched', () => {
+    it('leaves version 4 files untouched', () => {
       const entries = parseSessionEntries(jsonl([
-        { type: 'session', version: 3, id: 's', timestamp: 't', cwd: '/c' },
+        { type: 'session', version: 4, id: 's', timestamp: 't', cwd: '/c' },
         { type: 'message', id: 'm1', parentId: null, timestamp: 't', message: {} },
       ]));
-      expect((entries[0] as SessionHeader).version).toBe(3);
+      expect((entries[0] as SessionHeader).version).toBe(4);
       expect(entries[1].id).toBe('m1');
     });
 
@@ -180,7 +180,7 @@ describe('SessionManager branch tests', () => {
         { type: 'message', timestamp: 't2', message: { role: 'assistant', content: 'two' } },
       ]));
       const header = entries[0] as SessionHeader;
-      expect(header.version).toBe(3);
+      expect(header.version).toBe(4);
       const [m1, m2] = entries.slice(1) as any[];
       expect(m1.id).toEqual(expect.any(String));
       expect(m1.parentId).toBeNull();
@@ -227,6 +227,17 @@ describe('SessionManager branch tests', () => {
       expect((entries[1] as any).message.role).toBe('custom');
     });
 
+    it('renames bashExecution roles to inappExecution when migrating from version 3', () => {
+      const entries = parseSessionEntries(jsonl([
+        { type: 'session', version: 3, id: 's', timestamp: 't', cwd: '/c' },
+        { type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'bashExecution', command: 'ls', output: 'a' } },
+      ]));
+      expect((entries[0] as SessionHeader).version).toBe(4);
+      expect((entries[1] as any).message.role).toBe('inappExecution');
+      // payload không đổi
+      expect((entries[1] as any).message.command).toBe('ls');
+    });
+
     it('treats a headerless file as version 1 entries', () => {
       const entries = parseSessionEntries(jsonl([
         { type: 'message', timestamp: 't1', message: { role: 'user', content: 'one' } },
@@ -242,7 +253,7 @@ describe('SessionManager branch tests', () => {
 
   describe('findMostRecentSession', () => {
     function writeSession(path: string, id: string, lines: string[] = []): void {
-      writeFileSync(path, [JSON.stringify({ type: 'session', version: 3, id, timestamp: new Date().toISOString(), cwd: '/c' }), ...lines].join('\n') + '\n');
+      writeFileSync(path, [JSON.stringify({ type: 'session', version: 4, id, timestamp: new Date().toISOString(), cwd: '/c' }), ...lines].join('\n') + '\n');
     }
 
     it('returns null for a directory that does not exist', () => {
@@ -333,7 +344,7 @@ describe('SessionManager branch tests', () => {
     it('extracts id, cwd, parentSession and message count', async () => {
       const path = join(tempDir, 'info.jsonl');
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/work', parentSession: 'parent-id' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/work', parentSession: 'parent-id' }),
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: 'hello there' } }),
         JSON.stringify({ type: 'message', id: 'm2', parentId: null, timestamp: 't', message: { role: 'assistant', content: [{ type: 'text', text: 'answer' }] } }),
       ].join('\n') + '\n');
@@ -351,7 +362,7 @@ describe('SessionManager branch tests', () => {
     it('uses the first session_info entry with a name', async () => {
       const path = join(tempDir, 'named.jsonl');
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'session_info', id: 's1', parentId: null, timestamp: 't', name: 'first name' }),
         JSON.stringify({ type: 'session_info', id: 's2', parentId: null, timestamp: 't', name: 'second name' }),
       ].join('\n') + '\n');
@@ -361,7 +372,7 @@ describe('SessionManager branch tests', () => {
     it('ignores empty session_info names', async () => {
       const path = join(tempDir, 'emptyname.jsonl');
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'session_info', id: 's1', parentId: null, timestamp: 't', name: '' }),
       ].join('\n') + '\n');
       expect((await buildSessionInfo(path))!.name).toBeUndefined();
@@ -370,7 +381,7 @@ describe('SessionManager branch tests', () => {
     it('takes the first message from a string content array', async () => {
       const path = join(tempDir, 'arr.jsonl');
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: ['plain string'] } }),
       ].join('\n') + '\n');
       expect((await buildSessionInfo(path))!.firstMessage).toBe('plain string');
@@ -379,7 +390,7 @@ describe('SessionManager branch tests', () => {
     it('leaves firstMessage empty for unrecognised content shapes', async () => {
       const path = join(tempDir, 'weird.jsonl');
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: [{ type: 'image', data: 'x' }] } }),
       ].join('\n') + '\n');
       expect((await buildSessionInfo(path))!.firstMessage).toBe('');
@@ -388,7 +399,7 @@ describe('SessionManager branch tests', () => {
     it('skips malformed lines while collecting entries', async () => {
       const path = join(tempDir, 'mixed.jsonl');
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/c' }),
         '{ broken',
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: 'kept' } }),
       ].join('\n') + '\n');
@@ -548,7 +559,7 @@ describe('SessionManager branch tests', () => {
   // ========================================================================
 
   describe('setSessionFile()', () => {
-    function header(id: string, version = 3): SessionHeader {
+    function header(id: string, version = 4): SessionHeader {
       return { type: 'session', version, id, timestamp: new Date().toISOString(), cwd: '/c' };
     }
 
@@ -591,13 +602,13 @@ describe('SessionManager branch tests', () => {
       (manager as any).persist = true;
       manager.setSessionFile(file);
       // in-memory state is migrated
-      expect((manager.getHeader() as any).version).toBe(3);
+      expect((manager.getHeader() as any).version).toBe(4);
       expect(manager.getEntries()[0].id).toEqual(expect.any(String));
       expect((manager.getEntries()[0] as any).message.role).toBe('custom');
       // ...and now the file on disk is migrated too
       const onDisk = readFileSync(file, 'utf8');
       expect(onDisk).not.toContain('"version":1');
-      expect(onDisk).toContain('"version":3');
+      expect(onDisk).toContain('"version":4');
       expect(onDisk).toContain('"id"');
       expect(onDisk).toContain('"parentId"');
     });
@@ -615,7 +626,7 @@ describe('SessionManager branch tests', () => {
       const lines = readFileSync(file, 'utf8').trim().split('\n');
       expect(lines).toHaveLength(3);
       // the two original lines were rewritten to the current version
-      expect(JSON.parse(lines[0]).version).toBe(3);
+      expect(JSON.parse(lines[0]).version).toBe(4);
       expect(JSON.parse(lines[1]).id).toEqual(expect.any(String));
       // and the appended entry points at an id that exists on disk
       const appended = JSON.parse(lines[2]);
@@ -634,7 +645,7 @@ describe('SessionManager branch tests', () => {
 
     it('generates a session id when the header carries none', () => {
       const file = join(tempDir, 'no-id.jsonl');
-      writeFileSync(file, JSON.stringify({ type: 'session', version: 3, timestamp: 't', cwd: '/c' }) + '\n');
+      writeFileSync(file, JSON.stringify({ type: 'session', version: 4, timestamp: 't', cwd: '/c' }) + '\n');
       const manager = SessionManager.inMemory(tempDir);
       manager.setSessionFile(file);
       expect(manager.getSessionId()).toEqual(expect.any(String));
@@ -1005,7 +1016,7 @@ describe('SessionManager branch tests', () => {
 
     it('imports a JSONL document that is not a JSON object', () => {
       const jsonl = [
-        JSON.stringify({ type: 'session', version: 3, id: 'jsonl-id', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'jsonl-id', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: 'from jsonl' } }),
       ].join('\n') + '\n';
       const dir = join(tempDir, 'import-jsonl');
@@ -1042,7 +1053,7 @@ describe('SessionManager branch tests', () => {
   describe('importFromJsonlText', () => {
     it('imports and rewrites a valid JSONL document', () => {
       const jsonl = [
-        JSON.stringify({ type: 'session', version: 3, id: 'j-id', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'j-id', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: 'hi' } }),
       ].join('\n') + '\n';
       const dir = join(tempDir, 'jsonl-import');
@@ -1062,7 +1073,7 @@ describe('SessionManager branch tests', () => {
       const dir = join(tempDir, 'jsonl-legacy');
       const manager = SessionManager.importFromJsonlText('/cwd', dir, jsonl);
       expect(manager.getEntries()[0].id).toEqual(expect.any(String));
-      expect(readFileSync(manager.getSessionFile()!, 'utf8')).toContain('"version":3');
+      expect(readFileSync(manager.getSessionFile()!, 'utf8')).toContain('"version":4');
     });
 
     it('throws when the session header is missing', () => {
@@ -1125,7 +1136,7 @@ describe('SessionManager branch tests', () => {
     it('open() uses the header cwd unless overridden', () => {
       const file = join(tempDir, 'opened.jsonl');
       writeFileSync(file, [
-        JSON.stringify({ type: 'session', version: 3, id: 'opened-id', timestamp: new Date().toISOString(), cwd: '/from-header' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'opened-id', timestamp: new Date().toISOString(), cwd: '/from-header' }),
       ].join('\n') + '\n');
       const fromHeader = SessionManager.open(file);
       expect(fromHeader.getCwd()).toBe('/from-header');
@@ -1141,7 +1152,7 @@ describe('SessionManager branch tests', () => {
       expect(empty.getSessionFile()).toBeTruthy();
 
       const older = join(dir, 'older.jsonl');
-      writeFileSync(older, JSON.stringify({ type: 'session', version: 3, id: 'older-id', timestamp: 't', cwd: '/c' }) + '\n');
+      writeFileSync(older, JSON.stringify({ type: 'session', version: 4, id: 'older-id', timestamp: 't', cwd: '/c' }) + '\n');
       const manager = SessionManager.continueRecent('/cwd', dir);
       expect(manager.getSessionId()).toEqual(expect.any(String));
     });
@@ -1151,7 +1162,7 @@ describe('SessionManager branch tests', () => {
       mkdirSync(dir, { recursive: true });
       const file = join(dir, 'a.jsonl');
       writeFileSync(file, [
-        JSON.stringify({ type: 'session', version: 3, id: 'reuse-id', timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id: 'reuse-id', timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'message', id: 'm1', parentId: null, timestamp: 't', message: { role: 'user', content: 'kept' } }),
       ].join('\n') + '\n');
       await new Promise(resolve => setTimeout(resolve, 5));
@@ -1181,7 +1192,7 @@ describe('SessionManager branch tests', () => {
     function sessionFile(dir: string, name: string, id: string): string {
       const path = join(dir, name);
       writeFileSync(path, [
-        JSON.stringify({ type: 'session', version: 3, id, timestamp: new Date().toISOString(), cwd: '/c' }),
+        JSON.stringify({ type: 'session', version: 4, id, timestamp: new Date().toISOString(), cwd: '/c' }),
         JSON.stringify({ type: 'message', id: `m-${id}`, parentId: null, timestamp: 't', message: { role: 'user', content: `msg ${id}` } }),
       ].join('\n') + '\n');
       return path;

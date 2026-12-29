@@ -180,7 +180,7 @@ export function estimateTokens(message: any): number {
     return Math.ceil(chars / 4);
   }
 
-  if (role === 'bashExecution') {
+  if (role === 'inappExecution') {
     chars = (message.command?.length || 0) + (message.output?.length || 0);
     return Math.ceil(chars / 4);
   }
@@ -396,7 +396,7 @@ export function getMessageFromEntry(entry: SessionEntry): AgentMessage | undefin
 
 /**
  * Find indices of valid cut points in entries array.
- * Returns array of indices that are valid cut positions (user, assistant, custom, bashExecution).
+ * Returns array of indices that are valid cut positions (user, assistant, custom, inappExecution).
  */
 export function findValidCutPoints(entries: SessionEntry[]): number[] {
   const cutPoints: number[] = [];
@@ -408,7 +408,7 @@ export function findValidCutPoints(entries: SessionEntry[]): number[] {
         cutPoints.push(i);
       }
     }
-    // Note: could add custom_message, bashExecution if they become AgentMessage
+    // Note: could add custom_message, inappExecution if they become AgentMessage
   }
   return cutPoints;
 }

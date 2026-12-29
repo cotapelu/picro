@@ -39,7 +39,7 @@ import type {
 // Constants
 // ============================================================================
 
-export const CURRENT_SESSION_VERSION = 3;
+export const CURRENT_SESSION_VERSION = 4;
 
 export const MAX_GENERATE_ID_ATTEMPTS = 100;
 export const FIRST_MESSAGE_MAX_LENGTH = 200;
@@ -108,6 +108,27 @@ function migrateV2ToV3(entries: FileEntry[]): void {
   }
 }
 
+/**
+ * V3→V4: đổi tên role "bashExecution" → "inappExecution".
+ * Lý do: "bashExecution" dễ nhầm với toolcall `bash` của LLM; role này CHỈ
+ * dùng cho lệnh bash chạy trong app (!cmd / !!cmd từ ô nhập TUI).
+ */
+function migrateV3ToV4(entries: FileEntry[]): void {
+  for (const entry of entries) {
+    if (entry.type === "session") {
+      (entry as any).version = 4;
+      continue;
+    }
+
+    if (entry.type === "message") {
+      const msgEntry = entry as SessionEntry & { message: any };
+      if (msgEntry.message && msgEntry.message.role === "bashExecution") {
+        msgEntry.message.role = "inappExecution";
+      }
+    }
+  }
+}
+
 export function migrateToCurrentVersion(entries: FileEntry[]): boolean {
   const header = entries.find((e) => e.type === "session");
   const version = header?.version ?? 1;
@@ -116,6 +137,7 @@ export function migrateToCurrentVersion(entries: FileEntry[]): boolean {
 
   if (version < 2) migrateV1ToV2(entries);
   if (version < 3) migrateV2ToV3(entries);
+  if (version < 4) migrateV3ToV4(entries);
 
   return true;
 }

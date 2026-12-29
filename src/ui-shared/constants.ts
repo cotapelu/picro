@@ -185,11 +185,11 @@ export const ASSISTANT_MESSAGE_MIN_CONTENT_WIDTH = 20;
 export const TOOL_EXECUTION_DEFAULT_WIDTH = 80;
 export const TOOL_EXECUTION_FALLBACK_PREVIEW_LINES = 10;
 
-/** BashExecution defaults */
-export const BASH_EXECUTION_DEFAULT_WIDTH = 80;
-export const BASH_EXECUTION_PREVIEW_LINES = 20;
-export const BASH_EXECUTION_MAX_LINES = 2000;
-export const BASH_EXECUTION_MAX_BYTES = 51200;
+/** CMDInappExecution (!cmd / !!cmd in-app) defaults */
+export const CMD_INAPP_EXECUTION_DEFAULT_WIDTH = 80;
+export const CMD_INAPP_EXECUTION_PREVIEW_LINES = 20;
+export const CMD_INAPP_EXECUTION_MAX_LINES = 2000;
+export const CMD_INAPP_EXECUTION_MAX_BYTES = 51200;
 
 /** ModelSelector defaults */
 export const MODEL_SELECTOR_DEFAULT_WIDTH = 80;

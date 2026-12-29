@@ -65,11 +65,11 @@ describe('SessionManager - constructors', () => {
 
   it('open(path) loads session and migrates v1/v2', () => {
     const path = tempPath('test.jsonl');
-    const header: SessionHeader = { type: 'session', version: 3, id: 'sid', timestamp: new Date().toISOString(), cwd: '/cwd' };
+    const header: SessionHeader = { type: 'session', version: 4, id: 'sid', timestamp: new Date().toISOString(), cwd: '/cwd' };
     writeSessionFile(path, header);
     const manager = SessionManager.open(path, undefined, '/cwd');
     expect(manager.getSessionId()).toBe('sid');
-    expect(manager.getHeader()?.version).toBe(3);
+    expect(manager.getHeader()?.version).toBe(4);
   });
 
   it('continueRecent() creates new if none', () => {
@@ -353,7 +353,7 @@ describe('SessionManager - list (directory scan)', () => {
     const dir = tempPath('proj');
     mkdirSync(dir, { recursive: true });
     const path = join(dir, 's.jsonl');
-    const header: SessionHeader = { type: 'session', version: 3, id: 's', timestamp: new Date().toISOString(), cwd: '/cwd' };
+    const header: SessionHeader = { type: 'session', version: 4, id: 's', timestamp: new Date().toISOString(), cwd: '/cwd' };
     const msg = { type: 'message' as const, id: 'm1', parentId: null, timestamp: new Date().toISOString(), message: { role: 'user', content: 'First message' } } as SessionEntry;
     writeSessionFile(path, header, [msg]);
     const infos = await SessionManager.list('/cwd', dir);
@@ -404,7 +404,7 @@ describe('SessionManager - advanced scenarios', () => {
       mkdirSync(dir, { recursive: true });
       const header: (id: string) => SessionHeader = (id) => ({
         type: 'session',
-        version: 3,
+        version: 4,
         id,
         timestamp: new Date().toISOString(),
         cwd: '/cwd',
@@ -445,9 +445,9 @@ describe('SessionManager - advanced scenarios', () => {
       const proj2 = join(sessionsRoot, 'proj2');
       mkdirSync(proj1); mkdirSync(proj2);
 
-      const header1: SessionHeader = { type: 'session', version: 3, id: 's1', timestamp: new Date().toISOString(), cwd: '/proj1' };
+      const header1: SessionHeader = { type: 'session', version: 4, id: 's1', timestamp: new Date().toISOString(), cwd: '/proj1' };
       writeSessionFile(join(proj1, 'a.jsonl'), header1);
-      const header2: SessionHeader = { type: 'session', version: 3, id: 's2', timestamp: new Date().toISOString(), cwd: '/proj2' };
+      const header2: SessionHeader = { type: 'session', version: 4, id: 's2', timestamp: new Date().toISOString(), cwd: '/proj2' };
       writeSessionFile(join(proj2, 'b.jsonl'), header2);
 
       // Override getAgentDir temporarily to point to our root
@@ -486,7 +486,7 @@ describe('SessionManager - advanced scenarios', () => {
     it('ignores non-jsonl files', async () => {
       const dir = tempPath('mixed');
       mkdirSync(dir, { recursive: true });
-      const validHeader: SessionHeader = { type: 'session', version: 3, id: 'v3', timestamp: new Date().toISOString(), cwd: '/cwd' };
+      const validHeader: SessionHeader = { type: 'session', version: 4, id: 'v3', timestamp: new Date().toISOString(), cwd: '/cwd' };
       writeSessionFile(join(dir, 'valid.jsonl'), validHeader);
       writeFileSync(join(dir, 'notes.txt'), 'some text');
       const infos = await SessionManager.list('/cwd', dir);
@@ -498,11 +498,11 @@ describe('SessionManager - advanced scenarios', () => {
       const dir = tempPath('sorted');
       mkdirSync(dir, { recursive: true });
       // Write file A then file B; B should appear first if its mtime is newer
-      const headerA: SessionHeader = { type: 'session', version: 3, id: 'A', timestamp: new Date().toISOString(), cwd: '/cwd' };
+      const headerA: SessionHeader = { type: 'session', version: 4, id: 'A', timestamp: new Date().toISOString(), cwd: '/cwd' };
       writeSessionFile(join(dir, 'a.jsonl'), headerA);
       // Small delay to ensure different mtime
       await new Promise(resolve => setTimeout(resolve, 10));
-      const headerB: SessionHeader = { type: 'session', version: 3, id: 'B', timestamp: new Date().toISOString(), cwd: '/cwd' };
+      const headerB: SessionHeader = { type: 'session', version: 4, id: 'B', timestamp: new Date().toISOString(), cwd: '/cwd' };
       writeSessionFile(join(dir, 'b.jsonl'), headerB);
       const infos = await SessionManager.list('/cwd', dir);
       // B was written later so should be first
@@ -533,7 +533,7 @@ describe('SessionManager - advanced scenarios', () => {
       const path = join(dir, 'test-delete.jsonl');
       const header: SessionHeader = {
         type: 'session',
-        version: 3,
+        version: 4,
         id: 'to-delete',
         timestamp: new Date().toISOString(),
         cwd: '/cwd',

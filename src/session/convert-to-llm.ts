@@ -4,7 +4,8 @@
  * Moved from agent/ to session/ because it's session-specific.
  *
  * This handles custom message types used in session persistence:
- * - BashExecutionMessage -> user message with formatted output
+ * - InappExecutionMessage -> user message with formatted output (!cmd / !!cmd,
+ *   NOT the LLM `bash` tool call)
  * - BranchSummaryMessage -> user message with summary prefix
  * - CompactionSummaryMessage -> user message with summary prefix
  * - CustomMessage -> user message with content
@@ -13,8 +14,8 @@
 import type { Message, TextContent } from '../llm/index.js';
 
 // Session message types (import from session-manager would cause circular deps, so re-declare minimal shapes)
-export interface BashExecutionMessage {
-  role: 'bashExecution';
+export interface InappExecutionMessage {
+  role: 'inappExecution';
   command: string;
   output: string;
   exitCode: number | undefined;
@@ -65,9 +66,9 @@ const BRANCH_SUMMARY_PREFIX = `The following is a summary of a branch that this 
 const BRANCH_SUMMARY_SUFFIX = `</summary>`;
 
 /**
- * Convert a BashExecutionMessage to user message text.
+ * Convert an InappExecutionMessage to user message text.
  */
-function bashExecutionToText(msg: BashExecutionMessage): string {
+function inappExecutionToText(msg: InappExecutionMessage): string {
   let text = `Ran \`${msg.command}\`\n`;
   if (msg.output) {
     text += `\`\`\`\n${msg.output}\n\`\`\``;
@@ -91,7 +92,7 @@ function bashExecutionToText(msg: BashExecutionMessage): string {
  * This function transforms custom session message types into standard
  * LLM messages (user role) that can be sent to the model.
  *
- * - BashExecutionMessage -> user message with formatted output
+ * - InappExecutionMessage -> user message with formatted output
  * - BranchSummaryMessage -> user message with branch summary
  * - CompactionSummaryMessage -> user message with compaction summary
  * - CustomMessage -> user message with custom content
@@ -111,14 +112,14 @@ function convertToolTurn(m: any): Message | undefined {
   } as unknown as Message;
 }
 
-function convertBashExecution(m: any): Message | undefined {
+function convertInappExecution(m: any): Message | undefined {
   // Skip if excluded from context (e.g., ! command with double bang)
   if (m.excludeFromContext) {
     return undefined;
   }
   return {
     role: 'user',
-    content: [{ type: 'text' as const, text: bashExecutionToText(m) }],
+    content: [{ type: 'text' as const, text: inappExecutionToText(m) }],
     timestamp: m.timestamp,
   };
 }
@@ -171,8 +172,8 @@ function convertSessionMessageToLlm(m: any): Message | undefined {
 
   // Session-specific types
   switch (m.role) {
-    case 'bashExecution':
-      return convertBashExecution(m);
+    case 'inappExecution':
+      return convertInappExecution(m);
     case 'branchSummary':
       return convertBranchSummary(m);
     case 'compactionSummary':

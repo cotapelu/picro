@@ -32,7 +32,7 @@ export function searchableText(node: SessionTreeNode): string {
 
   if (entry.type === "message" && entry.message) {
     parts.push(entry.message.role ?? "", extractText(entry.message.content));
-    if (entry.message.role === "bashExecution" && entry.command) parts.push(entry.command);
+    if (entry.message.role === "inappExecution" && entry.command) parts.push(entry.command);
   } else {
     parts.push(...searchableTextForEntryType(entry));
   }
@@ -128,8 +128,8 @@ function formatMessageLabel(
       ? t.fg("muted", formatToolCall(call.name, call.arguments))
       : t.fg("muted", `[${entry.toolName ?? "tool"}]`);
   }
-  if (role === "bashExecution") {
-    return t.fg("dim", `[bash]: ${normalize(entry.command ?? "")}`);
+  if (role === "inappExecution") {
+    return t.fg("dim", `[inapp cmd]: ${normalize(entry.command ?? "")}`);
   }
   return t.fg("dim", `[${role}]`);
 }
@@ -301,7 +301,7 @@ export function copyTextOf(node: SessionTreeNode | undefined): string | undefine
   const entry = node.entry;
   let text: string | undefined;
   if (entry.type === "message") {
-    if (entry.message?.role === "bashExecution") text = entry.command;
+    if (entry.message?.role === "inappExecution") text = entry.command;
     else text = extractText(entry.message?.content);
   } else if (entry.type === "custom_message") text = extractText(entry.content);
   else if (entry.type === "compaction" || entry.type === "branch_summary") text = entry.summary;

@@ -1003,12 +1003,13 @@ export class AgentSession {
   // =========================================================================
 
   /**
-   * Record a bash execution result in session history.
+   * Record an in-app bash command result (!cmd / !!cmd) in session history.
+   * Distinct from the LLM `bash` tool call (that goes through toolResult).
    * Used by executeBash and by extensions.
    */
   recordBashResult(command: string, output: string, exitCode: number, cancelled: boolean, truncated: boolean, fullOutputPath?: string, options?: { excludeFromContext?: boolean }): void {
     const bashMessage = {
-      role: "bashExecution" as const,
+      role: "inappExecution" as const,
       command,
       output,
       exitCode,

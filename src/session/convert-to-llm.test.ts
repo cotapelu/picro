@@ -36,10 +36,10 @@ describe('convertSessionMessagesToLlm', () => {
     });
   });
 
-  describe('bashExecution conversion', () => {
+  describe('inappExecution conversion', () => {
     it('converts basic bash execution', () => {
       const bashMsg = {
-        role: 'bashExecution' as const,
+        role: 'inappExecution' as const,
         command: 'ls -la',
         output: 'file1\nfile2',
         exitCode: 0,
@@ -57,7 +57,7 @@ describe('convertSessionMessagesToLlm', () => {
 
     it('handles no output', () => {
       const bashMsg = {
-        role: 'bashExecution' as const,
+        role: 'inappExecution' as const,
         command: 'echo test',
         output: '',
         exitCode: 0,
@@ -71,7 +71,7 @@ describe('convertSessionMessagesToLlm', () => {
 
     it('appends cancelled message when cancelled', () => {
       const bashMsg = {
-        role: 'bashExecution' as const,
+        role: 'inappExecution' as const,
         command: 'sleep 10',
         output: '',
         exitCode: undefined,
@@ -85,7 +85,7 @@ describe('convertSessionMessagesToLlm', () => {
 
     it('appends exit code when non-zero', () => {
       const bashMsg = {
-        role: 'bashExecution' as const,
+        role: 'inappExecution' as const,
         command: 'false',
         output: '',
         exitCode: 1,
@@ -99,7 +99,7 @@ describe('convertSessionMessagesToLlm', () => {
 
     it('skips when excludeFromContext is true', () => {
       const bashMsg = {
-        role: 'bashExecution' as const,
+        role: 'inappExecution' as const,
         command: '!!cmd',
         output: 'output',
         exitCode: 0,
@@ -114,7 +114,7 @@ describe('convertSessionMessagesToLlm', () => {
 
     it('includes truncation notice with fullOutputPath', () => {
       const bashMsg = {
-        role: 'bashExecution' as const,
+        role: 'inappExecution' as const,
         command: 'cat largefile',
         output: 'partial',
         exitCode: 0,
@@ -200,7 +200,7 @@ describe('convertSessionMessagesToLlm', () => {
     it('preserves order and filters correctly', () => {
       const messages = [
         { role: 'user', content: 'Hello', timestamp: 1 },
-        { role: 'bashExecution', command: 'ls', output: 'files', exitCode: 0, cancelled: false, truncated: false, timestamp: 2 },
+        { role: 'inappExecution', command: 'ls', output: 'files', exitCode: 0, cancelled: false, truncated: false, timestamp: 2 },
         { role: 'assistant', content: 'Hi', timestamp: 3 },
         { role: 'branchSummary', summary: 'Branch summary', fromId: 'x', timestamp: 4 },
         { role: 'custom', customType: 'test', content: 'custom', display: true, timestamp: 5 },

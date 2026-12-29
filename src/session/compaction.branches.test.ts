@@ -276,9 +276,9 @@ describe('estimateTokens', () => {
     expect(withImage).toBe(1200); // 4800 chars / 4
   });
 
-  it('estimates bashExecution, branchSummary and compactionSummary messages', () => {
-    expect(estimateTokens({ role: 'bashExecution', command: 'ls', output: 'abcd' } as any)).toBe(2);
-    expect(estimateTokens({ role: 'bashExecution', command: 'ls' } as any)).toBe(1); // only command counted
+  it('estimates inappExecution, branchSummary and compactionSummary messages', () => {
+    expect(estimateTokens({ role: 'inappExecution', command: 'ls', output: 'abcd' } as any)).toBe(2);
+    expect(estimateTokens({ role: 'inappExecution', command: 'ls' } as any)).toBe(1); // only command counted
     expect(estimateTokens({ role: 'branchSummary', summary: 'x'.repeat(8) } as any)).toBe(2);
     expect(estimateTokens({ role: 'compactionSummary', summary: 'x'.repeat(8) } as any)).toBe(2);
     expect(estimateTokens({ role: 'compactionSummary' } as any)).toBe(0);

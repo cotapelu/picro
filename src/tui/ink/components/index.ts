@@ -6,7 +6,7 @@
 //       Markdown, Image, MouseRegion, AltScreen*
 //   (2) Thành phần ứng dụng (port coding-agent interactive/components):
 //       Header, Footer/StatusBar, MessageList, MessageInput, *Message,
-//       *Selector, *Dialog, BashExecution, ToolExecution, TreeSelector...
+//       *Selector, *Dialog, CMDInappExecution, ToolExecution, TreeSelector...
 // ============================================================================
 
 // --- Nguyên thủy dùng chung ---

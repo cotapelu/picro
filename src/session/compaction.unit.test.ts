@@ -50,8 +50,8 @@ describe('Compaction unit', () => {
       expect(estimateTokens(msg)).toBe(2); // ~6/4 => 2
     });
 
-    it('handles bashExecution', () => {
-      const msg: any = { role: 'bashExecution', command: 'ls', output: 'file' };
+    it('handles inappExecution', () => {
+      const msg: any = { role: 'inappExecution', command: 'ls', output: 'file' };
       expect(estimateTokens(msg)).toBeGreaterThan(0);
     });
 

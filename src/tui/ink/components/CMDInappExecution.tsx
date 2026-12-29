@@ -14,10 +14,10 @@ import { StatusIndicator } from "./StatusIndicator.js";
 import { VisualLinePreview } from "../../../ui-shared/text/visual-truncate.js";
 import { useElapsedMs } from "./use-elapsed-ms.js";
 import {
-  BASH_EXECUTION_DEFAULT_WIDTH,
-  BASH_EXECUTION_PREVIEW_LINES,
-  BASH_EXECUTION_MAX_LINES,
-  BASH_EXECUTION_MAX_BYTES,
+  CMD_INAPP_EXECUTION_DEFAULT_WIDTH,
+  CMD_INAPP_EXECUTION_PREVIEW_LINES,
+  CMD_INAPP_EXECUTION_MAX_LINES,
+  CMD_INAPP_EXECUTION_MAX_BYTES,
 } from "../../../ui-shared/constants.js";
 
 export interface TruncationResult {
@@ -45,12 +45,12 @@ export interface CMDInappExecutionProps {
 /** Cắt đuôi đầu ra theo giới hạn dòng và byte. */
 function truncateTail(text: string): { content: string; truncated: boolean } {
   const lines = text.split("\n");
-  if (lines.length <= BASH_EXECUTION_MAX_LINES && Buffer.byteLength(text) <= BASH_EXECUTION_MAX_BYTES) {
+  if (lines.length <= CMD_INAPP_EXECUTION_MAX_LINES && Buffer.byteLength(text) <= CMD_INAPP_EXECUTION_MAX_BYTES) {
     return { content: text, truncated: false };
   }
-  const kept = lines.slice(-BASH_EXECUTION_MAX_LINES);
+  const kept = lines.slice(-CMD_INAPP_EXECUTION_MAX_LINES);
   let content = kept.join("\n");
-  while (Buffer.byteLength(content) > BASH_EXECUTION_MAX_BYTES && kept.length > 1) {
+  while (Buffer.byteLength(content) > CMD_INAPP_EXECUTION_MAX_BYTES && kept.length > 1) {
     kept.shift();
     content = kept.join("\n");
   }
@@ -61,7 +61,7 @@ function computeView(outputLines: string[], theme: ReturnType<typeof getTheme>) 
   const full = outputLines.join("\n");
   const { content, truncated: ctxTruncated } = truncateTail(full);
   const available = content ? content.split("\n") : [];
-  const preview = available.slice(-BASH_EXECUTION_PREVIEW_LINES);
+  const preview = available.slice(-CMD_INAPP_EXECUTION_PREVIEW_LINES);
   const hidden = available.length - preview.length;
   const previewText = `${preview.map((line) => theme.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`; // eslint-disable-line no-control-regex
   return { available, preview, previewText, hidden, ctxTruncated };
@@ -90,7 +90,7 @@ function getIconAndColor(status: "cancelled" | "running" | "error" | "complete")
 function buildPreview(theme: ReturnType<typeof getTheme>, expanded: boolean) {
   return new VisualLinePreview({
     text: "",
-    maxVisualLines: BASH_EXECUTION_PREVIEW_LINES,
+    maxVisualLines: CMD_INAPP_EXECUTION_PREVIEW_LINES,
     keep: "end",
     formatHint: (hidden) => theme.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
     expanded,
@@ -192,7 +192,7 @@ const CMDInappExecutionInner: React.FC<CMDInappExecutionProps> = ({
   truncated,
   output,
   fullOutputPath,
-  width = BASH_EXECUTION_DEFAULT_WIDTH,
+  width = CMD_INAPP_EXECUTION_DEFAULT_WIDTH,
 }) => {
   const t = getTheme();
   const elapsedMs = useElapsedMs(running);

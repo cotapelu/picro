@@ -314,7 +314,7 @@ VÒNG ĐỜI onShutdown, dispose, setTerminal, subscribeEvents
       │   └─ emitMessages() → onMessageCallback → App setState
       ▼
 [9] App re-render → ChatViewport → Transcript → UserMessage/AssistantMessage/
-      ToolExecution/BashExecution → MarkdownRenderer → TerminalText (wrap)
+      ToolExecution/CMDInappExecution → MarkdownRenderer → TerminalText (wrap)
       │
       ▼
 [10] Ink render → terminal
@@ -363,7 +363,7 @@ controller.getTranscript()  →  TranscriptItem[]
         │     user        → UserMessage      (nền + OSC133 zone)
         │     assistant   → AssistantMessage (thinking + markdown + OSC133)
         │     tool        → ToolExecution    (renderers theo từng tool)
-        │     bash        → BashExecution    (spinner + exit code)
+        │     bash        → CMDInappExecution (spinner + exit code, !cmd/!!cmd in-app)
         │     custom/skill/compaction/branch → SummaryMessages/CustomMessage
         ▼  MarkdownRenderer → markdown-layout.ts (phân loại/cắt) + syntax-highlight + Latex
         ▼  Ink <Box>/<Text> → chuỗi ANSI → Terminal.write()
