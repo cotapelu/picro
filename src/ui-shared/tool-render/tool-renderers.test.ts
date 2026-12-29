@@ -47,8 +47,7 @@ describe('tool renderers', () => {
 
   it('renders bash with the command', () => {
     const out = getToolRenderers('bash')!.renderCall!({ command: 'ls -la' }, undefined, context);
-    expect(out).toContain('bash');
-    expect(out).toContain('ls -la');
+    expect(out).toBe('$: ls -la');
   });
 
   it('renders search tools with pattern and path', () => {
@@ -180,17 +179,17 @@ describe('edit renderer', () => {
 describe('bash renderer', () => {
   const renderCall = (args: unknown) => getToolRenderers('bash')!.renderCall!(args, undefined, context);
 
-  it('shows the command as a collapsed argument', () => {
-    expect(renderCall({ command: 'ls -la' })).toBe('bash command="ls -la"');
+  it('shows the command with the $: shell prompt', () => {
+    expect(renderCall({ command: 'ls -la' })).toBe('$: ls -la');
   });
 
   it('renders an empty command when the argument is missing', () => {
-    expect(renderCall({})).toBe('bash command=""');
-    expect(renderCall(undefined)).toBe('bash command=""');
+    expect(renderCall({})).toBe('$: ');
+    expect(renderCall(undefined)).toBe('$: ');
   });
 
   it('falls back to the cmd alias', () => {
-    expect(renderCall({ cmd: 'ls -la' })).toBe('bash command="ls -la"');
+    expect(renderCall({ cmd: 'ls -la' })).toBe('$: ls -la');
   });
 });
 

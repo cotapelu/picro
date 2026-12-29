@@ -41,20 +41,36 @@ function str(value: unknown): string | null {
 
 /** Thay tab bằng 3 space để khỏi phá bố cục cột. */
 
+/** Số hữu hạn từ unknown (chuỗi số hoặc number), không thì undefined. */
+function finiteNumber(value: unknown): number | undefined {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return undefined;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  return undefined;
+}
+
+/** Key đầu tiên trong record có giá trị string. */
+function firstStr(record: Record<string, unknown>, keys: readonly string[]): string | null {
+  for (const key of keys) {
+    const value = str(record[key]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
 /** Khoảng dòng `:start-end` cho read/read_file. */
 function lineRange(offset: unknown, limit: unknown): string {
-  const toNumber = (v: unknown): number | undefined => {
-    if (typeof v === "string" && v.trim() !== "") {
-      const parsed = Number(v);
-      return Number.isFinite(parsed) ? parsed : undefined;
-    }
-    return typeof v === "number" && Number.isFinite(v) ? v : undefined;
-  };
-  if ((offset === null || offset === undefined) && (limit === null || limit === undefined)) return "";
-  const start = offset === null || offset === undefined ? 1 : toNumber(offset);
+  const offsetMissing = offset === null || offset === undefined;
+  const limitMissing = limit === null || limit === undefined;
+  if (offsetMissing && limitMissing) return "";
+  const start = offsetMissing ? 1 : finiteNumber(offset);
   if (start === undefined) return "";
-  if (limit === null || limit === undefined) return `:${start}`;
-  const count = toNumber(limit);
+  if (limitMissing) return `:${start}`;
+  const count = finiteNumber(limit);
   if (count === undefined) return `:${start}`;
   return `:${start}-${start + count - 1}`;
 }
@@ -90,9 +106,9 @@ const write: ToolRenderers = {
 const edit: ToolRenderers = {
   renderCall: (args) => {
     const record = (args ?? {}) as Record<string, unknown>;
-    const filePath = str(record.path) ?? str(record.file_path) ?? "";
-    const oldText = str(record.old_text) ?? str(record.oldText) ?? str(record.old_string) ?? "";
-    const newText = str(record.new_text) ?? str(record.newText) ?? str(record.new_string) ?? "";
+    const filePath = firstStr(record, ["path", "file_path"]) ?? "";
+    const oldText = firstStr(record, ["old_text", "oldText", "old_string"]) ?? "";
+    const newText = firstStr(record, ["new_text", "newText", "new_string"]) ?? "";
     return formatToolCallWithArgs(`edit ${filePath || ""}`, { old_text: oldText, new_text: newText }, undefined, false);
   },
   renderResult: (result, _options) => {
@@ -102,25 +118,31 @@ const edit: ToolRenderers = {
   },
 };
 
-/** bash: hiện lệnh rõ nhất có thể. */
+/** bash: hiện lệnh với prompt shell `$: ` cho dễ nhận diện. */
 const bash: ToolRenderers = {
   renderCall: (args) => {
-    const command = str((args as Record<string, unknown>)?.command) ?? str((args as Record<string, unknown>)?.cmd) ?? "";
+    const record = (args ?? {}) as Record<string, unknown>;
+    const command = str(record.command) ?? str(record.cmd) ?? "";
     return `$: ${command}`;
   },
 };
+
+/** Cờ hiển thị cho tool tìm kiếm (`-r`, `-a`). */
+function searchFlags(record: Record<string, unknown>): string {
+  const flags: string[] = [];
+  if (record.recursive === true) flags.push("-r");
+  if (record.includeHidden === true) flags.push("-a");
+  return flags.length > 0 ? ` ${flags.join(" ")}` : "";
+}
 
 /** grep/glob/find/ls: hiện pattern/thư mục. */
 const search: ToolRenderers = {
   renderCall: (args, _theme, _context, toolName) => {
     const record = (args ?? {}) as Record<string, unknown>;
-    const pattern = str(record.pattern) ?? str(record.query) ?? str(record.glob) ?? "";
-    const path = str(record.path) ?? str(record.directory) ?? str(record.dir) ?? ".";
+    const pattern = firstStr(record, ["pattern", "query", "glob"]) ?? "";
+    const path = firstStr(record, ["path", "directory", "dir"]) ?? ".";
     const name = toolName ?? "";
-    const flags: string[] = [];
-    if (record.recursive === true) flags.push("-r");
-    if (record.includeHidden === true) flags.push("-a");
-    const flagStr = flags.length > 0 ? ` ${flags.join(" ")}` : "";
+    const flagStr = searchFlags(record);
     const header = pattern ? `${name}${flagStr} ${pattern} ${path}` : `${name}${flagStr} ${path}`;
     return formatToolCallWithArgs(header, undefined, undefined, false);
   },
