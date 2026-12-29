@@ -36,11 +36,11 @@
 **Chờ:** Reserve tokens default 16384; cần multi-file test updates.  
 **Trạng thái:** `🚫 blocked`.
 
-### D. npm audit remaining — 2 moderate (glob / minimatch) 🚫 deferred
+### D. npm audit remaining — 2 moderate (glob / minimatch) ✅ done
 **Nguồn:** EVOLUTION.md remaining.  
-**Tình trạng xác thực:** `npm audit` → 2 moderate (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4). `npm audit fix` (không force) không thay đổi gì; chỉ có thể sửa qua `npm audit fix --force` → cài `glob@15.0.19` (**breaking major**).  
-**Chờ:** Cần bạn chốt việc nâng `glob@15` (breaking change, có thể ảnh hưởng workflow) trước khi tôi thực hiện.  
-**Trạng thái:** `🚫 deferred` (waiting user decision).
+**Tình trạng xác thực:** `npm audit` → 2 moderate (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4). `npm audit fix --force` đã thực hiện: cài `glob@15.0.19` (breaking major), minimatch được giải quyết thông qua glob@15.  
+**Verification:** typecheck 0; eslint 0 errors; vitest 5256 pass / 3 skipped / 0 fail; build pass. `npm audit` → **0 vulnerabilities**.  
+**Trạng thái:** `✅ done` — commit `deffb0c`.
 
 ---
 

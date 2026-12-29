@@ -1728,3 +1728,15 @@ management, and OOM safeguards all ported and working.
 - **Verification**: `npm audit` exit 1 (2 moderate còn lại, như đã biết từ iteration 54).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~10 phút.
 - **Lesson**: `npm audit fix` không tự nâng breaking major; cần `--force` và quyết định người dùng.
+
+### Iteration 63 (2026-12-29) — Task D: npm audit fix --force (tag **S**)
+
+- **Focus**: Hoàn thành task D trong docs/TODO.md —Resolve 2 moderate npm audit vulnerabilities (glob / minimatch).
+- **Tasks Completed**:
+  - Chạy `npm audit fix --force` → cài `glob@15.0.19` (breaking major), minimatch resolved qua glob@15; removed 4 packages, changed 5 packages.
+  - package.json: `glob` ^13.0.6 → ^15.0.19.
+  - package-lock.json: updated accordingly.
+- **Verification**: `npx tsrs --noEmit` → 0 lỗi; `npx eslint src/` → 0 errors (755 pre-existing warnings); `npx vitest run` → **5256 pass / 3 skipped / 0 fail** (281 files); `npm run build` → pass; `npm audit` → **0 vulnerabilities** (was 2 moderate).
+- **Commit**: `deffb0c` (fix: resolves npm audit vulnerabilities).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút.
+- **Lesson**: `npm audit fix` (không force) không nâng breaking major; cần `--force` với sự chỉ định rõ ràng từ người dùng.
