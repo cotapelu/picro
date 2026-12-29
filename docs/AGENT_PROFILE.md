@@ -366,3 +366,13 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Coverage**: Statements 66.9% → 82.0%, Lines 67.4% → 82.9%, Branches 56.1% → 75.7%
 - **Limitation**: Branches trong `utf8ByteLength` vòng lặp thủ công không thể cover trong Node.js (dùng `Buffer.byte_length`)
 - **Verification**: typecheck 0 errors, check 0 errors, build pass, truncate.test.ts 29/29 pass
+
+## Update (Iterations 54-55 - 2026-12-29) — Audit remediation + coverage completion
+
+- **Weakness resolved (security)**: npm audit thực tế 28 vulns (10 high/18 moderate, toàn bộ devDependencies — docs ghi sai "0 high/6 moderate") → sau `npm audit fix` + nâng vitest 4.1.5→4.1.12 (GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8): còn **2 moderate** (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4) — cần glob@15 breaking, hoãn chờ quyết định.
+- **Weakness resolved (coverage)**: `session-share.ts` 91.5/73.33/69.23/94.62 → **100/100/100/100** (+14 test). Các mục coverage gate cũ (find-tool, grep-tool, clipboard-image) đã xong từ trước.
+- **Weak spot confirmed (môi trường)**: npm cache user (`~/.npm`) root-owned → mọi lệnh npm cần `npm_config_cache=/tmp/picro-npm-cache` nếu không sẽ EACCES. Không tự chạy `sudo chown` (ngoài phạm vi).
+- **Weak spot confirmed (docs drift)**: `docs/TODO.md` được reference ở nhiều chỗ (ARCH.md, AGENT_PROFILE.md, PROJECT_STATE.md) nhưng KHÔNG tồn tại trong repo — PROJECT_STATE.md là state doc sống thực tế. Số liệu bảo mật/coverage trong docs có thể stale; luôn xác thực bằng lệnh thật trước khi tin.
+- **Weak spot confirmed (tooling)**: ESLint 10.x báo false-positive `no-useless-assignment` trên biến đọc trong điều kiện `for(; i < n;)` — cần eslint-disable có chú thích lý do (precedent sẵn có trong syntax-highlight.ts).
+- **Fragile module**: `syntax-highlight.ts` — `scanComment` complexity 14 > 10 (warning, chưa block); `tokenizeCode` giờ <50 dòng sau khi tách `advanceOneToken`.
+- **Strength giữ vững**: Pre-commit hook (lint staged + type-check + build) chạy thật ở mọi commit; full suite (5263 tests) chạy lại sau khi nâng test runner — không upgrade runner mà không re-verify.

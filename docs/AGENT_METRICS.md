@@ -4,6 +4,26 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 55 (2026-12-29) — session-share.ts coverage: 73% branch → 100% mọi chỉ số
+
+- **Focus**: Đưa `session-share.ts` vượt coverage gate 80% (branch 73.33%, funcs 69.23% trước sửa).
+- **Tasks Completed**:
+  - +14 test (18 → 32 tests): gist parse-failure (gh exit 0, stdout rỗng) + stderr data handler + spawn `error` event + synchronous spawn throw + success không clipboard + destination mặc định; radius fetch throw + unreadable error body (statusText fallback) + unreadable JSON + success không clipboard + `modelRuntime` thiếu (optional chain); non-Error throw tại cả 3 catch site (nhánh "Unknown error"); `getHeader?.()` optional.
+- **Verification**: `npx vitest run --coverage src/session/session-share.test.ts` → 32 pass; session-share.ts **91.5/73.33/69.23/94.62 → 100/100/100/100** (stmts/branch/funcs/lines). Full suite `npm test` → 5263 pass / 3 skipped / 0 fail. typecheck 0, check 0, build pass.
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~25 phút.
+- **Lesson**: Coverage report text-brief của v8 liệt kê uncovered lines bị cắt (`...79,229-230,236`) — khi cần chính xác, chạy coverage từng file thay vì đoán từ bản full.
+
+### Iteration 54 (2026-12-29) — Audit remediation: 28 vulns → 2 moderate (còn lại là breaking)
+
+- **Focus**: Xử lý npm audit debt (docs ghi "0 high/6 moderate" nhưng thực tế **28 vulns: 10 high/18 moderate** — số liệu docs sai) + 1 lint error pre-commit.
+- **Tasks Completed**:
+  - `npm audit fix` (không force) → commit `a06d6e3` (package-lock): hết 10 high + phần lớn moderate. Môi trường: cache npm user root-owned (EACCES) → phải dùng `npm_config_cache=/tmp/...` cho mọi lệnh npm.
+  - Lint fix `tokenizeCode` 56→<50 dòng (tách `advanceOneToken`) → commit `05391ac`; giữ 2 eslint-disable no-useless-assignment (ESLint 10.x false-positive).
+  - Nâng vitest + @vitest/coverage-v8 4.1.5 → 4.1.12 (patch trong range `^4.1.5`, không breaking) → commit `9fdd4e6`: sửa GHSA-82fw-gwwq-j7x9 + GHSA-qxg6-89mg-rqv8; suite re-run trên runner mới 5263 pass.
+- **Verification**: typecheck 0; build pass; check 0/0 (361 files); full suite 5263 pass / 0 fail; `npm audit` → chỉ còn 2 moderate (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4 — cần glob@15 breaking, hoãn chờ chốt). Pre-commit pass cả 3 commit.
+- **Rollbacks**: 0. **Regressions**: None (full suite chạy lại sau upgrade runner). **MTTR**: ~30 phút.
+- **Lesson**: (1) Số liệu bảo mật trong docs phải xác thực bằng lệnh thật trước khi tin — ghi "6 moderate" trong khi thực tế 28. (2) npm audit fix không tự nâng root dev-dep trong caret range khi có peer wrapper (vite-plus) — nâng explicit khi cần.
+
 ### Iteration 53 (2026-12-28) — Pre-commit cleanup: xóa eslint-disable directives tham chiếu rule không tồn tại
 
 - **Focus**: Làm pre-commit hook hoạt lại (bắt buộc `--no-verify` do lỗi unused eslint-disable directive tham chiếu rule không tồn tại).

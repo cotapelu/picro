@@ -104,12 +104,12 @@
 ## Remaining from EVOLUTION.md
 
 - **Auto-compaction earlier trigger** (BLOCKED): Reserve tokens default 16384; needs multi-file test updates
-- **npm audit remaining**: 6 moderate (vitest/mocker, glob/minimatch) - require breaking changes
-- **GDPR Compliance**: Add `/export` and `/delete` slash commands
+- **npm audit remaining**: 2 moderate (glob 9-14, minimatch 7-11) — require breaking `glob@15` upgrade (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249); deferred pending user decision. All high-severity resolved 2026-12-29.
+- ~~GDPR Compliance~~: ✅ Done — `/export` + `/delete` slash commands exist; G-01/G-02 hardened (commit `0b22f7f`, docs/GDPR-AUDIT.md)
 - **SOC2 Controls**: Document formal audit control mapping
 - **Model Catalog Auto-Refresh**: ETag caching, 24h periodic refresh
-- **Cache TTL**: Add TTL-based expiration to ToolExecutor cache (currently LRU only)
-- **Coverage gate ≥80%**: Target find-tool.ts (10.71%), grep-tool.ts (6.66%), session-share.ts (29.48%), clipboard-image.ts (28.78%)
+- ~~Cache TTL~~: ✅ Done — ToolExecutor TTL-based expiration (`cacheTtlMs` config)
+- ~~Coverage gate ≥80% targets~~: ✅ All done — find-tool.ts 96.29%, grep-tool.ts 95.65%, session-share.ts 100/100/100/100 (2026-12-29), clipboard-image.ts 98.52%
 
 ---
 
@@ -429,3 +429,18 @@
 - **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; `npm run check` 0 errors / 0 warnings (361 files); `npm run build` pass; controller tests **265/265 pass**; full suite `npm test` → **5238 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY, không liên quan: `fd` binary thiếu + nvidia model offline — xác nhận fail trên clean main trước khi sửa).
 - **Commit**: `0b22f7f` (pre-commit OK).
 - **Còn mở**: Nhóm A cần quyết định (F-09/F-10 dead code → attic hay wire), Nhóm C còn (F-13, F-19, F-23, F-29, F-30, F-31, F-33, F-34, F-35, F-06).
+
+---
+
+## Update (2026-12-29) — Audit remediation + session-share coverage 100% (iterations 54-55)
+
+- **Bối cảnh**: Phiên làm việc tiếp nối sau khi đọc AGENTS.md/ARCH.md (lưu ý: `docs/TODO.md` KHÔNG tồn tại trong repo — PROJECT_STATE.md là tài liệu state sống). Baseline xác thực trước khi sửa: typecheck 0, build pass, 5249 tests pass.
+- **Phát hiện số liệu audit sai trong docs**: PROJECT_STATE.md ghi "0 high/critical, 6 moderate" nhưng `npm audit` thực tế cho **28 vulns (10 high, 18 moderate)** — toàn bộ trong devDependencies.
+- **FIX audit (commit `a06d6e3`)**: `npm audit fix` (không force, cache tạm `/tmp/picro-npm-cache` vì cache user root-owned EACCES) → loại bỏ hết 10 high + phần lớn moderate. Cần `npm_config_cache` tạm cho mọi lệnh npm trong môi trường này.
+- **FIX lint (commit `05391ac`)**: `tokenizeCode` trong `src/tui/ink/core/syntax-highlight.ts` 56 dòng > 50 (max-lines-per-function) → tách helper `advanceOneToken()`; giữ 2 `eslint-disable no-useless-assignment` (ESLint 10.x false-positive trên `i += result.advance` đọc trong điều kiện `for`).
+- **FIX vitest advisories (commit `9fdd4e6`)**: nâng `vitest` + `@vitest/coverage-v8` 4.1.5 → 4.1.12 (patch trong range `^4.1.5` đã khai báo — không breaking) → sửa GHSA-82fw-gwwq-j7x9 (path traversal Redirect Mock) + GHSA-qxg6-89mg-rqv8 (code injection manual mock). Suite chạy lại trên runner mới: **5263 pass / 3 skipped / 0 fail**.
+- **Coverage session-share.ts (commit `afa4218`)**: +14 test (28→32 tests trong file) phủ nhánh chưa test: gist parse-failure/stderr/spawn-error/sync-throw/no-clipboard/default-destination; radius network-throw/unreadable-body/unreadable-json/no-clipboard/missing-modelRuntime; non-Error throw (3 catch site "Unknown error"); getHeader optional. Kết quả **91.5/73.33/69.23/94.62 → 100/100/100/100** (stmts/branch/funcs/lines).
+- **Audit còn lại**: 2 moderate (glob 9-14 `GHSA-qxr8-q827-836c`, minimatch 7-11 `GHSA-g3hv-75wg-m249`/`GHSA-c859-jr93-m5j4`) — cần `glob@15` (breaking major) → hoãn, chờ quyết định.
+- **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; `npm run build` exit 0; `npm run check` 0 errors/0 warnings (361 files); `npm test` → 5263 pass / 0 fail; `npx vitest run --coverage src/session/session-share.test.ts` → 32 pass, session-share.ts 100/100/100/100; pre-commit hook pass cả 4 commit.
+- **Ghi chú**: thay đổi chưa commit của user trên `src/llm/models.generated.ts` (5+/17−) giữ nguyên, không commit (prebuild regenerate idempotent với nội dung đó).
+- **Còn mở**: glob/minimatch breaking upgrade (chờ chốt), Nhóm A F-09/F-10, Nhóm C còn lại theo AUDIT.md, auto-compaction trigger (BLOCKED), SOC2 mapping, model catalog ETag refresh.
