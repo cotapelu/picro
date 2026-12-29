@@ -1684,3 +1684,13 @@ management, and OOM safeguards all ported and working.
 - **Verification**: `npx tsrs --noEmit` → 0 lỗi; `npx eslint` 4 file → 0 errors (chỉ 2 warnings `any` pre-existing trong LoginPanel, không liên quan task này); `npm run build` → pass. Không có test file riêng cho 4 component này (verify qua typecheck/eslint/build).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút.
 - **Lesson**: Các Selector/Dialog này đã hoàn thiện từ các iteration trước, task #5 chỉ cần verify lại (không code mới). Không commit code vì không có thay đổi; chỉ ghi nhận metrics.
+
+### Iteration 60 (2026-12-29) — Tạo docs/TODO.md + verify Model Catalog Auto-Refresh (tag **D**/**T**)
+
+- **Focus**: Tạo `docs/TODO.md` (chưa tồn tại trong repo) dựa trên `docs/PROJECT_STATE.md` Next Steps + EVOLUTION.md remaining; verify Model Catalog Auto-Refresh (ETag caching + 24h refresh).
+- **Tasks Completed**:
+  - Tạo `docs/TODO.md`: đánh dấu 5 task Next Steps là ✅ done (Chat Viewport, Header, Footer, Selectors, Tree/Login/Thinking); remaining = Model Catalog Auto-Refresh (pending), SOC2 Controls (pending), Auto-compaction (blocked), npm audit 2 moderate (deferred waiting user).
+  - Verify `src/llm/model-catalog.ts`: `npx vitest run model-catalog.test.ts` → **38 pass**; `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ 3 warnings pre-existing: unused directive, complexity 11, `any`); `npm run build` → pass.
+- **Test Results**: model-catalog 38 pass / 0 fail; typecheck 0; eslint 0 errors; build pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút.
+- **Lesson**: Model Catalog Auto-Refresh đã hiện có trong codebase (ETag/Last-Modified, timer 24h, `onUpdate` callback, `countModelDiff` tránh báo (0,0) sai). Task chỉ cần verify; không commit code vì không có thay đổi.
