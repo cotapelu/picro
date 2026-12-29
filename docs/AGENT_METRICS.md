@@ -1740,3 +1740,15 @@ management, and OOM safeguards all ported and working.
 - **Commit**: `deffb0c` (fix: resolves npm audit vulnerabilities).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút.
 - **Lesson**: `npm audit fix` (không force) không nâng breaking major; cần `--force` với sự chỉ định rõ ràng từ người dùng.
+
+### Iteration 64 (2026-12-29) — Task C: Auto-compaction earlier trigger via fixed reserveTokens (tag **P**/**T**)
+
+- **Focus**: Hoàn thành task C trong docs/TODO.md — Auto-compaction earlier trigger (reserve tokens 16384).
+- **Tasks Completed**:
+  - `src/runtime/settings-manager.ts`: `getCompactionSettingsForModel` dùng fixed default reserveTokens=16384 / keepRecentTokens=20000 thay vì scale 12.5% / 15% của contextWindow. Auto-compaction trigger sớm hơn trên model context lớn.
+  - Xóa constant unused: COMPACTION_RESERVE_RATIO, COMPACTION_KEEP_RECENT_RATIO, DEFAULT_CONTEXT_WINDOW.
+  - Cập nhật 2 test case trong `src/session/agent-session.deep-coverage.test.ts`: skip-below-threshold (contextWindow 200000), missing-window-as-0 (contextWindow 0).
+- **Verification**: typecheck 0; eslint 0 errors; vitest 5256 pass / 3 skip / 0 fail (281 files); build pass.
+- **Commit**: `d2d3112` (perf: auto-compaction earlier trigger via fixed reserveTokens 16384).
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~40 phút.
+- **Lesson**: Đổi default hành vi compaction ảnh hưởng multi-file tests; phải cập nhật assertions để match default mới trước khi commit.

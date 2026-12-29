@@ -31,10 +31,15 @@
 **File đã tạo:** `docs/SOC2-AUDIT.md` — mapping 16 control SOC2 (Security CC6.x/CC7.x, Availability A1.x, Confidentiality, Processing Integrity, Change Management CC8.1) vào code thực tế (AuthStorage, EventRecorder, AES-256-GCM session encryption, /delete+/export GDPR, idempotency, retry+circuit breaker, conventional commits).  
 **Trạng thái:** `✅ done` — commit `SOC2-AUDIT.md` mới tạo.
 
-### C. Auto-compaction earlier trigger
-**Nguồn:** EVOLUTION.md remaining — BLOCKED.  
-**Chờ:** Reserve tokens default 16384; cần multi-file test updates.  
-**Trạng thái:** `🚫 blocked`.
+### C. Auto-compaction earlier trigger ✅ done
+**Nguồn:** EVOLUTION.md remaining (đã có BLOCKED, reserve tokens default 16384).  
+**File đã đổi:** `src/runtime/settings-manager.ts` — `getCompactionSettingsForModel` dùng fixed default
+reserveTokens=16384 / keepRecentTokens=20000 thay vì scale 12.5% / 15% của contextWindow. Auto-compaction
+trigger sớm hơn trên model context lớn (không chờ đến 87.5% window). Xóa constant ratio không dùng.  
+**Test:** cập nhật 2 test case trong `src/session/agent-session.deep-coverage.test.ts` (skip-below-threshold
+dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).  
+**Verification:** typecheck 0; eslint 0 errors; vitest 5256 pass / 3 skip / 0 fail; build pass.  
+**Trạng thái:** `✅ done` — commit `d2d3112`.
 
 ### D. npm audit remaining — 2 moderate (glob / minimatch) ✅ done
 **Nguồn:** EVOLUTION.md remaining.  
