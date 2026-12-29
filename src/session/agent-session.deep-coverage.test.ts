@@ -1984,7 +1984,7 @@ describe('AgentSession deep branch coverage', () => {
     });
 
     it('skips threshold compaction when usage is comfortably below the limit', async () => {
-      const session = buildCompactionSession([]);
+      const session = buildCompactionSession([], { _model: { id: 'gpt-4', provider: 'openai', contextWindow: 200000 } });
       await session._checkCompaction({
         role: 'assistant',
         stopReason: 'stop',
@@ -1998,7 +1998,7 @@ describe('AgentSession deep branch coverage', () => {
 
     it('treats a missing context window as 0 when evaluating usage', async () => {
       const session = buildCompactionSession([]);
-      session._model = { id: 'gpt-4', provider: 'openai' }; // no contextWindow
+      session._model = { id: 'gpt-4', provider: 'openai', contextWindow: 0 };
       await session._checkCompaction({ role: 'assistant', stopReason: 'stop', usage: { total: 5 }, timestamp: Date.now() });
       expect(session._runAutoCompaction).toHaveBeenCalledWith('threshold', false);
     });

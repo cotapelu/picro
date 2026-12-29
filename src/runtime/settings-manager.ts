@@ -20,9 +20,6 @@ import { ProjectTrustStore } from "./trust-manager.js";
 const LOCK_RETRY_DELAY_MS = 50;
 const DEFAULT_COMPACTION_RESERVE_TOKENS = 16384;
 const DEFAULT_COMPACTION_KEEP_RECENT_TOKENS = 20000;
-const DEFAULT_CONTEXT_WINDOW = 128000;
-const COMPACTION_RESERVE_RATIO = 0.125;
-const COMPACTION_KEEP_RECENT_RATIO = 0.15;
 const DEFAULT_BRANCH_SUMMARY_RESERVE_TOKENS = 16384;
 const DEFAULT_RETRY_MAX_RETRIES = 3;
 const DEFAULT_RETRY_BASE_DELAY_MS = 2000;
@@ -761,24 +758,22 @@ export class SettingsManager {
   /**
    * Get compaction settings derived from model's contextWindow.
    * If user has explicit values in settings, those take precedence.
-   * Otherwise calculate as percentage of contextWindow:
-   * - reserveTokens: 12.5% (1/8) of contextWindow
-   * - keepRecentTokens: 15% of contextWindow
+   * Otherwise use fixed defaults (16384 reserve / 20000 keepRecent) so auto-compaction
+   * triggers earlier on large-context models instead of scaling 12.5% / 15% of window.
    */
-  getCompactionSettingsForModel(model?: { contextWindow?: number }): { enabled: boolean; reserveTokens: number; keepRecentTokens: number; summarize?: boolean; summaryModelId?: string } {
+  getCompactionSettingsForModel(_model?: { contextWindow?: number }): { enabled: boolean; reserveTokens: number; keepRecentTokens: number; summarize?: boolean; summaryModelId?: string } {
     const base = this.getCompactionSettings();
-    const contextWindow = model?.contextWindow ?? DEFAULT_CONTEXT_WINDOW; // fallback default
     
-    // User explicit values take precedence
+    // User explicit values take precedence; otherwise fixed defaults (earlier trigger)
     const userReserveTokens = this.settings.compaction?.reserveTokens;
     const userKeepRecentTokens = this.settings.compaction?.keepRecentTokens;
     
     const reserveTokens = userReserveTokens !== undefined 
       ? userReserveTokens 
-      : Math.round(contextWindow * COMPACTION_RESERVE_RATIO); // 12.5%
+      : DEFAULT_COMPACTION_RESERVE_TOKENS; // 16384 fixed
     const keepRecentTokens = userKeepRecentTokens !== undefined
       ? userKeepRecentTokens
-      : Math.round(contextWindow * COMPACTION_KEEP_RECENT_RATIO); // 15%
+      : DEFAULT_COMPACTION_KEEP_RECENT_TOKENS; // 20000 fixed
     
     return {
       ...base,
