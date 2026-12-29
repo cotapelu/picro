@@ -232,6 +232,35 @@ function scanPunctuation(
   return { advance: 1 };
 }
 
+function advanceOneToken(
+  code: string,
+  i: number,
+  n: number,
+  lang: string,
+  keywords: Set<string>,
+  COMMON_TYPES: Set<string>,
+  tokens: SyntaxToken[],
+): number {
+  const c = code[i];
+  if (c === '"' || c === "'" || c === "`") {
+    return scanString(code, i, n, tokens).advance;
+  }
+  if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
+    return scanNumber(code, i, n, tokens).advance;
+  }
+  if (/[A-Za-z_$]/.test(c)) {
+    return scanIdentifier(code, i, n, lang, keywords, COMMON_TYPES, tokens).advance;
+  }
+  if (/[+\-*/%=<>!&|^~?]/.test(c)) {
+    return scanOperator(code, i, tokens).advance;
+  }
+  if (/[(){}[\].,;:]/.test(c)) {
+    return scanPunctuation(code, i, tokens).advance;
+  }
+  syntaxPush(tokens, "plain", c);
+  return 1;
+}
+
 function tokenizeCode(
   code: string,
   lang: string,
@@ -240,8 +269,8 @@ function tokenizeCode(
 ): SyntaxToken[] {
   const tokens: SyntaxToken[] = [];
   const n = code.length;
-  let i: number;
-  for (i = 0; i < n; ) {
+  let i = 0;
+  for (; i < n; ) {
     const result = scanComment(code, i, n, lang, tokens);
     if (result.done) {
       // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
@@ -253,37 +282,7 @@ function tokenizeCode(
       i += result.advance;
       continue;
     }
-
-    const c = code[i];
-    if (c === '"' || c === "'" || c === "`") {
-      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
-      i += scanString(code, i, n, tokens).advance;
-      continue;
-    }
-    if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
-      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
-      i += scanNumber(code, i, n, tokens).advance;
-      continue;
-    }
-    if (/[A-Za-z_$]/.test(c)) {
-      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
-      i += scanIdentifier(code, i, n, lang, keywords, COMMON_TYPES, tokens).advance;
-      continue;
-    }
-    if (/[+\-*/%=<>!&|^~?]/.test(c)) {
-      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
-      i += scanOperator(code, i, tokens).advance;
-      continue;
-    }
-    if (/[(){}[\].,;:]/.test(c)) {
-      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
-      i += scanPunctuation(code, i, tokens).advance;
-      continue;
-    }
-
-    syntaxPush(tokens, "plain", c);
-    // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
-    i++;
+    i += advanceOneToken(code, i, n, lang, keywords, COMMON_TYPES, tokens);
   }
 
   return tokens;
