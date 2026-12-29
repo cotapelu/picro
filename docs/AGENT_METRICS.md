@@ -1645,3 +1645,22 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npm run check` 0 errors / 0 warnings (361 files); `npm run build` pass; controller tests **265/265 pass**; full suite `npm test` → **5238 pass / 3 skipped / 8 fail** (8 fail là lỗi môi trường TRƯỚC ĐÂY: `fd` binary thiếu cho find-tool.test.ts, nvidia model offline cho capture-real-payload.test.ts — xác nhận fail trên clean main trước khi sửa).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút.
 - **Lesson**: GDPR erasure cần guard trước khi mutate fs; confirm fail-closed (không có confirm ⇒ không ghi đè) đúng chuẩn blast-radius. Commit pre-commit OK.
+
+### Iteration 56 (2026-12-29) — Chat Viewport: ScrollView transcript follow-end (tag **R**/**U**)
+
+- **Focus**: Chốt Next Steps #1 trong docs/PROJECT_STATE.md — bật ScrollView cho transcript để có follow-end + scrollbar khi streaming (sửa nháy màn hình liên kết với iteration trước).
+- **Tasks Completed**:
+  - **src/tui/ink/App.tsx**: `ChatViewport` prop `useScrollView=false` → `true`; transcript hiện dùng ScrollView (chưa để terminal tự cuộn scrollback).
+  - **src/tui/ink/components/SmoothTranscript.tsx**: integrate `ScrollViewContext` (`useContext`, `useEffect`, `useMemo`); report `measureContent(totalLines)` từ `stableItems` (toàn bộ transcript, không chỉ slice hiển thị) + `measureViewport(visibleLines)` để ScrollView tính maxScrollTop và follow-end chính xác khi streaming.
+- **Test Results**: `npm run typecheck` 0 errors; `npx eslint` 0 errors (chỉ warnings pre-existing); transcript tests `36 pass / 3 skip` (transcript, transcript-measure, tool-execution-render, transcript-flows, app-smoke); `npm run build` pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~45 phút.
+- **Lesson**: `sliceViewportEnd` cắt items vừa viewport trước khi render vào ScrollView ⇒ contentHeight báo về từ `stableItems` (toàn bộ) là cần thiết, không được báo từ `itemsToRender` (slice), ngược lại maxScrollTop = 0 → follow-end và scrollbar chết.
+
+### Iteration 57 (2026-12-29) — Header component tích hợp PiLogo (tag **R**/**U**)
+
+- **Focus**: Chốt Next Steps #2 trong docs/PROJECT_STATE.md — Header component BuiltInHeader đầy đủ (tên app + version + logo + key hints compact/expanded).
+- **Tasks Completed**:
+  - **src/tui/ink/components/Header.tsx**: import `logoForHeader` từ `./PiLogo.js`; render 2 dòng logo (`logoTop`, `logoBottom`) bên trái title/cwd trong Box flexDirection="row"; giữ key hints (expanded/full vs compact), cwd, version, chữ onboarding.
+- **Test Results**: `npm run typecheck` 0 errors; `npx eslint` 0 errors; `npm run build` pass. Không có test file Header, verify qua typecheck/eslint/build.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút.
+- **Lesson**: Logo lines đã chứa ANSI escape (foregroundAnsi/backgroundAnsi) nên render trực tiếp trong Ink `<Text>` tương thích với pattern `fg()` hiện có; không cần xử lý thêm.
