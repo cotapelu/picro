@@ -1765,3 +1765,13 @@ management, and OOM safeguards all ported and working.
 - **Verification**: typecheck 0; eslint 0 errors; vitest 38 pass; build pass.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~10 phút.
 - **Lesson**: Model Catalog Auto-Refresh đã hiện có đầy đủ trong codebase, chỉ cần verify và đánh dấu done trong docs/TODO.md.
+
+### Iteration 66 (2026-12-29) — Task E: Cancelation Support (tag **P**)
+
+- **Focus:** Hoàn thành task E trong docs/TODO.md — Cancelation Support từ docs/EVOLUTION.md Planned.
+- **Tasks Completed:**
+  - `src/modes/interactive/interactive-controller.ts`: `handleCtrlC()` — khi đang stream (`isStreaming()`) gọi `runtime.abort?.()` + `restoreQueue()` (giống hành xử Esc) thay vì chỉ clear editor; Ctrl+C lần đầu trong 500ms → shutdown.
+  - `src/main.ts`: thêm `process.on('SIGINT', ...)` vào shutdown handler (h trước chỉ có SIGTERM/SIGHUP).
+- **Verification:** typecheck 0; eslint 0 errors (chỉ warnings pre-existing); vitest interactive-controller 44 pass / 0 fail (2 files); build pass.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Cancelation Support đã có sẵn `runtime.abort()` và `platform.onSignal`, chỉ cần gắn nút Ctrl+C vào đường dẫn abort khi đang stream.

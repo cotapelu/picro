@@ -403,6 +403,7 @@ async function main(): Promise<void> {
     await disposeRuntime();
     process.exit(0);
   };
+  process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGHUP', () => void shutdown('SIGHUP'));
   process.once('exit', () => { void disposeRuntime(); });

@@ -49,6 +49,18 @@ dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).
 
 ---
 
+## Còn lại (từ EVOLUTION.md Planned)
+
+### E. Cancelation Support ✅ done
+**Nguồn:** docs/EVOLUTION.md Planned — "Allow aborting long-running agent runs via SIGINT or internal abort."  
+**File đã đổi:**
+- `src/modes/interactive/interactive-controller.ts`: `handleCtrlC()` — khi đang stream (`isStreaming()`) gọi `runtime.abort?.()` + `restoreQueue()` (giống hành xử Esc) thay vì chỉ clear editor; Ctrl+C lần đầu trong 500ms → shutdown.
+- `src/main.ts`: thêm `process.on('SIGINT', ...)` vào shutdown handler (h trước chỉ có SIGTERM/SIGHUP).
+**Verification:** typecheck 0; eslint 0 errors; vitest interactive-controller 44 pass / 0 fail; build pass.
+**Trạng thái:** `✅ done` — commit sắp thực hiện.
+
+---
+
 ## Quy tắc
 - Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
 - Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.

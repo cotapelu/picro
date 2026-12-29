@@ -1660,6 +1660,13 @@ export class InteractiveController {
   /** Ctrl+C: lần đầu xóa ô nhập, hai lần trong 500ms thì thoát. */
   handleCtrlC(): void {
     const now = Date.now();
+    if (this.isStreaming()) {
+      // Đang stream: huỷ agent (giống Esc) thay vì chỉ xóa ô nhập.
+      const restored = this.restoreQueue();
+      (this.runtime as any).abort?.();
+      if (restored > 0) this.addToast(`Đã huỷ agent, khôi phục ${restored} tin nhắn về ô nhập`, 'info');
+      return;
+    }
     if (now - this.lastSigintTime < 500) {
       void this.shutdown();
       return;
