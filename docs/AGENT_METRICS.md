@@ -1664,3 +1664,11 @@ management, and OOM safeguards all ported and working.
 - **Test Results**: `npm run typecheck` 0 errors; `npx eslint` 0 errors; `npm run build` pass. Không có test file Header, verify qua typecheck/eslint/build.
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~20 phút.
 - **Lesson**: Logo lines đã chứa ANSI escape (foregroundAnsi/backgroundAnsi) nên render trực tiếp trong Ink `<Text>` tương thích với pattern `fg()` hiện có; không cần xử lý thêm.
+
+### Iteration 58 (2026-12-29) — Footer component verify (tag **R**/**U**)
+
+- **Focus**: Chốt Next Steps #3 trong docs/PROJECT_STATE.md — Footer component (token stats, git branch, model info).
+- **Tình trạng**: `src/tui/ink/components/StatusBar.tsx` đã tồn tại đầy đủ: dòng trên pwd(~) + git branch; dòng dưới `↑input ↓output RcacheRead WcacheWrite CH% $cost` bên trái, `(provider) model • level` + `→ routedModel` bên phải, hỗ trợ `tools:expanded`, `xp`, extension statuses; shorten home dir. Có test file `status-bar-full.test.tsx` (4 cases).
+- **Verification**: `npx vitest run status-bar-full.test.tsx` → **4 pass / 4**; `npx tsrs --noEmit` → 0 lỗi; `npx eslint StatusBar.tsx` → 0 errors (chỉ 3 warnings complexity pre-existing, không liên quan task này); `npm run build` → pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~15 phút.
+- **Lesson**: StatusBar đã hoàn thiện trước đó, task #3 chỉ cần verify lại (không code mới). Không commit code vì không có thay đổi; chỉ ghi nhận metrics.
