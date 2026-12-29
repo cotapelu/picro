@@ -20,11 +20,11 @@
 
 ## ⏳ Còn lại (theo thứ tự ưu tiên)
 
-### A. Model Catalog Auto-Refresh — ETag caching + 24h periodic refresh
+### A. Model Catalog Auto-Refresh — ETag caching + 24h periodic refresh ✅ done
 **Nguồn:** EVOLUTION.md remaining.  
-**File liên quan:** `src/llm/model-catalog.ts` (đã hiện có: ETag/Last-Modified, timer 24h, `onUpdate`).  
-**Công việc còn lại:** Verify test coverage, có thể bổ sung test cho `refreshProvider` / `304 not modified` / timer start/stop.  
-**Trạng thái:** `⏳ pending` — verify + test.
+**File liên quan:** `src/llm/model-catalog.ts` (đã hiện có: ETag/Last-Modified, timer 24h, `onUpdate`, `countModelDiff` tránh báo (0,0) sai).  
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors; `npx vitest run src/llm/model-catalog.test.ts` → **38 pass / 0 fail**; `npm run build` → pass.  
+**Trạng thái:** `✅ done` — commit `65b23d1`.
 
 ### B. SOC2 Controls — Document formal audit control mapping ✅ done
 **Nguồn:** EVOLUTION.md remaining.  

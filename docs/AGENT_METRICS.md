@@ -1752,3 +1752,16 @@ management, and OOM safeguards all ported and working.
 - **Commit**: `d2d3112` (perf: auto-compaction earlier trigger via fixed reserveTokens 16384).
 - **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~40 phút.
 - **Lesson**: Đổi default hành vi compaction ảnh hưởng multi-file tests; phải cập nhật assertions để match default mới trước khi commit.
+
+### Iteration 65 (2026-12-29) — Task A: Model Catalog Auto-Refresh verify (tag **T**)
+
+- **Focus**: Đánh dấu task A trong docs/TODO.md là done — Model Catalog Auto-Refresh (ETag caching + 24h refresh).
+- **Tasks Completed**:
+  - Xác thực `src/llm/model-catalog.ts`: đã có ETag/Last-Modified caching, timer 24h (startRefreshTimer/stop), `onUpdate` callback, `countModelDiff` tránh báo (provider, 0, 0) mãi mãi, `refreshAll` guard isRefreshing, `refreshProviders` với concurrency, `getCatalogUrl` (hiện trả về undefined để skip remote fetch — an toàn).
+  - `npx tsrs --noEmit` → 0 lỗi
+  - `npx eslint src/llm/model-catalog.ts` → 0 errors (chỉ 3 warnings pre-existing)
+  - `npx vitest run src/llm/model-catalog.test.ts` → **38 pass / 0 fail**
+  - `npm run build` → pass
+- **Verification**: typecheck 0; eslint 0 errors; vitest 38 pass; build pass.
+- **Rollbacks**: 0 — **Regressions**: None — **MTTR**: ~10 phút.
+- **Lesson**: Model Catalog Auto-Refresh đã hiện có đầy đủ trong codebase, chỉ cần verify và đánh dấu done trong docs/TODO.md.
