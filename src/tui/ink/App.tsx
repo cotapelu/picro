@@ -551,7 +551,7 @@ export const App: React.FC<AppProps> = ({
       </Static>
       <ChatViewport
         width={width}
-        useScrollView={false}
+        useScrollView={true}
         transcript={
           /**
            * Live region: toàn bộ item đang mutable (stream/tool chạy/bash chạy)

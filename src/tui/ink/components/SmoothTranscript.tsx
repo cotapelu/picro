@@ -5,8 +5,9 @@
 //   - Component reuse (React.memo trên mỗi row)
 //   - Ink render batch trong một frame
 
-import React from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import { Box } from "ink";
+import { ScrollViewContext } from "./ScrollView.js";
 import { useSmoothTranscript } from "./useSmoothTranscript.js";
 import { SmoothTranscriptRow } from "./SmoothTranscriptRow.js";
 import { itemLineCount, type TranscriptItem } from "./Transcript.js";
@@ -183,6 +184,22 @@ export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
     streaming: isStreamingActive(streaming, items[items.length - 1]),
     onItemsChange,
   });
+
+  const scrollView = useContext(ScrollViewContext);
+
+  // Report tổng số dòng của toàn bộ stableItems (không chỉ slice hiển thị)
+  // để ScrollView tính maxScrollTop + follow-end chính xác khi streaming.
+  const totalLines = useMemo(
+    () => stableItems.reduce((sum, item) => sum + itemLineCount(item, width), 0),
+    [stableItems, width],
+  );
+
+  const visibleLines = viewportHeight ?? Math.max(1, totalLines);
+
+  useEffect(() => {
+    scrollView?.measureContent(totalLines);
+    scrollView?.measureViewport(visibleLines);
+  }, [scrollView, totalLines, visibleLines]);
 
   // Chỉ render cửa sổ nhìn thấy từ cuối lên (viewport dòng cuối).
   // Các dòng cũ bị đẩy ra khỏi box — terminal lo cuộn scrollback.
