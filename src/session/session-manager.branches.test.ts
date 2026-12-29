@@ -963,6 +963,25 @@ describe('SessionManager branch tests', () => {
       expect(imported.getSessionFile()).toContain(dir);
     });
 
+    it('importSession migrates legacy bashExecution roles from an old export', () => {
+      // Hồi quy: import export v3 KHÔNG đi qua parseSessionEntries ⇒ nếu thiếu
+      // migrateToCurrentVersion, role "bashExecution" cũ sống sót và bị
+      // convert-to-llm bỏ âm thầm khi resume session.
+      const manager = buildManager();
+      const exported = JSON.parse(manager.exportSession(false));
+      exported.header.version = 3;
+      exported.entries.push({
+        type: 'message', id: 'legacy-bash', parentId: null, timestamp: 't',
+        message: { role: 'bashExecution', command: 'ls', output: 'a', exitCode: 0, cancelled: false, truncated: false, timestamp: 1 },
+      });
+      const dir = join(tempDir, 'import-legacy-v3');
+      const imported = SessionManager.importSession('/new-cwd', dir, JSON.stringify(exported));
+      expect((imported.getHeader() as any).version).toBe(4);
+      const entry = imported.getEntry('legacy-bash') as any;
+      expect(entry.message.role).toBe('inappExecution');
+      expect(entry.message.command).toBe('ls');
+    });
+
     it('importSession restores an encrypted export with the right password', () => {
       const manager = buildManager();
       const dir = join(tempDir, 'import-enc');

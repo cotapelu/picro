@@ -502,6 +502,9 @@ export class SessionManager {
     }
     const sessionData = SessionManager.decryptSessionData(wrapper, password);
     const entries = SessionManager.validateAndBuildEntries(sessionData);
+    // Export cũ (v3 hoặc thấp hơn) có thể chứa role cũ (vd "bashExecution");
+    // migrate TRƯỚC khi build index để dữ liệu import luôn ở format hiện tại.
+    migrateToCurrentVersion(entries);
     const { byId, labelsById, labelTimestampsById, leafId } =
       SessionManager.rebuildIndexes(entries);
 
