@@ -59,6 +59,14 @@ dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).
 **Verification:** typecheck 0; eslint 0 errors; vitest interactive-controller 44 pass / 0 fail; build pass.
 **Trạng thái:** `✅ done` — commit sắp thực hiện.
 
+### F. Model Cycling in Print Mode ✅ done
+**Nguồn:** docs/EVOLUTION.md Planned — "Expose cycleModel via CLI flags for headless usage."  
+**File đã đổi:**
+- `src/runtime/cli-args.ts`: thêm `mode?: "tty" | "http" | "rpc" | "web" | "print"` và `--mode print` / `--print` (giá trị mode="print").
+- `src/main.ts`: thêm nhánh `parsed.mode === "print"` — tạo session như tty, gọi `runtime.cycleModel("forward")`, in kết quả ra stdout (`model.id` + provider + thinking level), rồi `process.exit(0)`; nếu không có model trả về → in thông báo và exit 1.
+**Verification:** typecheck 0; eslint 0 errors; build pass; chạy `node dist/cli.js --mode print --models openai/gpt-4o,anthropic/claude-3` in ra model đầu tiên rồi thoát.
+**Trạng thái:** `✅ done` — commit sắp thực hiện.
+
 ---
 
 ## Quy tắc

@@ -484,7 +484,19 @@ async function main(): Promise<void> {
   const initialMessageToSend = initialResult.initialMessage;
   const cliMessagesToSend = [...parsed.messages];
 
-  // Chọn mode: TTY (Ink), HTTP API, hoặc Web UI (--mode web / --web)
+  // Chọn mode: TTY (Ink), HTTP API, Print (headless cycleModel), hoặc Web UI (--mode web / --web)
+  if (parsed.mode === "print") {
+    // Chế độ in (headless): cycle model đầu tiên rồi in ra stdout và thoát.
+    const result = await runtime.cycleModel("forward");
+    if (result) {
+      console.log(`${result.model.id} (${result.model.provider}) thinking=${result.thinkingLevel}`);
+    } else {
+      console.log("Không có model khả dụng để cycle.");
+      process.exit(1);
+    }
+    await disposeRuntime();
+    process.exit(0);
+  }
   if (parsed.mode === "http" || parsed.mode === "rpc") {
     // `--port 0` phải giữ nguyên 0 (cổng tự do) — `|| 3000` từng biến 0 thành
     // 3000 và ghi đè cả port hợp lệ.

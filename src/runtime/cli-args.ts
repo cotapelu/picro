@@ -16,7 +16,7 @@ const MAX_PORT_NUMBER = 65535;
 export interface Args {
   provider?: string;
   model?: string;
-  mode?: string; // "tty" | "http" | "rpc" | "web"
+  mode?: string; // "tty" | "http" | "rpc" | "web" | "print"
   port?: number;
   host?: string;
   apiKey?: string;
@@ -73,6 +73,7 @@ function handleBooleanFlag(arg: string, result: Args): boolean {
     "--no-tools": "noTools", "-nt": "noTools",
     "--no-builtin-tools": "noBuiltinTools", "-nbt": "noBuiltinTools",
     "--web": "mode",
+    "--print": "mode",
     "--no-skills": "noSkills", "-ns": "noSkills",
     "--no-prompt-templates": "noPromptTemplates", "-np": "noPromptTemplates",
     "--no-themes": "noThemes",
@@ -84,7 +85,7 @@ function handleBooleanFlag(arg: string, result: Args): boolean {
   const key = boolFlags[arg];
   if (!key) return false;
   if (key === "mode") {
-    result.mode = "web";
+    result.mode = arg === "--print" ? "print" : "web";
   } else {
     (result as unknown as Record<string, unknown>)[key] = true;
   }
@@ -185,7 +186,7 @@ function handlePortFlag(args: string[], i: number, result: Args): { i: number; h
 function handleModeFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if (argIs("--mode", args, i) && i + 1 < args.length) {
     const mode = args[++i];
-    if (mode === "tty" || mode === "http" || mode === "rpc" || mode === "web") {
+    if (mode === "tty" || mode === "http" || mode === "rpc" || mode === "web" || mode === "print") {
       result.mode = mode;
     } else {
       result.diagnostics.push({ type: "warning", message: `Invalid mode: ${mode}. Valid values: tty, http, rpc, web` });
@@ -350,7 +351,8 @@ const HELP_LINES = [
     '  --port <port>                  HTTP server port (default: 3000)',
     '  --host <host>                  HTTP server host (default: 127.0.0.1)',
     '  --allow-remote                 Allow binding HTTP server to non-loopback hosts',
-    '  --mode <mode>                  Server mode: tty (default), http, rpc',
+    '  --mode <mode>                  Server mode: tty (default), http, rpc, web, print',
+    '  --print                      Chạy chế độ in: cycle model đầu tiên rồi thoát.',
     '  --help, -h                     Show this help',
     '  --version, -v                  Show version number',
     '',
