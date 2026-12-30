@@ -1785,3 +1785,17 @@ management, and OOM safeguards all ported and working.
 - **Verification:** typecheck 0; eslint 0 errors; build pass; chạy thực tế `node dist/cli.js --mode print --models openai/gpt-4o,anthropic/claude-3` → in `poolside/laguna-xs-2.1 (nvidia) thinking=high` rồi thoát exit 0.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** `runtime.cycleModel()` đã có sẵn từ trước, chỉ cần wiring CLI mode print để expose qua headless CLI.
+
+### Iteration 68 (2026-12-29) — Fix unbounded stream thinking loop + RAM growth (tag **P**)
+
+- **Focus:** Ngăn LLM thinking đùn về vô hạn và tràn RAM khi stream chạy cả ngày/tuần từ cloud provider. Nguyên tắc bắt chước pi-mono (packages/ai + packages/agent): không shallow copy partial message mỗi delta, event queue có giới hạn, sawTerminalEvent guard, idle timeout, abort signal tại mọi lớp.
+- **Files Changed:**
+  - `src/llm/event-stream.ts`: thêm `MAX_QUEUE_SIZE = 500`; `push()` drop sự kiện cũ nhất (không phải terminal `done`/`error`) khi queue đầy; terminal event không bao giờ bị drop; async iterator có `STREAM_IDLE_TIMEOUT_MS = 60s` (Promise.race) → yield `error` + `return` thay vì mắc trong `while(true)`.
+  - `src/agent/proxy-stream.ts`: thêm `readWithIdleTimeout()` (60s idle), `sawTerminalEvent` flag (nếu stream kết thúc mà không có `done`/`error` → throw lỗi), kiểm tra `signal.aborted` đầu mỗi vòng lặp, `processProxyEvent` trả về cùng ref `partial` (không `{ ...partial }` mỗi delta).
+  - `src/agent/agent-loop.ts`: `streamingMessage` làm 1 ref duy nhất (ghi đè liên tục, không `{ ...partialMessage }` mỗi delta), `STREAM_REQUEST_TIMEOUT_MS = 60s` bao quanh `this.llmStream()`.
+  - `src/observability/health.ts`: `startPeriodicChecks()` trả về `{ intervalId, stop }` thay vì raw interval ID — ngăn quên `clearInterval`.
+  - `src/modes/interactive/*`: extract pure helpers, setting rows, status helpers, transcript builders từ `interactive-controller.ts` (giảm complexity God Object).
+- **Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx vitest run src/llm/event-stream.test.ts src/agent/agent-loop.test.ts` → **61 pass / 0 fail**; `npx eslint` → 0 errors (chỉ warnings pre-existing trên interactive-controller.ts); `npm run build` → pass.
+- **Commit:** `543fc98` (fix: stop unbounded stream thinking loop and RAM growth).
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
+- **Lesson:** Stream chạy liên tục từ cloud provider không bao giờ được để `while(true)` chạy mù quáng; phải có idle timeout + terminal-event guard + abort signal tại mọi lớp. Event queue phải có cap để không accumulate RAM. Partial message phải dùng 1 ref, không copy mỗi delta.
