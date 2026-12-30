@@ -22,8 +22,8 @@ function createTestConfig(overrides: Partial<any> = {}): any {
       toolExecutionStrategy: "parallel",
     },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: false,
     compaction: { enabled: false, autoCompact: false },
     ...overrides,
@@ -39,8 +39,10 @@ function mockLLM(
     usage: {
       input: 1,
       output: 1,
+      cacheRead: 0,
+      cacheWrite: 0,
       totalTokens: 2,
-      cost: { input: 0, output: 0, total: 0 },
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     },
     toolCalls: [],
   });
@@ -82,7 +84,7 @@ describe("Agent (extra)", () => {
               input: 0,
               output: 0,
               total: 0,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ name: "mytool", arguments: { x: 1 }, id: "c1" }],
           };
@@ -94,7 +96,7 @@ describe("Agent (extra)", () => {
               input: 2,
               output: 3,
               total: 5,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };

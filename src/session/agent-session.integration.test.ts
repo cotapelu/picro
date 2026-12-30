@@ -31,7 +31,7 @@ function createMockLLM(response: string, toolCalls: any[] = []) {
     return {
       content: response,
       stopReason: 'stop',
-      usage: { input: 100, output: 50, totalTokens: 150, cost: { input: 0, output: 0, total: 0 } },
+      usage: { input: 100, output: 50, totalTokens: 150, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
       toolCalls,
     };
   };
@@ -46,7 +46,7 @@ function createSequentialMockLLM(responses: string[]) {
     return {
       content: response,
       stopReason: 'stop',
-      usage: { input: 100, output: 50, totalTokens: 150, cost: { input: 0, output: 0, total: 0 } },
+      usage: { input: 100, output: 50, totalTokens: 150, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
       toolCalls: [],
     };
   };

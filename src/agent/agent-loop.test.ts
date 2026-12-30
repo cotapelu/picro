@@ -30,8 +30,10 @@ const defaultLLMComplete = createMockLLMComplete({
   usage: {
     input: 10,
     output: 20,
+    cacheRead: 0,
+    cacheWrite: 0,
     totalTokens: 30,
-    cost: { input: 0, output: 0, total: 0 },
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
   },
   toolCalls: [],
 });
@@ -83,8 +85,8 @@ function createTestConfig(overrides?: Partial<AgentConfig>): AgentConfig {
       toolExecutionStrategy: "parallel",
     },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: false,
     compaction: { enabled: true, autoCompact: true },
     ...overrides,
@@ -363,8 +365,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 10,
               output: 5,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 15,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ name: "echo", arguments: { message: "hello" } }],
             raw: {},
@@ -376,8 +380,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 20,
               output: 10,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 30,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
             raw: {},
@@ -445,8 +451,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 10,
           output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 10,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ name: "bad", arguments: {} }],
         raw: {},
@@ -543,8 +551,10 @@ describe("AgentLoop", () => {
                 usage: {
                   input: 1,
                   output: 1,
+                  cacheRead: 0,
+                  cacheWrite: 0,
                   totalTokens: 2,
-                  cost: { input: 0, output: 0, total: 0 },
+                  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
                 },
                 toolCalls: [],
                 raw: {},
@@ -558,8 +568,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 0,
             output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 0,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
           raw: {},
@@ -748,8 +760,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
         raw: {},
@@ -927,8 +941,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 10,
           output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 10,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "1", name: "echo", arguments: {} }],
         raw: {},
@@ -1007,8 +1023,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 10,
               output: 5,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 15,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: "t1", name: "t", arguments: {} }],
             raw: {},
@@ -1020,8 +1038,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 20,
             output: 10,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 30,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
           raw: {},
@@ -1066,8 +1086,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 10,
           output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 10,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "c1", name: "e", arguments: {} }],
         raw: {},
@@ -1116,8 +1138,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 10,
           output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 10,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "c2", name: "e", arguments: {} }],
         raw: {},
@@ -1161,8 +1185,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 1,
             output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 2,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         } as LLMResponse;
@@ -1206,8 +1232,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 10,
           output: 5,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 15,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "callABC", name: "g", arguments: {} }],
         raw: {},
@@ -1288,8 +1316,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           } as LLMResponse;
@@ -1300,8 +1330,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           } as LLMResponse;
@@ -1357,8 +1389,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: "t1", name: "testTool", arguments: {} }],
           } as LLMResponse;
@@ -1369,8 +1403,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           } as LLMResponse;
@@ -1425,8 +1461,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 1,
             output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 2,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         } as LLMResponse;
@@ -1491,8 +1529,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "t1", name: "term", arguments: {} }],
       });
@@ -1553,8 +1593,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [
               { id: "c1", name: "term", arguments: {} },
@@ -1568,8 +1610,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 1,
             output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 2,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         };
@@ -1640,8 +1684,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: "t1", name: "term", arguments: {} }],
           } as LLMResponse;
@@ -1652,8 +1698,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           } as LLMResponse;
@@ -1707,8 +1755,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 1,
             output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 2,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls:
             llmCallCount === 1
@@ -1770,8 +1820,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 1,
             output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 2,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         };
@@ -1831,8 +1883,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: `c${callCount}`, name: "echo", arguments: {} }],
           };
@@ -1843,8 +1897,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };
@@ -1894,8 +1950,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       });
@@ -1947,8 +2005,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [
               { id: "call1", name: "echo", arguments: { msg: "hello" } },
@@ -1961,8 +2021,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };
@@ -2046,8 +2108,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: `c${callCount}`, name: "echo", arguments: {} }],
           };
@@ -2058,8 +2122,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };
@@ -2117,8 +2183,10 @@ describe("AgentLoop", () => {
           usage: {
             input: 1,
             output: 1,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 2,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         };
@@ -2180,8 +2248,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       });
@@ -2228,8 +2298,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       });
@@ -2284,8 +2356,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       });
@@ -2335,8 +2409,10 @@ describe("AgentLoop", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       });
@@ -2397,8 +2473,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: "t1", name: "image_tool", arguments: {} }],
           };
@@ -2409,8 +2487,10 @@ describe("AgentLoop", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };

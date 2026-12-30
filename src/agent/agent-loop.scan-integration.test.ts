@@ -35,7 +35,7 @@ function createScanningLLM(
       content: hasTools ? "Continuing scan..." : "Scan complete",
       stopReason: hasTools ? "tool_call" : "stop",
       toolCalls: hasTools ? toolCalls : [],
-      usage: { input: 10, output: 20, totalTokens: 30, cost: { input: 0, output: 0, total: 0 } },
+      usage: { input: 10, output: 20, totalTokens: 30, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
     };
   };
 }
@@ -50,8 +50,8 @@ function createConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
     contextBuilder: { maxTokens: 128000, reservedTokens: 4096, minMessages: 5, enableMemoryInjection: false },
     executor: { timeout: 30000, cacheEnabled: false, toolExecutionStrategy: "parallel" },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: false,
     compaction: { enabled: false, autoCompact: false },
     ...overrides,

@@ -15,8 +15,10 @@ const mockLLMProvider = async (
     usage: {
       input: 10,
       output: 20,
+      cacheRead: 0,
+      cacheWrite: 0,
       totalTokens: 30,
-      cost: { input: 0, output: 0, total: 0 },
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     },
     toolCalls: [],
   };
@@ -41,8 +43,8 @@ function createTestConfig(overrides?: Partial<AgentConfig>): AgentConfig {
       toolExecutionStrategy: "parallel",
     },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: false,
     compaction: { enabled: true, autoCompact: true },
     ...overrides,

@@ -33,8 +33,8 @@ function defaultConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
       toolExecutionStrategy: "parallel",
     },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: false,
     compaction: { enabled: false, autoCompact: false },
     ...overrides,
@@ -120,8 +120,10 @@ describe("AgentLoop Coverage", () => {
             usage: {
               input: 10,
               output: 10,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 20,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           },
@@ -458,13 +460,13 @@ describe("AgentLoop Coverage", () => {
           ? {
               content: "use tool",
               stopReason: "toolUse",
-              usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+              usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
               toolCalls: [{ id: "c1", name: "echo", arguments: {} }],
             }
           : {
               content: "final",
               stopReason: "stop",
-              usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+              usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
               toolCalls: [],
             };
       };
@@ -637,7 +639,7 @@ describe("AgentLoop Coverage", () => {
           ({
             content: "ok",
             stopReason: "stop",
-            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
             toolCalls: [],
           }) as any,
         idleStream,
@@ -715,7 +717,7 @@ describe("AgentLoop Coverage", () => {
         return {
           content: "ok",
           stopReason: "stop",
-          usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+          usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           toolCalls: [],
         } as any;
       };
@@ -739,7 +741,7 @@ describe("AgentLoop Coverage", () => {
         return {
           content: "ok",
           stopReason: "stop",
-          usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+          usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           toolCalls: [],
         } as any;
       };
@@ -852,7 +854,7 @@ describe("AgentLoop Coverage", () => {
           ({
             content: "use tool",
             stopReason: "toolUse",
-            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
             toolCalls: [{ id: "c1", name: "echo", arguments: {} }],
           }) as any,
         idleStream,
@@ -916,7 +918,7 @@ describe("AgentLoop Coverage", () => {
           ({
             content,
             stopReason: "stop",
-            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
             toolCalls: [],
           }) as any,
         idleStream,
@@ -946,7 +948,7 @@ describe("AgentLoop Coverage", () => {
           ({
             content: 42,
             stopReason: "stop",
-            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
             toolCalls: [],
           }) as any,
         idleStream,
@@ -979,7 +981,7 @@ describe("AgentLoop Coverage", () => {
             ? {
                 content: "calling",
                 stopReason: "toolUse",
-                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
                 toolCalls: [
                   { id: "t1", name: "echo", arguments: '{"a":1}' },
                   // Invalid JSON must degrade to an empty argument object, not throw.
@@ -989,7 +991,7 @@ describe("AgentLoop Coverage", () => {
             : {
                 content: "final",
                 stopReason: "stop",
-                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
                 toolCalls: [],
               };
         },
@@ -1019,7 +1021,7 @@ describe("AgentLoop Coverage", () => {
           ({
             content: "answer",
             toolCalls: [],
-            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           }) as any,
         idleStream,
         [],
@@ -1091,7 +1093,7 @@ describe("AgentLoop Coverage", () => {
           ({
             content: "ok",
             stopReason: "stop",
-            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+            usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
             toolCalls: [],
           }) as any,
         idleStream,
@@ -1213,13 +1215,13 @@ describe("AgentLoop Coverage", () => {
             ? {
                 content: "mass",
                 stopReason: "toolUse",
-                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
                 toolCalls: Array.from({ length: total }, (_, i) => ({ id: `c${i}`, name: "echo", arguments: {} })),
               }
             : {
                 content: "final",
                 stopReason: "stop",
-                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, total: 0 } },
+                usage: { input: 1, output: 1, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
                 toolCalls: [],
               };
         },

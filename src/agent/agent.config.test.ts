@@ -243,8 +243,10 @@ describe("Agent config and internal methods", () => {
           usage: {
             input: 10,
             output: 20,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 30,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         });
@@ -275,8 +277,10 @@ describe("Agent config and internal methods", () => {
           usage: {
             input: 10,
             output: 20,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 30,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         });
@@ -412,8 +416,10 @@ describe("Agent config and internal methods", () => {
         usage: {
           input: 0,
           output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 0,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       }));
@@ -433,8 +439,10 @@ describe("Agent config and internal methods", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       }));
@@ -471,8 +479,10 @@ describe("Agent config and internal methods", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       }));

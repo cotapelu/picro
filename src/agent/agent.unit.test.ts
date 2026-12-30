@@ -10,8 +10,10 @@ const mockLLMProvider = async (): Promise<any> => ({
   usage: {
     input: 10,
     output: 20,
+    cacheRead: 0,
+    cacheWrite: 0,
     totalTokens: 30,
-    cost: { input: 0, output: 0, total: 0 },
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
   },
   toolCalls: [],
 });
@@ -83,13 +85,13 @@ describe("Agent (unit)", () => {
       expect((agent as any).steeringQueue.getMode()).toBe("drain-all");
     });
 
-    it('should map queueMode "one-at-a-time" to "dequeue-one"', () => {
+    it('should map queueMode "one-at-a-time" to "one-at-a-time"', () => {
       const agent = new Agent(
         undefined as any,
         [],
         defaultConfig({ queueMode: "one-at-a-time" }),
       );
-      expect((agent as any).steeringQueue.getMode()).toBe("dequeue-one");
+      expect((agent as any).steeringQueue.getMode()).toBe("one-at-a-time");
     });
 
     it("should map followUpMode to followUpQueue mode", () => {
@@ -98,7 +100,7 @@ describe("Agent (unit)", () => {
         [],
         defaultConfig({ followUpMode: "one-at-a-time" }),
       );
-      expect((agent as any).followUpQueue.getMode()).toBe("dequeue-one");
+      expect((agent as any).followUpQueue.getMode()).toBe("one-at-a-time");
     });
 
     it("should register executors handlers as tools", () => {

@@ -39,8 +39,10 @@ const defaultLLMComplete = async (
   usage: {
     input: 10,
     output: 20,
+    cacheRead: 0,
+    cacheWrite: 0,
     totalTokens: 30,
-    cost: { input: 0, output: 0, total: 0 },
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
   },
   toolCalls: [],
 });
@@ -89,8 +91,8 @@ function createTestConfig(overrides?: Partial<AgentConfig>): AgentConfig {
       toolExecutionStrategy: "parallel",
     },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: false,
     compaction: { enabled: true, autoCompact: true },
     ...overrides,
@@ -139,8 +141,10 @@ describe("AgentLoop Branch Coverage", () => {
           usage: {
             input: 0,
             output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 0,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
         };
@@ -376,8 +380,10 @@ describe("AgentLoop Branch Coverage", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: `c${callCount}`, name: "echo", arguments: {} }],
           };
@@ -388,8 +394,10 @@ describe("AgentLoop Branch Coverage", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };
@@ -478,8 +486,10 @@ describe("AgentLoop Branch Coverage", () => {
           usage: {
             input: 10,
             output: 5,
+            cacheRead: 0,
+            cacheWrite: 0,
             totalTokens: 15,
-            cost: { input: 0, output: 0, total: 0 },
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls:
             llmCount === 1 ? [{ id: "t1", name: "test", arguments: {} }] : [],
@@ -528,8 +538,10 @@ describe("AgentLoop Branch Coverage", () => {
         usage: {
           input: 10,
           output: 20,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 30,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
       });
@@ -614,8 +626,10 @@ describe("AgentLoop Branch Coverage", () => {
         usage: {
           input: 1,
           output: 1,
+          cacheRead: 0,
+          cacheWrite: 0,
           totalTokens: 2,
-          cost: { input: 0, output: 0, total: 0 },
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "c1", name: "term", arguments: {} }],
       });
@@ -681,8 +695,10 @@ describe("AgentLoop Branch Coverage", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: "t1", name: "term", arguments: {} }],
           } as LLMResponse;
@@ -693,8 +709,10 @@ describe("AgentLoop Branch Coverage", () => {
             usage: {
               input: 1,
               output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
               totalTokens: 2,
-              cost: { input: 0, output: 0, total: 0 },
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
           };

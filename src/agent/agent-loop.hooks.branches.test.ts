@@ -17,8 +17,10 @@ const defaultLLMComplete = async (
   usage: {
     input: 1,
     output: 1,
+    cacheRead: 0,
+    cacheWrite: 0,
     totalTokens: 2,
-    cost: { input: 0, output: 0, total: 0 },
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
   },
   toolCalls: [],
 });
@@ -54,8 +56,8 @@ function defaultConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
       toolExecutionStrategy: "parallel",
     },
     enableLogging: false,
-    steeringMode: "dequeue-one",
-    followUpMode: "dequeue-one",
+    steeringMode: "one-at-a-time",
+    followUpMode: "one-at-a-time",
     debug: true,
     compaction: { enabled: false, autoCompact: false },
     ...overrides,

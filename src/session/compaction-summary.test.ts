@@ -27,7 +27,7 @@ describe('compact (LLM summarization)', () => {
       role: 'assistant',
       content: [{ type: 'text', text: 'Hi' }],
       timestamp: Date.now(),
-      usage: { input: 10, output: 5, totalTokens: 15, cost: { input: 0, output: 0, total: 0 } },
+      usage: { input: 10, output: 5, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
       stopReason: 'stop',
       api: 'test',
       provider: 'test',
