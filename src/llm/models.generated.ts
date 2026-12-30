@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.041, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.042, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -5108,7 +5108,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: 128000,
+			contextWindow: 40960,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-coder": {
@@ -5564,8 +5564,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.029, output: 0.175, cacheRead: 0.00145, cacheWrite: 0 },
-			contextWindow: 1048576,
-			maxTokens: 235929
+			contextWindow: 262144,
+			maxTokens: 262144
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen4-max": {
 			id: "qwen/qwen4-max",

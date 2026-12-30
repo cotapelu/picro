@@ -283,7 +283,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       onToggleExpand,
       onAppAction,
       autocompleteProvider,
-      autocompleteMaxVisible = 5,
+      autocompleteMaxVisible = 50,
       searchActive = false,
       onHeightChange,
       onSearchChange,
@@ -1064,8 +1064,9 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       const before = line.slice(0, current.cursorCol);
       const trimmed = before.trimStart();
       // Lệnh slash: chỉ khi bắt đầu dòng (như pi-mono: slash menu ở đầu message).
-      if (trimmed.startsWith("/") && !trimmed.includes(" ")) {
-        const prefix = trimmed.slice(1);
+      if (trimmed.startsWith("/")) {
+        const afterSlash = trimmed.slice(1);
+        const prefix = afterSlash.split(/\s+/, 1)[0] ?? "";
         const items = fuzzyFilter(
           (providerCommands(provider) ?? []).map((cmd) => ({
             value: cmd.name,
@@ -1374,9 +1375,15 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       // (pi-mono: Enter chọn lệnh slash đã gợi ý).
       if (line.trimStart().startsWith("/") && autocompleteProvider) {
         refreshAutocomplete(true);
-        if (autocompleteRef.current) {
-          applyAutocomplete();
-          return;
+        const state = autocompleteRef.current;
+        if (state) {
+          const item = state.items[state.selected];
+          // Chỉ áp dụng khi chọn đúng chính xác tên lệnh (hoặc gõ "/" trống lấy item đầu).
+          const exactMatch = !state.prefix || item?.value === state.prefix;
+          if (exactMatch && applyAutocomplete()) {
+            submit();
+            return;
+          }
         }
       }
       // Dấu "\" ở cuối dòng => xuống dòng thay vì gửi (terminal không có Shift+Enter).
@@ -1624,6 +1631,14 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
               </Text>
             );
           })}
+          {autocomplete.items.length > autocompleteMaxVisible ? (
+            <Text>
+              {fg(
+                "muted",
+                `… ${autocomplete.selected + 1}/${autocomplete.items.length}`,
+              )}
+            </Text>
+          ) : null}
         </Box>
       ) : null}
       {visibleLines.map((line, i) => {
