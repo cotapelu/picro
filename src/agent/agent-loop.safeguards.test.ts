@@ -65,9 +65,7 @@ describe('AgentLoop Memory Safeguards', () => {
       strategy,
       llmComplete,
       llmStream,
-      undefined,
-      [],
-    );
+      );;
     // Initialize minimal state
     loop['state'] = {
       history: [],

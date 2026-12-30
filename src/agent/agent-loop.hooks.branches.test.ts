@@ -125,9 +125,7 @@ describe("AgentLoop Hooks Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         dummyStreamProvider,
-        undefined,
-        [],
-      );
+      );;
 
       const result = await loop.run(
         "test",
@@ -156,9 +154,7 @@ describe("AgentLoop Hooks Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         dummyStreamProvider,
-        undefined,
-        [],
-      );
+      );;
 
       const result = await loop.run(
         "test",

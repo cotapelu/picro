@@ -42,7 +42,7 @@ function defaultConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
 }
 
 /** Stream provider for the non-streaming tests below: never invoked by the loop. */
-const idleStream = async function* (): AsyncGenerator<any> {
+const idleStream = async function* (): AsyncIterable<any> {
   yield { type: "done", message: { content: [], stopReason: "stop" } };
 };
 
@@ -84,7 +84,7 @@ describe("AgentLoop Coverage", () => {
       const streamProvider = async function* (
         _context: Context,
         _options?: any,
-      ): AsyncGenerator<any> {
+      ): AsyncIterable<any> {
         // start
         yield {
           type: "start",

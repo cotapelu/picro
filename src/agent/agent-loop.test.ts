@@ -42,7 +42,7 @@ const createMockLLMStream = (chunks: string[]) => {
   return async function* (
     _context: Context,
     _options?: any,
-  ): AsyncGenerator<any> {
+  ): AsyncIterable<any> {
     for (const chunk of chunks) {
       yield { type: "text_delta", delta: chunk };
     }
@@ -119,9 +119,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const state = loop.getState();
       expect(state.isRunning).toBe(false);
       expect(state.round).toBe(0);
@@ -138,9 +136,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const runPromise = loop.run(
         "test",
         new MessageQueue(),
@@ -163,9 +159,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "Hello",
         new MessageQueue(),
@@ -190,9 +184,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "Test",
         new MessageQueue(),
@@ -215,9 +207,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "Test",
         new MessageQueue(),
@@ -239,9 +229,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       // Abort quickly
       setTimeout(() => loop.abort(), 10);
 
@@ -272,9 +260,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
 
 
       const result = await loop.stream(
@@ -298,9 +284,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       expect(loop.getState().isCancelled).toBe(false);
       loop.abort();
       expect(loop.getState().isCancelled).toBe(true);
@@ -322,9 +306,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run("test", new MessageQueue(), new MessageQueue());
 
       expect(startSpy).toHaveBeenCalled();
@@ -401,9 +383,7 @@ describe("AgentLoop", () => {
         reactStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
 
       const result = await loop.run(
         "test",
@@ -470,9 +450,7 @@ describe("AgentLoop", () => {
         simple,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
 
       const result = await loop.run(
         "test",
@@ -511,9 +489,7 @@ describe("AgentLoop", () => {
         strategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
 
       const result = await loop.run(
         "test",
@@ -586,9 +562,7 @@ describe("AgentLoop", () => {
         strategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const runPromise = loop.run(
         "test",
         new MessageQueue(),
@@ -622,9 +596,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run("test", new MessageQueue(), new MessageQueue());
       const state1 = loop.getState();
       expect(state1.round).toBeGreaterThan(0);
@@ -656,9 +628,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "hello",
         new MessageQueue(),
@@ -689,9 +659,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run("test", steeringQueue, new MessageQueue());
       const state = loop.getState();
       const steeringTurns = state.history.filter(
@@ -724,9 +692,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run(
         "new",
         new MessageQueue(),
@@ -751,9 +717,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const response: LLMResponse = {
         content: "text only",
         stopReason: "stop",
@@ -784,9 +748,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result: any = { toolName: "bad", error: "boom", toolCallId: "123" };
       const turn = (loop as any).createToolTurn(result);
       expect(turn.role).toBe("tool");
@@ -804,9 +766,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result: any = {
         toolName: "ok",
         result: "good",
@@ -829,9 +789,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const queue = new MessageQueue();
       queue.enqueue({
         role: "user",
@@ -859,9 +817,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const ctrl1 = new AbortController();
       const ctrl2 = new AbortController();
       const combined = combineSignals(ctrl1.signal, ctrl2.signal);
@@ -884,9 +840,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const ctrl = new AbortController();
       ctrl.abort();
       const combined = combineSignals(ctrl.signal, undefined);
@@ -909,9 +863,7 @@ describe("AgentLoop", () => {
         strategyWithTransform as any,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const spy = vi.fn();
       emitter.on("llm:request", spy as any);
       await loop.run("hello", new MessageQueue(), new MessageQueue());
@@ -957,9 +909,7 @@ describe("AgentLoop", () => {
         infiniteStrategy as any,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -990,9 +940,7 @@ describe("AgentLoop", () => {
         strategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const debugSpy = vi.fn();
       emitter.on("debug:run:timing", debugSpy as any);
       await loop.run("test", new MessageQueue(), new MessageQueue());
@@ -1055,9 +1003,7 @@ describe("AgentLoop", () => {
         reactStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const debugSpy = vi.fn();
       emitter.on("debug:round:timing", debugSpy as any);
       await loop.run("test", new MessageQueue(), new MessageQueue());
@@ -1102,9 +1048,7 @@ describe("AgentLoop", () => {
         strategyFalse,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1154,9 +1098,7 @@ describe("AgentLoop", () => {
         strategyTrue,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1201,9 +1143,7 @@ describe("AgentLoop", () => {
         strategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const externalSignal = new AbortController().signal;
       await loop.run(
         "test",
@@ -1248,9 +1188,7 @@ describe("AgentLoop", () => {
         new ReActLoopStrategy(),
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run("test", new MessageQueue(), new MessageQueue());
       const state = loop.getState();
       const toolTurn = state.history.find((t) => t.role === "tool");
@@ -1268,9 +1206,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run("first", new MessageQueue(), new MessageQueue());
       expect(loop.getState().round).toBeGreaterThan(0);
       loop.reset();
@@ -1290,9 +1226,7 @@ describe("AgentLoop", () => {
         strategy,
         defaultLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const state1 = loop.getState();
       (state1 as any).round = 999;
       const state2 = loop.getState();
@@ -1347,9 +1281,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       // Enqueue follow-up turn
       followUpQueue.enqueue({
         role: "user",
@@ -1431,9 +1363,7 @@ describe("AgentLoop", () => {
         falseStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "initial",
         new MessageQueue(),
@@ -1494,9 +1424,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "initial",
         new MessageQueue(),
@@ -1551,9 +1479,7 @@ describe("AgentLoop", () => {
         continueStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1638,9 +1564,7 @@ describe("AgentLoop", () => {
         continueStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1720,9 +1644,7 @@ describe("AgentLoop", () => {
         falseStrategy,
         customLLMComplete,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "initial",
         new MessageQueue(),
@@ -1792,9 +1714,7 @@ describe("AgentLoop", () => {
         new ReActLoopStrategy(),
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1842,9 +1762,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1918,9 +1836,7 @@ describe("AgentLoop", () => {
         new ReActLoopStrategy(),
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -1965,9 +1881,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       await loop.run("test", new MessageQueue(), new MessageQueue());
       expect(hook).not.toHaveBeenCalled();
     });
@@ -2039,9 +1953,7 @@ describe("AgentLoop", () => {
         new ReActLoopStrategy(),
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -2146,9 +2058,7 @@ describe("AgentLoop", () => {
         continueStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -2207,9 +2117,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "initial",
         new MessageQueue(),
@@ -2263,9 +2171,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run("prompt", steeringQueue, followUpQueue);
       if (!result.success) {
         console.error("Run failed:", result.error);
@@ -2314,9 +2220,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run("prompt", steeringQueue, followUpQueue);
       if (!result.success) {
         console.error("Run failed:", result.error);
@@ -2371,9 +2275,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run("prompt", steeringQueue, followUpQueue);
       if (!result.success) {
         console.error("Run failed:", result.error);
@@ -2427,9 +2329,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run("prompt", steeringQueue, followUpQueue);
       if (!result.success) {
         console.error("Run failed:", result.error);
@@ -2504,9 +2404,7 @@ describe("AgentLoop", () => {
         simpleStrategy,
         customLLM,
         defaultLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run("prompt", steeringQueue, followUpQueue);
       if (!result.success) {
         console.error("Run failed:", result.error);

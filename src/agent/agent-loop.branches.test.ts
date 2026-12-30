@@ -21,7 +21,7 @@ const createMockLLMStreamErrorNoDone = (chunks: string[], errorMsg: string) => {
   return async function* (
     _context: Context,
     _options?: any,
-  ): AsyncGenerator<any> {
+  ): AsyncIterable<any> {
     for (const chunk of chunks) {
       yield { type: "text_delta", delta: chunk };
     }
@@ -51,7 +51,7 @@ const createMockLLMStream = (chunks: string[]) => {
   return async function* (
     _context: Context,
     _options?: any,
-  ): AsyncGenerator<any> {
+  ): AsyncIterable<any> {
     for (const chunk of chunks) {
       yield { type: "text_delta", delta: chunk };
     }
@@ -158,9 +158,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         customLLM,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const runPromise = loop.run(
         "test",
         new MessageQueue(),
@@ -181,7 +179,7 @@ describe("AgentLoop Branch Coverage", () => {
       const customLLMStream = async function* (
         context: Context,
         options?: any,
-      ): AsyncGenerator<any> {
+      ): AsyncIterable<any> {
         expect(options?.signal).toBeDefined();
         yield { type: "text_delta", delta: "Hello" };
         // If already aborted (e.g. abort() was called before we registered
@@ -208,9 +206,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         customLLMStream,
-        undefined,
-        [],
-      );
+      );;
       const gen = loop.stream("test", new MessageQueue(), new MessageQueue());
 
       let finalResult: any;
@@ -248,9 +244,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         errorStream,
-        undefined,
-        [],
-      );
+      );;
       const gen = loop.stream("test", new MessageQueue(), new MessageQueue());
       let finalResult: any;
       while (true) {
@@ -268,7 +262,7 @@ describe("AgentLoop Branch Coverage", () => {
       const streamWithError = async function* (
         _context: Context,
         _options?: any,
-      ): AsyncGenerator<any> {
+      ): AsyncIterable<any> {
         yield { type: "text_delta", delta: "Hi" };
         yield { type: "error", error: { errorMessage: "Service unavailable" } };
       };
@@ -280,9 +274,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         streamWithError,
-        undefined,
-        [],
-      );
+      );;
       const gen = loop.stream("test", new MessageQueue(), new MessageQueue());
       let finalResult: any;
       while (true) {
@@ -310,9 +302,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -335,9 +325,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -412,9 +400,7 @@ describe("AgentLoop Branch Coverage", () => {
         new ReActLoopStrategy(),
         multiRoundLLM,
         defaultLLMComplete,
-        undefined,
-        [],
-      );
+      );;
 
       const consoleSpy = vi
         .spyOn(console, "error")
@@ -450,9 +436,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -510,9 +494,7 @@ describe("AgentLoop Branch Coverage", () => {
         new ReActLoopStrategy(),
         llmWithTool,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
 
       const result = await loop.run(
         "test",
@@ -553,9 +535,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         llmReturnEmpty,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -576,9 +556,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const combined = combineSignals(undefined, undefined);
       expect(combined.aborted).toBe(false);
     });
@@ -592,9 +570,7 @@ describe("AgentLoop Branch Coverage", () => {
         strategy,
         defaultLLMComplete,
         createMockLLMStream(["hi"]),
-        undefined,
-        [],
-      );
+      );;
       const ctrl = new AbortController();
       ctrl.abort();
       const combined = combineSignals(ctrl.signal, undefined);
@@ -648,9 +624,7 @@ describe("AgentLoop Branch Coverage", () => {
         continueStrategy,
         llm,
         defaultLLMComplete,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -731,9 +705,7 @@ describe("AgentLoop Branch Coverage", () => {
         falseStrategy,
         llm,
         defaultLLMComplete,
-        undefined,
-        [],
-      );
+      );;
       const result = await loop.run(
         "initial",
         new MessageQueue(),
