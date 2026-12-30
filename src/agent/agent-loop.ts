@@ -586,11 +586,14 @@ export class AgentLoop {
               ],
           };
 
-          let partialMessage: any = null;
+          let streamingMessage: any = null;
           let streamError: string | null = null;
           const MAX_STREAM_RETRIES = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
           let streamAttempt = 0;
           let totalRetryDelayMs = 0;
+
+          /** Thời gian tối đa (ms) đợi provider trả về stream object trước khi coi như yêu cầu bị treo. */
+          const STREAM_REQUEST_TIMEOUT_MS = 60_000;
 
           // Retry transparently on transient provider failures that surface
           // BEFORE any content reached the caller (e.g. HTTP 429 with no body,
@@ -600,7 +603,14 @@ export class AgentLoop {
           for (;;) {
             let yieldedAny = false;
             try {
-              const rawStream = await this.llmStream(llmContext, streamOptions);
+              const rawStream = await Promise.race([
+                this.llmStream(llmContext, streamOptions),
+                new Promise<never>((_resolve, reject) => {
+                  setTimeout(() => {
+                    reject(new Error('Stream request timeout: provider did not return stream'));
+                  }, STREAM_REQUEST_TIMEOUT_MS);
+                }),
+              ]);
               for await (const event of rawStream) {
                 if (event?.type === "error" && !yieldedAny) {
                   const payload: any = event?.error;
@@ -617,24 +627,24 @@ export class AgentLoop {
 
               switch (event.type) {
                 case "start":
-                  partialMessage = event.partial;
+                  streamingMessage = event.partial;
                   await this.emitter.emit({
                     type: "message:start",
                     timestamp: Date.now(),
                     round: this.state.round,
-                    message: { ...partialMessage },
+                    message: streamingMessage,
                   } as any);
                   break;
 
                 case "text_start":
                 case "thinking_start":
                 case "toolcall_start":
-                  if (partialMessage) {
+                  if (streamingMessage) {
                     await this.emitter.emit({
                       type: "message:update",
                       timestamp: Date.now(),
                       round: this.state.round,
-                      message: { ...partialMessage },
+                      message: streamingMessage,
                     } as any);
                   }
                   break;
@@ -642,12 +652,12 @@ export class AgentLoop {
                 case "text_delta":
                 case "thinking_delta":
                 case "toolcall_delta":
-                  if (partialMessage) {
+                  if (streamingMessage) {
                     await this.emitter.emit({
                       type: "message:update",
                       timestamp: Date.now(),
                       round: this.state.round,
-                      message: { ...partialMessage },
+                      message: streamingMessage,
                       delta: event.delta,
                     } as any);
                   }
@@ -660,7 +670,8 @@ export class AgentLoop {
                   break;
 
                 case "done":
-                  finalMessage = event.message;
+                  finalMessage = streamingMessage ?? event.message;
+                  streamingMessage = undefined;
                   await this.emitter.emit({
                     type: "message:end",
                     timestamp: Date.now(),
@@ -672,6 +683,7 @@ export class AgentLoop {
                 case "error":
                   streamError = event.error?.errorMessage || "Stream error";
                   this.state.isCancelled = true;
+                  streamingMessage = undefined;
                   await this.emitter.emit({
                     type: "error",
                     timestamp: Date.now(),
@@ -721,7 +733,7 @@ export class AgentLoop {
               } as any);
               totalRetryDelayMs += delay;
               await abortableSleep(delay, combinedSignal);
-              partialMessage = null;
+              streamingMessage = null;
               continue;
             }
             // Mark error as having exhausted stream-level retries

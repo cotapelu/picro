@@ -58,6 +58,33 @@ function* processStreamLine(
  * Stream function that proxies requests through a server.
  * Reconstructs assistant message from delta events.
  */
+/** Thời gian tối đa (ms) stream được phép im lặng không có event nào đến trước khi coi như treo. */
+const STREAM_IDLE_TIMEOUT_MS = 60_000;
+
+/** Đợi đọc từ reader với giới hạn thời gian idle. Nếu quá thời gian mà không có dữ liệu, ném lỗi để dừng stream. */
+async function readWithIdleTimeout(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal?: AbortSignal
+): Promise<{ done: boolean; value: Uint8Array | null }> {
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const idlePromise = new Promise<never>((_resolve, reject) => {
+    idleTimer = setTimeout(() => {
+      reject(new Error('Stream idle timeout: no data from provider'));
+    }, STREAM_IDLE_TIMEOUT_MS);
+  });
+
+  const readPromise = reader.read();
+
+  try {
+    const result = await Promise.race([readPromise, idlePromise]);
+    return { done: result.done, value: result.value ?? null };
+  } finally {
+    if (idleTimer !== undefined) {
+      clearTimeout(idleTimer);
+    }
+  }
+}
+
 export function createProxyStream(
   options: ProxyOptions
 ): (model: any, context: any, streamOptions?: any) => AsyncIterable<LLMStreamEvent> {
@@ -70,6 +97,8 @@ export function createProxyStream(
     };
 
     let onAbort: (() => void) | undefined;
+    let sawTerminalEvent = false;
+    let lastActivity = Date.now();
 
     try {
       const response = await fetch(`${options.proxyUrl}/api/stream`, {
@@ -112,20 +141,32 @@ export function createProxyStream(
       }
 
       while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
         if (options.signal?.aborted) {
           throw new Error('Request aborted');
         }
+
+        const { done, value } = await readWithIdleTimeout(reader, options.signal);
+
+        if (done || !value) break;
+
+        lastActivity = Date.now();
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
         for (const line of lines) {
-          yield* processStreamLine(line, decoder, buffer, partial, options.signal);
+          for (const event of processStreamLine(line, decoder, buffer, partial, options.signal)) {
+            if (event.type === 'done' || event.type === 'error') {
+              sawTerminalEvent = true;
+            }
+            yield event;
+          }
         }
+      }
+
+      if (!sawTerminalEvent) {
+        throw new Error('Stream ended without terminal event (no done/error from provider)');
       }
 
       // Emit final done
@@ -174,24 +215,15 @@ export function processProxyEvent(
         partial.content.unshift({ type: 'text', text: '' });
       }
       (partial.content[0] as any).text += event.delta;
-      return {
-        type: 'text_delta',
-        contentIndex: 0,
-        delta: event.delta,
-        partial: { ...partial },
-      };
+      // Trả về cùng ref partial (không shallow copy) để consumer không tạo object mới mỗi delta.
+      return { type: 'text_delta', contentIndex: 0, delta: event.delta, partial };
 
     case 'thinking_delta':
       if (partial.content.length === 0 || partial.content[0].type !== 'thinking') {
         partial.content.unshift({ type: 'thinking', thinking: '' });
       }
       (partial.content[0] as any).thinking += event.delta;
-      return {
-        type: 'thinking_delta',
-        contentIndex: 0,
-        delta: event.delta,
-        partial: { ...partial },
-      };
+      return { type: 'thinking_delta', contentIndex: 0, delta: event.delta, partial };
 
     case 'toolcall_delta': {
       const existingIdx = partial.content.findIndex(
@@ -218,7 +250,7 @@ export function processProxyEvent(
         type: 'toolcall_delta',
         contentIndex: partial.content.length - 1,
         delta: event.delta,
-        partial: { ...partial },
+        partial,
       };
     }
 

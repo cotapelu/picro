@@ -1,0 +1,75 @@
+// Interactive pure helpers — side-effect free, không phụ thuộc instance state.
+import type { OverlayRequest } from './types.js';
+
+const TRUNCATE_MIDDLE_MAX = 60;
+
+/** Cắt giữa chuỗi dài để vừa một dòng transcript. */
+export function truncateMiddle(text: string, max = TRUNCATE_MIDDLE_MAX): string {
+  const flat = text.replace(/[\n\t]+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const half = Math.floor((max - 1) / 2);
+  return `${flat.slice(0, half)}…${flat.slice(flat.length - half)}`;
+}
+
+/** Gộp text từ kết quả tool (chuỗi hoặc mảng block). */
+export function textOfToolResult(result: any): string {
+  if (!result) return '';
+  const content = result.content ?? result;
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .filter((c: any) => c?.type === 'text')
+    .map((c: any) => c?.text ?? '')
+    .join('\n');
+}
+
+/** Mô tả gọn một tool call cho transcript. */
+export function formatToolCall(name: string, args: unknown): string {
+  const record = (args ?? {}) as Record<string, unknown>;
+  const pick = (keys: string[]): string | undefined => {
+    for (const key of keys) {
+      const value = record[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return undefined;
+  };
+  const detail =
+    pick(['command', 'cmd']) ??
+    pick(['path', 'file_path', 'filePath']) ??
+    pick(['pattern', 'query']) ??
+    pick(['url']);
+  return detail ? `⚙ ${name}: ${truncateMiddle(detail)}` : `⚙ ${name}`;
+}
+
+/** Ánh xạ loại overlay sang loại modal cũ (giữ tương thích getModal()). */
+export function modalTypeForOverlay(kind: OverlayRequest['kind']): string {
+  switch (kind) {
+    case 'model':
+      return 'model-selector';
+    case 'session':
+      return 'session-selector';
+    case 'settings':
+      return 'settings';
+    case 'theme':
+      return 'theme-selector';
+    case 'thinking':
+      return 'thinking';
+    case 'help':
+      return 'help';
+    case 'login':
+      return 'login';
+    default:
+      return 'none';
+  }
+}
+
+/** Gộp text từ một message (chuỗi hoặc mảng block). */
+export function textOfMessage(message: any): string {
+  const content = message?.content;
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .filter((c: any) => c?.type === 'text')
+    .map((c: any) => c?.text ?? '')
+    .join('\n');
+}

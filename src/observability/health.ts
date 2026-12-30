@@ -188,10 +188,16 @@ export async function readinessCheck(): Promise<HealthReport> {
   return report;
 }
 
+/** Kết quả khởi tạo kiểm tra định kỳ: chứa interval ID và hàm dừng. */
+export interface PeriodicCheckHandle {
+  intervalId: ReturnType<typeof setInterval>;
+  stop: () => void;
+}
+
 /** Start periodic health checks (for background monitoring) */
 // Default 30s interval for periodic health checks
-export function startPeriodicChecks(intervalMs: number = DEFAULT_HEALTH_CHECK_INTERVAL_MS): ReturnType<typeof setInterval> {
-  return setInterval(() => {
+export function startPeriodicChecks(intervalMs: number = DEFAULT_HEALTH_CHECK_INTERVAL_MS): PeriodicCheckHandle {
+  const intervalId = setInterval(() => {
     void runAllChecks().then((report) => {
       eventEmitter.emit('health-check', report);
       if (report.status === 'unhealthy') {
@@ -199,6 +205,11 @@ export function startPeriodicChecks(intervalMs: number = DEFAULT_HEALTH_CHECK_IN
       }
     });
   }, intervalMs);
+
+  return {
+    intervalId,
+    stop: () => clearInterval(intervalId),
+  };
 }
 
 /** Subscribe to health events */

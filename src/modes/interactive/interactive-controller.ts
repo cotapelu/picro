@@ -1,9 +1,11 @@
 // InteractiveController - Thuần TypeScript, không dùng React/Ink
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
 /* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, no-magic-numbers, no-unused-private-class-members */
+// Controller orchestrator với ~30 public API method cho UI contract.
+// Tách pure helpers ra file riêng (interactive-*-helpers.ts) để giảm complexity của từng method.
 
 import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, ProgramStatus, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeNode, FlatSessionNode, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
+import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
 import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
@@ -25,6 +27,9 @@ import {
   buildToolsStatus,
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
+import { buildAllSettingRows } from './interactive-setting-rows.js';
+import { buildFreshTranscriptItem } from './interactive-transcript-builders.js';
+import { statusChanged } from './interactive-status-helpers.js';
 import { ProgramStatusReporter } from './utils/program-status.js';
 import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
@@ -85,8 +90,10 @@ function modalTypeForOverlay(kind: OverlayRequest['kind']): ModalState['type'] {
   }
 }
 
+const TRUNCATE_MIDDLE_MAX = 60;
+
 /** Cắt giữa chuỗi dài để vừa một dòng transcript. */
-function truncateMiddle(text: string, max = 60): string {
+function truncateMiddle(text: string, max = TRUNCATE_MIDDLE_MAX): string {
   const flat = text.replace(/[\n\t]+/g, ' ').trim();
   if (flat.length <= max) return flat;
   const half = Math.floor((max - 1) / 2);
@@ -225,6 +232,29 @@ const DEFAULT_THEME: ThemeLike = {
   getBashModeBorderColor: () => (text: string) => text,
   appearance: 'dark',
 };
+
+
+const MSG_ID_PREVIEW_LEN = 8;
+const MSG_ECHO_WINDOW_MS = 5000;
+const TOOL_PREVIEW_MAX_LEN = 80;
+const BASH_PREVIEW_MAX_LEN = 60;
+const BASH_PREVIEW_HALF_LEN = 30;
+const BASH_PREVIEW_LAST_LEN = 29;
+const HISTORY_MAX_ENTRIES = 100;
+const CTRL_C_DOUBLE_TAP_MS = 500;
+const ESC_DOUBLE_TAP_MS = 500;
+const TOAST_DEFAULT_DURATION_MS = 3000;
+
+/** Số ký tự thinking tối đa giữ trong RAM trên một message.
+ * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
+ * mà không làm tràn bộ nhớ Ink TUI. */
+const MAX_THINKING_IN_MEMORY_CHARS = 100_000;
+const CHANGELOG_PREVIEW_LINES = 40;
+
+
+const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 8;
+const DEFAULT_IMAGE_WIDTH_CELLS = 60;
+const KEEP_ALIVE_INTERVAL_MS = 2 ** 30;
 
 /** Trả về theme hiện tại (DEFAULT_THEME nếu provider không set hoặc trả undefined). */
 function currentTheme(themeProvider: (() => ThemeLike | undefined) | undefined): ThemeLike {
@@ -377,7 +407,7 @@ export class InteractiveController {
       : String(content ?? '');
     if (!text.trim()) return null;
     return {
-      id: `msg-${index}-${text.length}-${text.slice(0, 8)}`,
+      id: `msg-${index}-${text.length}-${text.slice(0, MSG_ID_PREVIEW_LEN)}`,
       role,
       content: text,
       timestamp: typeof message?.timestamp === 'number' ? message.timestamp : Date.now(),
@@ -512,7 +542,7 @@ export class InteractiveController {
       const text = this.textOfMessage(event.message);
       const last = this.messages[this.messages.length - 1];
       const isEcho =
-        last?.role === 'user' && last.content === text && Date.now() - last.timestamp < 5000;
+        last?.role === 'user' && last.content === text && Date.now() - last.timestamp < MSG_ECHO_WINDOW_MS;
       if (!isEcho) this.addUserMessage(text);
     } else if (role === 'assistant') {
       this.phase = 'working';
@@ -549,10 +579,13 @@ export class InteractiveController {
       const id = this.addAssistantMessage(text);
       if (thinking) this.attachThinking(id, thinking);
     }
-    const stopReason = event.message?.stopReason;
-    // Lưu stopReason vào message: đây là tín hiệu "đã xong" cho view tách
-    // tin vào vùng Static. Không có nó, tin assistant không bao giờ chuyển
-    // từ live sang committed.
+    this.handleMessageEndStopReason(event.message);
+    this.streamingId = undefined;
+  }
+
+  /** Xử lý stopReason khi message kết thúc (tách khỏi handleMessageEnd để giảm complexity). */
+  private handleMessageEndStopReason(message: any): void {
+    const stopReason = message?.stopReason;
     if (typeof stopReason === 'string') {
       const targetId = this.streamingId ?? this.findLastAssistantId();
       if (targetId) {
@@ -569,10 +602,9 @@ export class InteractiveController {
     if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
       this.closeOrphanToolRows('model output was cut off before execution');
     }
-    if (stopReason === 'error' && event.message?.errorMessage) {
-      this.addToast(event.message.errorMessage, 'error');
+    if (stopReason === 'error' && message?.errorMessage) {
+      this.addToast(message.errorMessage, 'error');
     }
-    this.streamingId = undefined;
   }
 
   private handleToolExecutionStart(event: any): void {
@@ -686,6 +718,10 @@ export class InteractiveController {
   /** Gán thinking cho một message id. */
   private attachThinking(id: string, thinking: string): void {
     if (!thinking) return;
+    // Giữ bộ nhớ bounded: khi thinking quá lớn, nén phần đầu, giữ phần cuối.
+    if (thinking.length > MAX_THINKING_IN_MEMORY_CHARS) {
+      thinking = thinking.slice(-MAX_THINKING_IN_MEMORY_CHARS);
+    }
     // Không đổi thì khỏi báo view; nhưng MỖI lần reasoning đổi phải báo, nếu
     // không khối thinking sẽ không hiện lúc stream: với model lý luận, thinking
     // đến trước và text sau, `textOfMessage` lúc đó vẫn rỗng nên `updateMessage`
@@ -812,7 +848,7 @@ export class InteractiveController {
     isError: boolean,
   ): string {
     if (text) {
-      return `${isError ? '✗' : '✓'} ${truncateMiddle(text, 80)}`;
+      return `${isError ? '✗' : '✓'} ${truncateMiddle(text, TOOL_PREVIEW_MAX_LEN)}`;
     }
     return formatToolCall(found.tool?.name ?? 'tool', found.tool?.args);
   }
@@ -1176,97 +1212,9 @@ export class InteractiveController {
    * người dùng không tinh chinh được hành vi agent.
    */
   private buildSettingRows(): SettingRow[] {
-    const settings = this.runtime.settings;
-    const levels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
-    return [
-      ...this.buildGeneralSettingRows(settings),
-      ...this.buildModelSettingRows(settings),
-      ...this.buildSteeringSettingRows(settings, levels),
-      ...this.buildCompactionSettingRows(settings),
-      ...this.buildRetrySettingRows(settings),
-      ...this.buildEditorSettingRows(settings),
-      ...this.buildShellSettingRows(settings),
-      ...this.buildMiscSettingRows(settings),
-    ];
+    return buildAllSettingRows(this.runtime.settings);
   }
 
-  private buildGeneralSettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'theme', label: 'Chủ đề', value: this.pickSetting(settings.getTheme, 'dark'), description: 'Màu của transcript và viền', values: ['dark', 'light'] },
-      { id: 'hideThinkingBlock', label: 'Ẩn khối thinking', value: this.boolLabel(settings.getHideThinkingBlock, false), description: 'Thu gọn toàn bộ reasoning khi hiện', values: ['tắt', 'bật'] },
-    ];
-  }
-
-  private buildModelSettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'defaultThinkingLevel', label: 'Cấp độ suy nghĩ mặc định', value: this.pickSetting(settings.getDefaultThinkingLevel, 'off'), description: 'Mức suy luận cho mô hình mới', values: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'] },
-      { id: 'defaultProvider', label: 'Provider mặc định', value: this.pickSetting(settings.getDefaultProvider, '(theo cấu hình)') },
-      { id: 'defaultModel', label: 'Model mặc định', value: this.pickSetting(settings.getDefaultModel, '(theo cấu hình)') },
-    ];
-  }
-
-  private buildSteeringSettingRows(settings: any, levels: string[]): SettingRow[] {
-    return [
-      { id: 'steeringMode', label: 'Chế độ steer', value: this.pickSetting(settings.getSteeringMode, 'all'), description: 'Đưa tin nhắn vào giữa lượt', values: ['all', 'one-at-a-time'] },
-      { id: 'followUpMode', label: 'Chế độ follow-up', value: this.pickSetting(settings.getFollowUpMode, 'all'), description: 'Tin nhắn xếp hàng sau lượt', values: ['all', 'one-at-a-time'] },
-    ];
-  }
-
-  private buildCompactionSettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'compactionEnabled', label: 'Tự động nén ngữ cảnh', value: this.boolLabel(settings.getCompactionEnabled, true), values: ['tắt', 'bật'] },
-      { id: 'compactionSummarize', label: 'Nén ngữ cảnh bằng LLM', value: this.boolLabel(settings.getCompactionSummarize, true), description: 'Gọi LLM thật để tóm tắt (tắt = dùng bản tóm tắt stub)', values: ['tắt', 'bật'] },
-    ];
-  }
-
-  private buildRetrySettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'retryEnabled', label: 'Tự động thử lại', value: this.boolLabel(settings.getRetryEnabled, true), values: ['tắt', 'bật'] },
-    ];
-  }
-
-  private buildEditorSettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'showImages', label: 'Hiện ảnh trong kết quả tool', value: this.boolLabel(settings.getShowImages, true), values: ['tắt', 'bật'] },
-      { id: 'editorPaddingX', label: 'Đệm ngang ô nhập', value: this.pickSetting(settings.getEditorPaddingX, 1) },
-      { id: 'autocompleteMaxVisible', label: 'Số dòng gợi ý tối đa', value: this.pickSetting(settings.getAutocompleteMaxVisible, 8) },
-      { id: 'autocompleteProvider', label: 'Nguồn gợi ý đường dẫn', value: this.pickSetting(settings.getAutocompleteProvider, 'fd') },
-    ];
-  }
-
-  private buildShellSettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'shellPath', label: 'Đường dẫn shell', value: this.pickSetting(settings.getShellPath, '(mặc định)') },
-      { id: 'shellCommandPrefix', label: 'Tiền tố lệnh shell', value: this.pickSetting(settings.getShellCommandPrefix, '(không)') },
-    ];
-  }
-
-  private buildMiscSettingRows(settings: any): SettingRow[] {
-    return [
-      { id: 'showTerminalProgress', label: 'Thanh tiến độ terminal', value: this.boolLabel(settings.getShowTerminalProgress, true), values: ['tắt', 'bật'] },
-      { id: 'quietStartup', label: 'Khởi động im lặng', value: this.boolLabel(settings.getQuietStartup, false), values: ['tắt', 'bật'] },
-      { id: 'doubleEscapeAction', label: 'Nhấn Esc 2 lần', value: this.pickSetting(settings.getDoubleEscapeAction, 'tree'), description: 'Ô nhập rỗng: mở cây phiên hoặc fork', values: ['tree', 'fork', 'none'] },
-      { id: 'enableSkillCommands', label: 'Bật lệnh skill', value: this.boolLabel(settings.getEnableSkillCommands, true), values: ['tắt', 'bật'] },
-      { id: 'transport', label: 'Transport', value: this.pickSetting(settings.getTransport, 'sse'), values: ['sse', 'websocket', 'polling'] },
-      { id: 'imageWidthCells', label: 'Chiều rộng ảnh (cells)', value: this.pickSetting(settings.getImageWidthCells, 60) },
-      { id: 'clearOnShrink', label: 'Xóa màn hình khi thu nhỏ', value: this.boolLabel(settings.getClearOnShrink, true), values: ['tắt', 'bật'] },
-      { id: 'showHardwareCursor', label: 'Con trỏ phần cứng', value: this.boolLabel(settings.getShowHardwareCursor, false), values: ['tắt', 'bật'] },
-    ];
-  }
-
-  private pickSetting(fn: (() => unknown) | undefined, fallback: string | boolean | number): string {
-    try {
-      const value = fn?.();
-      if (value === undefined || value === null || value === '') return String(fallback);
-      return typeof value === 'string' ? value : JSON.stringify(value);
-    } catch {
-      return String(fallback);
-    }
-  }
-
-  private boolLabel(fn: (() => unknown) | undefined, fallback: boolean): string {
-    return this.pickSetting(fn, fallback) === 'true' ? 'bật' : 'tắt';
-  }
 
   /** Detach from the old session and attach to the current one. */
   private resubscribeToRuntime(): void {
@@ -1301,28 +1249,11 @@ export class InteractiveController {
     const cached = this.statusCache;
     // Cùng nội dung → trả về cùng tham chiếu: App.setStatus() bail-out,
     // không re-render mỗi 50ms tick khi không có gì thay đổi.
-    if (
-      cached &&
-      cached.model === next.model &&
-      cached.tokens === next.tokens &&
-      cached.cwd === next.cwd &&
-      cached.isProcessing === next.isProcessing &&
-      cached.contextPercent === next.contextPercent &&
-      cached.thinkingLevel === next.thinkingLevel &&
-      cached.routedModel === next.routedModel &&
-      cached.gitBranch === next.gitBranch &&
-      cached.sessionName === next.sessionName &&
-      cached.usage?.input === next.usage?.input &&
-      cached.usage?.output === next.usage?.output &&
-      cached.usage?.cacheRead === next.usage?.cacheRead &&
-      cached.usage?.cacheWrite === next.usage?.cacheWrite &&
-      cached.usage?.cost === next.usage?.cost &&
-      cached.usage?.cacheHitPercent === next.usage?.cacheHitPercent
-    ) {
-      return cached;
+    if (!cached || statusChanged(cached, next)) {
+      this.statusCache = next;
+      return next;
     }
-    this.statusCache = next;
-    return next;
+    return cached;
   }
 
   getModal(): ModalState {
@@ -1365,7 +1296,7 @@ export class InteractiveController {
     const key = String(index);
     const cached = this.transcriptItemCache.get(key);
     if (cached && cached.id === message.id && !this.dirtyMessageIds.has(message.id)) return cached;
-    const item = this.buildFreshTranscriptItem(message, index);
+    const item = buildFreshTranscriptItem(message, index, this.thinkingById);
     if (!item) {
       this.transcriptItemCache.delete(key);
       this.dirtyMessageIds.delete(message.id);
@@ -1374,89 +1305,6 @@ export class InteractiveController {
     this.transcriptItemCache.set(key, item);
     this.dirtyMessageIds.delete(message.id);
     return item;
-  }
-
-  /** Build TranscriptItem mới từ message (không cache). */
-  private buildFreshTranscriptItem(message: ChatMessage, index: number): TranscriptItem | null {
-    const base: TranscriptItem = { id: message.id, kind: "system", index, text: message.content };
-    if (message.role === "user") return this.buildUserItem(base);
-    if (message.role === "tool" || message.tool) return this.buildToolItem(base, message);
-    if (message.role === "bash" && message.bash) return this.buildBashItem(base, message);
-    if (message.role === "assistant") return this.buildAssistantItem(base, message);
-    return base;
-  }
-
-  private buildUserItem(base: TranscriptItem): TranscriptItem {
-    return { ...base, kind: "user" };
-  }
-
-  private buildToolItem(base: TranscriptItem, message: ChatMessage): TranscriptItem {
-    const tool = message.tool;
-    if (tool) {
-      return {
-        ...base,
-        kind: "tool",
-        text: tool.output ?? "",
-        toolName: tool.name,
-        toolArgs: tool.args ?? {},
-        toolResult: tool.output !== undefined
-          ? { content: [{ type: "text", text: tool.output }], isError: tool.isError ?? false, durationMs: tool.durationMs }
-          : undefined,
-        toolPartial: tool.partial ?? false,
-      };
-    }
-    const toolInfo = this.parseToolLine(message.content);
-    if (toolInfo) {
-      return {
-        ...base,
-        kind: "tool",
-        text: toolInfo.detail,
-        toolName: toolInfo.name,
-        toolArgs: {},
-        toolResult: {
-          content: [{ type: "text", text: toolInfo.detail }],
-          isError: toolInfo.isError,
-          durationMs: toolInfo.durationMs,
-        },
-        toolPartial: false,
-      };
-    }
-    return base;
-  }
-
-  private buildBashItem(base: TranscriptItem, message: ChatMessage): TranscriptItem {
-    if (!message.bash) return base;
-    return {
-      ...base,
-      kind: "bash",
-      command: message.bash.command,
-      output: message.bash.output,
-      exitCode: message.bash.exitCode,
-      excludeFromContext: message.bash.excludeFromContext,
-    };
-  }
-
-  private buildAssistantItem(base: TranscriptItem, message: ChatMessage): TranscriptItem | null {
-    const thinking = message.thinking ?? this.thinkingById.get(message.id);
-    const hasContent = (message.content && message.content.trim()) || thinking;
-    if (!hasContent) return null;
-    return { ...base, kind: "assistant", thinking, text: message.content, stopReason: message.stopReason };
-  }
-
-  /** Tách một dòng tool "⚙ name: detail" / "✓ …" / "✗ …" thành struct. */
-  private parseToolLine(content: string): { name: string; detail: string; isError: boolean; durationMs?: number } | undefined {
-    if (!content.startsWith("⚙") && !content.startsWith("✓") && !content.startsWith("✗")) return undefined;
-    const isError = content.startsWith("✗");
-    let text = content.slice(1).trim();
-    let durationMs: number | undefined;
-    const durationMatch = /\((\d+)ms\)\s*$/.exec(text);
-    if (durationMatch) {
-      durationMs = Number.parseInt(durationMatch[1], 10);
-      text = text.slice(0, durationMatch.index).trim();
-    }
-    const colon = text.indexOf(":");
-    if (colon === -1) return { name: text || "tool", detail: "", isError, durationMs };
-    return { name: text.slice(0, colon).trim(), detail: text.slice(colon + 1).trim(), isError, durationMs };
   }
 
   /** Cập nhật một cài đặt (bảng settings của view). */
@@ -1490,13 +1338,13 @@ export class InteractiveController {
       quietStartup: () => settings?.setQuietStartup?.(on),
       doubleEscapeAction: () => settings?.setDoubleEscapeAction?.(value),
       editorPaddingX: () => settings?.setEditorPaddingX?.(Number.parseInt(value, 10) || 1),
-      autocompleteMaxVisible: () => settings?.setAutocompleteMaxVisible?.(Number.parseInt(value, 10) || 8),
+      autocompleteMaxVisible: () => settings?.setAutocompleteMaxVisible?.(Number.parseInt(value, 10) || DEFAULT_AUTOCOMPLETE_MAX_VISIBLE),
       autocompleteProvider: () => settings?.setAutocompleteProvider?.(value),
       shellPath: () => settings?.setShellPath?.(value),
       shellCommandPrefix: () => settings?.setShellCommandPrefix?.(value),
       enableSkillCommands: () => settings?.setEnableSkillCommands?.(on),
       transport: () => settings?.setTransport?.(value),
-      imageWidthCells: () => settings?.setImageWidthCells?.(Number.parseInt(value, 10) || 60),
+      imageWidthCells: () => settings?.setImageWidthCells?.(Number.parseInt(value, 10) || DEFAULT_IMAGE_WIDTH_CELLS),
       clearOnShrink: () => settings?.setClearOnShrink?.(on),
       showHardwareCursor: () => settings?.setShowHardwareCursor?.(on),
     };
@@ -1667,7 +1515,7 @@ export class InteractiveController {
       if (restored > 0) this.addToast(`Đã huỷ agent, khôi phục ${restored} tin nhắn về ô nhập`, 'info');
       return;
     }
-    if (now - this.lastSigintTime < 500) {
+    if (now - this.lastSigintTime < CTRL_C_DOUBLE_TAP_MS) {
       void this.shutdown();
       return;
     }
@@ -1689,7 +1537,7 @@ export class InteractiveController {
       this.addToast('Tạm dừng ra nền không khả dụng trên nền tảng này', 'info');
       return;
     }
-    const keepAlive = setInterval(() => {}, 2 ** 30);
+    const keepAlive = setInterval(() => {}, KEEP_ALIVE_INTERVAL_MS);
     const ignoreSigint = () => {};
     this.platform.onSignal('SIGINT', ignoreSigint);
     const onContinue = () => {
@@ -1733,7 +1581,7 @@ export class InteractiveController {
     }
     if (this.getEditorText().trim().length === 0) {
       const now = Date.now();
-      if (now - this.lastEscapeTime < 500) {
+      if (now - this.lastEscapeTime < ESC_DOUBLE_TAP_MS) {
         this.lastEscapeTime = 0;
         void this.runCommand('tree');
         return;
@@ -1887,7 +1735,7 @@ export class InteractiveController {
   async queueFollowUp(text: string): Promise<void> {
     const trimmed = text.trim();
     if (!trimmed) return;
-    this.history = [trimmed, ...this.history.filter((h) => h !== trimmed)].slice(0, 100);
+    this.history = [trimmed, ...this.history.filter((h) => h !== trimmed)].slice(0, HISTORY_MAX_ENTRIES);
     if (!this.isStreaming()) {
       await this.sendMessage(trimmed);
       return;
@@ -2074,7 +1922,7 @@ export class InteractiveController {
     this.messages.push({
       id: toolId,
       role: 'tool',
-      content: `⚙ bash: ${command.length > 60 ? `${command.slice(0, 30)}…${command.slice(-29)}` : command}`,
+      content: `⚙ bash: ${command.length > BASH_PREVIEW_MAX_LEN ? `${command.slice(0, BASH_PREVIEW_HALF_LEN)}…${command.slice(-BASH_PREVIEW_LAST_LEN)}` : command}`,
       timestamp: Date.now(),
       tool: { name: 'bash', args: { command }, partial: true },
     });
@@ -2239,17 +2087,12 @@ export class InteractiveController {
       );
       return;
     }
-    const sessionManager = this.runtime.sessionManager as {
-      getSessionFile?: () => string | undefined;
-      getSessionId?: () => string;
-      deleteSession?: () => boolean;
-    } | undefined;
-    const sessionFile = sessionManager?.getSessionFile?.();
+    const sessionFile = this.getSessionFilePath();
     if (!sessionFile) {
       this.addToast('Phiên hiện tại không có tệp trên đĩa (in-memory).', 'info');
       return;
     }
-    const sessionId = sessionManager?.getSessionId?.() ?? sessionFile;
+    const sessionId = this.getSessionId() ?? sessionFile;
     const confirmed = await this.platform?.confirm?.(
       `XÓA VĨNH VIẢN phiên "${sessionId}"? File JSONL sẽ bị xóa không khôi phục được. (y/N)`,
     );
@@ -2258,7 +2101,7 @@ export class InteractiveController {
       return;
     }
     try {
-      const ok = sessionManager?.deleteSession?.();
+      const ok = await this.deleteSession();
       if (!ok) {
         this.addToast('Không thể xóa phiên.', 'error');
         return;
@@ -2273,6 +2116,30 @@ export class InteractiveController {
     } catch (err: any) {
       this.addToast(`Xóa phiên thất bại: ${err?.message || String(err)}`, 'error');
     }
+  }
+
+  /** Lấy đường dẫn file phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
+  private getSessionFilePath(): string | undefined {
+    const sessionManager = this.runtime.sessionManager as {
+      getSessionFile?: () => string | undefined;
+    } | undefined;
+    return sessionManager?.getSessionFile?.();
+  }
+
+  /** Lấy ID phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
+  private getSessionId(): string | undefined {
+    const sessionManager = this.runtime.sessionManager as {
+      getSessionId?: () => string;
+    } | undefined;
+    return sessionManager?.getSessionId?.();
+  }
+
+  /** Xóa phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
+  private deleteSession(): boolean | undefined {
+    const sessionManager = this.runtime.sessionManager as {
+      deleteSession?: () => boolean;
+    } | undefined;
+    return sessionManager?.deleteSession?.();
   }
 
   // ─── scoped-models ───────────────────────────────────────────────────────
@@ -2302,7 +2169,7 @@ export class InteractiveController {
       const here = fs.dirname(fs.fileUrlToPath(import.meta.url));
       const changelogPath = fs.resolve(here, '../../CHANGELOG.md');
       const text = await fs.readFile(changelogPath);
-      this.addToast(text.split('\n').slice(0, 40).join('\n'), 'info');
+      this.addToast(text.split('\n').slice(0, CHANGELOG_PREVIEW_LINES).join('\n'), 'info');
     } catch {
       this.addToast('Chưa có changelog trong bản build này.', 'info');
     }
@@ -2345,23 +2212,12 @@ export class InteractiveController {
     const registry =
       (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
     if (args) {
-      const [provider, ...rest] = args.split('/');
-      const id = rest.join('/');
-      const match = (registry?.getAll?.() ?? []).find(
-        (m: any) => m.id === id && (m.provider ?? provider) === (provider || m.provider),
-      );
+      const match = this.findModelByArg(registry, args);
       if (!match) {
         this.addToast(`Không tìm thấy mô hình: ${args}`, 'error');
         return;
       }
-      if (typeof session?.setModel === 'function') {
-        await session.setModel(match);
-      } else if (typeof (this.runtime as any).setModel === 'function') {
-        await (this.runtime as any).setModel(match);
-      } else {
-        this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
-        return;
-      }
+      await this.setModelOnSession(session, match);
       this.refreshStatusFromSession();
       this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
       this.loadTranscript();
@@ -2379,44 +2235,77 @@ export class InteractiveController {
     });
   }
 
+  /** Tìm model theo đối số lệnh (tách khỏi handleModel để giảm complexity). */
+  private findModelByArg(registry: any, args: string): any | undefined {
+    const [provider, ...rest] = args.split('/');
+    const id = rest.join('/');
+    return (registry?.getAll?.() ?? []).find(
+      (m: any) => m.id === id && (m.provider ?? provider) === (provider || m.provider),
+    );
+  }
+
+  /** Set model trên session (tách khỏi handleModel để giảm complexity). */
+  private async setModelOnSession(session: any, match: any): Promise<void> {
+    if (typeof session?.setModel === 'function') {
+      await session.setModel(match);
+    } else if (typeof (this.runtime as any).setModel === 'function') {
+      await (this.runtime as any).setModel(match);
+    } else {
+      this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
+    }
+  }
+
   // ─── sessions ────────────────────────────────────────────────────────────
 
   private async handleSessions(args?: string): Promise<void> {
-    const sessionMgr = this.runtime.sessionManager as
-      | {
-          getEntries?: () => any[];
-          getSessionId?: () => string;
-          getCwd?: () => string;
-        }
-      | undefined;
+    const sessionMgr = this.runtime.sessionManager as {
+      getEntries?: () => any[];
+      getSessionId?: () => string;
+      getCwd?: () => string;
+    } | undefined;
     const entries = sessionMgr?.getEntries?.() || [];
     const currentId = sessionMgr?.getSessionId?.() || '';
     const currentCwd = sessionMgr?.getCwd?.() || this.runtime.cwd;
 
     if (!args) {
-      let msg = 'Sessions:\n';
-      for (const entry of entries) {
-        const marker = entry.id === currentId ? ' (current)' : '';
-        msg += `  • ${entry.id}${marker}\n`;
-      }
-      msg += `\nCurrent cwd: ${currentCwd}`;
-      msg += '\nUsage: /sessions <session-id> to switch';
-      this.addToast(msg, 'info');
+      this.addToast(this.formatSessionList(entries, currentId, currentCwd), 'info');
       return;
     }
 
     const targetId = args.trim();
-    const sessions = typeof this.runtime.listSessions === 'function'
-      ? await this.runtime.listSessions()
-      : [];
-    const target = sessions.find(
-      (s: any) => s.id === targetId || s.id.startsWith(targetId),
-    );
+    const target = await this.findTargetSession(targetId);
     if (!target) {
       this.addToast(`Session not found: ${targetId}`, 'error');
       return;
     }
 
+    await this.switchToSession(target);
+  }
+
+  /** Format session list message (tách khỏi handleSessions để giảm complexity). */
+  private formatSessionList(entries: any[], currentId: string, currentCwd: string): string {
+    let msg = 'Sessions:\n';
+    for (const entry of entries) {
+      const marker = entry.id === currentId ? ' (current)' : '';
+      msg += `  • ${entry.id}${marker}\n`;
+    }
+    msg += `\nCurrent cwd: ${currentCwd}`;
+    msg += '\nUsage: /sessions <session-id> to switch';
+    return msg;
+  }
+
+  /** Tìm session mục tiêu (tách khỏi handleSessions để giảm complexity). */
+  private async findTargetSession(targetId: string): Promise<any | undefined> {
+    const sessions = typeof this.runtime.listSessions === 'function'
+      ? await this.runtime.listSessions()
+      : [];
+    return sessions.find(
+      (s: any) => s.id === targetId || s.id.startsWith(targetId),
+    );
+  }
+
+  /** Chuyển sang session mục tiêu (tách khỏi handleSessions để giảm complexity). */
+  private async switchToSession(target: any): Promise<void> {
     const sessionFile = target.path;
     if (sessionFile && this.runtime.switchSession) {
       const result = await this.runtime.switchSession(sessionFile);
@@ -2521,7 +2410,7 @@ export class InteractiveController {
     setTimeout(() => {
       this.toasts = this.toasts.filter((t) => t.id !== toast.id);
       this.onToastCallback?.(toast, true);
-    }, toast.duration || 3000);
+    }, toast.duration || TOAST_DEFAULT_DURATION_MS);
   }
 
   /** Copy text ra clipboard, báo kết quả (pi-mono handleCopyCommand). */

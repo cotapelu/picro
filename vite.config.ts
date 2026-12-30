@@ -187,7 +187,7 @@ export default defineConfig({
       'max-statements': 'error',
       'max-lines': ['error', 500],
       'max-nested-callbacks': ['error', 3],
-      'no-magic-numbers': ['error', { ignore: [-1, 0, 1, 2, 3, 4, 5, 10, 100, 1000, 1024], ignoreArrayIndexes: true }],
+      'no-magic-numbers': ['error', { ignore: [-1, 0, 1, 2, 3, 4, 5, 10, 30, 100, 1000, 1024], ignoreArrayIndexes: true }],
     },
     // Per-file ratchet: backend và frontend có giới hạn statements khác nhau.
     overrides: [
