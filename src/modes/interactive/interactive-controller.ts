@@ -1,6 +1,5 @@
 // InteractiveController - Thuần TypeScript, không dùng React/Ink
 // Nắm giữ AgentSessionRuntime, xử lý slash commands, cung cấp API đơn giản cho UI.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, no-magic-numbers, no-unused-private-class-members */
 // Controller orchestrator với ~30 public API method cho UI contract.
 // Tách pure helpers ra file riêng (interactive-*-helpers.ts) để giảm complexity của từng method.
 
@@ -28,6 +27,7 @@ import {
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
 import { buildAllSettingRows } from './interactive-setting-rows.js';
+import { convertSessionMessagePure } from './interactive-pure-helpers.js';
 import { buildFreshTranscriptItem } from './interactive-transcript-builders.js';
 import { statusChanged } from './interactive-status-helpers.js';
 import { ProgramStatusReporter } from './utils/program-status.js';
@@ -398,21 +398,8 @@ export class InteractiveController {
         : [];
   }
 
-  private convertSessionMessage(message: any, index: number): ChatMessage | null {
-    const role = message?.role;
-    if (role !== 'user' && role !== 'assistant' && role !== 'system' && role !== 'tool') return null;
-    const content = message?.content;
-    const text = Array.isArray(content)
-      ? content.filter((c: any) => c?.type === 'text').map((c: any) => c?.text ?? '').join('\n')
-      : String(content ?? '');
-    if (!text.trim()) return null;
-    return {
-      id: `msg-${index}-${text.length}-${text.slice(0, MSG_ID_PREVIEW_LEN)}`,
-      role,
-      content: text,
-      timestamp: typeof message?.timestamp === 'number' ? message.timestamp : Date.now(),
-      ...(role === 'assistant' ? { stopReason: message?.stopReason ?? 'stop' } : {}),
-    };
+  private convertSessionMessage(message: unknown, index: number): ChatMessage | null {
+    return convertSessionMessagePure(message, index, MSG_ID_PREVIEW_LEN);
   }
 
   private buildUserHistory(loaded: ChatMessage[]): string[] {
@@ -554,12 +541,17 @@ export class InteractiveController {
   private handleMessageUpdate(event: any): void {
     if (event.message?.role !== 'assistant') return;
     this.setPhase(this.detectPhase(event.message?.content));
+    this.handleAssistantUpdate(event.message);
+  }
+
+  /** Xử lý cập nhật assistant message (tách khỏi handleMessageUpdate để giảm complexity). */
+  private handleAssistantUpdate(message: any): void {
     const id = this.streamingId;
-    const thinking = this.thinkingOfMessage(event.message);
+    const thinking = this.thinkingOfMessage(message);
     if (thinking && id) this.attachThinking(id, thinking);
     if (!id) return;
-    this.updateMessage(id, this.textOfMessage(event.message));
-    for (const content of event.message?.content ?? []) {
+    this.updateMessage(id, this.textOfMessage(message));
+    for (const content of message?.content ?? []) {
       if (content?.type === 'toolCall' && content.id) {
         this.ensureToolMessage(content.id, content.name, content.arguments);
       }
@@ -587,23 +579,27 @@ export class InteractiveController {
   private handleMessageEndStopReason(message: any): void {
     const stopReason = message?.stopReason;
     if (typeof stopReason === 'string') {
-      const targetId = this.streamingId ?? this.findLastAssistantId();
-      if (targetId) {
-        const found = this.messages.find((m) => m.id === targetId);
-        if (found && found.stopReason !== stopReason) {
-          found.stopReason = stopReason;
-          this.dirtyMessageIds.add(found.id);
-          // updateMessage() ở trên có thể no-op (text không đổi) nên phải
-          // emit riêng để invalidate cache transcript.
-          this.emitMessages();
-        }
-      }
+      this.updateAssistantStopReason(stopReason);
     }
     if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
       this.closeOrphanToolRows('model output was cut off before execution');
     }
     if (stopReason === 'error' && message?.errorMessage) {
       this.addToast(message.errorMessage, 'error');
+    }
+  }
+
+  /** Cập nhật stopReason cho assistant message cuối (tách từ handleMessageEndStopReason). */
+  private updateAssistantStopReason(stopReason: string): void {
+    const targetId = this.streamingId ?? this.findLastAssistantId();
+    if (!targetId) return;
+    const found = this.messages.find((m) => m.id === targetId);
+    if (found && found.stopReason !== stopReason) {
+      found.stopReason = stopReason;
+      this.dirtyMessageIds.add(found.id);
+      // updateMessage() ở trên có thể no-op (text không đổi) nên phải
+      // emit riêng để invalidate cache transcript.
+      this.emitMessages();
     }
   }
 
@@ -972,9 +968,14 @@ export class InteractiveController {
   private applySessionStats(): void {
     const stats = (this.runtime as any).getSessionStats?.();
     if (!stats) return;
+    this.status.usage = this.buildUsageStats(stats);
+  }
+
+  /** Dựng usage stats từ session stats (tách khỏi applySessionStats để giảm complexity). */
+  private buildUsageStats(stats: any): RuntimeStatus['usage'] {
     const tokens = stats.tokens ?? {};
     const latest = (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0);
-    this.status.usage = {
+    return {
       input: tokens.input ?? 0,
       output: tokens.output ?? 0,
       cacheRead: tokens.cacheRead ?? 0,
@@ -1594,13 +1595,16 @@ export class InteractiveController {
   async openExternalEditor(): Promise<void> {
     const command =
       this.env.get('PICRO_EDITOR') ?? this.env.get('VISUAL') ?? this.env.get('EDITOR') ?? 'vi';
-    let result: ExternalEditorResult;
     try {
-      result = await this.platform.openExternalEditor(this.getEditorText(), { command });
+      const result = await this.platform.openExternalEditor(this.getEditorText(), { command });
+      this.handleExternalEditorResult(result);
     } catch (error) {
       this.addToast(`Không mở được editor ngoài: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
-      return;
     }
+  }
+
+  /** Xử lý kết quả mở editor ngoài (tách khỏi openExternalEditor để giảm complexity). */
+  private handleExternalEditorResult(result: ExternalEditorResult): void {
     if (result.ok) {
       this.onEditorSetText?.(result.content ?? '');
       return;
@@ -1651,16 +1655,21 @@ export class InteractiveController {
         return;
       }
       this.refreshStatusFromSession();
-      const model = result.model ?? {};
-      const name = model.name || model.id || 'model';
-      const thinking =
-        model.reasoning && result.thinkingLevel && result.thinkingLevel !== 'off'
-          ? ` (thinking: ${result.thinkingLevel})`
-          : '';
-      this.addToast(`Đã đổi sang ${name}${thinking}`, 'success');
+      this.announceModelCycle(result);
     } catch (error: any) {
       this.addToast(error?.message || 'Không đổi được mô hình', 'error');
     }
+  }
+
+  /** Báo thông báo đổi model (tách khỏi cycleModel để giảm complexity). */
+  private announceModelCycle(result: any): void {
+    const model = result.model ?? {};
+    const name = model.name || model.id || 'model';
+    const thinking =
+      model.reasoning && result.thinkingLevel && result.thinkingLevel !== 'off'
+        ? ` (thinking: ${result.thinkingLevel})`
+        : '';
+    this.addToast(`Đã đổi sang ${name}${thinking}`, 'success');
   }
 
   /** Đổi cấp độ suy nghī (pi-mono cycleThinkingLevel). */
@@ -1919,29 +1928,13 @@ export class InteractiveController {
   private async runBashCommand(command: string, excludeFromContext: boolean): Promise<void> {
     const session = this.runtime.session as any;
     const toolId = `bash-${Date.now()}`;
-    this.messages.push({
-      id: toolId,
-      role: 'tool',
-      content: `⚙ bash: ${command.length > BASH_PREVIEW_MAX_LEN ? `${command.slice(0, BASH_PREVIEW_HALF_LEN)}…${command.slice(-BASH_PREVIEW_LAST_LEN)}` : command}`,
-      timestamp: Date.now(),
-      tool: { name: 'bash', args: { command }, partial: true },
-    });
+    this.pushBashToolMessage(toolId, command);
     this.emitMessages();
     try {
       if (typeof session?.executeBash === 'function') {
         const result = await session.executeBash(command, { excludeFromContext });
         session.recordBashResult?.(command, result.output, result.exitCode, result.cancelled ?? false, result.truncated ?? false, result.fullOutputPath, { excludeFromContext });
-        const found = this.messages.find((m) => m.id === toolId);
-        if (found) {
-          found.tool = {
-            name: 'bash',
-            args: { command },
-            output: result.output || '(không có đầu ra)',
-            isError: (result.exitCode ?? 0) !== 0,
-            partial: false,
-          };
-          this.dirtyMessageIds.add(toolId);
-        }
+        this.updateBashToolMessage(toolId, command, result.output || '(không có đầu ra)', (result.exitCode ?? 0) !== 0, false, result.durationMs);
         this.emitMessages();
       } else {
         this.addToast('Phiên hiện tại không hỗ trợ chạy bash.', 'error');
@@ -1954,6 +1947,40 @@ export class InteractiveController {
       this.emitMessages();
     }
     this.setBashMode(false);
+  }
+
+  /** Push initial bash tool message (tách khỏi runBashCommand để giảm complexity). */
+  private pushBashToolMessage(toolId: string, command: string): void {
+    this.messages.push({
+      id: toolId,
+      role: 'tool',
+      content: `⚙ bash: ${command.length > BASH_PREVIEW_MAX_LEN ? `${command.slice(0, BASH_PREVIEW_HALF_LEN)}…${command.slice(-BASH_PREVIEW_LAST_LEN)}` : command}`,
+      timestamp: Date.now(),
+      tool: { name: 'bash', args: { command }, partial: true },
+    });
+  }
+
+  /** Cập nhật bash tool message sau khi chạy xong (tách khỏi runBashCommand để giảm complexity). */
+  private updateBashToolMessage(
+    toolId: string,
+    command: string,
+    output: string,
+    isError: boolean,
+    partial: boolean,
+    durationMs?: number,
+  ): void {
+    const found = this.messages.find((m) => m.id === toolId);
+    if (found) {
+      found.tool = {
+        name: 'bash',
+        args: { command },
+        output,
+        isError,
+        partial,
+        ...(durationMs !== undefined ? { durationMs } : {}),
+      };
+      this.dirtyMessageIds.add(toolId);
+    }
   }
 
   async runCommand(commandId: string, args?: string): Promise<void> {
@@ -2093,9 +2120,7 @@ export class InteractiveController {
       return;
     }
     const sessionId = this.getSessionId() ?? sessionFile;
-    const confirmed = await this.platform?.confirm?.(
-      `XÓA VĨNH VIẢN phiên "${sessionId}"? File JSONL sẽ bị xóa không khôi phục được. (y/N)`,
-    );
+    const confirmed = await this.confirmDeleteSession(sessionId);
     if (!confirmed) {
       this.addToast('Đã hủy xóa phiên.', 'info');
       return;
@@ -2106,16 +2131,28 @@ export class InteractiveController {
         this.addToast('Không thể xóa phiên.', 'error');
         return;
       }
-      // Reset trạng thái controller về session mới (in-memory).
-      this.messages = [];
-      this.resetTranscriptCaches();
-      this.onMessageCallback?.(this.messages);
-      this.history = [];
-      this.resubscribeToRuntime();
+      this.resetAfterDelete();
       this.addToast(`Đã xóa phiên "${sessionId}".`, 'success');
     } catch (err: any) {
       this.addToast(`Xóa phiên thất bại: ${err?.message || String(err)}`, 'error');
     }
+  }
+
+  /** Xác nhận xóa phiên qua platform (tách khỏi handleDelete để giảm complexity). */
+  private async confirmDeleteSession(sessionId: string): Promise<boolean> {
+    const confirmed = await this.platform?.confirm?.(
+      `XÓA VĨNH VIẢN phiên "${sessionId}"? File JSONL sẽ bị xóa không khôi phục được. (y/N)`,
+    );
+    return Boolean(confirmed);
+  }
+
+  /** Reset trạng thái controller sau khi xóa phiên (tách khỏi handleDelete). */
+  private resetAfterDelete(): void {
+    this.messages = [];
+    this.resetTranscriptCaches();
+    this.onMessageCallback?.(this.messages);
+    this.history = [];
+    this.resubscribeToRuntime();
   }
 
   /** Lấy đường dẫn file phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
@@ -2212,17 +2249,28 @@ export class InteractiveController {
     const registry =
       (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
     if (args) {
-      const match = this.findModelByArg(registry, args);
-      if (!match) {
-        this.addToast(`Không tìm thấy mô hình: ${args}`, 'error');
-        return;
-      }
-      await this.setModelOnSession(session, match);
-      this.refreshStatusFromSession();
-      this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
-      this.loadTranscript();
+      await this.setModelByArg(registry, args, session);
       return;
     }
+    this.showModelOverlay(registry, session);
+  }
+
+  /** Set model từ đối số lệnh (tách khỏi handleModel để giảm complexity). */
+  private async setModelByArg(registry: any, args: string, session: any): Promise<void> {
+    const match = this.findModelByArg(registry, args);
+    if (!match) {
+      this.addToast(`Không tìm thấy mô hình: ${args}`, 'error');
+      return;
+    }
+    const ok = await this.setModelOnSession(session, match);
+    if (!ok) return;
+    this.refreshStatusFromSession();
+    this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
+    this.loadTranscript();
+  }
+
+  /** Hiển thị overlay chọn model (tách khỏi handleModel để giảm complexity). */
+  private showModelOverlay(registry: any, session: any): void {
     const all: any[] = registry?.getAll?.() || [];
     const models = all.map((m: any) => ({
       id: m.id,
@@ -2244,15 +2292,18 @@ export class InteractiveController {
     );
   }
 
-  /** Set model trên session (tách khỏi handleModel để giảm complexity). */
-  private async setModelOnSession(session: any, match: any): Promise<void> {
+  /** Set model trên session (tách khỏi handleModel để giảm complexity). Trả về true nếu đã set thành công. */
+  private async setModelOnSession(session: any, match: any): Promise<boolean> {
     if (typeof session?.setModel === 'function') {
       await session.setModel(match);
-    } else if (typeof (this.runtime as any).setModel === 'function') {
-      await (this.runtime as any).setModel(match);
-    } else {
-      this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
+      return true;
     }
+    if (typeof (this.runtime as any).setModel === 'function') {
+      await (this.runtime as any).setModel(match);
+      return true;
+    }
+    this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
+    return false;
   }
 
   // ─── sessions ────────────────────────────────────────────────────────────
@@ -2514,29 +2565,8 @@ export class InteractiveController {
       this.addToast('Cách dùng: /export <file.jsonl>', 'info');
       return;
     }
+    if (!(await this.confirmExportOverwrite(path))) return;
     try {
-      // G-02 (GDPR): nếu file đã tồn tại → phải xác nhận trước khi ghi đè;
-      // nền tảng không hỗ trợ confirm ⇒ từ chối (fail-safe, không ghi đè lầm).
-      try {
-        await this.fs.readFile(path);
-        const confirm = this.platform?.confirm;
-        if (typeof confirm !== 'function') {
-          this.addToast(
-            `Không thể xuất ra "${path}": file đã tồn tại và nền tảng không hỗ trợ xác nhận ghi đè.`,
-            'error',
-          );
-          return;
-        }
-        const overwritten = await confirm(
-          `File "${path}" đã tồn tại. Ghi đè? Dữ liệu cũ sẽ bị mất vĩnh viễn. (y/N)`,
-        );
-        if (!overwritten) {
-          this.addToast('Đã hủy xuất phiên.', 'info');
-          return;
-        }
-      } catch {
-        // readFile ném (vd. ENOENT) ⇒ file chưa tồn tại ⇒ tiếp tục ghi mới.
-      }
       const entries = (this.runtime.sessionManager as any).getEntries?.() ?? [];
       const header = (this.runtime.sessionManager as any).getHeader?.() ?? {
         type: 'session',
@@ -2550,6 +2580,32 @@ export class InteractiveController {
     } catch (error) {
       this.addToast(`Xuất phiên thất bại: ${error instanceof Error ? error.message : String(error)}`, 'error');
     }
+  }
+
+  /** Xác nhận ghi đè file export nếu đã tồn tại (tách khỏi handleExportCommand). */
+  private async confirmExportOverwrite(path: string): Promise<boolean> {
+    try {
+      await this.fs.readFile(path);
+    } catch {
+      // readFile ném (vd. ENOENT) ⇒ file chưa tồn tại ⇒ tiếp tục ghi mới.
+      return true;
+    }
+    // File đã tồn tại: phải xác nhận trước khi ghi đè.
+    const confirm = this.platform?.confirm;
+    if (typeof confirm !== 'function') {
+      this.addToast(
+        `Không thể xuất ra "${path}": file đã tồn tại và nền tảng không hỗ trợ xác nhận ghi đè.`,
+        'error',
+      );
+      return false;
+    }
+    const overwritten = await confirm(
+      `File "${path}" đã tồn tại. Ghi đè? Dữ liệu cũ sẽ bị mất vĩnh viễn. (y/N)`,
+    );
+    if (!overwritten) {
+      this.addToast('Đã hủy xuất phiên.', 'info');
+    }
+    return overwritten;
   }
 
   /** /import <path> — nhập phiên từ JSONL. */

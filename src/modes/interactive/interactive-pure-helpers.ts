@@ -1,5 +1,6 @@
 // Interactive pure helpers — side-effect free, không phụ thuộc instance state.
 import type { OverlayRequest } from './types.js';
+import type { ChatMessage } from './interactive-controller.js';
 
 const TRUNCATE_MIDDLE_MAX = 60;
 
@@ -72,4 +73,31 @@ export function textOfMessage(message: any): string {
     .filter((c: any) => c?.type === 'text')
     .map((c: any) => c?.text ?? '')
     .join('\n');
+}
+
+/** Chuyển session message (dạng thô) thành ChatMessage cho controller. Pure. */
+export function convertSessionMessagePure(
+  message: unknown,
+  index: number,
+  idPreviewLen: number,
+): ChatMessage | null {
+  const m = message as { role?: unknown; content?: unknown; timestamp?: unknown; stopReason?: unknown } | null;
+  if (!m) return null;
+  const role = m.role;
+  if (role !== 'user' && role !== 'assistant' && role !== 'system' && role !== 'tool') return null;
+  const content = m.content;
+  const text = Array.isArray(content)
+    ? content
+        .filter((c: any) => c?.type === 'text')
+        .map((c: any) => c?.text ?? '')
+        .join('\n')
+    : String(content ?? '');
+  if (!text.trim()) return null;
+  return {
+    id: `msg-${index}-${text.length}-${text.slice(0, idPreviewLen)}`,
+    role,
+    content: text,
+    timestamp: typeof m.timestamp === 'number' ? m.timestamp : Date.now(),
+    ...(role === 'assistant' ? { stopReason: String(m.stopReason ?? 'stop') } : {}),
+  };
 }

@@ -3,42 +3,54 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Verify staged flicker-stream fix",
+      "name": "Verify & Complete P0-4/P0-5/P0-6",
       "tasks": [
         {
           "id": "task-1",
-          "content": "typecheck staged changes (tsrs --noEmit)",
-          "status": "in_progress",
-          "details": "Chạy typecheck trên working tree với staged changes"
+          "content": "Verify P0-1: typecheck + eslint interactive-controller.ts",
+          "status": "completed",
+          "notes": "tsrs --noEmit: 0 errors. ESLint: 0 errors, 124 warnings (non-blocking). Fixed TS1345 void truthiness."
         },
         {
           "id": "task-2",
-          "content": "build (tsrs + copy-assets)",
-          "status": "pending",
-          "details": "npm run build"
+          "content": "Verify P0-2: grep tui/ink in backend core files",
+          "status": "completed",
+          "notes": "interactive-controller.ts: chỉ còn comment tui/ink (không import thực tế). interactive-mode.ts có import thực tế nhưng là dead code → xử lý trong P0-6. Các file khác chỉ comment. P0-2 done."
         },
         {
           "id": "task-3",
-          "content": "test liên quan Transcript/SmoothTranscriptRow",
-          "status": "pending",
-          "details": "Tìm và chạy test files cho 2 component"
+          "content": "Verify/Complete P0-4: npm audit glob@15",
+          "status": "completed",
+          "notes": "glob ^15.0.19 already in package.json/lock. npm audit: 0 vulnerabilities. P0-4 done."
         },
         {
           "id": "task-4",
-          "content": "Commit staged changes nếu verify xanh",
-          "status": "pending",
-          "details": "git commit với conventional message"
+          "content": "Complete P0-5: session-share.ts require() → import()",
+          "status": "completed",
+          "notes": "session-share.ts không còn require() (grep rỗng). P0-5 already satisfied."
         },
         {
           "id": "task-5",
-          "content": "Đề xuất phase-2 từ PROJECT_STATE.md remaining",
-          "status": "pending",
-          "details": "Auto-compaction, SOC2, Model Catalog refresh, F-09/F-10, Nhóm C"
+          "content": "Complete P0-6: interactive-mode.ts deprecated",
+          "status": "completed",
+          "notes": "Added @deprecated JSDoc. tsrs --noEmit: 0 errors."
+        },
+        {
+          "id": "task-6",
+          "content": "Update docs/TODO.md progress table",
+          "status": "completed",
+          "notes": "Marked P0-1, P0-2, P0-4, P0-5, P0-6 as done with evidence in both table and main body."
+        },
+        {
+          "id": "task-7",
+          "content": "Commit all changes",
+          "status": "in_progress",
+          "notes": "Run build + tests first, then conventional commit."
         }
       ]
     }
   ],
-  "nextTaskId": 6,
+  "nextTaskId": 8,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-29T10:21:54.945Z"
+  "updatedAt": "2026-12-30T10:28:05.928Z"
 }

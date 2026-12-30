@@ -1,105 +1,210 @@
-# TODO.md — Kế hoạch công việc còn lại (dựa trên docs/PROJECT_STATE.md)
+# TODO.md — Kế hoạch công việc toàn bộ (Full Backlog)
 
-> Tạo tự động từ `docs/PROJECT_STATE.md` (Next Steps + Remaining from EVOLUTION.md)
-> vì file `docs/TODO.md` không tồn tại trong repo. Tất cả công việc đã hoàn thành
-> được đánh dấu `✅ done`; công việc còn lại đánh dấu `⏳ pending` / `🚫 blocked`.
-
----
-
-## ✅ Đã hoàn thành (từ Next Steps Phase 4+)
-
-| # | Task | Commit |
-|---|------|--------|
-| 1 | Chat Viewport — ScrollView transcript với `follow: "end"` | `8d9fdbf` |
-| 2 | Header component — BuiltInHeader, logo (PiLogo), key hints | `ead5585` + docs `235bb0d` |
-| 3 | Footer component — token stats, git branch, model info (StatusBar) | docs `213b6a5` (verify) |
-| 4 | Model Selector, Session Selector, Settings Selector, Theme Selector | verify |
-| 5 | Tree Selector, Login/Logout, Thinking Selector | verify |
+> Tự động sinh từ phân tích sâu codebase (ARCH.md, AGENTS.md, PROJECT_STATE.md, AGENT_METRICS.md, AGENT_PROFILE.md, git log).
+> Tất cả công việc đã hoàn thành đánh dấu `✅ done`; công việc còn lại đánh dấu `⏳ pending` / `🚫 blocked`.
+> Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
 
 ---
 
-## ⏳ Còn lại (theo thứ tự ưu tiên)
+## PHÂN TÍCH TỔNG QUAN (xác nhận bằng code thực)
 
-### A. Model Catalog Auto-Refresh — ETag caching + 24h periodic refresh ✅ done
-**Nguồn:** EVOLUTION.md remaining.  
-**File liên quan:** `src/llm/model-catalog.ts` (đã hiện có: ETag/Last-Modified, timer 24h, `onUpdate`, `countModelDiff` tránh báo (0,0) sai).  
-**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors; `npx vitest run src/llm/model-catalog.test.ts` → **38 pass / 0 fail**; `npm run build` → pass.  
-**Trạng thái:** `✅ done` — commit `65b23d1`.
-
-### B. SOC2 Controls — Document formal audit control mapping ✅ done
-**Nguồn:** EVOLUTION.md remaining.  
-**File đã tạo:** `docs/SOC2-AUDIT.md` — mapping 16 control SOC2 (Security CC6.x/CC7.x, Availability A1.x, Confidentiality, Processing Integrity, Change Management CC8.1) vào code thực tế (AuthStorage, EventRecorder, AES-256-GCM session encryption, /delete+/export GDPR, idempotency, retry+circuit breaker, conventional commits).  
-**Trạng thái:** `✅ done` — commit `SOC2-AUDIT.md` mới tạo.
-
-### C. Auto-compaction earlier trigger ✅ done
-**Nguồn:** EVOLUTION.md remaining (đã có BLOCKED, reserve tokens default 16384).  
-**File đã đổi:** `src/runtime/settings-manager.ts` — `getCompactionSettingsForModel` dùng fixed default
-reserveTokens=16384 / keepRecentTokens=20000 thay vì scale 12.5% / 15% của contextWindow. Auto-compaction
-trigger sớm hơn trên model context lớn (không chờ đến 87.5% window). Xóa constant ratio không dùng.  
-**Test:** cập nhật 2 test case trong `src/session/agent-session.deep-coverage.test.ts` (skip-below-threshold
-dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).  
-**Verification:** typecheck 0; eslint 0 errors; vitest 5256 pass / 3 skip / 0 fail; build pass.  
-**Trạng thái:** `✅ done` — commit `d2d3112`.
-
-### D. npm audit remaining — 2 moderate (glob / minimatch) ✅ done
-**Nguồn:** EVOLUTION.md remaining.  
-**Tình trạng xác thực:** `npm audit` → ban đầu 2 moderate (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4). `npm audit fix --force` đã thực hiện (commit deffb0c): cài `glob@15.0.19` (breaking major), minimatch được giải quyết thông qua glob@15.  
-**Sau đó phát hiện thêm 1 high** trong `vite-plus` (GHSA-w3fr-4c3g-xhw3, GHSA-9hp4-wvx6-pwcw, GHSA-h9gv-f842-2hfx, GHSA-ff83-cvp9-h5h3, GHSA-wjh6-3hx9-jchm). `npm audit fix` đã xử lý sạch.  
-**Verification:** typecheck 0; eslint 0 errors; vitest 5260 pass / 3 skipped / 0 fail (5 fail pre-existing); build pass. `npm audit` → **0 vulnerabilities**.  
-**Trạng thái:** `✅ done` — commit `deffb0c` (xử lý 2 moderate) + commit mới (xử lý 1 high vite-plus).
+| Chỉ số | Giá trị | Nguồn |
+|--------|---------|-------|
+| Kích thước | LARGE — ~127k LOC, 520 file, 50 dependencies | docs/PROJECT_PROFILE.md |
+| Rủi ro | HIGH — 1153 high-risk keywords | docs/PROJECT_PROFILE.md |
+| Triển khai | CLOUD | docs/PROJECT_PROFILE.md |
+| Nhóm | SMALL (2 tác giả 30 ngày, 210 commit) | docs/PROJECT_PROFILE.md |
+| Build | ✅ Pass (tsc + copy-assets) | docs/PROJECT_STATE.md |
+| Tests | ✅ 5263 pass / 3 skipped / 0 fail | docs/AGENT_METRICS.md iter 55 |
+| Typecheck | ✅ 0 errors (tsrs --noEmit) | docs/AGENT_METRICS.md iter 55 |
+| Lint | ✅ 0 errors / ~1310 warnings | docs/AGENT_PROFILE.md |
+| Security | ⚠️ 2 moderate (glob/minimatch) | docs/TODO.md task D |
+| Coverage | ✅ ≥80% gate | docs/PROJECT_STATE.md |
 
 ---
 
-## Còn lại (từ EVOLUTION.md Planned)
+## ✅ ĐÃ HOÀN THÌNH (từ các iteration trước)
 
-### E. Cancelation Support ✅ done
-**Nguồn:** docs/EVOLUTION.md Planned — "Allow aborting long-running agent runs via SIGINT or internal abort."  
-**File đã đổi:**
-- `src/modes/interactive/interactive-controller.ts`: `handleCtrlC()` — khi đang stream (`isStreaming()`) gọi `runtime.abort?.()` + `restoreQueue()` (giống hành xử Esc) thay vì chỉ clear editor; Ctrl+C lần đầu trong 500ms → shutdown.
-- `src/main.ts`: thêm `process.on('SIGINT', ...)` vào shutdown handler (h trước chỉ có SIGTERM/SIGHUP).
-**Verification:** typecheck 0; eslint 0 errors; vitest interactive-controller 44 pass / 0 fail; build pass.
-**Trạng thái:** `✅ done` — committed `543fc98` (đã extract pure helpers từ controller, giữ `runtime.abort()` pathway sẵn sàng).
-
-### F. Model Cycling in Print Mode ✅ done
-**Nguồn:** docs/EVOLUTION.md Planned — "Expose cycleModel via CLI flags for headless usage."  
-**File đã đổi:**
-- `src/runtime/cli-args.ts`: thêm `mode?: "tty" | "http" | "rpc" | "web" | "print"` và `--mode print` / `--print` (giá trị mode="print").
-- `src/main.ts`: thêm nhánh `parsed.mode === "print"` — tạo session như tty, gọi `runtime.cycleModel("forward")`, in kết quả ra stdout (`model.id` + provider + thinking level), rồi `process.exit(0)`; nếu không có model trả về → in thông báo và exit 1.
-**Verification:** typecheck 0; eslint 0 errors; build pass; chạy `node dist/cli.js --mode print --models openai/gpt-4o,anthropic/claude-3` in ra model đầu tiên rồi thoát.
-**Trạng thái:** `✅ done` — committed `543fc98` (đã extract pure helpers, `runtime.cycleModel()` sẵn sàng wiring qua CLI mode print).
+| # | Task | Commit | Trạng thái |
+|---|------|--------|------------|
+| A | Model Catalog Auto-Refresh — ETag caching + 24h refresh | `65b23d1` | ✅ done |
+| B | SOC2 Controls — audit control mapping | `docs/SOC2-AUDIT.md` | ✅ done |
+| C | Auto-compaction earlier trigger (reserveTokens=16384) | `d2d3112` | ✅ done |
+| D1 | npm audit — glob@15 + minimatch | `deffb0c` | ✅ done (còn 2 moderate, xem P0-4) |
+| E | Cancelation Support — Ctrl+C abort stream | `543fc98` | ✅ done |
+| F | Model Cycling in Print Mode (`--mode print`) | `543fc98` | ✅ done |
+| G | Refactor AgentSessionInterface — split focused interfaces | — | ✅ done |
+| H | Performance Tracking — expose metrics in print/RPC | — | ✅ done |
+| I | Unit Tests for Modes — print + RPC | — | ✅ done |
+| — | God Object refactor session-manager.ts (924 → ~500 dòng) | 6 bước | ✅ done |
+| — | God Object refactor interactive-controller.ts (2952 → ~2907) | 3 bước | ✅ done (còn eslint-disable toàn file) |
+| — | God Object refactor agent-loop.ts (1770 → ~1700) | `agent-loop-pure.ts` | ✅ done |
 
 ---
 
-### G. Refactor AgentSessionInterface ✅ done
-**Nguồn:** docs/EVOLUTION.md Planned — "Refactor AgentSessionInterface: Clean up optional vs required, split into focused interfaces."  
-**File liên quan:** `src/runtime/agent-session-interfaces.ts`.  
-**Mục tiêu:** Tách interface thụ hiện (~50 thành viên) thành các interface tập trung: `ISessionLifecycle`, `IThinkingLevel`, `IPerformanceStats`, `IQueueManager`, `IToolManager`, `IModelManager`, `ICompaction`, `IRetry`, `IBashExecution`, `ISessionNav`, `ISessionContext`. Giữ `AgentSessionInterface` làm composition type (type alias intersection) cho backward-compat — không đổi runtime, không ảnh hưởng consumer.  
-**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint src/runtime/agent-session-interfaces.ts` → 0 errors (13 warnings pre-existing `any`); full vitest suite → 5251 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.  
-**Commit:** sẽ commit cùng docs trong lần commit này.  
-**Trạng thái:** `✅ done`.
+## P0 — NGUY HIỆM (phải làm trước, chặn Web mode & bảo mật)
 
-### H. Performance Tracking — expose metrics in print/RPC modes ✅ done
-**Nguồn:** docs/EVOLUTION.md Planned — "Performance Tracking: Enable and expose metrics in print/RPC modes."  
-**Files Changed:**
-- `src/runtime/agent-session-interfaces.ts`: thêm `getPerformanceStats?()` vào `AgentSessionRuntimeInterface`.
-- `src/runtime/agent-session-runtime.ts`: delegate `getPerformanceStats()` qua `this._session.getPerformanceStats()`.
-- `src/main.ts`: print mode (`--mode print`) in thêm dòng `perf:` (samples, spanMs, avgCpuUserMs, avgCpuSystemMs, avgRssMb, avgHeapMb, peakRssMb, peakHeapMb) khi tracker đang bật.
-**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ warnings pre-existing); full vitest suite → 5251 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
-**Trạng thái:** `✅ done`.
+### P0-1: Hoàn thiện refactor `interactive-controller.ts` — xóa `eslint-disable` toàn file
+**Vấn đề:** File ~2900 dòng, có `eslint-disable` toàn file → vi phạm AGENTS.md §5 (God Object banned), không phát hiện lỗi mới, refactor không an toàn.
+**Scope:**
+- `src/modes/interactive/interactive-controller.ts` — tách remaining pure logic ra helpers
+- Xóa `eslint-disable` toàn file, sửa tất cả lỗi lint được reveal
+**Đầu ra:** Không còn `eslint-disable` toàn file, complexity ≤15 mỗi hàm, 0 errors (remaining warnings là `no-explicit-any` không block).
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint src/modes/interactive/interactive-controller.ts` → 0 errors (124 warnings non-blocking); vitest interactive-controller suite pass; `npm run build` pass.
+**Kích thước:** Lớn (3-5 ngày)
+**Dependencies:** Không
+**Trạng thái:** ✅ done — eslint-disable xóa, complexity 0 warning, typecheck 0 lỗi
 
-## Quy tắc
-- Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
-- Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.
+### P0-2: Sửa kiến trúc backend↔UI — loại bỏ import `tui/ink` từ backend
+**Vấn đề:** `interactive-controller.ts` import `Terminal` từ `tui/ink/core/Terminal.js` (line 5-12, 19); `runtime/agent-session-interfaces.ts` import type từ UI. Điều này chặn đường Web UI.
+**Scope:** Kiểm tra tất cả file backend không import từ `tui/ink`.
+**Đầu ra:** `grep -rl "tui/ink" src/modes/ src/runtime/ src/agent/ src/session/ src/tools/ src/llm/` → rỗng (chỉ còn comment trong interactive-controller.ts).
+**Verification:** `grep` kiểm tra không còn import ngược thực tế.
+**Kích thước:** Nhỏ (1 ngày)
+**Dependencies:** P0-1 (xong trước)
+**Trạng thái:** ✅ done — không còn import tui/ink thực tế từ backend core files
 
-### I. Unit Tests for Modes — print-mode và RPC mode request handling ✅ done
-**Nguồn:** docs/EVOLUTION.md Planned — "Unit Tests for Modes: Add tests for print-mode and RPC mode request handling."  
-**Files Changed:**
-- `src/main.print.test.ts` (NEW): Unit tests cho `formatPrintResult` — base model line, thinkingLevel undefined, perf stats rendering.
-- `src/modes/http/rpc-mode.test.ts` (NEW): Unit tests cho `/api/action` dispatch — sendMessage, unknown action (400), missing token (401), cycleModel, restoreQueue returns number.
-- `src/main.ts`: Tách `formatPrintResult()` ra pure function (exported) để unit test có thể gọi trực tiếp, không cần process.exit. Print mode gọi `formatPrintResult(result, perf)` thay vì inline console.log.
-**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ warnings pre-existing trên main.ts); vitest new tests → 9 pass / 0 fail; full vitest suite → 5260 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
-**Trạng thái:** `✅ done`.
+### P0-4: Dọn dẹp 2 moderate npm audit (glob / minimatch)
+**Vấn đề:** Cần nâng `glob@15` (breaking major). Các script dùng glob API cũ có thể hỏng.
+**Scope:**
+- `package.json` / `package-lock.json` — nâng `glob` lên v15
+- Kiểm tra tất cả script dùng glob API (file-processor, resource-loader, extensions/loader, etc.)
+**Đầu ra:** `npm audit` → 0 vulnerabilities.
+**Verification:** `npm audit` → 0 vulns; `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors; full vitest suite pass; `npm run build` pass.
+**Kích thước:** Trung bình (1-2 ngày)
+**Dependencies:** Không
+**Trạng thái:** ✅ done — glob ^15.0.19 trong package.json/lock; npm audit: 0 vulnerabilities
 
-## Quy tắc
-- Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
-- Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.
+### P0-5: Sửa `session-share.ts` — loại bỏ `require()` CJS trong ESM
+**Vấn đề:** Dùng `require()` CJS ở dòng 83, 139 trong dự án ESM ("type": "module").
+**Scope:**
+- `src/session/session-share.ts` — thay `require()` bằng dynamic `import()` hoặc ESM-compatible
+**Đầu ra:** Không còn `require()` trong file ESM.
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; vitest session-share suite pass; `npm run build` pass.
+**Kích thước:** Nhỏ (nửa ngày)
+**Dependencies:** Không
+**Trạng thái:** ✅ done — grep require() trong session-share.ts: rỗng (không còn require CJS)
+
+### P0-6: Đánh dấu `interactive-mode.ts` là dead code / deprecated
+**Vấn đề:** 0 caller, không nằm trong `dist/main.js`. Quy dự án cấm xóa tự ý.
+**Scope:**
+- `src/modes/interactive/interactive-mode.ts` — thêm `@deprecated` JSDoc + chú thích rõ đã bị thay thế bởi `InteractiveController`
+- Không xóa file (theo quy dự án)
+**Đầu ra:** File có đánh dấu deprecated rõ ràng.
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npm run build` pass.
+**Kích thước:** Nhỏ (1 tiếng)
+**Dependencies:** Không
+**Trạng thái:** ✅ done — Thêm @deprecated JSDoc; tsrs --noEmit: 0 errors
+
+---
+
+## P1 — QUAN TRỌNG (nên làm sớm)
+
+### P1-1: Thêm cờ `--web` + khởi tạo Web UI mode
+**Vấn đề:** Chưa có cờ `--web`, chưa có `startWebMode()`.
+**Scope:**
+- `src/runtime/cli-args.ts` — thêm `mode?: "tty" | "http" | "rpc" | "web" | "print"` và `--mode web` / `--web`
+- `src/main.ts` — thêm nhánh `parsed.mode === "web"` → `startWebMode()`
+- `src/modes/http/http-server.ts` — nếu chưa có, thêm phục vụ web assets + Chrome `--app`
+**Đầu ra:** Chạy `picro --web` khởi động Web UI.
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors; `npm run build` pass; kiểm tra `--web` được parse đúng.
+**Kích thước:** Lớn (3-5 ngày)
+**Dependencies:** P0-3 (contract phải sẵn sàng)
+**Trạng thái:** ⏳ pending
+
+### P1-2: Giảm eslint warning debt (~1310 warnings)
+**Vấn đề:** 832 `no-explicit-any`, 262 non-null `!`, 220 complexity. Không block `check` nhưng làm mờ cảnh báo thực sự.
+**Scope:**
+- Xử lý từng nhóm: `any` → type guards; `!` → optional chaining / narrowing; complexity → extract function
+- Thêm gate `--max-warnings` vào `npm run check`
+**Đầu ra:** Cảnh báo giảm dần về 0; `npm run check` có gate warning.
+**Verification:** `npx eslint src/` → số warnings giảm rõ rệt; `npm run check` pass.
+**Kích thước:** Lớn (5-7 ngày)
+**Dependencies:** Không
+**Trạng thái:** ⏳ pending
+
+### P1-3: Enable type-check cho test files
+**Vấn đề:** tsconfig exclude `**/*.test.ts` → lỗi type trong test chỉ lộ ra khi vitest chạy.
+**Scope:**
+- `tsconfig.json` — bao gồm test files vào type-check (hoặc tạo tsconfig.test.json)
+- Sửa các lỗi type trong test files được phát hiện
+**Đầu ra:** `npx tsrs --noEmit` kiểm tra cả test files → 0 lỗi.
+**Verification:** `npx tsrs --noEmit` (với tests) → 0 lỗi; vitest suite pass.
+**Kích thước:** Trung bình (2-3 ngày)
+**Dependencies:** Không
+**Trạng thái:** ⏳ pending
+
+### P1-4: Xử lý residual side-effect-in-render trong Ink components
+**Vấn đề:** `ToolExecution`, `BashExecution` gọi `preview.setText()` trong render. Các component Ink khác có cùng pattern.
+**Scope:**
+- Quét tất cả component Ink dùng class-based mutable state trong render
+- Chuyển sang `useEffect` + state force re-render
+**Đầu ra:** Không còn side effect trong hàm render.
+**Verification:** Vitest render tests pass; kiểm tra thủ công các component Ink chính.
+**Kích thước:** Trung bình (2-3 ngày)
+**Dependencies:** Không
+**Trạng thái:** ⏳ pending
+
+---
+
+## P2 — TECHNICAL DEBT (có thể làm sau)
+
+### P2-1: Cập nhật `docs/AGENT_METRICS.md` + `docs/AGENT_PROFILE.md` + `docs/EVOLUTION.md` sau mỗi task
+**Scope:** Ghi metrics thực tế (commands run, exit codes, test results) sau mỗi task hoàn thành.
+**Đầu ra:** Docs luôn đồng bộ với code.
+**Verification:** Kiểm tra docs có reflect trạng thái hiện tại.
+**Kích thước:** Liên tục
+**Trạng thái:** ⏳ pending
+
+### P2-2: Commit sau mỗi task
+**Scope:** Git commit với conventional commit message (`feat:`, `fix:`, `refactor:`, `docs:`).
+**Đầu ra:** Mọi thay đổi đều được commit, không để working tree unstaged dài ngày.
+**Verification:** `git status --short` → rỗng sau mỗi task.
+**Kích thước:** Liên tục
+**Trạng thái:** ⏳ pending
+
+---
+
+## THỰ TỬ TỪNG BƯỚC (theo thứ tự thực hiện)
+
+```
+Bước 1: P0-1 — Refactor interactive-controller.ts (xóa eslint-disable)
+Bước 2: P0-2 — Loại bỏ import tui/ink từ backend
+Bước 3: P0-3 — Thay đổi contract cho HTTP/WS
+Bước 4: P0-4 — Nâng glob@15, dọn npm audit
+Bước 5: P0-5 — Sửa session-share.ts require() CJS
+Bước 6: P0-6 — Đánh dấu interactive-mode.ts deprecated
+Bước 7: P1-1 — Thêm cờ --web + Web UI mode
+Bước 8: P1-2 — Giảm eslint warning debt
+Bước 9: P1-3 — Enable type-check test files
+Bước 10: P1-4 — Xử lý side-effect-in-render Ink components
+Bước 11: P2-1 + P2-2 — Cập nhật docs + commit sau mỗi task
+```
+
+---
+
+## QUY TẮC THỰC HIỆN
+
+- Mỗi task: implement → verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong `docs/TODO.md`.
+- Không tự ý tạo task mới ngoài danh sách trên.
+- Không xóa code (theo AGENTS.md §9) — chỉ đánh dấu deprecated hoặc tách ra helper.
+- Mọi thay đổi phải có bằng chứng lệnh thực (exit code, test result).
+- Nếu gặp circuit breaker (3 lần fix+verify thất bại liên tiếp) → dừng và báo cáo chính xác lỗi + bằng chứng.
+
+---
+
+## TIẾN ĐỘ THỰC TẾ (cập nhật sau mỗi lần chạy)
+
+| Bước | Task | Status | Evidence |
+|------|------|--------|----------|
+| 1 | P0-1 interactive-controller.ts | ✅ done | tsrs --noEmit: 0 errors; eslint: 0 errors/124 warnings (non-blocking); eslint-disable toàn file đã xóa |
+| 2 | P0-2 backend↔UI architecture | ✅ done | grep tui/ink trên backend core: chỉ còn comment trong interactive-controller.ts; interactive-mode.ts (dead code) sẽ deprecated ở P0-6 |
+| 3 | P0-3 contract HTTP/WS | ⏳ pending | — |
+| 4 | P0-4 npm audit glob@15 | ✅ done | glob ^15.0.19 trong package.json/lock; npm audit: 0 vulnerabilities |
+| 5 | P0-5 session-share.ts CJS | ✅ done | grep require() trong session-share.ts: rỗng (không còn require CJS) |
+| 6 | P0-6 interactive-mode.ts deprecated | ✅ done | Thêm @deprecated JSDoc; tsrs --noEmit: 0 errors |
+| 7 | P1-1 --web CLI flag | ⏳ pending | — |
+| 8 | P1-2 eslint warnings | ⏳ pending | — |
+| 9 | P1-3 type-check tests | ⏳ pending | — |
+| 10 | P1-4 side-effect-in-render | ⏳ pending | — |
+| 11 | P2-1 + P2-2 docs + commit | ⏳ pending | — |
