@@ -110,7 +110,7 @@
 **Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors; `npm run build` pass; kiểm tra `--web` được parse đúng.
 **Kích thước:** Lớn (3-5 ngày)
 **Dependencies:** P0-3 (contract phải sẵn sàng)
-**Trạng thái:** ⏳ pending
+**Trạng thái:** ✅ done — cli-args.ts --web flag + --mode web; main.ts startWebMode(); dist/web bundle (index.html, app.js, components); typecheck 0 errors; build pass; cli-args tests 88/88 pass; http-server tests 97/97 pass
 
 ### P1-2: Giảm eslint warning debt (~1310 warnings)
 **Vấn đề:** 832 `no-explicit-any`, 262 non-null `!`, 220 complexity. Không block `check` nhưng làm mờ cảnh báo thực sự.
@@ -199,11 +199,11 @@ Bước 11: P2-1 + P2-2 — Cập nhật docs + commit sau mỗi task
 |------|------|--------|----------|
 | 1 | P0-1 interactive-controller.ts | ✅ done | tsrs --noEmit: 0 errors; eslint: 0 errors/124 warnings (non-blocking); eslint-disable toàn file đã xóa |
 | 2 | P0-2 backend↔UI architecture | ✅ done | grep tui/ink trên backend core: chỉ còn comment trong interactive-controller.ts; interactive-mode.ts (dead code) sẽ deprecated ở P0-6 |
-| 3 | P0-3 contract HTTP/WS | ⏳ pending | — |
+| 3 | P0-3 contract HTTP/WS | ✅ done | InteractiveControllerLike (controller-bridge.ts), http-server.ts full WS/HTTP routes, WS auth ticket exchange (F-11), idempotency (F-17) all present; http-server tests 97/97 pass |
 | 4 | P0-4 npm audit glob@15 | ✅ done | glob ^15.0.19 trong package.json/lock; npm audit: 0 vulnerabilities |
 | 5 | P0-5 session-share.ts CJS | ✅ done | grep require() trong session-share.ts: rỗng (không còn require CJS) |
 | 6 | P0-6 interactive-mode.ts deprecated | ✅ done | Thêm @deprecated JSDoc; tsrs --noEmit: 0 errors |
-| 7 | P1-1 --web CLI flag | ⏳ pending | — |
+| 7 | P1-1 --web CLI flag | ✅ done | cli-args.ts --web flag + --mode web; main.ts startWebMode(); dist/web bundle (index.html, app.js, components); typecheck 0 errors; build pass; cli-args tests 88/88 pass |
 | 8 | P1-2 eslint warnings | ⏳ pending | — |
 | 9 | P1-3 type-check tests | ⏳ pending | — |
 | 10 | P1-4 side-effect-in-render | ⏳ pending | — |
