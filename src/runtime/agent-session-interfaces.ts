@@ -241,24 +241,41 @@ export interface AgentSessionRuntimeInterface {
 
 /**
  * Agent session event types (subset for UI handling)
+ *
+ * Legacy aliases (agent:start, message:start, tool:call:start, etc.) are
+ * accepted by `session.subscribe` even though they are not in this union —
+ * the SESSION_EVENT_HANDLERS map in interactive-controller.ts handles both
+ * naming conventions.
  */
 export type AgentSessionRuntimeEvent =
   // Agent lifecycle
   | { type: "agent_start" }
   | { type: "agent_end" }
+  | { type: "agent:start" }
+  | { type: "agent:end" }
+  | { type: "agent_settled" }
+  | { type: "agent:settled" }
   // Messages
   | { type: "message_start"; message: { role: string; id?: string } }
+  | { type: "message:start"; message: { role: string; id?: string } }
   | { type: "message_update"; message: { role: string; content?: unknown[] } }
+  | { type: "message:update"; message: { role: string; content?: unknown[] } }
   | { type: "message_end"; message: { role: string; stopReason?: string } }
+  | { type: "message:end"; message: { role: string; stopReason?: string } }
   // Tool execution
   | { type: "tool_execution_start"; toolCallId: string; toolName: string; args: unknown }
+  | { type: "tool:call:start"; toolCallId: string; toolName: string; args: unknown }
   | { type: "tool_execution_update"; toolCallId: string; partialResult?: unknown }
+  | { type: "tool:progress"; toolCallId: string; partialResult?: unknown }
   | {
       type: "tool_execution_end";
       toolCallId: string;
       result: unknown;
       isError?: boolean;
     }
+  | { type: "tool:call:end"; toolCallId: string; result: unknown; isError?: boolean }
+  | { type: "tool:error"; toolCallId: string; errorMessage?: string }
+  | { type: "tool:error"; toolCallId: string; partial?: unknown }
   // Queue
   | { type: "queue_update"; steering: readonly string[]; followUp: readonly string[] }
   // Compaction
@@ -300,4 +317,6 @@ export type AgentSessionRuntimeEvent =
   // Session info changed
   | { type: "session_info_changed" }
   // Errors
-  | { type: "error"; error: string };
+  | { type: "error"; error: string }
+  // Truncation
+  | { type: "truncated_continue"; continuation: number; max: number };

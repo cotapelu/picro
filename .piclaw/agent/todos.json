@@ -3,30 +3,30 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete P0-3/P1-1 (web mode)",
+      "name": "Complete P1-3: Enable type-check for test files",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Verify P0-3 contract HTTP/WS already exists",
-          "status": "completed",
-          "notes": "InteractiveControllerLike in controller-bridge.ts, http-server.ts full WS/HTTP routes, WS auth ticket exchange (F-11), idempotency (F-17) all present"
+          "content": "Run tsrs --noEmit -p tsconfig.test.json and fix type errors",
+          "status": "in_progress",
+          "notes": "Fix type errors found in test files"
         },
         {
           "id": "task-2",
-          "content": "Verify P1-1 --web CLI + Web UI mode",
-          "status": "completed",
-          "notes": "cli-args.ts --web flag, main.ts startWebMode, dist/web bundle, typecheck pass, build pass, cli-args tests 88/88 pass, http-server tests 97/97 pass"
+          "content": "Run full vitest suite to confirm tests pass",
+          "status": "pending",
+          "notes": "Verify all tests still pass after changes"
         },
         {
           "id": "task-3",
           "content": "Update docs/TODO.md progress table",
-          "status": "completed",
-          "notes": "Marked P0-3, P1-1 as done with evidence in both table and main body."
+          "status": "pending",
+          "notes": "Mark P1-3 as done with evidence"
         },
         {
           "id": "task-4",
           "content": "Commit all changes",
-          "status": "in_progress",
+          "status": "pending",
           "notes": "Conventional commit after verification"
         }
       ]
@@ -34,5 +34,5 @@
   ],
   "nextTaskId": 5,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-30T10:41:35.637Z"
+  "updatedAt": "2026-12-30T11:57:42.700Z"
 }
