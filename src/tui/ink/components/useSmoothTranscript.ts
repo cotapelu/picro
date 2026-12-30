@@ -7,8 +7,10 @@
 import { useCallback, useRef, useState, useEffect } from "react";
 import type { TranscriptItem } from "../../../modes/interactive/types.js";
 
-// Debounce ms khi streaming: 50ms = ~20fps, đủ mượt mắt mà không làm chậm phản hồi.
-const STREAM_DEBOUNCE_MS = 50;
+// Debounce ms khi streaming: 80ms (~12fps) cân bằng giữa mượt mắt và giảm
+// tần suất re-render khi thinking block dài (markdownToLines được cache ở
+// MarkdownRenderer, itemLineCount hit cache cho nội dung đã đo rồi).
+const STREAM_DEBOUNCE_MS = 80;
 // Debounce ms khi không streaming (bình thường): 0ms, phản hồi ngay.
 const IDLE_DEBOUNCE_MS = 0;
 

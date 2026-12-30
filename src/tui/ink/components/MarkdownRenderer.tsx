@@ -353,6 +353,26 @@ function styleLine(line: string): string {
  * transcript slice giữ quá nhiều items → frame cao hơn terminal → Ink bị
  * terminal scroll, fragment cũ kẹt trên màn hình (xem transcript-measure.test.tsx).
  */
+/**
+ * Cache module-level cho markdownToLines: key = content + width + paddingX +
+ * italic (transform là function ổn định trong khi stream, không cần hash).
+ * Mục đích: itemLineCount (đo số dòng) và MarkdownRenderer (render thực tế)
+ * cùng parse cùng một nội dung thinking → lần thứ 2 hit cache, tránh parse
+ * trùng từ đầu mỗi chunk stream → giảm nháy màn hình khi reasoning dài.
+ * Cache không giới hạn kích thước vì trong session stream chỉ có ít nội dung
+ * duy nhất (item cuối đang thay đổi) là miss cache; các item cũ hit cache mãi.
+ */
+const markdownLinesCache = new Map<string, string[]>();
+
+function markdownLinesCacheKey(
+  content: string,
+  width: number,
+  paddingX: number,
+  italic: boolean,
+): string {
+  return `${width}:${paddingX}:${italic ? 1 : 0}|${content}`;
+}
+
 export function markdownToLines(
   content: string,
   width = MARKDOWN_DEFAULT_WRAP_WIDTH,
@@ -360,6 +380,12 @@ export function markdownToLines(
   paddingX = 0,
   italic = false,
 ): string[] {
+  // transform ổn định trong khi stream (cùng instance) → không đưa vào key;
+  // nếu transform đổi, caller sẽ truyền width/paddingX khác hoặc content mới.
+  const key = markdownLinesCacheKey(content, width, paddingX, italic);
+  const cached = markdownLinesCache.get(key);
+  if (cached !== undefined) return cached;
+
   const contentWidth = Math.max(20, width - paddingX * 2);
   const blocks = parseBlocks(content);
   const out: string[] = [];
@@ -400,6 +426,7 @@ export function markdownToLines(
     });
   });
 
+  markdownLinesCache.set(key, out);
   return out;
 }
 
