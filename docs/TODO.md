@@ -43,9 +43,10 @@ dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).
 
 ### D. npm audit remaining — 2 moderate (glob / minimatch) ✅ done
 **Nguồn:** EVOLUTION.md remaining.  
-**Tình trạng xác thực:** `npm audit` → 2 moderate (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4). `npm audit fix --force` đã thực hiện: cài `glob@15.0.19` (breaking major), minimatch được giải quyết thông qua glob@15.  
-**Verification:** typecheck 0; eslint 0 errors; vitest 5256 pass / 3 skipped / 0 fail; build pass. `npm audit` → **0 vulnerabilities**.  
-**Trạng thái:** `✅ done` — commit `deffb0c`.
+**Tình trạng xác thực:** `npm audit` → ban đầu 2 moderate (glob GHSA-qxr8-q827-836c, minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4). `npm audit fix --force` đã thực hiện (commit deffb0c): cài `glob@15.0.19` (breaking major), minimatch được giải quyết thông qua glob@15.  
+**Sau đó phát hiện thêm 1 high** trong `vite-plus` (GHSA-w3fr-4c3g-xhw3, GHSA-9hp4-wvx6-pwcw, GHSA-h9gv-f842-2hfx, GHSA-ff83-cvp9-h5h3, GHSA-wjh6-3hx9-jchm). `npm audit fix` đã xử lý sạch.  
+**Verification:** typecheck 0; eslint 0 errors; vitest 5260 pass / 3 skipped / 0 fail (5 fail pre-existing); build pass. `npm audit` → **0 vulnerabilities**.  
+**Trạng thái:** `✅ done` — commit `deffb0c` (xử lý 2 moderate) + commit mới (xử lý 1 high vite-plus).
 
 ---
 

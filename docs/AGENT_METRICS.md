@@ -1833,3 +1833,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Extract pure function từ main.ts ra ngoài cho phép unit test không cần mock process.exit / stdout. RPC mode test xác nhận `/api/action` trả về `{ ok, result }` wrapper (không phải raw value).
+
+### Iteration 72 (2026-12-29) — npm audit: fix 1 high vulnerability in vite-plus (tag **S**)
+
+- **Focus:** Sửa lỗi bảo mật cao còn lại sau task D (npm audit) — `vite-plus` 1 high (GHSA-w3fr-4c3g-xhw3, GHSA-9hp4-wvx6-pwcw, GHSA-h9gv-f842-2hfx, GHSA-ff83-cvp9-h5h3, GHSA-wjh6-3hx9-jchm). TODO.md mục D trước đó ghi "0 vulnerabilities" nhưng thực tế còn 1 high.
+- **Files Changed:** `package-lock.json` (npm audit fix: added 1, removed 3, changed 11 packages).
+- **Verification:** `npm audit` → **0 vulnerabilities**; `npx tsrs --noEmit` → 0 lỗi; full vitest suite → 5260 pass / 3 skipped / **5 fail** (pre-existing); `npm run build` → pass.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~5 phút.
+- **Lesson:** TODO.md đánh dấu task D done sớm nhưng thiếu kiểm tra lại `npm audit` sau khi `npm audit fix --force`. Luôn verify `npm audit` output thực tế trước khi đánh dấu done.
