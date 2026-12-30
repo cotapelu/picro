@@ -489,7 +489,11 @@ async function main(): Promise<void> {
     // Chế độ in (headless): cycle model đầu tiên rồi in ra stdout và thoát.
     const result = await runtime.cycleModel("forward");
     if (result) {
-      console.log(`${result.model.id} (${result.model.provider}) thinking=${result.thinkingLevel}`);
+      const perf = runtime.getPerformanceStats?.();
+      const perfLine = perf
+        ? `\nperf: samples=${perf.sampleCount} spanMs=${perf.timeSpanMS} avgCpuUserMs=${Math.round(perf.avgCpuUserMS)} avgCpuSystemMs=${Math.round(perf.avgCpuSystemMS)} avgRssMb=${Math.round(perf.avgRSSMB)} avgHeapMb=${Math.round(perf.avgHeapUsedMB)} peakRssMb=${Math.round(perf.peakRSSMB)} peakHeapMb=${Math.round(perf.peakHeapUsedMB)}`
+        : "";
+      console.log(`${result.model.id} (${result.model.provider}) thinking=${result.thinkingLevel}${perfLine}`);
     } else {
       console.log("Không có model khả dụng để cycle.");
       process.exit(1);

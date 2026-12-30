@@ -77,6 +77,15 @@ dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).
 **Commit:** sẽ commit cùng docs trong lần commit này.  
 **Trạng thái:** `✅ done`.
 
+### H. Performance Tracking — expose metrics in print/RPC modes ✅ done
+**Nguồn:** docs/EVOLUTION.md Planned — "Performance Tracking: Enable and expose metrics in print/RPC modes."  
+**Files Changed:**
+- `src/runtime/agent-session-interfaces.ts`: thêm `getPerformanceStats?()` vào `AgentSessionRuntimeInterface`.
+- `src/runtime/agent-session-runtime.ts`: delegate `getPerformanceStats()` qua `this._session.getPerformanceStats()`.
+- `src/main.ts`: print mode (`--mode print`) in thêm dòng `perf:` (samples, spanMs, avgCpuUserMs, avgCpuSystemMs, avgRssMb, avgHeapMb, peakRssMb, peakHeapMb) khi tracker đang bật.
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ warnings pre-existing); full vitest suite → 5251 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
+**Trạng thái:** `✅ done`.
+
 ## Quy tắc
 - Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
 - Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.

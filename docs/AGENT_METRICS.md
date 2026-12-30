@@ -1809,3 +1809,15 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Type-level refactoring (interface → type alias intersection) không ảnh hưởng runtime; typecheck 0 lỗi chứng minh tất cả consumer vẫn tuân th structural typing. Không cần `implements` clause vì AgentSession dùng structural typing, không khai báo implements.
+
+### Iteration 70 (2026-12-29) — Performance Tracking: expose metrics in print mode (tag **P**)
+
+- **Focus:** Bật và hiển thị performance stats trong print mode (`--mode print`), bắt chước nguyên tắc từ EVOLUTION.md Planned.
+- **Files Changed:**
+  - `src/runtime/agent-session-interfaces.ts`: thêm `getPerformanceStats?()` vào `AgentSessionRuntimeInterface`.
+  - `src/runtime/agent-session-runtime.ts`: delegate `getPerformanceStats()` qua `this._session.getPerformanceStats()`.
+  - `src/main.ts`: print mode in thêm dòng `perf:` (samples, spanMs, avgCpuUserMs, avgCpuSystemMs, avgRssMb, avgHeapMb, peakRssMb, peakHeapMb) khi tracker đang bật.
+- **Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ warnings pre-existing); full vitest suite → 5251 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** `getPerformanceStats` đã có sẵn ở session level, chỉ cần delegate qua runtime và hiển thị trong print mode. Không cần endpoint RPC riêng vì performance là metadata về session, không phải action thay đổi trạng thái.

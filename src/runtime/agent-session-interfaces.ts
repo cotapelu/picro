@@ -225,6 +225,18 @@ export interface AgentSessionRuntimeInterface {
   getActualContextUsage(): ContextUsage | undefined;
   // Context usage (full session history estimate)
   getContextUsage(): ContextUsage | undefined;
+
+  // Performance tracking (optional; null when tracker not enabled)
+  getPerformanceStats?(): {
+    sampleCount: number;
+    timeSpanMS: number;
+    avgCpuUserMS: number;
+    avgCpuSystemMS: number;
+    avgRSSMB: number;
+    avgHeapUsedMB: number;
+    peakRSSMB: number;
+    peakHeapUsedMB: number;
+  } | null;
 }
 
 /**

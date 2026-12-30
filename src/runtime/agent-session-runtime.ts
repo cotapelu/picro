@@ -273,6 +273,23 @@ export class AgentSessionRuntime {
     return computeContextUsage(estimate, contextWindow);
   }
 
+  /**
+   * Performance tracking statistics (if enabled). Returns null when tracker
+   * is not running.
+   */
+  getPerformanceStats?(): {
+    sampleCount: number;
+    timeSpanMS: number;
+    avgCpuUserMS: number;
+    avgCpuSystemMS: number;
+    avgRSSMB: number;
+    avgHeapUsedMB: number;
+    peakRSSMB: number;
+    peakHeapUsedMB: number;
+  } | null {
+    return this._session.getPerformanceStats();
+  }
+
   getTree(): any[] {
     return this._session.getTree();
   }
