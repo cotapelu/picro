@@ -69,6 +69,14 @@ dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).
 
 ---
 
+### G. Refactor AgentSessionInterface ✅ done
+**Nguồn:** docs/EVOLUTION.md Planned — "Refactor AgentSessionInterface: Clean up optional vs required, split into focused interfaces."  
+**File liên quan:** `src/runtime/agent-session-interfaces.ts`.  
+**Mục tiêu:** Tách interface thụ hiện (~50 thành viên) thành các interface tập trung: `ISessionLifecycle`, `IThinkingLevel`, `IPerformanceStats`, `IQueueManager`, `IToolManager`, `IModelManager`, `ICompaction`, `IRetry`, `IBashExecution`, `ISessionNav`, `ISessionContext`. Giữ `AgentSessionInterface` làm composition type (type alias intersection) cho backward-compat — không đổi runtime, không ảnh hưởng consumer.  
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint src/runtime/agent-session-interfaces.ts` → 0 errors (13 warnings pre-existing `any`); full vitest suite → 5251 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.  
+**Commit:** sẽ commit cùng docs trong lần commit này.  
+**Trạng thái:** `✅ done`.
+
 ## Quy tắc
 - Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
 - Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.

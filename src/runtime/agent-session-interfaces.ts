@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * Shared types for agent session interface
- * Used by both agent runtime and TUI components
+ * Shared types for agent session interface.
+ *
+ * Refactored (EVOLUTION.md Planned): the original monolithic `AgentSessionInterface`
+ * (~50 members) was split into focused interfaces per the Interface Segregation
+ * Principle. `AgentSessionInterface` is kept as a composition type so existing
+ * consumers keep working without changes.
+ *
+ * Used by both agent runtime and TUI components.
  */
 
 import type { SessionTreeNode } from "../session/session-manager.js";
@@ -9,68 +15,111 @@ import type { SessionStats } from "../session/agent-session-types.js";
 import type { MarkdownTransformer } from "../modes/interactive/renderers/markdown-transform.js";
 import type { ContextUsage } from "../utils/context-usage.js";
 
-/**
- * Agent session interface - full interface for UI to interact with session
- */
-export interface AgentSessionInterface {
+/* ------------------------------------------------------------------ */
+/* Focused interfaces                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Session lifecycle: prompt, abort, subscribe, messages, streaming state. */
+export interface ISessionLifecycle {
   prompt(text: string, options?: { images?: unknown[] }): Promise<void>;
   subscribe(listener: (event: AgentSessionRuntimeEvent) => void): () => void;
   abort(): void;
   messages: Array<{ role: string; content: unknown[] }>;
   isStreaming: boolean;
-  // Thinking level
+}
+
+/** Thinking level control. */
+export interface IThinkingLevel {
   get thinkingLevel(): "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
   setThinkingLevel(level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"): void;
-  // Performance metrics (if enabled)
-  getPerformanceStats?(): { sampleCount: number; timeSpanMS: number; avgCpuUserMS: number; avgCpuSystemMS: number; avgRSSMB: number; avgHeapUsedMB: number; peakRSSMB: number; peakHeapUsedMB: number } | null;
+}
 
-  // Queue management
+/** Optional performance metrics. */
+export interface IPerformanceStats {
+  getPerformanceStats?(): {
+    sampleCount: number;
+    timeSpanMS: number;
+    avgCpuUserMS: number;
+    avgCpuSystemMS: number;
+    avgRSSMB: number;
+    avgHeapUsedMB: number;
+    peakRSSMB: number;
+    peakHeapUsedMB: number;
+  } | null;
+}
+
+/** Queue management (steering / follow-up). */
+export interface IQueueManager {
   getSteeringMessages(): readonly string[];
   getFollowUpMessages(): readonly string[];
   clearQueue(): { steering: string[]; followUp: string[] };
+}
 
-  // Tool definitions
+/** Tool definitions and activation. */
+export interface IToolManager {
   getToolDefinition(name: string): any;
   getTools(): Array<{ name: string; description: string; parameters: any }>;
   getActiveTools(): string[];
   setActiveTools(names: string[]): void;
+}
 
-  // Model handling
+/** Model handling. */
+export interface IModelManager {
   get model(): any;
-  cycleModel(direction?: "forward" | "backward"): Promise<{ model: any; thinkingLevel?: string } | undefined>;
+  cycleModel(
+    direction?: "forward" | "backward",
+  ): Promise<{ model: any; thinkingLevel?: string } | undefined>;
   setModel(model: any): Promise<void>;
+}
+
+/** Compaction control. */
+export interface ICompaction {
   setAutoCompactionEnabled(enabled: boolean): void;
   getContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined;
+  compact(customInstructions?: { customInstructions?: string }): Promise<void>;
+  abortCompaction(): void;
+}
 
-  // Tree navigation and session branching
+/** Retry control. */
+export interface IRetry {
+  abortRetry(): void;
+}
+
+/** Bash execution recording / abort. */
+export interface IBashExecution {
+  recordBashResult(
+    command: string,
+    output: string,
+    exitCode: number,
+    cancelled: boolean,
+    truncated: boolean,
+    fullOutputPath?: string,
+    options?: { excludeFromContext?: boolean },
+  ): void;
+  abortBash(): void;
+}
+
+/** Tree navigation and session branching. */
+export interface ISessionNav {
   getTree(): SessionTreeNode[];
   getLeafId(): string | null;
-  navigateTree(branchId: string, options?: { summarize?: boolean; customInstructions?: string }): Promise<{ cancelled: boolean; selectedText?: string }>;
-
-  // Session stats and forking
+  navigateTree(
+    branchId: string,
+    options?: { summarize?: boolean; customInstructions?: string },
+  ): Promise<{ cancelled: boolean; selectedText?: string }>;
   getSessionStats(): SessionStats;
   getUserMessagesForForking(): Array<{ entryId: string; text: string }>;
   getLastAssistantText(): string | undefined;
+}
 
-  // Compaction
-  compact(customInstructions?: { customInstructions?: string }): Promise<void>;
-  abortCompaction(): void;
-
-  // Retry
-  abortRetry(): void;
-
-  // Bash execution
-  recordBashResult(command: string, output: string, exitCode: number, cancelled: boolean, truncated: boolean, fullOutputPath?: string, options?: { excludeFromContext?: boolean }): void;
-  abortBash(): void;
-
-  // Session name (via session manager)
+/** Session context (nested managers, extension runner, reload). */
+export interface ISessionContext {
   sessionManager: {
     getSessionName(): string | undefined;
     getEntries(): any[];
     getCwd(): string;
     setSessionName(name: string): void;
   };
-  // Settings manager
   settingsManager: {
     getMermaidRenderingMode?: () => "off" | "on" | "streaming";
     getTerminalCapabilityOverrides?: () => Record<string, any>;
@@ -81,18 +130,43 @@ export interface AgentSessionInterface {
     getFullscreenScrollbar?: () => boolean;
     getPromptGuidelines?: () => string[];
   };
-  // Extension runner
   extensionRunner: {
     getMarkdownTransformers?: () => readonly MarkdownTransformer[];
   } | undefined;
-
-  // Reload resources
   reload?(): Promise<void>;
-
 }
 
+/* ------------------------------------------------------------------ */
+/* Composition type (backward-compatible)                             */
+/* ------------------------------------------------------------------ */
+
 /**
- * Agent session runtime interface for UI
+ * Agent session interface - full interface for UI to interact with session.
+ *
+ * Composition of all focused interfaces. Existing consumers that reference
+ * `AgentSessionInterface` continue to work unchanged.
+ */
+export type AgentSessionInterface = ISessionLifecycle &
+  IThinkingLevel &
+  IPerformanceStats &
+  IQueueManager &
+  IToolManager &
+  IModelManager &
+  ICompaction &
+  IRetry &
+  IBashExecution &
+  ISessionNav &
+  ISessionContext;
+
+/* ------------------------------------------------------------------ */
+/* Agent session runtime interface for UI                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Agent session runtime interface for UI.
+ *
+ * `session` is typed as `AgentSessionInterface` (the composition type above),
+ * so all focused capabilities remain reachable through `runtime.session`.
  */
 export interface AgentSessionRuntimeInterface {
   session: AgentSessionInterface;
@@ -109,19 +183,37 @@ export interface AgentSessionRuntimeInterface {
   // Session management
   newSession(): Promise<{ cancelled: boolean }>;
   switchSession(path: string): Promise<{ cancelled: boolean }>;
-  fork(entryId: string, options?: { position?: "before" | "at" }): Promise<{ cancelled: boolean; selectedText?: string }>;
-  listSessions(): Promise<Array<{ id: string; path: string; cwd: string; modified?: Date; name?: string; firstMessage?: string }>>;
+  fork(entryId: string, options?: { position?: "before" | "at" }): Promise<{
+    cancelled: boolean;
+    selectedText?: string;
+  }>;
+  listSessions(): Promise<
+    Array<{
+      id: string;
+      path: string;
+      cwd: string;
+      modified?: Date;
+      name?: string;
+      firstMessage?: string;
+    }>
+  >;
   setBeforeSessionInvalidate(handler: () => void): void;
   setRebindSession(handler: (sessionPath?: string) => Promise<void>): void;
   // Settings access
   get settings(): any;
   // Thinking level (delegated to session)
   get thinkingLevel(): "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
-  setThinkingLevel(level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"): void;
+  setThinkingLevel(
+    level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh",
+  ): void;
   // Current model (may be undefined if not configured)
   get model(): any;
   // Auth
-  get authStorage(): { getProviders(): any[]; setApiKey(provider: string, apiKey: string): Promise<void>; removeApiKey(provider: string): Promise<void>; };
+  get authStorage(): {
+    getProviders(): any[];
+    setApiKey(provider: string, apiKey: string): Promise<void>;
+    removeApiKey(provider: string): Promise<void>;
+  };
   // Clipboard (optional, may use system)
   copyToClipboard(text: string): Promise<void>;
 
@@ -138,31 +230,62 @@ export interface AgentSessionRuntimeInterface {
 /**
  * Agent session event types (subset for UI handling)
  */
-export type AgentSessionRuntimeEvent = 
+export type AgentSessionRuntimeEvent =
   // Agent lifecycle
-  | { type: 'agent_start' }
-  | { type: 'agent_end' }
+  | { type: "agent_start" }
+  | { type: "agent_end" }
   // Messages
-  | { type: 'message_start'; message: { role: string; id?: string } }
-  | { type: 'message_update'; message: { role: string; content?: unknown[] } }
-  | { type: 'message_end'; message: { role: string; stopReason?: string } }
+  | { type: "message_start"; message: { role: string; id?: string } }
+  | { type: "message_update"; message: { role: string; content?: unknown[] } }
+  | { type: "message_end"; message: { role: string; stopReason?: string } }
   // Tool execution
-  | { type: 'tool_execution_start'; toolCallId: string; toolName: string; args: unknown }
-  | { type: 'tool_execution_update'; toolCallId: string; partialResult?: unknown }
-  | { type: 'tool_execution_end'; toolCallId: string; result: unknown; isError?: boolean }
+  | { type: "tool_execution_start"; toolCallId: string; toolName: string; args: unknown }
+  | { type: "tool_execution_update"; toolCallId: string; partialResult?: unknown }
+  | {
+      type: "tool_execution_end";
+      toolCallId: string;
+      result: unknown;
+      isError?: boolean;
+    }
   // Queue
-  | { type: 'queue_update'; steering: readonly string[]; followUp: readonly string[] }
+  | { type: "queue_update"; steering: readonly string[]; followUp: readonly string[] }
   // Compaction
-  | { type: 'compaction_start'; reason?: 'manual' | 'auto' | 'overflow' }
-  | { type: 'compaction_end'; reason?: 'manual' | 'auto' | 'overflow'; aborted?: boolean; willRetry?: boolean; errorMessage?: string; summary?: string; tokensBefore?: number }
+  | {
+      type: "compaction_start";
+      reason?: "manual" | "auto" | "overflow";
+    }
+  | {
+      type: "compaction_end";
+      reason?: "manual" | "auto" | "overflow";
+      aborted?: boolean;
+      willRetry?: boolean;
+      errorMessage?: string;
+      summary?: string;
+      tokensBefore?: number;
+    }
   // Retry
-  | { type: 'auto_retry_start'; attempt: number; maxAttempts?: number; delayMs?: number; errorMessage?: string; requestId?: string; circuitBreakerKey?: string }
-  | { type: 'auto_retry_end'; success: boolean; attempt?: number; finalError?: string; requestId?: string; circuitBreakerKey?: string }
+  | {
+      type: "auto_retry_start";
+      attempt: number;
+      maxAttempts?: number;
+      delayMs?: number;
+      errorMessage?: string;
+      requestId?: string;
+      circuitBreakerKey?: string;
+    }
+  | {
+      type: "auto_retry_end";
+      success: boolean;
+      attempt?: number;
+      finalError?: string;
+      requestId?: string;
+      circuitBreakerKey?: string;
+    }
   // Model change
-  | { type: 'model_change'; model: any }
+  | { type: "model_change"; model: any }
   // Session tree update
-  | { type: 'session_tree' }
+  | { type: "session_tree" }
   // Session info changed
-  | { type: 'session_info_changed' }
+  | { type: "session_info_changed" }
   // Errors
-  | { type: 'error'; error: string };
+  | { type: "error"; error: string };

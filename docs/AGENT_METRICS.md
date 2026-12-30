@@ -1799,3 +1799,13 @@ management, and OOM safeguards all ported and working.
 - **Commit:** `543fc98` (fix: stop unbounded stream thinking loop and RAM growth).
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
 - **Lesson:** Stream chạy liên tục từ cloud provider không bao giờ được để `while(true)` chạy mù quáng; phải có idle timeout + terminal-event guard + abort signal tại mọi lớp. Event queue phải có cap để không accumulate RAM. Partial message phải dùng 1 ref, không copy mỗi delta.
+
+### Iteration 69 (2026-12-29) — Refactor AgentSessionInterface into focused interfaces (tag **P**)
+
+- **Focus:** Tách `AgentSessionInterface` (~50 thành viên, God Interface) thành các interface tập trung theo Interface Segregation Principle, bắt chước nguyên tắc từ EVOLUTION.md Planned.
+- **Files Changed:**
+  - `src/runtime/agent-session-interfaces.ts`: Tách thành 11 focused interfaces: `ISessionLifecycle`, `IThinkingLevel`, `IPerformanceStats`, `IQueueManager`, `IToolManager`, `IModelManager`, `ICompaction`, `IRetry`, `IBashExecution`, `ISessionNav`, `ISessionContext`. `AgentSessionInterface` giữ lại làm composition type (type alias intersection) → backward-compat, không đổi runtime, không ảnh hưởng consumer.
+- **Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint src/runtime/agent-session-interfaces.ts` → 0 errors (13 warnings pre-existing `any`); full vitest suite → 5251 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Type-level refactoring (interface → type alias intersection) không ảnh hưởng runtime; typecheck 0 lỗi chứng minh tất cả consumer vẫn tuân th structural typing. Không cần `implements` clause vì AgentSession dùng structural typing, không khai báo implements.
