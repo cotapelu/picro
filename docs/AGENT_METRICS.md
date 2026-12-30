@@ -1821,3 +1821,15 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** `getPerformanceStats` đã có sẵn ở session level, chỉ cần delegate qua runtime và hiển thị trong print mode. Không cần endpoint RPC riêng vì performance là metadata về session, không phải action thay đổi trạng thái.
+
+### Iteration 71 (2026-12-29) — Unit Tests for Modes: print-mode + RPC mode (tag **P**)
+
+- **Focus:** Viết unit tests cho print-mode và RPC mode request handling, bắt chước nguyên tắc từ EVOLUTION.md Planned.
+- **Files Changed:**
+  - `src/main.print.test.ts` (NEW): Unit tests cho `formatPrintResult` — base model line, thinkingLevel undefined, perf stats rendering.
+  - `src/modes/http/rpc-mode.test.ts` (NEW): Unit tests cho `/api/action` dispatch — sendMessage (200), unknown action (400), missing token (401), cycleModel (200), restoreQueue returns number.
+  - `src/main.ts`: Tách `formatPrintResult()` ra pure function (exported) để unit test gọi trực tiếp, không cần process.exit. Print mode gọi `formatPrintResult(result, perf)` thay vì inline console.log.
+- **Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ warnings pre-existing trên main.ts); vitest new tests → 9 pass / 0 fail; full vitest suite → 5260 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Extract pure function từ main.ts ra ngoài cho phép unit test không cần mock process.exit / stdout. RPC mode test xác nhận `/api/action` trả về `{ ok, result }` wrapper (không phải raw value).

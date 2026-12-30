@@ -89,3 +89,16 @@ dùng contextWindow 200000; missing-window treated as 0 dùng contextWindow 0).
 ## Quy tắc
 - Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
 - Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.
+
+### I. Unit Tests for Modes — print-mode và RPC mode request handling ✅ done
+**Nguồn:** docs/EVOLUTION.md Planned — "Unit Tests for Modes: Add tests for print-mode and RPC mode request handling."  
+**Files Changed:**
+- `src/main.print.test.ts` (NEW): Unit tests cho `formatPrintResult` — base model line, thinkingLevel undefined, perf stats rendering.
+- `src/modes/http/rpc-mode.test.ts` (NEW): Unit tests cho `/api/action` dispatch — sendMessage, unknown action (400), missing token (401), cycleModel, restoreQueue returns number.
+- `src/main.ts`: Tách `formatPrintResult()` ra pure function (exported) để unit test có thể gọi trực tiếp, không cần process.exit. Print mode gọi `formatPrintResult(result, perf)` thay vì inline console.log.
+**Verification:** `npx tsrs --noEmit` → 0 lỗi; `npx eslint` → 0 errors (chỉ warnings pre-existing trên main.ts); vitest new tests → 9 pass / 0 fail; full vitest suite → 5260 pass / 3 skipped / **5 fail** (tất cả 5 fail là pre-existing trên clean HEAD, không liên quan); `npm run build` → pass.
+**Trạng thái:** `✅ done`.
+
+## Quy tắc
+- Mỗi task khi làm xong: verify (typecheck/eslint/test/build) → commit → cập nhật `docs/AGENT_METRICS.md` → cập nhật status trong file này.
+- Không tự ý tạo task mới ngoài danh sách trên nếu không có yêu cầu từ user.

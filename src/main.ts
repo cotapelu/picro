@@ -207,6 +207,28 @@ async function resolveSessionPath(
   return { type: "not_found", arg };
 }
 
+/**
+ * Format print-mode output: model line plus optional perf stats line.
+ * Pure function — extractable for unit testing (EVOLUTION.md: Unit Tests for Modes).
+ */
+export function formatPrintResult(
+  result: { model: { id: string; provider: string }; thinkingLevel?: string },
+  perf?: {
+    sampleCount: number;
+    timeSpanMS: number;
+    avgCpuUserMS: number;
+    avgCpuSystemMS: number;
+    avgRSSMB: number;
+    avgHeapUsedMB: number;
+    peakRSSMB: number;
+    peakHeapUsedMB: number;
+  } | null,
+): string {
+  const base = `${result.model.id} (${result.model.provider}) thinking=${result.thinkingLevel ?? "off"}`;
+  if (!perf) return base;
+  return `${base}\nperf: samples=${perf.sampleCount} spanMs=${perf.timeSpanMS} avgCpuUserMs=${Math.round(perf.avgCpuUserMS)} avgCpuSystemMs=${Math.round(perf.avgCpuSystemMS)} avgRssMb=${Math.round(perf.avgRSSMB)} avgHeapMb=${Math.round(perf.avgHeapUsedMB)} peakRssMb=${Math.round(perf.peakRSSMB)} peakHeapMb=${Math.round(perf.peakHeapUsedMB)}`;
+}
+
 async function main(): Promise<void> {
   loadEnvFile();
   resetTimings();
@@ -490,10 +512,7 @@ async function main(): Promise<void> {
     const result = await runtime.cycleModel("forward");
     if (result) {
       const perf = runtime.getPerformanceStats?.();
-      const perfLine = perf
-        ? `\nperf: samples=${perf.sampleCount} spanMs=${perf.timeSpanMS} avgCpuUserMs=${Math.round(perf.avgCpuUserMS)} avgCpuSystemMs=${Math.round(perf.avgCpuSystemMS)} avgRssMb=${Math.round(perf.avgRSSMB)} avgHeapMb=${Math.round(perf.avgHeapUsedMB)} peakRssMb=${Math.round(perf.peakRSSMB)} peakHeapMb=${Math.round(perf.peakHeapUsedMB)}`
-        : "";
-      console.log(`${result.model.id} (${result.model.provider}) thinking=${result.thinkingLevel}${perfLine}`);
+      console.log(formatPrintResult(result, perf));
     } else {
       console.log("Không có model khả dụng để cycle.");
       process.exit(1);
