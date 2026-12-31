@@ -15,7 +15,7 @@ function createMockServices(cwd = '/test'): any {
   return {
     cwd,
     sessionDir: '/sessions',
-    settingsManager: { get: vi.fn(), set: vi.fn(), save: vi.fn().mockResolvedValue(undefined) },
+    settingsManager: { get: vi.fn(), set: vi.fn(), save: vi.fn().mockResolvedValue(undefined) } as any,
     diagnostics: [],
   };
 }

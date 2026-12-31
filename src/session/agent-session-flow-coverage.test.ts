@@ -30,7 +30,7 @@ function buildSession(agent: any, overrides: any = {}) {
     settingsManager: {
       getCompactionEnabled: () => true,
       setCompactionEnabled: vi.fn(),
-      getCompactionSettings: () => ({ enabled: true, autoCompact: false }),
+      getCompactionSettings: () => ({ enabled: true, autoCompact: false } as any),
       getRetrySettings: () => ({ enabled: false, maxRetries: 3, baseDelayMs: 1000 }),
       setDefaultProvider: vi.fn(),
       setDefaultModel: vi.fn(),

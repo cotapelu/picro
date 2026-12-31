@@ -23,7 +23,7 @@ describe('buildBugReportBundle', () => {
         getErrors: vi.fn().mockReturnValue([]),
       },
       settingsManager: {
-        getGlobalSettings: vi.fn().mockReturnValue({}),
+        getGlobalSettings: vi.fn().mockReturnValue({} as any),
         getProjectSettings: vi.fn().mockReturnValue({}),
       },
       model: { id: 'test-model', provider: 'test' },
@@ -60,7 +60,7 @@ describe('buildBugReportBundle', () => {
         getErrors: vi.fn().mockReturnValue([]),
       },
       settingsManager: {
-        getGlobalSettings: vi.fn().mockReturnValue({}),
+        getGlobalSettings: vi.fn().mockReturnValue({} as any),
         getProjectSettings: vi.fn().mockReturnValue({}),
       },
       model: { id: 'test-model', provider: 'test' },
@@ -90,7 +90,7 @@ describe('buildBugReportBundle', () => {
       messages: [],
       thinkingLevel: 'off',
       extensionRunner: { getRegisteredCommands: vi.fn().mockReturnValue([]), getErrors: vi.fn().mockReturnValue([]) },
-      settingsManager: { getGlobalSettings: vi.fn().mockReturnValue({}), getProjectSettings: vi.fn().mockReturnValue({}) },
+      settingsManager: { getGlobalSettings: vi.fn().mockReturnValue({} as any), getProjectSettings: vi.fn().mockReturnValue({}) },
       model: { id: 'test', provider: 'test' },
     };
 

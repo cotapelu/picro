@@ -16,13 +16,13 @@ describe('AgentSessionRuntime', () => {
     mockServices = {
       cwd: '/test',
       authStorage: {} as any,
-      modelRegistry: {} as any,
+      modelRegistry: {} as any as any,
       settingsManager: {
         getDefaultProvider: () => 'openai',
         getDefaultModel: () => 'gpt-4',
       } as any,
       sessionManager: {} as any,
-      resourceLoader: {} as any,
+      resourceLoader: {} as any as any,
       telemetry: { isEnabled: () => false, track: vi.fn() } as any,
       trustManager: {} as any,
       performanceTracker: {} as any,

@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.039, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.044, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -5083,7 +5083,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.09, output: 0.3, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.1, output: 0.32, cacheRead: 0.05, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
@@ -5277,7 +5277,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.14, output: 1, cacheRead: 0.05, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 65536
+			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.5-397b-a17b": {
 			id: "qwen/qwen3.5-397b-a17b",
@@ -6975,6 +6975,18 @@ export const MODELS = {
 			contextWindow: 200000,
 			maxTokens: 32000
 		} satisfies Model<"openai-completions">,
+		"crux-alpha-free": {
+			id: "crux-alpha-free",
+			name: "Crux-Alpha Free",
+			api: "openai-completions",
+			provider: "opencode",
+			baseUrl: "https://opencode.ai/inference/openai/v1",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 1048576,
+			maxTokens: 131072
+		} satisfies Model<"openai-completions">,
 		"deepseek-v4-pro": {
 			id: "deepseek-v4-pro",
 			name: "DeepSeek V4 Pro",
@@ -7059,18 +7071,6 @@ export const MODELS = {
 			contextWindow: 1000000,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
-		"glm-5.3-fast": {
-			id: "glm-5.3-fast",
-			name: "GLM-5.3 Fast",
-			api: "openai-completions",
-			provider: "opencode",
-			baseUrl: "https://opencode.ai/inference/openai/v1",
-			reasoning: true,
-			input: ["text"],
-			cost: { input: 2.8, output: 8.8, cacheRead: 0.52, cacheWrite: 0 },
-			contextWindow: 1000000,
-			maxTokens: 131072
-		} satisfies Model<"openai-completions">,
 		"glm-5.3-flash": {
 			id: "glm-5.3-flash",
 			name: "GLM-5.3-Flash",
@@ -7140,18 +7140,6 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2 },
-			contextWindow: 1048576,
-			maxTokens: 1048576
-		} satisfies Model<"openai-completions">,
-		"kimi-k3.1-pro-fast": {
-			id: "kimi-k3.1-pro-fast",
-			name: "Kimi K3.1 Pro Fast",
-			api: "openai-completions",
-			provider: "opencode",
-			baseUrl: "https://opencode.ai/inference/openai/v1",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 4 },
 			contextWindow: 1048576,
 			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,
@@ -7349,18 +7337,6 @@ export const MODELS = {
 			contextWindow: 1000000,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
-		"glm-5.3-fast": {
-			id: "glm-5.3-fast",
-			name: "GLM-5.3 Fast",
-			api: "openai-completions",
-			provider: "opencode-go",
-			baseUrl: "https://opencode.ai/inference/go/openai/v1",
-			reasoning: true,
-			input: ["text"],
-			cost: { input: 2.8, output: 8.8, cacheRead: 0.52, cacheWrite: 0 },
-			contextWindow: 1000000,
-			maxTokens: 131072
-		} satisfies Model<"openai-completions">,
 		"glm-5.3-flash": {
 			id: "glm-5.3-flash",
 			name: "GLM-5.3-Flash",
@@ -7442,18 +7418,6 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2 },
-			contextWindow: 1048576,
-			maxTokens: 1048576
-		} satisfies Model<"openai-completions">,
-		"kimi-k3.1-pro-fast": {
-			id: "kimi-k3.1-pro-fast",
-			name: "Kimi K3.1 Pro Fast",
-			api: "openai-completions",
-			provider: "opencode-go",
-			baseUrl: "https://opencode.ai/inference/go/openai/v1",
-			reasoning: true,
-			input: ["text", "image"],
-			cost: { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 4 },
 			contextWindow: 1048576,
 			maxTokens: 1048576
 		} satisfies Model<"openai-completions">,

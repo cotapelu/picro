@@ -11,12 +11,12 @@ describe('AgentSession unit', () => {
       getLeafId: vi.fn().mockReturnValue('leaf-123'),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager,
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.getLeafId()).toBe('leaf-123');
   });
@@ -27,12 +27,12 @@ describe('AgentSession unit', () => {
       setCompactionEnabled: vi.fn(),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager: { getLeafId: vi.fn() },
       settingsManager,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.autoCompactionEnabled).toBe(true);
     agentSession.setAutoCompactionEnabled(false);
@@ -45,12 +45,12 @@ describe('AgentSession unit', () => {
       getSessionName: vi.fn().mockReturnValue('My Session'),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager,
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.sessionName).toBe('My Session');
   });
@@ -62,12 +62,12 @@ describe('AgentSession unit', () => {
       getTree: vi.fn().mockReturnValue(tree),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager,
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.getTree()).toBe(tree);
   });
@@ -83,12 +83,12 @@ describe('AgentSession unit', () => {
       getEntries: vi.fn().mockReturnValue(entries),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager,
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     const result = agentSession.getUserMessagesForForking();
     expect(result).toHaveLength(2);
@@ -107,10 +107,10 @@ describe('AgentSession unit', () => {
     const agentSession = new AgentSession({
       agent,
       sessionManager: { getLeafId: vi.fn() },
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.getLastAssistantText()).toBe('Third');
   });
@@ -118,12 +118,12 @@ describe('AgentSession unit', () => {
   it('abortBranchSummary calls the abort controller if present', () => {
     const abort = vi.fn();
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager: { getLeafId: vi.fn() },
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     (agentSession as any)._branchSummaryAbortController = { abort };
     agentSession.abortBranchSummary();

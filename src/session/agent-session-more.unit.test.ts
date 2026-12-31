@@ -8,36 +8,36 @@ describe('AgentSession more unit', () => {
       getSessionId: vi.fn().mockReturnValue('test-session-id'),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager,
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.sessionId).toBe('test-session-id');
   });
 
   it('retryAttempt returns 0 initially', () => {
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager: { getLeafId: vi.fn() },
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.retryAttempt).toBe(0);
   });
 
   it('isCompacting false initially', () => {
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager: { getLeafId: vi.fn() },
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.isCompacting).toBe(false);
   });
@@ -48,12 +48,12 @@ describe('AgentSession more unit', () => {
       getSessionName: vi.fn().mockReturnValue('My Session'),
     };
     const agentSession = new AgentSession({
-      agent: { subscribe: () => () => {} },
+      agent: { subscribe: () => () => {} } as any,
       sessionManager,
-      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() },
+      settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     });
     expect(agentSession.sessionName).toBe('My Session');
   });

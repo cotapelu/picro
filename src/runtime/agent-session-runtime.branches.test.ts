@@ -49,7 +49,7 @@ function createMockServices(cwd = '/test'): AgentSessionServices {
   return {
     cwd,
     sessionDir: '/sessions',
-    settingsManager: { get: vi.fn(), set: vi.fn(), save: vi.fn().mockResolvedValue(undefined) },
+    settingsManager: { get: vi.fn(), set: vi.fn(), save: vi.fn().mockResolvedValue(undefined) } as any,
     diagnostics: [],
   } as any;
 }

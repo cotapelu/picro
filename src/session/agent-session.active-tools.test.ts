@@ -22,10 +22,10 @@ function createSession(): { session: AgentSession; agent: Agent } {
       getCompactionEnabled: vi.fn().mockReturnValue(true),
       setCompactionEnabled: vi.fn(),
       getPromptGuidelines: vi.fn().mockReturnValue([]),
-    },
+    } as any,
     cwd: '/test',
-    resourceLoader: {},
-    modelRegistry: {},
+    resourceLoader: {} as any,
+    modelRegistry: {} as any,
     customTools: [
       { name: 'alpha', description: 'a', parameters: {}, handler: async () => 'A' },
       { name: 'beta', description: 'b', parameters: {}, handler: async () => 'B' },
@@ -74,10 +74,10 @@ describe('AgentSession.setActiveToolsByName', () => {
         getCompactionEnabled: vi.fn().mockReturnValue(true),
         setCompactionEnabled: vi.fn(),
         getPromptGuidelines: vi.fn().mockReturnValue([]),
-      },
+      } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
       customTools: [
         { name: 'alpha', description: 'a', parameters: {}, handler: async () => 'A' },
       ],
@@ -120,10 +120,10 @@ describe('AgentSession.getSessionStats - tool result counting', () => {
         getCompactionEnabled: vi.fn().mockReturnValue(true),
         setCompactionEnabled: vi.fn(),
         getPromptGuidelines: vi.fn().mockReturnValue([]),
-      },
+      } as any,
       cwd: '/test',
-      resourceLoader: {},
-      modelRegistry: {},
+      resourceLoader: {} as any,
+      modelRegistry: {} as any,
     } as any);
     session._agentState.history.push(...history);
     return session;

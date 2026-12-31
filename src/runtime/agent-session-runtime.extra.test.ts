@@ -68,7 +68,7 @@ function createMockServices(cwd = '/test', overrides: any = {}): AgentSessionSer
   const base: AgentSessionServices = {
     cwd,
     sessionDir: '/sessions',
-    settingsManager: { get: vi.fn(), set: vi.fn(), save: vi.fn().mockResolvedValue(undefined) },
+    settingsManager: { get: vi.fn(), set: vi.fn(), save: vi.fn().mockResolvedValue(undefined) } as any,
     diagnostics: [],
   };
   return { ...base, ...overrides };

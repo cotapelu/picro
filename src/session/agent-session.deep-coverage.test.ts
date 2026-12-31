@@ -179,7 +179,7 @@ describe('AgentSession deep branch coverage', () => {
     });
 
     it('promptTemplates returns [] when the loader exposes neither shape', () => {
-      const session = buildSession({ resourceLoader: {} });
+      const session = buildSession({ resourceLoader: {} as any });
       expect(session.promptTemplates).toEqual([]);
     });
 
