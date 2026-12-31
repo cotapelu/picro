@@ -63,7 +63,6 @@ function computeView(outputLines: string[], theme: ReturnType<typeof getTheme>) 
   const available = content ? content.split("\n") : [];
   const preview = available.slice(-CMD_INAPP_EXECUTION_PREVIEW_LINES);
   const hidden = available.length - preview.length;
-// eslint-disable-next-line no-control-regex
   const previewText = `${preview.map((line) => theme.fg("muted", line.replace(/[\x00-\x1f]/g, ""))).join("\n")}`;
   return { available, preview, previewText, hidden, ctxTruncated };
 }

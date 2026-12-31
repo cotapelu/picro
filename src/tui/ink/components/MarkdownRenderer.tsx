@@ -4,7 +4,6 @@
 //   - Cắt/đệm mỗi dòng theo đúng chiều rộng khả dụng
 //   - Kiểu chữ theo theme: tiêu đề đậm, mờ cho gợi ý, xanh cho liên kết
 // Viet lai bang Ink TSX, khong copy code truc tiep.
-/* eslint-disable complexity */
 
 import React, { useMemo } from "react";
 import { Box, Text } from "ink";

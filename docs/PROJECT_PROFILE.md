@@ -6,8 +6,8 @@
 ## Size
 - Category: **LARGE**
 - Evidence:
-  - LOC: 128250
-  - Files: 525
+  - LOC: ~148,112 (toàn bộ src *.ts/tsx)
+  - Files: 648
   - Tests: 283
   - Dependencies: 49
 ## Risk

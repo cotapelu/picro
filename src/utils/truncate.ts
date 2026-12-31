@@ -71,7 +71,6 @@ interface RuntimeBuffer {
 }
 
 const runtimeBuffer = (globalThis as { Buffer?: RuntimeBuffer }).Buffer;
-// eslint-disable-next-line no-control-regex
 const nonAsciiPattern = /[^\x00-\x7f]/;
 
 function utf8ByteLength(content: string): number {

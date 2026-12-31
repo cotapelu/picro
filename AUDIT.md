@@ -2,7 +2,7 @@
 
 **Ngày:** 2026-12-28 (thay thế bản vòng 2 cùng nội dung ngày 2026-12-25, bảo toàn trong git commit `aca5063`)
 **Đối tượng:** App code `src/` tại commit `7f95f50` — **370 file TS/TSX/MJS (không tính test), 79.277 dòng** (vòng 2 đếm 354 file / 76.385 dòng; code phình thêm do 51 commit refactor sau đó — xem §5).
-**Phương pháp vòng này:** KHÔNG fix gì mới. Đây là vòng **xác minh độc lập**: đối chiếu lại toàn bộ 35 findings vòng 2 với code hiện hành (grep + đọc trực tiếp từng file:line), chạy `npm run typecheck` + 4 file test liên quan fix. Kết quả: **34/35 findings khớp code hiện tại; 1 sub-claim lỗi thời** (F-10 "không /metrics" — đã được commit `6f8fbe1` thêm sau khi vòng 2 viết, cùng ngày nhưng muộn hơn 4 tiếng).
+**Phương pháp vòng này:** KHÔNG fix gì mới. Đây là vòng **xác minh độc lập**: đối chiếu lại toàn bộ 35 findings vòng 2 với code hiện hành (grep + đọc trực tiếp từng file:line), chạy `npm run typecheck` + 4 file test liên quan fix. Kết quả (của snapshot vòng 3; điều chỉnh ở CẬP NHẬT §1 + PHỬ LỮC — nhiều finding đã được sửa sau).
 
 **Tổng điểm hiện tại: 71/100** (không đổi so với vòng 2 — lý do chi tiết ở §10) — **VẪN CHƯA ĐẠT ngưỡng 90 cho production.**
 
@@ -10,17 +10,19 @@
 
 ## 1. TÓM TẮT GIÁM ĐỐC
 
+> **CẬP NHẬT so với code hiện tại (2026-12-31):** nội dung §1–§4 là snapshot vòng 3 (2026-12-28). Phụ lục (cuối file) ghi lại các thay đổi sau; bảng tổng và danh sách "còn mở" đã được điều chỉnh cho khớp code hiện tại. Các finding đã sửa: F-03, F-08 (cả 2), F-11 (fetch), F-13, F-17, F-18, F-20, F-21, F-22.
+
 | Nhóm | Số lượng | Mã |
 |------|----------|-----|
-| ✅ Đã fix (re-verify xác nhận còn trong code) | 15 | F-01, F-02, F-04, F-05, F-07, F-12, F-14, F-15, F-16, F-24, F-25, F-26, F-27, F-28, F-32 |
-| 🟡 Đã fix một phần (phần mở re-verify vẫn mở) | 2 | F-06 (atomic write ✅, lock cross-process ❌), F-08 (clamp timeout ✅, lọc env ❌) |
-| ❌ Còn mở (re-verify xác nhận vẫn còn nguyên) | 18 | F-03, F-09, F-10, F-11, F-13, F-17, F-18, F-19, F-20, F-21, F-22, F-23, F-29, F-30, F-31, F-33, F-34, F-35 |
+| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 24 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-24, F-25, F-26, F-27, F-28, F-32 |
+| 🟡 Đã fix một phần | 4 | F-06 (atomic write ✅, lock cross-process ❌), F-09 (tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel vẫn chết), F-10 (/metrics ✅; /health tĩnh, getLogger 0 caller, correlation ID chưa E2E), F-30 (histogram reservoir ✅; UndoStack không cap) |
+| ❌ Còn mở | 7 | F-19, F-23, F-29, F-31, F-33, F-34, F-35 |
 
 *(Sửa lỗi đếm của vòng 2: bảng vòng 2 ghi "17 fix / 16 còn mở" nhưng danh sách ID thực tế là 15 + 2 + 18 = 35 — khớp tổng số findings.)*
 
-**Kết luận:** Vòng 2 viết đúng và vẫn đúng với code hiện hành, ngoại trừ: (a) F-10 đã được cải thiện một phần sau đó (`/metrics` tồn tại); (b) nhiều vị trí đã dịch chuyển do refactor God-Object sau vòng 2 (session-manager, agent-loop, controller tách file — hành vi re-verify từng cái, không phát hiện regression); (c) 51 commit kể từ vòng 2 có vài thay đổi đáng kể (§5) trong đó **2 tính năng GDPR mới (`/delete`, `/export`) chưa từng được audit** — cần vòng audit riêng.
+**Kết luận (điều chỉnh theo code hiện tại):** Vòng 2 viết đúng và vẫn đúng với code hiện hành, ngoại trừ: (a) F-10 đã được cải thiện một phần sau đó (`/metrics` tồn tại); (b) nhiều vị trí đã dịch chuyển do refactor God-Object sau vòng 2 (session-manager, agent-loop, controller tách file — hành vi re-verify từng cái, không phát hiện regression); (c) 51 commit kể từ vòng 2 có vài thay đổi đáng kể (§5) trong đó **2 tính năng GDPR mới (`/delete`, `/export`) chưa từng được audit** — cần vòng audit riêng.
 
-**3 nhóm lớn vẫn nguyên:** (1) dead code + observability gần như bằng 0 (F-09/F-10 — cần quyết định wire hay attic); (2) chuỗi secret (F-03 env fallback, F-11 token transport, F-20 clipboard, F-22 XOR); (3) tính năng hỏng cần implement thật (F-19 extensions API, F-21 share, F-31 export/install/mermaid).
+**3 nhóm lớn — trạng thái hiện tại:** (1) dead code + observability: F-09 (phần: tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel, observability/, memory/ vẫn chết) và F-10 (phần: /health tĩnh, getLogger 0 caller, correlation ID chưa E2E) — cần quyết định wire hay attic. (2) chuỗi secret: F-03, F-11 (fetch), F-20, F-22 đã được sửa (xem PHỬ LỮC). (3) tính năng hỏng cần implement thật: F-19 extensions API (stub), F-23 openai-compatible (0 `tc.index`), F-31 exportToHtml/exportToJsonl (delegate method không tồn tại) + mermaid renderer chưa được truyền.
 
 ---
 
@@ -65,7 +67,9 @@ Mọi fix đều còn trong code hiện hành. Vị trí cập nhật theo refac
 
 ---
 
-## 4. NHỮNG VẤN ĐỀ CÒN MỞ — 18/18 RE-VERIFY XÁC NHẬN VẪN CÒN (vị trí cập nhật 2026-12-28)
+## 4. NHỮNG VẤN ĐỞ CÒN MỞ (điều chỉnh so với code hiện tại — snapshot vòng 3, 2026-12-28)
+
+> **CẬP NHẬT:** danh sách này là snapshot vòng 3. Đã sửa (xem PHỬ LỮC): F-03, F-08 (cả 2), F-11 (fetch), F-13, F-17, F-18, F-20, F-21, F-22. Dan sách còn mở theo code hiện tại (đã verify 2026-12-31): F-06 (lock cross-process), F-09 (phần: child-process.ts, resolve-config-value.ts, tui/ink/components barrel, observability/, memory/), F-10 (phần: /health tĩnh, getLogger 0 caller, correlation ID chưa E2E), F-19, F-23, F-29 (chưa xác minh kỹ), F-30 (phần: UndoStack không cap), F-31, F-33, F-34, F-35.
 
 ### ❌ F-03 — Chuỗi resolve API key: fallback `OPENAI_API_KEY` cho MỌI provider + đọc secrets từ cwd (HIGH) — DREAD 34/50
 - **Vị trí (số dòng KHỚP TUYỆT ĐỐI với vòng 2):** `src/llm/env-api-keys.ts:172-182` — fallback `[API_KEY, ${PROVIDER}_API_KEY, OPENAI_API_KEY]`; `:73-106` `loadSecrets()` đọc `secrets.json` (`:79`) + `models.json` (`:85`) từ `process.cwd()`; `:108-135` `loadAuth()` đọc `~/.pi` (`:112`), `~/.picro` (`:119`), **và cwd** (`:126`); cache module-level `secretsCache`/`authCache` (`:70-71`) không invalidate.

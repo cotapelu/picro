@@ -150,7 +150,6 @@ function handleBracketedPaste(input: string): { handled: boolean; payload?: stri
 
   if (input.includes("\u001b[200~")) {
 
-// eslint-disable-next-line no-control-regex
     return { handled: true, payload: input.replace(/\u001b\[200~|\u001b\[201~/g, "") };
   }
   return { handled: false };

@@ -18,12 +18,10 @@ export const PROGRAM_STATUS_QUERY = "\x1b]7501;?\x1b\\";
 
 const APP_PATTERN = /^[A-Za-z0-9_.+-]{1,32}$/;
 const MAX_MESSAGE_BYTES = 2048;
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
 /** Kiểm tra dữ liệu có phải phản hồi OSC 7501. */
 export function isProgramStatusReply(sequence: string): boolean {
-// eslint-disable-next-line no-control-regex
   return /^\x1b\]7501;\?[^\x07\x1b]*(?:\x07|\x1b\\)$/.test(sequence);
 }
 

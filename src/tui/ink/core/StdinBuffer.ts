@@ -16,7 +16,6 @@ const BRACKETED_PASTE_START = "\x1b[200~";
 const BRACKETED_PASTE_END = "\x1b[201~";
 
 const TERMINAL_REPLY_HEADER_PATTERN =
-// eslint-disable-next-line no-control-regex
   /^\x1b(?:\](?:1[01];|4;\d{1,3};|7501;\?)|P>\||_G(?:[a-z]=\d+,)*[a-z]=\d+;)/;
 
 function isControlString(data: string): boolean {
@@ -99,7 +98,6 @@ function parseUnmodifiedKittyPrintable(sequence: string): number | undefined {
   // Group 4 là modifier (1-indexed). Thiếu nó khiến mọi CSI-u có modifier — kể cả
   // Shift+<letter> mà terminal báo đầy đủ — không khớp, nên ký tự in được bị nuốt
   // và sau đó lại được chèn một lần nữa bởi nhánh "printable char" (double input).
-// eslint-disable-next-line no-control-regex
   const match = /^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/.exec(sequence);
   if (!match) return undefined;
   const modifier = match[4] === undefined ? 1 : Number.parseInt(match[4], 10);

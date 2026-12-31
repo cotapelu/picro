@@ -25,7 +25,6 @@ export interface Skill {
 const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 1024;
 
-/* eslint-disable complexity */
 export function loadSkillFromFile(filePath: string): Skill | null {
   try {
     const rawContent = readFileSync(filePath, "utf-8");

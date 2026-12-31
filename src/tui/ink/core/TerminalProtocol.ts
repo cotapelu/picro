@@ -12,10 +12,8 @@ export type KeyboardProtocolNegotiation =
 
 /** Đọc chuỗi đàm phán giao thức bàn phím. */
 export function parseKeyboardProtocolNegotiation(sequence: string): KeyboardProtocolNegotiation | undefined {
-// eslint-disable-next-line no-control-regex
   const kitty = /^\x1b\[\?(\d+)u$/.exec(sequence);
   if (kitty) return { type: "kitty-flags", flags: Number.parseInt(kitty[1], 10) };
-// eslint-disable-next-line no-control-regex
   if (/^\x1b\[\?[\d;]*c$/.test(sequence)) return { type: "device-attributes" };
   return undefined;
 }
@@ -28,6 +26,5 @@ export function parseKeyboardProtocolFlags(sequence: string): number | undefined
 
 /** Tiền tố chuỗi đàm phán đang chờ thêm dữ liệu. */
 export function isKeyboardProtocolPrefix(sequence: string): boolean {
-// eslint-disable-next-line no-control-regex
   return sequence === "\x1b[" || /^\x1b\[\?[\d;]*$/.test(sequence);
 }

@@ -22,7 +22,6 @@ interface KeyHint {
 
 /** Cắt theo cột hiển thị, bỏ qua chuỗi escape ANSI. */
 function clipToWidth(text: string, width: number): string {
-// eslint-disable-next-line no-control-regex
   const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
   if (width <= 0) return "";
   if (plain.length <= width) return text;

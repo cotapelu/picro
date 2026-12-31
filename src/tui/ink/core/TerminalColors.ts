@@ -22,9 +22,7 @@ export interface TerminalColors {
 
 export type OscColorTarget = "foreground" | "background" | number;
 
-// eslint-disable-next-line no-control-regex
 const OSC_COLOR_RESPONSE_PATTERN = /^\x1b\](?:(1[01])|4;(\d{1,3}));([^\x07\x1b]*)(?:\x07|\x1b\\)$/i;
-// eslint-disable-next-line no-control-regex
 const COLOR_SCHEME_REPORT_PATTERN = /^(?:\x1b\[\?997;(1|2)n)+$/;
 
 const HEX_BASE = 16;

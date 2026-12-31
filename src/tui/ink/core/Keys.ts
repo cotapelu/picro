@@ -179,7 +179,6 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
   // \x1b[<codepoint>:<shifted>;<mod>u
   // \x1b[<codepoint>:<shifted>:<base>;<mod>u
   // \x1b[<codepoint>::<base>;<mod>u (no shifted key, only base)
-// eslint-disable-next-line no-control-regex
   const csi = /^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/.exec(data);
   if (csi) {
     const codepoint = Number.parseInt(csi[1], 10);
@@ -190,7 +189,6 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
   }
 
   // Arrow keys with modifier: \x1b[1;<mod>A/B/C/D or \x1b[1;<mod>:<event>A/B/C/D
-// eslint-disable-next-line no-control-regex
   const arrow = /^\x1b\[1;(\d+)(?::(\d+))?([ABCD])$/.exec(data);
   if (arrow) {
     const mod = Number.parseInt(arrow[1], 10);
@@ -199,7 +197,6 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
   }
 
   // Functional keys: \x1b[<num>~ or \x1b[<num>;<mod>~ or \x1b[<num>;<mod>:<event>~
-// eslint-disable-next-line no-control-regex
   const func = /^\x1b\[(\d+)(?:;(\d+))?(?::(\d+))?~$/.exec(data);
   if (func) {
     const keyNum = Number.parseInt(func[1], 10);
@@ -220,7 +217,6 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
   }
 
   // Home/End with modifier: \x1b[1;<mod>H/F or \x1b[1;<mod>:<event>H/F
-// eslint-disable-next-line no-control-regex
   const homeEnd = /^\x1b\[1;(\d+)(?::(\d+))?([HF])$/.exec(data);
   if (homeEnd) {
     const mod = Number.parseInt(homeEnd[1], 10);
@@ -230,7 +226,6 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
 
   // F1, F2, F4: \x1b[P/Q/S or \x1b[1;<mod>P/Q/S or \x1b[1;<mod>:<event>P/Q/S
   // F3 is sent as \x1b[13~ because \x1b[1;<mod>R collides with cursor position reports.
-// eslint-disable-next-line no-control-regex
   const fkey = /^\x1b\[(?:1;(\d+)(?::(\d+))?)?([PQS])$/.exec(data);
   if (fkey) {
     const mod = fkey[1] ? Number.parseInt(fkey[1], 10) : 1;
@@ -247,7 +242,6 @@ interface ParsedModifyOtherKeys {
 }
 
 function parseModifyOtherKeys(data: string): ParsedModifyOtherKeys | null {
-// eslint-disable-next-line no-control-regex
   const m = /^\x1b\[27;(\d+);(\d+)~$/.exec(data);
   if (!m) return null;
   return { codepoint: Number.parseInt(m[2], 10), modifier: Number.parseInt(m[1], 10) - 1 };
@@ -702,7 +696,6 @@ export function parseKey(data: string): string | undefined {
 
 /** Đọc chuỗi modifyOtherKeys (CSI 27 ; mod ; keycode ~) thành ký tự in được. */
 export function decodeModifyOtherKeysPrintable(data: string): string | undefined {
-// eslint-disable-next-line no-control-regex
   const m = /^\x1b\[27;(\d+);(\d+)~$/.exec(data);
   if (!m) return undefined;
   const modifier = (Number.parseInt(m[1], 10) - 1) & ~LOCK_MASK;
@@ -730,7 +723,6 @@ export function decodePrintableKey(data: string): string | undefined {
 
 /** Giải mã chuỗi CSI-u printable Kitty. */
 export function decodeKittyPrintable(data: string): string | undefined {
-// eslint-disable-next-line no-control-regex
   const m = /^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/.exec(data);
   if (!m) return undefined;
   const codepoint = Number.parseInt(m[1] ?? "", 10);

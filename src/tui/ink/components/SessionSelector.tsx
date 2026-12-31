@@ -231,7 +231,6 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
 
         const hasName = !!session.name;
         const displayText = session.name ?? session.firstMessage ?? session.id;
-// eslint-disable-next-line no-control-regex
         const normalizedMessage = displayText.replace(/[\x00-\x1f\x7f]/g, " ").trim();
 
         const age = formatAgo(session.modified);
@@ -288,14 +287,12 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
 
 // Helper truncateToWidth (nếu chưa có)
 function truncateToWidth(text: string, width: number, ellipsis = "…"): string {
-// eslint-disable-next-line no-control-regex
   const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
   if (plain.length <= width) return text;
   return text.slice(0, Math.max(0, width - ellipsis.length)) + ellipsis;
 }
 
 function visibleWidth(text: string): number {
-// eslint-disable-next-line no-control-regex
   return text.replace(/\x1b\[[0-9;]*m/g, "").length;
 }
 

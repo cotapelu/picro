@@ -60,14 +60,12 @@ export interface AltScreenProps {
 }
 
 function handleAltScreenMouseEvent(data: string): boolean {
-// eslint-disable-next-line no-control-regex
   const match = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
   if (!match) return false;
   return true;
 }
 
 function handleAltScreenWheelEvent(data: string): boolean {
-// eslint-disable-next-line no-control-regex
   const match = /^\x1b\[<(\d+);(\d+);(\d+)[Mm]$/.exec(data);
   if (!match) return false;
   const button = parseInt(match[1], 10);

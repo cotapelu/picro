@@ -47,7 +47,6 @@ const ESC = 0x1b;
 
 /** Chuỗi có phải là sequence chuột SGR không. */
 export function isSgrMouseSequence(data: string): boolean {
-// eslint-disable-next-line no-control-regex
   return /^\x1b\[<[\d;]+[Mm]$/.test(data);
 }
 
@@ -78,7 +77,6 @@ export function isX10MouseSequence(data: string): boolean {
  * caller không cần try/catch, chỉ cần kiểm tra undefined.
  */
 export function parseMouseEvent(data: string): MouseEvent | undefined {
-// eslint-disable-next-line no-control-regex
   const sgr = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
   if (sgr) {
     return fromSgrParts(
@@ -89,7 +87,6 @@ export function parseMouseEvent(data: string): MouseEvent | undefined {
     );
   }
 
-// eslint-disable-next-line no-control-regex
   const x10 = /^\x1b\[M([\s\S])([\s\S])([\s\S])$/.exec(data);
   if (x10) {
     // X10 mã hóa mỗi toạ độ thành một byte có giá trị 32 + toạ độ.

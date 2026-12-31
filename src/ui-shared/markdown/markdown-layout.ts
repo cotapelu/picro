@@ -16,7 +16,6 @@
 import { visibleWidth } from "../text/TerminalText.js";
 
 
-// eslint-disable-next-line no-control-regex
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
 /** Loại dòng markdown. */

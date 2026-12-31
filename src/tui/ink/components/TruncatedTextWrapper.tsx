@@ -23,7 +23,6 @@ export interface TruncatedTextWrapperProps {
 function truncate(text: string, maxWidth: number, ellipsis: string): string {
   if (maxWidth <= 0) return "";
 
-// eslint-disable-next-line no-control-regex
   const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
   if (plain.length <= maxWidth) return text;
   if (maxWidth === 1) return text.slice(0, 1);
