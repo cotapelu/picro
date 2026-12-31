@@ -275,7 +275,11 @@ export class AgentLoop {
     turns: ConversationTurn[],
   ): Promise<Context> {
     const systemPrompt = this.config.systemPrompt || this._extractSystemPromptFromTurns(turns);
-    const result = this.contextBuilder!.build(
+    const contextBuilder = this.contextBuilder;
+    if (contextBuilder === null || contextBuilder === undefined) {
+      return this._buildContextLegacy(turns);
+    }
+    const result = contextBuilder.build(
       systemPrompt || "",
       turns
     );
@@ -879,11 +883,11 @@ export class AgentLoop {
             type: "llm:response",
             timestamp: Date.now(),
             round: this.state.round,
-            tokensUsed: response!.usage?.totalTokens ?? 0,
-            toolCallsCount: response!.toolCalls?.length ?? 0,
+            tokensUsed: response?.usage?.totalTokens ?? 0,
+            toolCallsCount: response?.toolCalls?.length ?? 0,
           } as any);
 
-          const assistantTurn = this._finalizeAssistantTurn(response!);
+          const assistantTurn = this._finalizeAssistantTurn(response);
           // Emit message:start and message:end for non-streaming
           void this.emitter.emit({
             type: "message:start",
@@ -910,7 +914,7 @@ export class AgentLoop {
           ) as ToolCallData[];
         } else {
           // Non-streaming: toolCalls are extracted by _llmComplete
-          toolCalls = response!.toolCalls || [];
+          toolCalls = response?.toolCalls || [];
         }
 
         if (toolCalls.length > 0) {
@@ -1539,7 +1543,7 @@ export class AgentLoop {
       stopReason = finalMessage.stopReason;
       errorMessage = finalMessage.errorMessage;
     } else {
-      const rawContent = (response!.content as any) ?? '';
+      const rawContent = (response?.content as any) ?? '';
       if (typeof rawContent === 'string') {
         finalAnswer = rawContent;
       } else if (Array.isArray(rawContent)) {
@@ -1550,8 +1554,8 @@ export class AgentLoop {
       } else {
         finalAnswer = String(rawContent);
       }
-      stopReason = response!.stopReason;
-      errorMessage = response!.errorMessage;
+      stopReason = response?.stopReason;
+      errorMessage = response?.errorMessage;
     }
 
     // A turn cut off by the output-token limit is NOT a successful answer.
