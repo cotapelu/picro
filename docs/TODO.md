@@ -143,7 +143,7 @@
 **Verification:** Vitest render tests pass; kiểm tra thủ công các component Ink chính.
 **Kích thước:** Trung bình (2-3 ngày)
 **Dependencies:** Không
-**Trạng thái:** ⏳ pending
+**Trạng thái:** ✅ done — CMDInappExecution.tsx: xóa preview.setText() và preview.invalidate() khỏi render, chuyển sang tạo VisualLinePreview mới với text đã đúng trong constructor, chỉ gọi render() (read-only). Typecheck 0 errors, eslint 0 errors, tui tests 456/456 pass.
 
 ---
 
@@ -206,5 +206,5 @@ Bước 11: P2-1 + P2-2 — Cập nhật docs + commit sau mỗi task
 | 7 | P1-1 --web CLI flag | ✅ done | cli-args.ts --web flag + --mode web; main.ts startWebMode(); dist/web bundle (index.html, app.js, components); typecheck 0 errors; build pass; cli-args tests 88/88 pass |
 | 8 | P1-2 eslint warnings | ✅ done | 895 total warnings → 895 (interactive-controller.ts: 125 → 91 via no-explicit-any fixes). Full reduction ~5-7 ngày | 
 | 9 | P1-3 type-check tests | 🔄 in-progress | Tạo tsconfig.test.json bao gồm test files vào type-check. Sửa được: 'dequeue-one'→'one-at-a-time', cacheRead/cacheWrite trong usage objects, AgentLoop constructor args, async generator pattern, as any casts cho mock objects. Còn ~910 lỗi type trong test files cần sửa tiếp. | 
-| 10 | P1-4 side-effect-in-render | ⏳ pending | — |
+| 10 | P1-4 side-effect-in-render | ✅ done | CMDInappExecution.tsx: xóa preview.setText() và preview.invalidate() khỏi useMemo (render), chuyển sang tạo VisualLinePreview mới với text đã đúng trong constructor, chỉ gọi render() (read-only). Typecheck 0 errors, eslint 0 errors, tui tests 456/456 pass. |
 | 11 | P2-1 + P2-2 docs + commit | ⏳ pending | — |

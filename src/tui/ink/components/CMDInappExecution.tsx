@@ -87,16 +87,6 @@ function getIconAndColor(status: "cancelled" | "running" | "error" | "complete")
   }
 }
 
-function buildPreview(theme: ReturnType<typeof getTheme>, expanded: boolean) {
-  return new VisualLinePreview({
-    text: "",
-    maxVisualLines: CMD_INAPP_EXECUTION_PREVIEW_LINES,
-    keep: "end",
-    formatHint: (hidden) => theme.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
-    expanded,
-  });
-}
-
 interface HeaderProps {
   command: string;
   excludeFromContext: boolean;
@@ -202,12 +192,16 @@ const CMDInappExecutionInner: React.FC<CMDInappExecutionProps> = ({
   const status = getStatus(running, cancelled, exitCode);
   const previewText = view.previewText;
 
-  // Đo đồng bộ trong render (như ToolExecution): <Static> flush output ngay
-  // commit đầu — effect 2-pass sẽ mất dòng output trên lần ghi đầu tiên.
+  // Tính preview render tanpa side-effect trong render: tạo instance mới với
+  // text đã đúng, chỉ gọi render() (read-only) trong useMemo.
   const previewRendered = useMemo(() => {
-    const preview = buildPreview(t, expanded);
-    preview.setText(previewText);
-    preview.invalidate();
+    const preview = new VisualLinePreview({
+      text: previewText,
+      maxVisualLines: CMD_INAPP_EXECUTION_PREVIEW_LINES,
+      keep: "end",
+      formatHint: (hidden) => t.fg("muted", `… (+${hidden} dòng, Ctrl+T để mở rộng)`),
+      expanded,
+    });
     return preview.render(width);
   }, [previewText, width, expanded, t]);
 

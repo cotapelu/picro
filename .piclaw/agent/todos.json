@@ -3,36 +3,37 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete P1-3: Enable type-check for test files",
+      "name": "Complete P1-4 side-effect-in-render",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Run tsrs --noEmit -p tsconfig.test.json and fix type errors",
-          "status": "in_progress",
-          "notes": "Fix type errors found in test files"
+          "content": "Read P1-4 details and find Ink components with side-effect in render",
+          "status": "in_progress"
         },
         {
           "id": "task-2",
-          "content": "Run full vitest suite to confirm tests pass",
-          "status": "pending",
-          "notes": "Verify all tests still pass after changes"
+          "content": "Fix side-effect-in-render in Ink components",
+          "status": "pending"
         },
         {
           "id": "task-3",
-          "content": "Update docs/TODO.md progress table",
-          "status": "pending",
-          "notes": "Mark P1-3 as done with evidence"
+          "content": "Run typecheck + build + tests",
+          "status": "pending"
         },
         {
           "id": "task-4",
+          "content": "Update docs/TODO.md progress table",
+          "status": "pending"
+        },
+        {
+          "id": "task-5",
           "content": "Commit all changes",
-          "status": "pending",
-          "notes": "Conventional commit after verification"
+          "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 5,
+  "nextTaskId": 6,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-30T11:57:42.700Z"
+  "updatedAt": "2026-12-31T00:08:44.787Z"
 }
