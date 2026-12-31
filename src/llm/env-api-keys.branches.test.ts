@@ -2,8 +2,8 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Mock fs with both named and default exports
 vi.mock('fs', () => {
-  const existsSync = vi.fn();
-  const readFileSync = vi.fn();
+  const existsSync = vi.fn() as any;
+  const readFileSync = vi.fn() as any;
   const mocks = { existsSync, readFileSync };
   return {
     ...mocks,

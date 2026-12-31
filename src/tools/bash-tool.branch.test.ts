@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock child_process with a namespace that has a default self-reference
 vi.mock('child_process', () => {
-  const mockSpawn = vi.fn();
+  const mockSpawn = vi.fn() as any;
   const namespace: any = { spawn: mockSpawn };
   namespace.default = namespace; // circular for CommonJS default
   return namespace;

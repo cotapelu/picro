@@ -116,7 +116,7 @@ describe('AgentSession unit', () => {
   });
 
   it('abortBranchSummary calls the abort controller if present', () => {
-    const abort = vi.fn();
+    const abort = vi.fn() as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager: { getLeafId: vi.fn() } as any,

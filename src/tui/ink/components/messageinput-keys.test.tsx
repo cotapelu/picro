@@ -19,7 +19,7 @@ async function settledFrame(instance: { lastFrame: () => string | undefined }): 
 
 describe('MessageInput key path', () => {
   it('submits the typed text on Enter', async () => {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const instance = render(<MessageInput onSubmit={onSubmit} width={60} />);
     await settledFrame(instance);
     instance.stdin.write('hi');
@@ -30,7 +30,7 @@ describe('MessageInput key path', () => {
   });
 
   it('clears its own text after submitting (input row is empty again)', async () => {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const instance = render(<MessageInput onSubmit={onSubmit} width={60} />);
     await settledFrame(instance);
     instance.stdin.write('hi');
@@ -44,8 +44,8 @@ describe('MessageInput key path', () => {
   });
 
   it('queues instead of submitting on the newline byte', async () => {
-    const onSubmit = vi.fn();
-    const onQueue = vi.fn();
+    const onSubmit = vi.fn() as any;
+    const onQueue = vi.fn() as any;
     const instance = render(<MessageInput onSubmit={onSubmit} onQueue={onQueue} width={60} />);
     await settledFrame(instance);
     instance.stdin.write('later');
@@ -86,7 +86,7 @@ describe('MessageInput status line (removed hand-drawn row)', () => {
   // spinner row that App/ChatViewport renders above the input (row 4).
   // The status row must come from ChatViewport's status slot only.
   it('never renders its own status row', async () => {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const instance = render(<MessageInput onSubmit={onSubmit} width={60} />);
     const frame = strip(await settledFrame(instance));
     expect(frame).not.toContain('⏳');
@@ -95,7 +95,7 @@ describe('MessageInput status line (removed hand-drawn row)', () => {
   });
 
   it('stays usable without a status row', async () => {
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const instance = render(<MessageInput onSubmit={onSubmit} width={60} />);
     await settledFrame(instance);
     instance.stdin.write('hi');

@@ -249,9 +249,9 @@ describe('AgentSession event handling', () => {
     it('with retryable error and _handleRetryableError returns true early', async () => {
       session._isRetryableError.mockReturnValue(true);
       session._handleRetryableError.mockResolvedValue(true);
-      const earlyResolve = vi.fn();
+      const earlyResolve = vi.fn() as any;
       session._resolveRetry = earlyResolve;
-      const earlyFlush = vi.fn();
+      const earlyFlush = vi.fn() as any;
       session._flushPendingBashMessages = earlyFlush;
       await session._processAgentEvent({ type: 'agent:end' });
       expect(earlyResolve).not.toHaveBeenCalled();

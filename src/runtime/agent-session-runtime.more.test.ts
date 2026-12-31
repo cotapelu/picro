@@ -35,7 +35,7 @@ describe('AgentSessionRuntime (additional)', () => {
 
   describe('setBeforeSessionInvalidate', () => {
     it('stores the handler', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       expect(() => runtime.setBeforeSessionInvalidate(handler)).not.toThrow();
       // The handler is stored internally; we can't directly assert, but ensure no error
     });

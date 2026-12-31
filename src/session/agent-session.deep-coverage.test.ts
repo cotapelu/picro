@@ -1774,7 +1774,7 @@ describe('AgentSession deep branch coverage', () => {
   describe('dispose and extension bindings', () => {
     it('dispose aborts every abort controller and detaches listeners', () => {
       const session = buildSession();
-      const unsubscribe = vi.fn();
+      const unsubscribe = vi.fn() as any;
       (session as any)._unsubscribeAgent = unsubscribe;
       (session as any)._compactionAbortController = { abort: vi.fn() };
       (session as any)._autoCompactionAbortController = { abort: vi.fn() };
@@ -1797,7 +1797,7 @@ describe('AgentSession deep branch coverage', () => {
         onError: vi.fn(),
         hasHandlers: () => false,
       };
-      const onError = vi.fn();
+      const onError = vi.fn() as any;
       const session = buildSession({ config: { extensionRunner: runner } });
       await session.bindExtensions({
         uiContext: { name: 'ui' },
@@ -2308,7 +2308,7 @@ describe('AgentSession deep branch coverage', () => {
 
     it('abortBranchSummary aborts a pending branch summary controller', () => {
       const session = buildSession();
-      const abort = vi.fn();
+      const abort = vi.fn() as any;
       (session as any)._branchSummaryAbortController = { abort };
       session.abortBranchSummary();
       expect(abort).toHaveBeenCalledTimes(1);

@@ -170,13 +170,13 @@ describe('Agent missing branches', () => {
 
   describe('subscribe', () => {
     it('returns an unsubscribe function', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = agent.subscribe(handler);
       expect(typeof unsubscribe).toBe('function');
     });
 
     it('calls subscribed handler on event', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       agent.subscribe(handler);
       await agent.getEmitter().emit({ type: 'agent:start', timestamp: Date.now() } as any);
       expect(handler).toHaveBeenCalled();

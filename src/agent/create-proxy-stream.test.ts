@@ -223,8 +223,8 @@ describe('createProxyStream', () => {
       };
       fetchMock.mockResolvedValueOnce(response);
 
-      const addSpy = vi.fn();
-      const removeSpy = vi.fn();
+      const addSpy = vi.fn() as any;
+      const removeSpy = vi.fn() as any;
       signalMock.aborted = false;
       signalMock.addEventListener = addSpy;
       signalMock.removeEventListener = removeSpy;

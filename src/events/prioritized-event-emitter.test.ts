@@ -25,14 +25,14 @@ describe('PrioritizedEventEmitter', () => {
 
   describe('subscription', () => {
     it('on registers type-specific handler', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.on('agent:start', handler);
       await emitter.emit(createEvent('agent:start'));
       expect(handler).toHaveBeenCalledTimes(1);
     });
 
     it('onAny registers global handler', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.onAny(handler);
       await emitter.emit(createEvent('agent:start'));
       await emitter.emit(createEvent('tool:error'));
@@ -42,7 +42,7 @@ describe('PrioritizedEventEmitter', () => {
     });
 
     it('off removes type-specific handler', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.on('agent:end', handler);
       emitter.off('agent:end', handler);
       await emitter.emit(createEvent('agent:end'));
@@ -50,7 +50,7 @@ describe('PrioritizedEventEmitter', () => {
     });
 
     it('offAny removes global handler', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.onAny(handler);
       emitter.offAny(handler);
       await emitter.emit(createEvent('agent:start'));
@@ -58,9 +58,9 @@ describe('PrioritizedEventEmitter', () => {
     });
 
     it('unsubscribe functions returned by on/onAny work', async () => {
-      const h1 = vi.fn();
+      const h1 = vi.fn() as any;
       const u1 = emitter.on('agent:start', h1);
-      const h2 = vi.fn();
+      const h2 = vi.fn() as any;
       const u2 = emitter.onAny(h2);
       await emitter.emit(createEvent('agent:start'));
       expect(h1).toHaveBeenCalledTimes(1);
@@ -101,7 +101,7 @@ describe('PrioritizedEventEmitter', () => {
   describe('buffer limits', () => {
     it('drops low-priority events when buffer full and dropLowPriorityWhenFull is true', async () => {
       emitter = new PrioritizedEventEmitter({ maxBufferSize: 1, dropLowPriorityWhenFull: true });
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.onAny(handler);
 
       // Emit two low-priority events concurrently; buffer size 1 means second is dropped

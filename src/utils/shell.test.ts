@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Mock fs existsSync
 vi.mock('fs', () => {
-  const existsSyncMock = vi.fn();
+  const existsSyncMock = vi.fn() as any;
   return {
     __esModule: true,
     default: { existsSync: existsSyncMock },

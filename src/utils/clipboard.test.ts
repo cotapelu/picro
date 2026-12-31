@@ -16,10 +16,10 @@ import {
   readClipboardTextOSC52,
 } from './clipboard.js';
 
-const mockStdoutWrite = vi.fn();
-const mockStdinOn = vi.fn();
-const mockStdinOnce = vi.fn();
-const mockStdinRemoveListener = vi.fn();
+const mockStdoutWrite = vi.fn() as any;
+const mockStdinOn = vi.fn() as any;
+const mockStdinOnce = vi.fn() as any;
+const mockStdinRemoveListener = vi.fn() as any;
 
 const originalStdoutWrite = process.stdout.write;
 const originalStdinOn = process.stdin.on;

@@ -104,7 +104,7 @@ describe("Agent (unit)", () => {
     });
 
     it("should register executors handlers as tools", () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const config = defaultConfig({
         executor: {
           handlers: {

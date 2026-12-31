@@ -261,7 +261,7 @@ describe('InteractiveController settings + session switching', () => {
   });
 
   it('applies a boolean setting through the settings manager', () => {
-    const setCompaction = vi.fn();
+    const setCompaction = vi.fn() as any;
     const { controller } = makeController();
     (controller as unknown as { runtime: { settings: { setCompactionEnabled: unknown } } }).runtime.settings.setCompactionEnabled = setCompaction;
     controller.updateSetting('compactionEnabled', 'tắt');
@@ -269,7 +269,7 @@ describe('InteractiveController settings + session switching', () => {
   });
 
   it('applies a numeric setting', () => {
-    const setPad = vi.fn();
+    const setPad = vi.fn() as any;
     const { controller } = makeController();
     (controller as unknown as { runtime: { settings: { setEditorPaddingX: unknown } } }).runtime.settings.setEditorPaddingX = setPad;
     controller.updateSetting('editorPaddingX', '2');

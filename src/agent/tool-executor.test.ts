@@ -402,7 +402,7 @@ describe('ToolExecutor', () => {
 
     it('should not call handler or afterHook when beforeHook blocks', async () => {
       const before = vi.fn().mockResolvedValue({ block: true, reason: 'blocked by before' });
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const after = vi.fn().mockResolvedValue(undefined);
       executor = new ToolExecutor({ beforeToolCall: before, afterToolCall: after });
       executor.register(createTool('echo', handler));
@@ -423,8 +423,8 @@ describe('ToolExecutor', () => {
       executor = new ToolExecutor({ emitter });
       executor.register(createTool('echo', () => 'hello'));
 
-      const startSpy = vi.fn();
-      const endSpy = vi.fn();
+      const startSpy = vi.fn() as any;
+      const endSpy = vi.fn() as any;
       emitter.on('tool:call:start', startSpy as any);
       emitter.on('tool:call:end', endSpy as any);
 
@@ -439,7 +439,7 @@ describe('ToolExecutor', () => {
       executor = new ToolExecutor({ emitter });
       executor.register(createTool('fail', async () => { throw new Error('boom'); }));
 
-      const errorSpy = vi.fn();
+      const errorSpy = vi.fn() as any;
       emitter.on('tool:error', errorSpy as any);
 
       await executor.execute(buildToolCall('fail'), buildContext());

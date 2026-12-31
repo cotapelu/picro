@@ -30,7 +30,7 @@ describe('ToolExecutor branch coverage', () => {
   describe('beforeToolCall block', () => {
     it('skips tool handler and afterToolCall when beforeToolCall returns block: true', async () => {
       const handler = vi.fn().mockResolvedValue('handled');
-      const afterHook = vi.fn();
+      const afterHook = vi.fn() as any;
       executor.config.beforeToolCall = async () => ({ block: true });
       executor.config.afterToolCall = afterHook;
 
@@ -51,7 +51,7 @@ describe('ToolExecutor branch coverage', () => {
 
     it('continues normally when beforeToolCall returns no block', async () => {
       const handler = vi.fn().mockResolvedValue('ok');
-      const afterHook = vi.fn();
+      const afterHook = vi.fn() as any;
       executor.config.beforeToolCall = async () => ({});
       executor.config.afterToolCall = afterHook;
 

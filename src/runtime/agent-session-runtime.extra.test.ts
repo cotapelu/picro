@@ -184,7 +184,7 @@ describe('AgentSessionRuntime (extended)', () => {
 
   describe('setBeforeSessionInvalidate', () => {
     it('stores handler', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       // Should not throw
       runtime.setBeforeSessionInvalidate(handler);
     });
@@ -257,7 +257,7 @@ describe('AgentSessionRuntime (extended)', () => {
     });
 
     it('calls beforeInvalidate handler if set', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       runtime.setBeforeSessionInvalidate(handler);
       await runtime.newSession();
       expect(handler).toHaveBeenCalled();

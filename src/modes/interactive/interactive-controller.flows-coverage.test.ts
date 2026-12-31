@@ -1237,7 +1237,7 @@ describe('InteractiveController — settings table', () => {
   it('applies a theme row through the injected theme applier', () => {
     const { runtime } = harness();
     const applied: string[] = [];
-    const setTheme = vi.fn();
+    const setTheme = vi.fn() as any;
     (runtime as any).settings.setTheme = setTheme;
     const c = track(
       new InteractiveController({
@@ -1257,7 +1257,7 @@ describe('InteractiveController — settings table', () => {
 
   it('parses a numeric setting value', () => {
     const { runtime } = harness();
-    const setPad = vi.fn();
+    const setPad = vi.fn() as any;
     (runtime as any).settings.setEditorPaddingX = setPad;
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
     c.updateSetting('editorPaddingX', '7');
@@ -1266,7 +1266,7 @@ describe('InteractiveController — settings table', () => {
 
   it('treats "true"/"on"/"bật" as enabled and anything else as disabled', () => {
     const { runtime } = harness();
-    const setter = vi.fn();
+    const setter = vi.fn() as any;
     (runtime as any).settings.setCompactionEnabled = setter;
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
     for (const v of ['bật', 'true', 'on']) {
@@ -1378,7 +1378,7 @@ describe('InteractiveController — overlay and editor plumbing', () => {
 
   it('attaches a real terminal for OSC status reporting and falls back to a no-op', () => {
     const { runtime } = harness();
-    const setProgramStatus = vi.fn();
+    const setProgramStatus = vi.fn() as any;
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
     c.setTerminal({ setProgramStatus } as unknown as ControllerTerminal);
     expect(setProgramStatus).toHaveBeenCalled();
@@ -1474,7 +1474,7 @@ describe('InteractiveController — key actions', () => {
 
   it('Escape aborts a running turn and restores the queue', () => {
     const { runtime } = harness({ session: { isStreaming: true } });
-    const abort = vi.fn();
+    const abort = vi.fn() as any;
     (runtime as any).abort = abort;
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
     c.onEditorCallbacks({ clear: () => {}, read: () => '', setText: () => {} });
@@ -1959,7 +1959,7 @@ describe('InteractiveController — sendMessage routing', () => {
 
   it('runs a bash command for "!" and records it in the session', async () => {
     const executeBash = vi.fn(async () => ({ output: 'a.ts', exitCode: 0 }));
-    const recordBashResult = vi.fn();
+    const recordBashResult = vi.fn() as any;
     const { runtime } = harness({ session: { executeBash, recordBashResult } as any });
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
 
@@ -1982,7 +1982,7 @@ describe('InteractiveController — sendMessage routing', () => {
       truncated: true,
       fullOutputPath: '/tmp/full',
     }));
-    const recordBashResult = vi.fn();
+    const recordBashResult = vi.fn() as any;
     const { runtime } = harness({ session: { executeBash, recordBashResult } as any });
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
 
@@ -2505,7 +2505,7 @@ describe('InteractiveController — runCommand', () => {
   });
 
   it('/name reports the current session name and sets a new one', async () => {
-    const setSessionName = vi.fn();
+    const setSessionName = vi.fn() as any;
     const { runtime } = harness({
       runtime: {
         sessionManager: {
@@ -2528,7 +2528,7 @@ describe('InteractiveController — runCommand', () => {
   });
 
   it('/name falls back to the session setter, then reports no support', async () => {
-    const sessionSet = vi.fn();
+    const sessionSet = vi.fn() as any;
     const { runtime, session } = harness({ session: { setSessionName: sessionSet } as any });
     (runtime as any).sessionManager = undefined;
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
@@ -2550,7 +2550,7 @@ describe('InteractiveController — runCommand', () => {
   });
 
   it('/session is an alias of /name', async () => {
-    const setSessionName = vi.fn();
+    const setSessionName = vi.fn() as any;
     const { runtime } = harness({
       runtime: {
         sessionManager: {
@@ -2684,7 +2684,7 @@ describe('InteractiveController — runCommand', () => {
   });
 
   it('/tools enables and disables a named tool', async () => {
-    const setToolDisabled = vi.fn();
+    const setToolDisabled = vi.fn() as any;
     const { runtime } = harness({
       runtime: { settings: { getDisabledTools: () => [], setToolDisabled } },
     });

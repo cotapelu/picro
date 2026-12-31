@@ -61,7 +61,7 @@ describe('ExtensionRunner', () => {
 
   describe('on', () => {
     it('should register handler and return unsubscribe function', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = runner.on('test_event', handler);
       
       expect(typeof unsubscribe).toBe('function');
@@ -69,7 +69,7 @@ describe('ExtensionRunner', () => {
     });
 
     it('should unsubscribe when function called', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = runner.on('test_event', handler);
       
       unsubscribe();
@@ -77,8 +77,8 @@ describe('ExtensionRunner', () => {
     });
 
     it('should support multiple handlers for same event', () => {
-      const handler1 = vi.fn();
-      const handler2 = vi.fn();
+      const handler1 = vi.fn() as any;
+      const handler2 = vi.fn() as any;
       
       runner.on('test_event', handler1);
       runner.on('test_event', handler2);
@@ -311,7 +311,7 @@ describe('ExtensionRunner', () => {
     });
 
     it('should register error listener', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = runner.onError(handler);
       expect(typeof unsubscribe).toBe('function');
       unsubscribe();

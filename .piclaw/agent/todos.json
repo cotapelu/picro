@@ -3,32 +3,52 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete P2-1/P2-2 docs + commit",
+      "name": "Complete P1-3 remaining type errors",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Read docs/AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md",
+          "content": "Fix Promise<AsyncIterable<any>> vs async generator mismatch (60 errors)",
           "status": "in_progress"
         },
         {
           "id": "task-2",
-          "content": "Update docs with real metrics from completed tasks",
+          "content": "Fix showStatus/showError Mock type mismatch (25 errors)",
           "status": "pending"
         },
         {
           "id": "task-3",
-          "content": "Update TODO.md progress table for P2-1/P2-2",
+          "content": "Fix Property 'content' does not exist on ToolResult (19 errors)",
           "status": "pending"
         },
         {
           "id": "task-4",
+          "content": "Fix private property access errors (_session, config, fileEntries, leafId) (60 errors)",
+          "status": "pending"
+        },
+        {
+          "id": "task-5",
+          "content": "Fix other remaining errors",
+          "status": "pending"
+        },
+        {
+          "id": "task-6",
+          "content": "Run vitest to confirm tests pass",
+          "status": "pending"
+        },
+        {
+          "id": "task-7",
+          "content": "Update docs/TODO.md progress table",
+          "status": "pending"
+        },
+        {
+          "id": "task-8",
           "content": "Commit all changes",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 5,
+  "nextTaskId": 9,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-31T00:12:39.978Z"
+  "updatedAt": "2026-12-31T00:14:58.227Z"
 }

@@ -164,7 +164,7 @@ describe('AgentSession - comprehensive coverage', () => {
 
   describe('Branch Summary Abort', () => {
     it('abortBranchSummary calls abort on controller', () => {
-      const abort = vi.fn();
+      const abort = vi.fn() as any;
       (session as any)._branchSummaryAbortController = { abort };
       session.abortBranchSummary();
       expect(abort).toHaveBeenCalled();

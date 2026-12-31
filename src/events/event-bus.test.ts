@@ -11,15 +11,15 @@ describe('EventBus', () => {
 
   describe('on and emit', () => {
     it('registers and calls handler for specific channel', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       bus.on('test', handler);
       bus.emit('test', { data: 'value' });
       expect(handler).toHaveBeenCalledWith({ data: 'value' });
     });
 
     it('supports multiple handlers for same channel', () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       bus.on('channel', h1);
       bus.on('channel', h2);
       bus.emit('channel', 'payload');
@@ -28,18 +28,18 @@ describe('EventBus', () => {
     });
 
     it('does not call handlers for different channels', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       bus.on('channelA', handler);
       bus.emit('channelB', 'data');
       expect(handler).not.toHaveBeenCalled();
     });
 
     it('handles errors in handlers gracefully and continues calling others', () => {
-      const good1 = vi.fn();
+      const good1 = vi.fn() as any;
       const bad = vi.fn(() => {
         throw new Error('handler error');
       });
-      const good2 = vi.fn();
+      const good2 = vi.fn() as any;
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       bus.on('ch', good1);
@@ -57,7 +57,7 @@ describe('EventBus', () => {
     });
 
     it('returns unsubscribe function', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = bus.on('test', handler);
       bus.emit('test', 1);
       unsubscribe();
@@ -66,8 +66,8 @@ describe('EventBus', () => {
     });
 
     it('supports multiple independent subscriptions', () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       const u1 = bus.on('x', h1);
       const u2 = bus.on('x', h2);
       bus.emit('x', null);
@@ -86,8 +86,8 @@ describe('EventBus', () => {
 
   describe('clear', () => {
     it('removes all handlers', () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       bus.on('a', h1);
       bus.on('b', h2);
       bus.clear();

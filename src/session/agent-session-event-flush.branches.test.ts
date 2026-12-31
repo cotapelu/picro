@@ -263,7 +263,7 @@ describe('AgentSession._resolveRetry', () => {
   });
 
   it('resolves the pending retry promise and clears fields', () => {
-    const resolveMock = vi.fn();
+    const resolveMock = vi.fn() as any;
     (session as any)._retryPromise = Promise.resolve();
     (session as any)._retryResolve = resolveMock;
     (session as any)._resolveRetry();

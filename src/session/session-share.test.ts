@@ -11,8 +11,8 @@ import { AgentSessionInterface } from '../runtime/agent-session-interfaces.js';
 
 // Mock child_process with proper CommonJS module structure
 vi.mock('child_process', () => {
-  const spawnSyncMock = vi.fn();
-  const spawnMock = vi.fn();
+  const spawnSyncMock = vi.fn() as any;
+  const spawnMock = vi.fn() as any;
   return {
     __esModule: true,
     default: { spawnSync: spawnSyncMock, spawn: spawnMock },

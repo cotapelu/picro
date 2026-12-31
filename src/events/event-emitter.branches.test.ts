@@ -25,7 +25,7 @@ describe('EventEmitter branch coverage', () => {
 
   describe('on method', () => {
     it('creates new Set when eventType not present', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = emitter.on('turn:start', handler);
       // Internally, a new Set should be created
       // Hard to test internal, but we can verify it's stored
@@ -34,8 +34,8 @@ describe('EventEmitter branch coverage', () => {
     });
 
     it('adds to existing Set when eventType already present', () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       emitter.on('agent:start', h1);
       emitter.on('agent:start', h2);
       expect(emitter.listenerCount('agent:start')).toBe(2);
@@ -44,7 +44,7 @@ describe('EventEmitter branch coverage', () => {
 
   describe('off method', () => {
     it('removes existing handler', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.on('agent:end', handler);
       expect(emitter.listenerCount('agent:end')).toBe(1);
       emitter.off('agent:end', handler);
@@ -52,7 +52,7 @@ describe('EventEmitter branch coverage', () => {
     });
 
     it('does nothing if handler not registered', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.off('agent:end', handler); // should not throw
       expect(emitter.listenerCount('agent:end')).toBe(0);
     });
@@ -60,7 +60,7 @@ describe('EventEmitter branch coverage', () => {
 
   describe('onAny method', () => {
     it('adds global listener and returns unsubscribe', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsubscribe = emitter.onAny(handler);
       expect(emitter.listenerCount()).toBe(1);
       unsubscribe();
@@ -70,14 +70,14 @@ describe('EventEmitter branch coverage', () => {
 
   describe('offAny method', () => {
     it('removes global listener', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.onAny(handler);
       emitter.offAny(handler);
       expect(emitter.listenerCount()).toBe(0);
     });
 
     it('does nothing if handler not present', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.offAny(handler);
       expect(emitter.listenerCount()).toBe(0);
     });
@@ -85,7 +85,7 @@ describe('EventEmitter branch coverage', () => {
 
   describe('emit method', () => {
     it('calls type-specific listeners', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.on('agent:start', handler);
       const event = createEvent('agent:start');
       await emitter.emit(event);
@@ -93,7 +93,7 @@ describe('EventEmitter branch coverage', () => {
     });
 
     it('calls global listeners', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.onAny(handler);
       const event = createEvent('turn:end');
       await emitter.emit(event);
@@ -101,8 +101,8 @@ describe('EventEmitter branch coverage', () => {
     });
 
     it('calls both type-specific and global listeners', async () => {
-      const typeHandler = vi.fn();
-      const globalHandler = vi.fn();
+      const typeHandler = vi.fn() as any;
+      const globalHandler = vi.fn() as any;
       emitter.on('agent:end', typeHandler);
       emitter.onAny(globalHandler);
       const event = createEvent('agent:end');
@@ -118,7 +118,7 @@ describe('EventEmitter branch coverage', () => {
 
     it('continues after a handler throws', async () => {
       const bad = vi.fn(() => { throw new Error('bad'); });
-      const good = vi.fn();
+      const good = vi.fn() as any;
       emitter.on('agent:start', bad);
       emitter.on('agent:start', good);
       emitter.onAny(good); // also global

@@ -81,9 +81,9 @@ describe('ProcessTerminal lifecycle', () => {
 
   it('a second start() still swaps in the new handlers', () => {
     const terminal = new ProcessTerminal();
-    const firstInput = vi.fn();
-    const secondInput = vi.fn();
-    const secondResize = vi.fn();
+    const firstInput = vi.fn() as any;
+    const secondInput = vi.fn() as any;
+    const secondResize = vi.fn() as any;
 
     terminal.start(firstInput, () => {});
     terminal.start(secondInput, secondResize);

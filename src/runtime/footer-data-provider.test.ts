@@ -32,7 +32,7 @@ describe('DefaultFooterDataProvider', () => {
   });
 
   it('setGitInfo updates git info and notifies', () => {
-    const callback = vi.fn();
+    const callback = vi.fn() as any;
     provider.onChange(callback);
     const gitInfo = { branch: 'main', dirty: false };
 
@@ -44,7 +44,7 @@ describe('DefaultFooterDataProvider', () => {
   });
 
   it('setExtensions replaces extensions and notifies', () => {
-    const callback = vi.fn();
+    const callback = vi.fn() as any;
     provider.onChange(callback);
     const extensions = [
       { name: 'ext1', active: true },
@@ -59,7 +59,7 @@ describe('DefaultFooterDataProvider', () => {
   });
 
   it('setSession updates session info and notifies', () => {
-    const callback = vi.fn();
+    const callback = vi.fn() as any;
     provider.onChange(callback);
     const session = { id: 'sid', model: 'gpt-4', turns: 5 };
 
@@ -71,7 +71,7 @@ describe('DefaultFooterDataProvider', () => {
   });
 
   it('setCustom adds custom key-value and notifies', () => {
-    const callback = vi.fn();
+    const callback = vi.fn() as any;
     provider.onChange(callback);
 
     provider.setCustom('key1', 'value1');
@@ -90,7 +90,7 @@ describe('DefaultFooterDataProvider', () => {
     provider.setCustom('key1', 'value1');
     provider.setCustom('key2', 'value2');
 
-    const callback = vi.fn();
+    const callback = vi.fn() as any;
     provider.onChange(callback);
 
     provider.removeCustom('key1');
@@ -101,7 +101,7 @@ describe('DefaultFooterDataProvider', () => {
   });
 
   it('onChange returns unsubscribe function', () => {
-    const callback = vi.fn();
+    const callback = vi.fn() as any;
     const unsubscribe = provider.onChange(callback);
 
     provider.setCustom('test', 'val');
@@ -115,7 +115,7 @@ describe('DefaultFooterDataProvider', () => {
   it('notify catches listener errors', () => {
     const errorCb = vi.fn(() => { throw new Error('oops'); });
     provider.onChange(errorCb);
-    const otherCb = vi.fn();
+    const otherCb = vi.fn() as any;
     provider.onChange(otherCb);
 
     provider.setGitInfo({ branch: 'main', dirty: false });

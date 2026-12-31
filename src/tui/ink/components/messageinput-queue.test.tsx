@@ -11,8 +11,8 @@ const SHIFT_ENTER = "\n";
 
 describe('Editor onQueue', () => {
   it('forwards Shift+Enter (newline byte) to onQueue and clears the editor', () => {
-    const onQueue = vi.fn();
-    const onSubmit = vi.fn();
+    const onQueue = vi.fn() as any;
+    const onSubmit = vi.fn() as any;
     const { stdin } = render(
       <Editor value="hello" onQueue={onQueue} onSubmit={onSubmit} width={40} />,
     );
@@ -22,8 +22,8 @@ describe('Editor onQueue', () => {
   });
 
   it('does not queue on plain Enter', () => {
-    const onQueue = vi.fn();
-    const onSubmit = vi.fn();
+    const onQueue = vi.fn() as any;
+    const onSubmit = vi.fn() as any;
     render(<Editor value="hi" onQueue={onQueue} onSubmit={onSubmit} width={40} />);
     // plain Enter must never queue; it submits (covered by Editor.submit tests).
     expect(onQueue).not.toHaveBeenCalled();
@@ -36,14 +36,14 @@ describe('Editor onQueue', () => {
 
 describe('Editor onToggleExpand', () => {
   it('forwards Ctrl+T to onToggleExpand instead of typing a "t"', () => {
-    const onToggleExpand = vi.fn();
+    const onToggleExpand = vi.fn() as any;
     const { stdin } = render(<Editor value="" onToggleExpand={onToggleExpand} width={40} />);
     stdin.write("\x14"); // Ctrl+T
     expect(onToggleExpand).toHaveBeenCalledTimes(1);
   });
 
   it('does not toggle for a plain t', () => {
-    const onToggleExpand = vi.fn();
+    const onToggleExpand = vi.fn() as any;
     const { stdin } = render(<Editor value="" onToggleExpand={onToggleExpand} width={40} />);
     stdin.write("t");
     expect(onToggleExpand).not.toHaveBeenCalled();
@@ -52,8 +52,8 @@ describe('Editor onToggleExpand', () => {
 
 describe('Editor onQueue combos', () => {
   it('routes Ctrl+T even with a non-empty buffer', () => {
-    const onToggleExpand = vi.fn();
-    const onQueue = vi.fn();
+    const onToggleExpand = vi.fn() as any;
+    const onQueue = vi.fn() as any;
     const { stdin } = render(
       <Editor value="hello" onToggleExpand={onToggleExpand} onQueue={onQueue} width={40} />,
     );

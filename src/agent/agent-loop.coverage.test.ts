@@ -482,7 +482,7 @@ describe("AgentLoop Coverage", () => {
     });
 
     it("hands a model override to config.setModel when one is configured", async () => {
-      const setModel = vi.fn();
+      const setModel = vi.fn() as any;
       const prepareNextTurn = vi.fn(async () => ({ model: "MODEL-X" }));
       const loop = new AgentLoop(
         defaultConfig({ maxRounds: 5, prepareNextTurn, setModel } as any),

@@ -20,7 +20,7 @@ describe('EventEmitter', () => {
 
   describe('on and emit', () => {
     it('registers and calls typed event handler', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.on('agent:start', handler);
       const event = createEvent('agent:start');
       await emitter.emit(event);
@@ -29,8 +29,8 @@ describe('EventEmitter', () => {
     });
 
     it('supports multiple handlers for same event', async () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       emitter.on('agent:end', h1);
       emitter.on('agent:end', h2);
       const event = createEvent('agent:end');
@@ -53,7 +53,7 @@ describe('EventEmitter', () => {
       const errorHandler = vi.fn(() => {
         throw new Error('handler error');
       });
-      const okHandler = vi.fn();
+      const okHandler = vi.fn() as any;
       emitter.on('agent:start', errorHandler);
       emitter.on('agent:start', okHandler);
       const event = createEvent('agent:start');
@@ -66,7 +66,7 @@ describe('EventEmitter', () => {
 
   describe('off', () => {
     it('removes specific typed handler', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.on('agent:start', handler);
       emitter.off('agent:start', handler);
       const event = createEvent('agent:start');
@@ -75,7 +75,7 @@ describe('EventEmitter', () => {
     });
 
     it('does nothing if handler not registered', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       // Not registered
       emitter.off('agent:start', handler);
       // Should not throw
@@ -84,7 +84,7 @@ describe('EventEmitter', () => {
 
   describe('onAny and offAny', () => {
     it('registers global listener called for all events', async () => {
-      const globalHandler = vi.fn();
+      const globalHandler = vi.fn() as any;
       emitter.onAny(globalHandler);
       const e1 = createEvent('agent:start');
       const e2 = createEvent('agent:end');
@@ -95,7 +95,7 @@ describe('EventEmitter', () => {
     });
 
     it('removes global listener with offAny', async () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       emitter.onAny(handler);
       emitter.offAny(handler);
       await emitter.emit(createEvent('agent:start'));
@@ -105,8 +105,8 @@ describe('EventEmitter', () => {
 
   describe('clear', () => {
     it('removes all typed and global listeners', async () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       emitter.on('agent:start', h1);
       emitter.onAny(h2);
       emitter.clear();
@@ -118,8 +118,8 @@ describe('EventEmitter', () => {
 
   describe('listenerCount', () => {
     it('returns count for specific event type', () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
       emitter.on('agent:start', h1);
       emitter.on('agent:start', h2);
       expect(emitter.listenerCount('agent:start')).toBe(2);
@@ -130,9 +130,9 @@ describe('EventEmitter', () => {
     });
 
     it('returns total count of all listeners when no type specified', () => {
-      const h1 = vi.fn();
-      const h2 = vi.fn();
-      const h3 = vi.fn();
+      const h1 = vi.fn() as any;
+      const h2 = vi.fn() as any;
+      const h3 = vi.fn() as any;
       emitter.on('agent:start', h1);
       emitter.on('agent:end', h2);
       emitter.onAny(h3);
@@ -142,13 +142,13 @@ describe('EventEmitter', () => {
 
   describe('hasListeners', () => {
     it('returns true if any listeners registered', () => {
-      const h = vi.fn();
+      const h = vi.fn() as any;
       emitter.on('agent:start', h);
       expect(emitter.hasListeners).toBe(true);
     });
 
     it('returns true if any global listeners', () => {
-      const h = vi.fn();
+      const h = vi.fn() as any;
       emitter.onAny(h);
       expect(emitter.hasListeners).toBe(true);
     });

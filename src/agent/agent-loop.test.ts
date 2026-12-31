@@ -293,8 +293,8 @@ describe("AgentLoop", () => {
 
   describe("event emission", () => {
     it("should emit agent:start and agent:end", async () => {
-      const startSpy = vi.fn();
-      const endSpy = vi.fn();
+      const startSpy = vi.fn() as any;
+      const endSpy = vi.fn() as any;
       emitter.on("agent:start", startSpy as any);
       emitter.on("agent:end", endSpy as any);
 
@@ -864,7 +864,7 @@ describe("AgentLoop", () => {
         defaultLLMComplete,
         defaultLLMStream,
       );;
-      const spy = vi.fn();
+      const spy = vi.fn() as any;
       emitter.on("llm:request", spy as any);
       await loop.run("hello", new MessageQueue(), new MessageQueue());
       const call = spy.mock.calls[0][0];
@@ -941,7 +941,7 @@ describe("AgentLoop", () => {
         customLLMComplete,
         defaultLLMStream,
       );;
-      const debugSpy = vi.fn();
+      const debugSpy = vi.fn() as any;
       emitter.on("debug:run:timing", debugSpy as any);
       await loop.run("test", new MessageQueue(), new MessageQueue());
       expect(debugSpy).toHaveBeenCalled();
@@ -1004,7 +1004,7 @@ describe("AgentLoop", () => {
         customLLMComplete,
         defaultLLMStream,
       );;
-      const debugSpy = vi.fn();
+      const debugSpy = vi.fn() as any;
       emitter.on("debug:round:timing", debugSpy as any);
       await loop.run("test", new MessageQueue(), new MessageQueue());
       expect(debugSpy).toHaveBeenCalled();
@@ -1855,7 +1855,7 @@ describe("AgentLoop", () => {
     });
 
     it("not called before first round", async () => {
-      const hook = vi.fn();
+      const hook = vi.fn() as any;
       const config = createTestConfig({ prepareNextTurn: hook });
       const customLLM = async (
         _context: Context,

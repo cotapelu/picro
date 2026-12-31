@@ -34,7 +34,7 @@ describe('Telemetry', () => {
 
   it('can subscribe and receive events', () => {
     telemetry = new Telemetry({ enabled: true });
-    const listener = vi.fn();
+    const listener = vi.fn() as any;
     telemetry.on(listener);
 
     telemetry.track('session.created');
@@ -46,7 +46,7 @@ describe('Telemetry', () => {
 
   it('unsubscribe works', () => {
     telemetry = new Telemetry({ enabled: true });
-    const listener = vi.fn();
+    const listener = vi.fn() as any;
     const off = telemetry.on(listener);
     off();
     telemetry.track('agent.start');
@@ -83,7 +83,7 @@ describe('Telemetry global', () => {
 
   it('track function uses global telemetry', () => {
     const t = getTelemetry();
-    const listener = vi.fn();
+    const listener = vi.fn() as any;
     t.on(listener);
     globalTrack('agent.start', { foo: 'bar' });
     expect(listener).toHaveBeenCalledWith(
@@ -100,7 +100,7 @@ describe('Telemetry advanced', () => {
   });
 
   it('trackWithSession includes sessionId', () => {
-    const listener = vi.fn();
+    const listener = vi.fn() as any;
     telemetry.on(listener);
     telemetry.trackWithSession('session.created', 'sid-123');
     expect(listener).toHaveBeenCalledWith(
@@ -112,7 +112,7 @@ describe('Telemetry advanced', () => {
   });
 
   it('emit is alias for track', () => {
-    const listener = vi.fn();
+    const listener = vi.fn() as any;
     telemetry.on(listener);
     telemetry.emit({ event: 'agent.start', timestamp: Date.now(), properties: {} });
     expect(listener).toHaveBeenCalledWith(
@@ -136,7 +136,7 @@ describe('Telemetry advanced', () => {
     telemetry.track('e2');
     expect(telemetry.getQueueSize()).toBe(2);
     // Use a listener to capture sent events
-    const listener = vi.fn();
+    const listener = vi.fn() as any;
     telemetry.on(listener);
     telemetry.flush();
     expect(telemetry.getQueueSize()).toBe(0);

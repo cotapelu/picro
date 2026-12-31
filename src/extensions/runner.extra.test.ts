@@ -99,7 +99,7 @@ describe('ExtensionRunner extra', () => {
 
   describe('onError', () => {
     it('registers and returns unsubscribe', () => {
-      const handler = vi.fn();
+      const handler = vi.fn() as any;
       const unsub = runner.onError(handler);
       // simulate error call (internal, but we can check registry)
       // Runner stores _errorListener; we can't invoke easily, but test unsubscribe

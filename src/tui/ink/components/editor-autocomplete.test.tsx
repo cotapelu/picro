@@ -49,7 +49,7 @@ describe('Editor autocomplete', () => {
 
   it('closes the menu on Escape without submitting', async () => {
     const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const { stdin, lastFrame } = render(
       <Editor value="" autocompleteProvider={provider} onSubmit={onSubmit} width={50} />,
     );
@@ -76,7 +76,7 @@ describe('Editor autocomplete', () => {
 
   it('Enter submits the highlighted slash command while the menu is open', async () => {
     const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const { stdin } = render(
       <Editor value="" autocompleteProvider={provider} onSubmit={onSubmit} width={50} />,
     );
@@ -116,7 +116,7 @@ describe('Editor autocomplete', () => {
 
   it('Enter chọn mục đang nhấn, đóng menu và áp dụng nội dung vào ô nhập', async () => {
     const provider = new CombinedAutocompleteProvider(COMMANDS, process.cwd());
-    const onSubmit = vi.fn();
+    const onSubmit = vi.fn() as any;
     const { stdin, lastFrame } = render(
       <Editor value="" autocompleteProvider={provider} onSubmit={onSubmit} width={50} />,
     );

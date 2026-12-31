@@ -581,8 +581,8 @@ describe('ModelCatalog - defaults and factory', () => {
   });
 
   it('honours explicit callbacks', async () => {
-    const onUpdate = vi.fn();
-    const onError = vi.fn();
+    const onUpdate = vi.fn() as any;
+    const onError = vi.fn() as any;
     const catalog = new ModelCatalog({ concurrency: 1, onUpdate, onError });
     await catalog.refreshAll();
     // No provider resolves a URL, so no remote work happens and no callbacks fire.

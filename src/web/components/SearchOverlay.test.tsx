@@ -5,7 +5,7 @@ import { render, fireEvent } from "@testing-library/react";
 import { SearchOverlay } from "./SearchOverlay.js";
 
 const mockBridge = () => {
-  const getTranscript = vi.fn();
+  const getTranscript = vi.fn() as any;
   return { getTranscript } as unknown as {
     getTranscript: ReturnType<typeof vi.fn>;
   };
@@ -72,7 +72,7 @@ describe("SearchOverlay", () => {
   });
 
   it("calls onClose on Escape", () => {
-    const onClose = vi.fn();
+    const onClose = vi.fn() as any;
     const bridge = mockBridge();
     bridge.getTranscript.mockReturnValue([
       { kind: "user", text: "hello world" },
