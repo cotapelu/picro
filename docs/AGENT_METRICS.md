@@ -4,6 +4,40 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 62 (2026-12-29) — Continue fixing test file type errors (batch 2)
+
+- **Focus**: Continue reducing type errors in test files via tsconfig.test.json
+- **Tasks Completed**:
+  - Fix async generator return types in agent-loop test files (createMockLLMStream, createMockLLMStreamErrorNoDone, idleStream, truncatedStream, streamWithStopReturn, thinkingStream, createSequentialMockStreamLLM)
+  - Fix mock fn declarations with as any casts in vi.mock factories (child_process, fs, llm, clipboardy, model-registry, extensions/loader, extensions/runner, skills, prompt-templates)
+  - Fix agent.branches.test.ts: cast mockComplete as any, fix async generators
+  - Fix env-api-keys.branches.test.ts: cast fs mock as mockFs
+  - Fix agent-session-runtime.branches.test.ts: cast mock functions as any
+  - Fix resource-loader.branches.test.ts: cast mock functions as any
+  - Fix compaction-summary.test.ts: cast llmComplete as any
+  - Fix footer-data-provider.test.ts: cast cp as any
+  - Fix tool-executor test files: .config access as any, .content access as any
+  - Fix session-manager test files: makeManager() return type as any
+  - Fix session-share.test.ts: mockSession as any, mockCallbacks as any, delete (global as any).fetch
+  - Fix agent-loop.flows-coverage.test.ts: add _session to Harness interface
+  - Fix overflow.extra.test.ts: cast msg as any
+  - Fix convert-to-llm.test.ts: cast userMsg/assistantMsg/toolMsg as any, remove unused Message import
+  - Fix overflow.test.ts: add timestamp to makeLongMessage return
+  - Fix follow-up-manager.test.ts, message-queue.branches.test.ts: .text access as any
+  - Fix transform-messages.branches.test.ts: blocks[0].text as any
+  - Fix session/agent-session-prompt*.test.ts: session.agent.state as (session.agent as any).state
+  - Fix session/agent-session-prompt-resume.test.ts: session.agent.state as (session.agent as any).state
+  - Fix session/agent-session-comprehensive.test.ts: resourceLoader mock with all required properties
+  - Fix session/agent-session-events.branches.test.ts: resourceLoader mock with all required properties
+  - Fix various .text access on tool results as any
+  - Fix various unused variable lint errors
+
+- **Verification**: `npx tsrs --noEmit` (source only): 0 errors; `npm run build`: pass; Test file type errors reduced from ~1215 to ~541.
+
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~180 phút.
+- **Lesson**: Fix type errors systematically by pattern rather than file-by-file. Use negative lookahead in regex to avoid breaking `vi.fn().mock...` chains.
+
+
 ### Iteration 61 (2026-12-29) — Enable type-check for test files via tsconfig.test.json
 
 - **Focus**: Enable type-checking for test files via separate tsconfig.test.json and fix common type error patterns
