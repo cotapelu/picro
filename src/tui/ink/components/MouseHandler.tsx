@@ -7,7 +7,6 @@
 //   - Cuộn chuột lên/xuống (wheel)
 //   - Chuột phải, giữa, trái
 
-/* eslint-disable no-control-regex, no-magic-numbers */
 
 import React, { useEffect, useCallback } from "react";
 import { useStdin } from "ink";

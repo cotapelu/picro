@@ -26,9 +26,9 @@ export class ScrollView implements Component {
   private options: Required<ScrollViewOptions>;
   private scrollOffset = 0;
   private lastWidth = 0;
-  private lastHeight = 0; // eslint-disable-line no-unused-private-class-members
+  private lastHeight = 0;
   private lineCache: LineInfo[] = [];
-  private lastRenderedLines: string[] = []; // eslint-disable-line no-unused-private-class-members
+  private lastRenderedLines: string[] = [];
   private viewportHeight = 0;
   private contentHeight = 0;
   private scrollbarDragging = false;
@@ -36,7 +36,7 @@ export class ScrollView implements Component {
   private dragStartOffset = 0;
   private onScrollCallback?: (offset: number) => void;
   private overscrollOffset = 0;
-  private followPending = false; // eslint-disable-line no-unused-private-class-members
+  private followPending = false;
 
   constructor(content: Component, options: ScrollViewOptions = {}) {
     this.content = content;

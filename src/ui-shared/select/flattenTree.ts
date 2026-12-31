@@ -72,7 +72,7 @@ export function findVisibleParent(
 }
 
 /** Gộp cây thành danh sách phẳng, ưu tiên nhánh chứa lá hoạt động lên trước. */
-/* eslint-disable complexity, max-lines-per-function, max-depth */
+/* eslint-disable complexity */
 export function flattenTree(roots: SessionTreeNode[], leafId: string | null): FlatNode[] {
   const result: FlatNode[] = [];
   const toolCalls = new Map<string, ToolCallInfo>();

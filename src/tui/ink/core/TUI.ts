@@ -5,7 +5,10 @@
 //   - Render loop
 //   - Mouse handling
 // Port sang TSX riêng, không copy code trực tiếp.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements */
+/* eslint-disable max-statements */
+
+
+
 
 import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent } from "./TuiTypes.js";
 import { Terminal, ProcessTerminal } from "./Terminal.js";
@@ -263,7 +266,7 @@ export abstract class BaseTUI implements TUIInterface {
  * TuiMainScreen - regular mode (uses normal terminal scrollback)
  */
 export class TuiMainScreen extends BaseTUI {
-  private capturedRenderState: RenderState | null = null; // eslint-disable-line no-unused-private-class-members
+  private capturedRenderState: RenderState | null = null;
 
   constructor(
     terminal: Terminal = new ProcessTerminal(),
@@ -304,16 +307,16 @@ export class TuiMainScreen extends BaseTUI {
 export class TuiAltScreen extends BaseTUI {
   private layoutRoot: Component | null = null;
   private overlayStack: Component[] = [];
-  private searchMatchStyle: (text: string) => string; // eslint-disable-line no-unused-private-class-members
-  private searchCurrentMatchStyle: (text: string) => string; // eslint-disable-line no-unused-private-class-members
-  private searchNavigationButtonStyle: (text: string, hovered: boolean) => string; // eslint-disable-line no-unused-private-class-members
-  private scrollToEndIndicator: () => string; // eslint-disable-line no-unused-private-class-members
-  private openUrl: (url: string) => void; // eslint-disable-line no-unused-private-class-members
-  private onRightClickPaste?: () => void; // eslint-disable-line no-unused-private-class-members
-  private copyOnSelect: boolean; // eslint-disable-line no-unused-private-class-members
-  private wheelScrollLines: number | "auto"; // eslint-disable-line no-unused-private-class-members
-  private copySelection: (text: string) => Promise<string | true>; // eslint-disable-line no-unused-private-class-members
-  private selection: { start: { x: number; y: number }; end: { x: number; y: number } } | null = null; // eslint-disable-line no-unused-private-class-members
+  private searchMatchStyle: (text: string) => string;
+  private searchCurrentMatchStyle: (text: string) => string;
+  private searchNavigationButtonStyle: (text: string, hovered: boolean) => string;
+  private scrollToEndIndicator: () => string;
+  private openUrl: (url: string) => void;
+  private onRightClickPaste?: () => void;
+  private copyOnSelect: boolean;
+  private wheelScrollLines: number | "auto";
+  private copySelection: (text: string) => Promise<string | true>;
+  private selection: { start: { x: number; y: number }; end: { x: number; y: number } } | null = null;
 
   constructor(
     terminal: Terminal,

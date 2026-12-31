@@ -97,7 +97,7 @@ export function buildParams(
         return { type: 'text', text: block.thinking };
       }
       if (block.type === 'toolCall' && block.id.includes('|')) {
-        const cleanId = block.id.split('|')[0].replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64); // eslint-disable-line no-magic-numbers
+        const cleanId = block.id.split('|')[0].replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
         return { ...block, id: cleanId };
       }
       return block;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * Model Registry - Wrapper around llm package
  * Moved from agent/ to session/ because it's used by session services.
@@ -52,7 +52,7 @@ const PROVIDER_API_KEYS: Record<string, string> = {
 export class DefaultModelRegistry implements ModelRegistry {
   private customApiKeys: Map<string, string> = new Map();
   private customHeaders: Map<string, Record<string, string>> = new Map();
-  private modelsPath?: string; // eslint-disable-line no-unused-private-class-members
+  private modelsPath?: string;
   private authStorage?: AuthStorage;
 
   constructor(authStorage?: AuthStorage, modelsPath?: string) {

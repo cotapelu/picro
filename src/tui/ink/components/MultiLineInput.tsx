@@ -7,7 +7,7 @@
 //
 // Sử dụng useInput của Ink để bắt phím raw mode, tự render từng dòng thành <Text>.
 
-/* eslint-disable max-lines-per-function, max-statements, complexity, no-magic-numbers */
+/* eslint-disable complexity */
 
 import React, { useCallback, useState, useEffect } from "react";
 import { Box, Text, useInput, type Key } from "ink";

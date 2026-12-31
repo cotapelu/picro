@@ -1,6 +1,6 @@
 // Clipboard Image - đọc ảnh từ clipboard
 // Bắt chước pi-mono utils/clipboard-image.ts
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable complexity */
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "fs";
 import { tmpdir, platform } from "os";
 import { join } from "path";

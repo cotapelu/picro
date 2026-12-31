@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * Package Manager CLI - handle install/remove/update/list commands.
  * Called from main.ts when args start with these commands.

@@ -4,7 +4,7 @@
 //   - terminalAppearance(): suy sáng/tối từ màu nền đã báo cáo
 //   - generateSystemThemeColors(): dựng bộ màu từ foreground/background/palette
 // Port sang TSX riêng, khon copy code truc iep.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable complexity */
 
 import {
   type Color,

@@ -1,11 +1,11 @@
 // StdinBuffer - đệm đầu vào và tách chuỗi escape hoàn chỉnh
-/* eslint-disable no-control-regex */
+
 // Bắt chước nguyên tắc pi-tui stdin-buffer.ts:
 //   - Gom dữ liệu stdin đến theo từng mảnh thành sequence hoàn chỉnh
 //   - Nhận diện CSI/OSC/DCS/APC, chuỗi chuột SGR, bracketed paste
 //   - Timeout cho ESC đơn và sequence dở dang
 // Port sang TSX riêng, khong copy code truc iep.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable complexity */
 
 import { EventEmitter } from "node:events";
 

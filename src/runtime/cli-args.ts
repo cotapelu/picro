@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * CLI Args - Full argument parsing
  * 
@@ -300,7 +300,7 @@ export function parseArgs(args: string[]): Args {
 
   for (let i = 0; i < args.length; i++) {
     const { i: newI } = processSingleArg(args, i, result);
-    // eslint-disable-next-line no-param-reassign
+
     i = newI;
   }
 

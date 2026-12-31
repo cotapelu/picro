@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * Package Manager - Load and manage extensions/packages
  *

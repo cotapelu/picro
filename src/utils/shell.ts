@@ -2,7 +2,7 @@
 /**
  * Shell utilities for cross-platform command execution
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable complexity */
 import { spawn, spawnSync } from 'child_process';
 import { existsSync } from 'fs';
 /**

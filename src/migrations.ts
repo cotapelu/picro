@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * Startup migrations for upgrading from older versions.
  * These are safe to run on every startup; they skip if already done.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements */
+/* eslint-disable complexity */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

@@ -3,7 +3,7 @@
  * @deprecated Sử dụng `InteractiveController` (`src/modes/interactive/interactive-controller.ts`) thay thế.
  * File này giữ nguyên vì quy dự án cấm xóa code; không còn được import/maintain mới.
  */
-/* eslint-disable no-console */
+
 // Bắt chước nguyên tắc pi-mono modes/interactive/interactive-mode.ts:
 //   - Giữ runtimeHost, terminal, reporter; các container do tầng view giữ
 //   - init(): bật terminal (raw mode + Kitty + paste), đăng ký sự kiện phiên
@@ -286,7 +286,7 @@ export class InteractiveMode {
     requestRenderBus.publish();
   }
 
-  private showWarning(message: string): void { // eslint-disable-line no-unused-private-class-members
+  private showWarning(message: string): void {
     this.pendingStatus.push({ id: `wr-${Date.now()}`, message, kind: "warning" });
     requestRenderBus.publish();
   }

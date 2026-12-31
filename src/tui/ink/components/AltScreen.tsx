@@ -1,5 +1,5 @@
 // AltScreen - fullscreen alternate screen mode with mouse, selection, scrollbar, search
-/* eslint-disable no-control-regex */
+
 // Port of pi-mono packages/tui/src/tui-alt-screen.ts to Ink TSX
 // Không copy code trực tiếp.
 

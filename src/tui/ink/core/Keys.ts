@@ -1,12 +1,12 @@
 // Keys - nhận diện phím bấm từ terminal
-/* eslint-disable no-control-regex */
+
 // Bắt chước nguyên tắc pi-tui keys.ts:
 //   - Hỗ trợ cả sequence cổ điển và giao thức Kitty
 //   - matchesKey(data, keyId) khớp phím theo danh tính
 //   - parseKey(data) trả về nhãn phím
 //   - Key.* tạo danh tính phím an toàn kiểu
 // Port sang TSX riêng, không copy code trực tiếp.
-/* eslint-disable max-lines, no-magic-numbers, complexity, max-lines-per-function, max-depth, max-statements */
+/* eslint-disable complexity */
 
 const SYMBOL_KEYS = new Set([
   "`", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/",

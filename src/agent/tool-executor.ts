@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * Tool executor with timeout, caching, and hooks.
  * Different architecture: single entry point, internal timeout handling.
@@ -67,7 +67,7 @@ export class ToolExecutor {
 
    constructor(config?: Partial<ToolExecutorConfig>) {
      this.config = {
-       timeout: config?.timeout ?? 30000, // eslint-disable-line no-magic-numbers
+       timeout: config?.timeout ?? 30000,
        cacheEnabled: config?.cacheEnabled ?? false,
       cacheSize: config?.cacheSize ?? 1000,
        cacheTtlMs: config?.cacheTtlMs,
@@ -77,7 +77,7 @@ export class ToolExecutor {
        afterToolCall: config?.afterToolCall,
        emitProgressUpdates: config?.emitProgressUpdates ?? false,
        toolMaxRetries: config?.toolMaxRetries ?? 1,
-       toolRetryDelayMs: config?.toolRetryDelayMs ?? 500, // eslint-disable-line no-magic-numbers
+       toolRetryDelayMs: config?.toolRetryDelayMs ?? 500,
      };
      this.emitter = config?.emitter;
    }

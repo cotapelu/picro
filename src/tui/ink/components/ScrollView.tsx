@@ -3,7 +3,7 @@
 // callback only — it never feeds back into controlled props, so there is no
 // update-depth feedback loop with the parent.
 
-/* eslint-disable max-lines-per-function */
+
 
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { Box, Text } from "ink";

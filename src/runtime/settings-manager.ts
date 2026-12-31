@@ -459,7 +459,7 @@ export class SettingsManager {
     }
   }
 
-  private markProjectModified(field: keyof Settings, nestedKey?: string): void { // eslint-disable-line no-unused-private-class-members
+  private markProjectModified(field: keyof Settings, nestedKey?: string): void {
     this.modifiedProjectFields.add(field);
     if (nestedKey) {
       if (!this.modifiedProjectNestedFields.has(field)) {
@@ -556,7 +556,7 @@ export class SettingsManager {
     });
   }
 
-  private saveProjectSettings(settings: Settings): void { // eslint-disable-line no-unused-private-class-members
+  private saveProjectSettings(settings: Settings): void {
     this.projectSettings = structuredClone(settings);
     this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
 

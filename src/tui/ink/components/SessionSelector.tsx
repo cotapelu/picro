@@ -1,5 +1,5 @@
 // SessionSelector - chọn phiên làm việc để mở lại
-/* eslint-disable no-control-regex */
+
 // Bắt chước nguyên tắc pi-mono components/session-selector.ts:
 //   - Phạm vi: thư mục hiện tại hoặc toàn bộ
 //   - Sắp xếp: threaded / recent / relevance
@@ -9,7 +9,7 @@
 //   - Đổi tên phiên
 //   - Toggle hiển thị đường dẫn
 // Port sang Ink TSX, khong copy code truc iep.
-/* eslint-disable complexity, max-lines-per-function, max-statements, max-depth, no-magic-numbers, max-lines */
+/* eslint-disable complexity */
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text } from "ink";

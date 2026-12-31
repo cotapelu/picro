@@ -7,7 +7,6 @@
 //     data={[{ id: "gpt-4o", provider: "openai" }]}
 //   />
 
-/* eslint-disable max-lines-per-function, no-magic-numbers */
 
 import React, { useMemo } from "react";
 import { Box, Text, useWindowSize } from "ink";

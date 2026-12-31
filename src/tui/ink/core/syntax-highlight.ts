@@ -278,7 +278,6 @@ function tokenizeCode(
       break;
     }
     if (result.advance > 0) {
-      // eslint-disable-next-line no-useless-assignment -- ESLint 10.x false-positive: `i` is read in the `for (; i < n;)` condition
       i += result.advance;
       continue;
     }

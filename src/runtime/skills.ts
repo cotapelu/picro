@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * Skills - Skill loading and discovery
  * 
@@ -25,7 +25,7 @@ export interface Skill {
 const MAX_NAME_LENGTH = 64;
 const MAX_DESCRIPTION_LENGTH = 1024;
 
-/* eslint-disable max-lines-per-function, complexity */
+/* eslint-disable complexity */
 export function loadSkillFromFile(filePath: string): Skill | null {
   try {
     const rawContent = readFileSync(filePath, "utf-8");

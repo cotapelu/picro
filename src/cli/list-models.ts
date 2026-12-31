@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * List available models, optionally filtered by search pattern.
  * Simple implementation: plain text table, no colors.

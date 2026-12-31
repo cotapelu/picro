@@ -1,5 +1,5 @@
 // SGR Mouse - phân tích chuỗi chuột SGR (1006) và X10 (1000)
-/* eslint-disable no-control-regex */
+
 //
 // Đây là phần thuần túy của tầng alt-screen của pi-mono: Ink 7 KHÔNG expose
 // mouse event qua useInput, nên muốn chọn text/kéo scrollbar bằng chuột thì phải
@@ -16,7 +16,7 @@
 // Định dạng X10 (1000, không phải 1006): ESC [ M button x y (các byte +32)
 //
 // Port từ nguyên tắc pi-mono, không copy code.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable complexity */
 
 /** Nút chuột đã chuẩn hóa. */
 export type MouseButton = "left" | "middle" | "right" | "none";

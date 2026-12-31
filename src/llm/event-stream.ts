@@ -6,7 +6,7 @@
  * capped so a long-running stream (all day, all week) cannot grow RAM
  * uncontrollably. Terminal events (done/error) are never dropped.
  */
-/* eslint-disable no-console */
+
 
 import type { AssistantMessageEvent, AssistantMessage } from './types.js';
 

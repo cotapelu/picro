@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-console */
+
 /**
  * AgentLoop: core loop execution.
  * Different from pi-agent-legacy: class-based, simpler flow.
@@ -62,7 +62,7 @@ export class AgentLoop {
   private emitter: EventEmitter;
   private toolExecutor: ToolExecutor;
   private contextBuilder?: ContextBuilder | null;
-  private strategy: LoopStrategy; // eslint-disable-line no-unused-private-class-members
+  private strategy: LoopStrategy;
   private abortController: AbortController | null = null;
   private tools: AgentTool[];
   private llmComplete: (
@@ -90,7 +90,7 @@ export class AgentLoop {
    * (stopReason === "length") mà không có tool call hoàn chỉnh. Sau số lần này,
    * dừng hẳn và báo lỗi như cũ — tránh vòng lặp vô hạn khi model chỉ toàn suy nghĩ.
    */
-  private readonly MAX_TRUNCATION_CONTINUATIONS = 3; // eslint-disable-line no-magic-numbers
+  private readonly MAX_TRUNCATION_CONTINUATIONS = 3;
   private truncationContinuations = 0;
 
   constructor(

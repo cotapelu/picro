@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/* eslint-disable no-control-regex */
+
 /**
  * Output Guard - Sanitize and validate tool output
  *

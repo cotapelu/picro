@@ -1,5 +1,5 @@
 // Terminal - tương tác terminal thật qua process.stdin/stdout
-/* eslint-disable no-control-regex */
+
 // Bắt chước nguyên tắc pi-tui terminal.ts:
 //   - start(): bật raw mode, bracketed paste, hỏi giao thức bàn phím
 //   - stop(): trả terminal về chế độ thường
@@ -7,7 +7,10 @@
 //   - drainInput(): chờ dữ liệu cạn trước khi thoát
 //   - Các lệnh con trỏ/màn hình/quản lý tiêu đề/tiến độ/trạng thái
 // Port sang TSX riêng, không copy code trực tiếp.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable max-statements, no-magic-numbers */
+
+
+
 
 import * as fs from "node:fs";
 import { StdinBuffer } from "./StdinBuffer.js";
@@ -216,9 +219,9 @@ export class ProcessTerminal implements Terminal {
 
   // Terminal color query
   private colorSchemeListeners: Set<(scheme: 'dark' | 'light') => void> = new Set();
-  private colorSchemeNotificationsEnabled = false; // eslint-disable-line no-unused-private-class-members
+  private colorSchemeNotificationsEnabled = false;
   private colorQueryResolve?: (colors: TerminalColors) => void;
-  private colorQueryReject?: (error: Error) => void; // eslint-disable-line no-unused-private-class-members
+  private colorQueryReject?: (error: Error) => void;
   private colorQueryTimeout?: ReturnType<typeof setTimeout>;
   private terminalColors: TerminalColors = {};
   private renderCallback?: () => void;

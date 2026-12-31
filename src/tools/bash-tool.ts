@@ -114,7 +114,7 @@ function sanitizeOutput(data: Buffer): string {
   try {
     const text = data.toString('utf8');
     if (text.includes('\x00') || (text.includes('\x1b[?') && text.length > 100)) {
-      // eslint-disable-next-line no-control-regex
+
       return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '?');
     }
     return text;

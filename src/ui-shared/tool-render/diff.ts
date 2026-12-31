@@ -20,7 +20,7 @@ interface ParsedLine {
 function parseDiffLine(line: string): ParsedLine | null {
   const m = /^([+-\s])(\s*\d*)\s(.*)$/.exec(line);
   if (!m) return null;
-  // eslint-disable-next-line no-magic-numbers
+
   return { prefix: m[1], lineNum: m[2], content: m[3] };
 }
 
@@ -67,7 +67,7 @@ interface IntraLineResult {
   addedLine: string;
 }
 
-/* eslint-disable complexity, max-depth */
+/* eslint-disable complexity */
 function renderIntraLine(oldContent: string, newContent: string, theme?: ThemeLike): IntraLineResult {
   let commonIndent = 0;
   while (

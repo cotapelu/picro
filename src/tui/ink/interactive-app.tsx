@@ -1,5 +1,5 @@
 // Interactive App - Ink UI entry point
-/* eslint-disable no-console */
+
 // Chỉ chứa React/Ink UI, không chứa backend logic.
 // Nhận runtime và controller từ bên ngoài.
 // Bắt chước nguyên tắc pi-mono InteractiveMode: chạy TUI fullscreen,

@@ -54,7 +54,7 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
   // 1 hour in ms
   private static readonly CLEANUP_INTERVAL_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
 
-  constructor(private ttlMs: number = InMemoryIdempotencyStore.DEFAULT_TTL_MS) { // eslint-disable-line no-unused-private-class-members
+  constructor(private ttlMs: number = InMemoryIdempotencyStore.DEFAULT_TTL_MS) {
     // Start periodic cleanup
     this.cleanupInterval = setInterval(() => {
       void this.cleanup();

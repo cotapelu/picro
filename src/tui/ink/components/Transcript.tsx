@@ -8,7 +8,7 @@
 // Đơn vị cuộn là DÒNG HIỂN THỊ: mỗi tin nhắn được "đo" trước rồi mới cắt theo
 // khung nhìn, đúng như ScrollView của pi-mono (không cuộn theo số tin nhắn).
 // Port sang Ink TSX, không copy code trực tiếp.
-/* eslint-disable complexity, max-lines-per-function, max-statements, max-depth, no-magic-numbers, max-lines */
+/* eslint-disable complexity */
 
 import React, { useContext, useEffect, useMemo } from "react";
 import { Box, Text } from "ink";

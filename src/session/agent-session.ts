@@ -129,7 +129,7 @@ export class AgentSession {
   // Extension UI binding
   private _extensionUIContext?: any;
   private _extensionCommandContextActions?: any;
-  private _extensionShutdownHandler?: () => void; // eslint-disable-line no-unused-private-class-members
+  private _extensionShutdownHandler?: () => void;
   private _extensionErrorListener?: (error: any) => void;
   private _sessionStartEvent?: any;
   // Queue size limits
@@ -142,8 +142,8 @@ export class AgentSession {
   // State
   private _scopedModels: Array<{ model: Model; thinkingLevel?: ThinkingLevel }>;
   private _cwd: string;
-  private _initialActiveToolNames?: string[]; // eslint-disable-line no-unused-private-class-members
-  private _allowedToolNames?: Set<string>; // eslint-disable-line no-unused-private-class-members
+  private _initialActiveToolNames?: string[];
+  private _allowedToolNames?: Set<string>;
 
   // Event subscription state
   private _unsubscribeAgent?: () => void;
@@ -171,10 +171,10 @@ export class AgentSession {
   // Retry state
   private _retryAbortController: AbortController | undefined;
   private _retryAttempt = 0;
-  private _retryDelayMs = 1000; // eslint-disable-line no-unused-private-class-members
+  private _retryDelayMs = 1000;
   private _retryPromise: Promise<void> | undefined;
   private _retryResolve: (() => void) | undefined;
-  private _retryAborted = false; // eslint-disable-line no-unused-private-class-members
+  private _retryAborted = false;
   private _isPromptRunning = false;
   // Current retry metadata for correlation
   private _currentRetryRequestId: string | undefined;
@@ -201,10 +201,10 @@ export class AgentSession {
   private _lastAssistantMessage: any | undefined = undefined;
 
   // Turn index for events
-  private _turnIndex = 0; // eslint-disable-line no-unused-private-class-members
+  private _turnIndex = 0;
 
   // Private emitter for internal events
-  private _emitter: EventEmitter; // eslint-disable-line no-unused-private-class-members
+  private _emitter: EventEmitter;
 
   /**
    * Create a new AgentSession.
@@ -938,7 +938,7 @@ export class AgentSession {
   /**
    * Extract plain text from content blocks.
    */
-  private _extractTextFromTurn(content: any[]): string { // eslint-disable-line no-unused-private-class-members
+  private _extractTextFromTurn(content: any[]): string {
     return content
       .filter((c: any) => c.type === 'text')
       .map((c: any) => c.text)
@@ -1516,7 +1516,7 @@ export class AgentSession {
     return a.provider === b.provider && a.id === b.id;
   }
 
-  private _findLastAssistantMessage(): any | undefined { // eslint-disable-line no-unused-private-class-members
+  private _findLastAssistantMessage(): any | undefined {
     return this._findLastAssistantInMessages(this._agentState.history);
   }
 
@@ -2321,7 +2321,7 @@ export function parseSkillBlock(text: string): {
   return {
     name: match[1],
     location: match[2],
-    content: match[3], // eslint-disable-line no-magic-numbers
-    userMessage: match[4]?.trim() || undefined, // eslint-disable-line no-magic-numbers
+    content: match[3],
+    userMessage: match[4]?.trim() || undefined,
   };
 }

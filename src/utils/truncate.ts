@@ -1,4 +1,4 @@
-/* eslint-disable no-control-regex */
+
 /**
  * Shared truncation utilities for tool outputs.
  *
@@ -8,7 +8,7 @@
  *
  * Never returns partial lines (except bash tail truncation edge case).
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers */
+/* eslint-disable complexity */
 
 // Named constants replacing magic numbers
 const KILOBYTE = 1024;
