@@ -210,7 +210,7 @@ function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
     state.currentWidth += gWidth;
     const next = segments[i + 1];
     if (isWs && next && !isWhitespaceChar(next)) {
-      state.wrapOppIndex = graphemeIndex[i + 1]!;
+      state.wrapOppIndex = graphemeIndex[i + 1] ?? 0;
       state.wrapOppWidth = state.currentWidth;
     }
   }
@@ -334,7 +334,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
   const [state, setState] = useState<EditorState>(() => ({
     lines: value.length > 0 ? value.split("\n") : [""],
     cursorLine: value.length > 0 ? value.split("\n").length - 1 : 0,
-    cursorCol: value.length > 0 ? value.split("\n").at(-1)!.length : 0,
+    cursorCol: value.length > 0 ? (value.split("\n").at(-1) ?? "").length : 0,
   }));
   const [pastes, setPastes] = useState<Map<number, string>>(new Map());
   const [pasteCounter, setPasteCounter] = useState(0);
@@ -633,7 +633,10 @@ const layoutText = useCallback(
       nextMap.delete(targetId);
       const higher = [...nextMap.keys()].filter((id) => id > targetId).sort((a, b) => a - b);
       for (const id of higher) {
-        nextMap.set(id - 1, nextMap.get(id)!);
+        const value = nextMap.get(id);
+        if (value !== undefined) {
+          nextMap.set(id - 1, value);
+        }
         nextMap.delete(id);
       }
       pastesRef.current = nextMap;
@@ -846,7 +849,7 @@ const layoutText = useCallback(
         setLines(
           direction === -1
             ? { lines, cursorLine: 0, cursorCol: 0 }
-            : { lines, cursorLine: lines.length - 1, cursorCol: lines.at(-1)!.length },
+            : { lines, cursorLine: lines.length - 1, cursorCol: (lines.at(-1) ?? "").length },
         );
       }
     },
@@ -1002,11 +1005,11 @@ const layoutText = useCallback(
           moveTo = currentVisualCol;
         }
       } else {
-        const cantFit = targetMax < preferredVisualCol.current!;
-        if (targetTooShort || cantFit) {
+        const preferredCol = preferredVisualCol.current;
+        if (preferredCol === null || targetTooShort || targetMax < preferredCol) {
           moveTo = targetMax;
         } else {
-          moveTo = preferredVisualCol.current!;
+          moveTo = preferredCol;
           preferredVisualCol.current = null;
         }
       }

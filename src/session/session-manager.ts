@@ -303,7 +303,7 @@ export class SessionManager {
     this._appendEntry(
       appendBuildMessageEntry(this.byId, this.leafId, message)
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   /**
@@ -318,14 +318,14 @@ export class SessionManager {
     this._appendEntry(
       appendBuildThinkingLevelChangeEntry(this.byId, this.leafId, thinkingLevel)
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   appendModelChange(provider: string, modelId: string): string {
     this._appendEntry(
       appendBuildModelChangeEntry(this.byId, this.leafId, provider, modelId)
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   appendCompaction<T>(
@@ -346,21 +346,21 @@ export class SessionManager {
         fromHook
       )
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   appendCustomEntry(customType: string, data?: unknown): string {
     this._appendEntry(
       appendBuildCustomEntry(this.byId, this.leafId, customType, data)
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   appendSessionInfo(name: string): string {
     this._appendEntry(
       appendBuildSessionInfoEntry(this.byId, this.leafId, name)
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   getSessionName(): string | undefined {
@@ -394,7 +394,7 @@ export class SessionManager {
         details
       )
     );
-    return this.leafId!;
+    return this.leafId ?? "";
   }
 
   appendLabelChange(targetId: string, label: string | undefined): string {
