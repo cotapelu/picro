@@ -8,7 +8,7 @@
     "picro": "./dist/cli.js"
   },
   "scripts": {
-    "check": "vp check && npm run audit:jsx",
+    "check": "vp check --deny-warnings && npm run audit:jsx",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "format": "vp fmt",

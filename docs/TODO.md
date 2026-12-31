@@ -116,12 +116,12 @@
 **Vấn đề:** 344 `no-explicit-any`, 68 non-null `!`, 62 complexity (đo 2026-12-31). Không block `check` nhưng làm mờ cảnh báo thực sự.
 **Scope:**
 - Xử lý từng nhóm: `any` → type guards; `!` → optional chaining / narrowing; complexity → extract function
-- Thêm gate `--max-warnings` vào `npm run check`
+- Thêm gate `--deny-warnings` vào `npm run check`
 **Đầu ra:** Cảnh báo giảm dần về 0; `npm run check` có gate warning.
 **Verification:** `npx eslint src/` → số warnings giảm rõ rệt; `npm run check` pass.
 **Kích thước:** Lớn (5-7 ngày)
 **Dependencies:** Không
-**Trạng thái:** 🔄 in-progress — 474 total warnings (đo 2026-12-31): 344 no-explicit-any, 68 no-non-null-assertion, 62 complexity. Removed ~330 + 46 (2026-12-31 batch) unused eslint-disable directives + auto-fixed ~174 + fixed ~50 non-null-assertion cases manually. interactive-controller.ts: 86 warnings. All tests pass; build pass.
+**Trạng thái:** 🔄 in-progress — 474 total warnings (đo 2026-12-31): 344 no-explicit-any, 68 no-non-null-assertion, 62 complexity. Removed ~330 + 46 (2026-12-31 batch) unused eslint-disable directives + auto-fixed ~174 + fixed ~50 non-null-assertion cases manually. interactive-controller.ts: 86 warnings. All tests pass; build pass. Gate --deny-warnings đã thêm vào `npm run check` (P1-2 scope).
 
 ### P1-3: Enable type-check cho test files
 **Vấn đề:** tsconfig exclude `**/*.test.ts` → lỗi type trong test chỉ lộ ra khi vitest chạy.
