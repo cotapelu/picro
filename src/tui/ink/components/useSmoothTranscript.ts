@@ -74,7 +74,8 @@ function detectItemChanges(
   // phải so nội dung.
   let hasNew = false;
   for (let n = 0; n < items.length; n++) {
-    const item = items[n]!;
+    const item = items[n];
+    if (item === undefined) break;
     const id = item.id ?? `idx-${n}`;
     const prevItem = prevById.get(id);
     if (prevItem && prevItem === item) continue;

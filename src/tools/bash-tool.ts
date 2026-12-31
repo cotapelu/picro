@@ -197,10 +197,11 @@ export async function executeBash(
     // Full-output backup to a temp file — mirrors legacy bash-executor.ts so
     // users can still retrieve the complete result (e.g. exit status at the end
     // of a long command) even when the in-memory output is truncated to head.
-    function ensureTempFile(): void {
-      if (tempFilePath) return;
+    function ensureTempFile(): string | undefined {
+      if (tempFilePath) return tempFilePath;
       const id = Math.random().toString(36).slice(2, 10);
       tempFilePath = join(tmpdir(), `pi-bash-${id}-${Date.now()}.log`);
+      return tempFilePath;
     }
 
     // Bounded accumulation: only the head of the stream is kept in memory,
@@ -219,8 +220,10 @@ export async function executeBash(
       } else if (!tempFilePath) {
         // Output just exceeded the head cap — create the temp file now and
         // backfill everything retained so far.
-        ensureTempFile();
-        fs.writeFileSync(tempFilePath!, Buffer.from(output, 'utf8'), { flag: 'a' });
+        const path = ensureTempFile();
+        if (path !== undefined) {
+          fs.writeFileSync(path, Buffer.from(output, 'utf8'), { flag: 'a' });
+        }
       }
     };
 

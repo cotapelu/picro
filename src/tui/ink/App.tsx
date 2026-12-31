@@ -115,7 +115,8 @@ function splitTranscript(items: TranscriptItem[]): { committed: TranscriptItem[]
   //   - mọi item mutable (kể cả giữa danh sách) luôn nằm trong live region
   //   - ranh giới chỉ tiến về trước trong một lượt (item mutable không hồi quy)
   for (let i = 0; i < items.length; i++) {
-    const it = items[i]!;
+    const it = items[i];
+    if (it === undefined) break;
     const mutable =
       (it.kind === "assistant" && !it.stopReason) ||
       (it.kind === "tool" && it.toolPartial) ||

@@ -193,7 +193,7 @@ export async function retryProviderRequest<T>(
       }
 
       if (isProviderError(error)) {
-        if (options.noRetryStatuses?.includes(error.status!)) {
+        if (error.status !== undefined && options.noRetryStatuses?.includes(error.status)) {
           throw error;
         }
         if (!isRetryableProviderError(error)) {

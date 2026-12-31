@@ -273,11 +273,11 @@ export class DefaultResourceLoader implements ResourceLoader {
   }
 
   getExtensions(): LoadExtensionsResult {
-    if (!this._initialized) {
+    if (!this._initialized || this._extensionsResult === undefined) {
       // Should have been reloaded by constructor
       return { extensions: [], errors: [], runtime: { flagValues: new Map(), pendingProviderRegistrations: [] } };
     }
-    return this._extensionsResult!;
+    return this._extensionsResult;
   }
 
   getSkills(): { skills: Skill[]; diagnostics: ResourceDiagnostic[] } {

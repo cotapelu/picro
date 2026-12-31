@@ -62,7 +62,7 @@ function renderMermaidBlock(
     return `\`\`\`${block}\`\`\``;
   }
   const source = extractSource(block);
-  const art = options.renderer!.render(source);
+  const art = options.renderer.render(source);
   if (!art || art.width > context.availableWidth) {
     return `\`\`\`${block}\`\`\``;
   }

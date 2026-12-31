@@ -159,10 +159,10 @@ export class CacheWarmer {
     const running = new Set<Promise<void>>();
     
     const runNext = async (): Promise<void> => {
-      if (queue.length === 0) return;
       if (signal?.aborted) return;
       
-      const model = queue.shift()!;
+      const model = queue.shift();
+      if (model === undefined) return;
       const promise = this.warm(model, systemPrompt, signal).then(() => {
         running.delete(promise);
         return runNext();

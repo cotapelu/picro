@@ -1243,8 +1243,8 @@ export class AgentSession {
     let summaryText: string | undefined;
     let summaryDetails: any;
 
-    if (options.summarize && entriesToSummarize.length > 0) {
-      const model = this._model!;
+    if (options.summarize && entriesToSummarize.length > 0 && this._model !== undefined) {
+      const model = this._model;
       const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
       if (!auth.ok || !auth.apiKey) {
         throw new Error(`No API key for ${model.provider}/${model.id}`);

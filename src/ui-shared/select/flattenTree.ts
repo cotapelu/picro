@@ -106,7 +106,9 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
   }
 
   while (stack.length > 0) {
-    const [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild] = stack.pop()!;
+    const frame = stack.pop();
+    if (frame === undefined) break;
+    const [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild] = frame;
     const entry = node.entry;
 
     if (entry.type === "message" && entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {

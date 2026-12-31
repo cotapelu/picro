@@ -379,8 +379,10 @@ export class TuiAltScreen extends BaseTUI {
 
   hideOverlay(): void {
     if (this.overlayStack.length > 0) {
-      const overlay = this.overlayStack.pop()!;
-      overlay.destroy?.();
+      const overlay = this.overlayStack.pop();
+      if (overlay !== undefined) {
+        overlay.destroy?.();
+      }
       this.invalidate();
     }
   }
