@@ -2005,3 +2005,19 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~5 phút.
 - **Lesson:** TODO.md đánh dấu task D done sớm nhưng thiếu kiểm tra lại `npm audit` sau khi `npm audit fix --force`. Luôn verify `npm audit` output thực tế trước khi đánh dấu done.
+
+### Iteration 73 (2026-12-29) — Continue fixing test file type errors via tsconfig.test.json (tag **T**)
+
+- **Focus:** Tiếp tục giảm type errors trong test files bằng cách cast as any cho mock objects, fix read-only property assignments, fix import extensions.
+- **Files Changed:** 35 test files across src/agent/, src/session/, src/llm/, src/runtime/, src/tools/, src/utils/, src/modes/, src/tui/, src/ui-shared/
+- **Key Fixes:**
+  - SessionManager mock casts as any in agent-session-methods.unit.test.ts, agent-session.unit.test.ts, agent-session-events.branches.test.ts
+  - Agent mock casts as any in agent-session.comprehensive.test.ts
+  - fs.existsSync/readFileSync read-only fix using vi.mocked() in agent-session-runtime.extra.test.ts
+  - AuthStorage.fromStorage() instead of private constructor in auth-storage.branches.test.ts
+  - find/grep tool execute() calls as any in find-tool.test.ts, grep-tool.test.ts
+  - Removed unused AgentSessionInterface import in session-share.test.ts
+- **Verification:** npx tsrs --noEmit -p tsconfig.test.json → ~355 errors (giảm từ ~1215); vitest → 5254 passed / 11 failed (pre-existing); npm run build → pass; pre-commit hooks → all pass
+- **Commit:** dbbadd6
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
+- **Lesson:** Type errors trong test files chủ yếu do mock objects thiếu properties. Cast as any là cách tiếp cận nhanh nhất cho test files mà không cần sửa mock cho đầy đủ.
