@@ -43,14 +43,16 @@ export function splitInputTokens(input: string): InputToken[] {
     }
   };
   while (i < input.length) {
-    const ch = input[i]!;
+    const ch = input[i];
+    if (ch === undefined) break;
     if (ch === '\x1b') {
       // Escape bắt đầu một sequence; phần còn lại thuộc về sequence đó.
       flush();
       tokens.push({ kind: 'escape', data: input.slice(i) });
       return tokens;
     }
-    const cp = input.codePointAt(i)!;
+    const cp = input.codePointAt(i);
+    if (cp === undefined) break;
     const width = cp > UNICODE_BMP_MAX ? 2 : 1;
     if (isControlCodePoint(cp)) {
       flush();
@@ -69,7 +71,9 @@ export function splitInputTokens(input: string): InputToken[] {
 export function isPrintableText(input: string): boolean {
   if (input.length === 0) return false;
   for (const ch of input) {
-    if (isControlCodePoint(ch.codePointAt(0)!)) return false;
+    const cp = ch.codePointAt(0);
+    if (cp === undefined) return false;
+    if (isControlCodePoint(cp)) return false;
   }
   return true;
 }
@@ -99,11 +103,11 @@ export function controlCharToKey(ch: string): SyntheticKeyEvent {
     case '\t':
       return { input: ch, key: { tab: true } };
     default: {
-      const code = ch.codePointAt(0)!;
-      if (code >= 1 && code <= CTRL_LETTER_MAX) {
-        return { input: String.fromCharCode(code + CTRL_BASE_OFFSET), key: { ctrl: true } };
+      const code = ch.codePointAt(0);
+      if (code === undefined || code < 1 || code > CTRL_LETTER_MAX) {
+        return { input: ch, key: {} };
       }
-      return { input: ch, key: {} };
+      return { input: String.fromCharCode(code + CTRL_BASE_OFFSET), key: { ctrl: true } };
     }
   }
 }
