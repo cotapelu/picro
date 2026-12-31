@@ -18,11 +18,23 @@ export function parsePackageCommand(args: string[]): { command: PackageCommand; 
   if (args.length === 0) return undefined;
 
   const cmd = args[0];
-  if (!["install", "remove", "uninstall", "update", "list"].includes(cmd)) {
+  if (!isPackageCommand(cmd)) {
     return undefined;
   }
 
   const command = cmd === "uninstall" ? "remove" : (cmd as PackageCommand);
+  const { source, local, help } = parseArgs(args);
+
+  return { command, source, local, help };
+}
+
+/** Whether the token is a known package command. */
+function isPackageCommand(cmd: string): boolean {
+  return ["install", "remove", "uninstall", "update", "list"].includes(cmd);
+}
+
+/** Extract the first positional arg plus -h/-l/--local flags from the args. */
+function parseArgs(args: string[]): { source?: string; local: boolean; help: boolean } {
   let local = false;
   let help = false;
   let source: string | undefined;
@@ -46,7 +58,7 @@ export function parsePackageCommand(args: string[]): { command: PackageCommand; 
     }
   }
 
-  return { command, source, local, help };
+  return { source, local, help };
 }
 
 /**

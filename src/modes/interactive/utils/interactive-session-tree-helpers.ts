@@ -16,15 +16,35 @@ export function buildSessionTree(sessions: readonly SessionInfo[]): SessionTreeN
   const byPath = new Map<string, SessionTreeNode>();
 
   for (const session of sessions) {
-    const sessionPath = session.path ?? session.id;
+    const sessionPath = sessionPathOf(session);
     byPath.set(sessionPath, { session, children: [], latestActivity: session.modified ?? 0 });
   }
 
   const roots: SessionTreeNode[] = [];
+  linkSessionsToParents(sessions, byPath, roots);
 
+  for (const root of roots) {
+    updateLatestActivity(root);
+  }
+
+  sortNodes(roots);
+
+  return roots;
+}
+
+/** Resolve a session's path key (path ?? id). */
+function sessionPathOf(session: SessionInfo): string {
+  return session.path ?? session.id;
+}
+
+/** Link nodes to parents; roots are collected in `roots`. */
+function linkSessionsToParents(
+  sessions: readonly SessionInfo[],
+  byPath: Map<string, SessionTreeNode>,
+  roots: SessionTreeNode[],
+): void {
   for (const session of sessions) {
-    const sessionPath = session.path ?? session.id;
-    const node = byPath.get(sessionPath);
+    const node = byPath.get(sessionPathOf(session));
     if (!node) continue;
     const parentPath = session.parentSessionPath;
 
@@ -37,14 +57,6 @@ export function buildSessionTree(sessions: readonly SessionInfo[]): SessionTreeN
       roots.push(node);
     }
   }
-
-  for (const root of roots) {
-    updateLatestActivity(root);
-  }
-
-  sortNodes(roots);
-
-  return roots;
 }
 
 /** Tính toán latestActivity cho node và tất cả con (guard chống cycle). */

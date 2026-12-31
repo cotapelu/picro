@@ -110,19 +110,24 @@ export function mergeCompat(
   if (!userProvided) return detected;
 
   return {
-    supportsStore: userProvided.supportsStore ?? detected.supportsStore,
-    supportsDeveloperRole: userProvided.supportsDeveloperRole ?? detected.supportsDeveloperRole,
-    supportsReasoningEffort: userProvided.supportsReasoningEffort ?? detected.supportsReasoningEffort,
+    supportsStore: pick(userProvided.supportsStore, detected.supportsStore),
+    supportsDeveloperRole: pick(userProvided.supportsDeveloperRole, detected.supportsDeveloperRole),
+    supportsReasoningEffort: pick(userProvided.supportsReasoningEffort, detected.supportsReasoningEffort),
     reasoningEffortMap: { ...detected.reasoningEffortMap, ...userProvided.reasoningEffortMap },
-    reportUsageInStream: userProvided.reportUsageInStream ?? detected.reportUsageInStream,
-    maxTokensParam: userProvided.maxTokensParam ?? detected.maxTokensParam,
-    needToolResultName: userProvided.needToolResultName ?? detected.needToolResultName,
-    insertAssistantBetweenToolAndUser: userProvided.insertAssistantBetweenToolAndUser ?? detected.insertAssistantBetweenToolAndUser,
-    requiresThinkingAsText: userProvided.requiresThinkingAsText ?? detected.requiresThinkingAsText,
-    thinkingFormat: userProvided.thinkingFormat ?? detected.thinkingFormat,
-    enableToolStreaming: userProvided.enableToolStreaming ?? detected.enableToolStreaming,
+    reportUsageInStream: pick(userProvided.reportUsageInStream, detected.reportUsageInStream),
+    maxTokensParam: pick(userProvided.maxTokensParam, detected.maxTokensParam),
+    needToolResultName: pick(userProvided.needToolResultName, detected.needToolResultName),
+    insertAssistantBetweenToolAndUser: pick(userProvided.insertAssistantBetweenToolAndUser, detected.insertAssistantBetweenToolAndUser),
+    requiresThinkingAsText: pick(userProvided.requiresThinkingAsText, detected.requiresThinkingAsText),
+    thinkingFormat: pick(userProvided.thinkingFormat, detected.thinkingFormat),
+    enableToolStreaming: pick(userProvided.enableToolStreaming, detected.enableToolStreaming),
     openRouterSettings: { ...detected.openRouterSettings, ...userProvided.openRouterSettings },
     vercelGatewaySettings: { ...detected.vercelGatewaySettings, ...userProvided.vercelGatewaySettings },
-    strictModeAvailable: userProvided.strictModeAvailable ?? detected.strictModeAvailable,
+    strictModeAvailable: pick(userProvided.strictModeAvailable, detected.strictModeAvailable),
   };
+}
+
+/** Return the user override when present, otherwise the detected value. */
+function pick<T>(userValue: T | undefined, detectedValue: T): T {
+  return userValue ?? detectedValue;
 }

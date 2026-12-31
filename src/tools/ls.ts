@@ -57,32 +57,30 @@ function walkDirectory(
   const walk = (currentDir: string, depth: number): void => {
     if (depth > options.maxDepth) return;
 
+    let files: import('fs').Dirent[];
     try {
-      const files = readdirSync(currentDir, { withFileTypes: true });
-      for (const file of files) {
-        if (!options.includeHidden && file.name.startsWith('.')) continue;
+      files = readdirSync(currentDir, { withFileTypes: true });
+    } catch (err) {
+      throw new Error(`Failed to read directory ${dir}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    }
+    for (const file of files) {
+      if (!options.includeHidden && file.name.startsWith('.')) continue;
 
-        const fullPath = join(currentDir, file.name);
-        try {
-          const stats = statSync(fullPath);
-          entries.push({
-            name: file.name,
-            path: fullPath,
-            type: file.isDirectory() ? 'directory' : file.isSymbolicLink() ? 'symlink' : 'file',
-            size: stats.size,
-            modified: stats.mtimeMs,
-          });
+      const fullPath = join(currentDir, file.name);
+      const stats = statFileOrNull(fullPath);
+      if (!stats) continue;
 
-          if (options.recursive && file.isDirectory()) {
-            walk(fullPath, depth + 1);
-          }
-        } catch (e: any) {
-          // Skip file that can't be stat'ed
-          console.warn(`ls: cannot stat ${fullPath}:`, e?.message || e);
-        }
+      entries.push({
+        name: file.name,
+        path: fullPath,
+        type: lsEntryType(file),
+        size: stats.size,
+        modified: stats.mtimeMs,
+      });
+
+      if (options.recursive && file.isDirectory()) {
+        walk(fullPath, depth + 1);
       }
-    } catch (err: any) {
-      throw new Error(`Failed to read directory ${dir}: ${err.message || err}`, { cause: err });
     }
   };
 
@@ -90,6 +88,22 @@ function walkDirectory(
   return entries;
 }
 
+/** Stat a path, returning null (with a warning) when the file cannot be stat'ed. */
+function statFileOrNull(fullPath: string): import('fs').Stats | null {
+  try {
+    return statSync(fullPath);
+  } catch (e) {
+    // Skip file that can't be stat'ed
+    console.warn(`ls: cannot stat ${fullPath}:`, e instanceof Error ? e.message : String(e));
+    return null;
+  }
+}
+/** Map a Dirent to a file entry type. */
+function lsEntryType(file: { isDirectory(): boolean; isSymbolicLink(): boolean }): LsEntry['type'] {
+  if (file.isDirectory()) return 'directory';
+  if (file.isSymbolicLink()) return 'symlink';
+  return 'file';
+}
 /**
  * Apply sort + limit to entries, returning truncated result stats.
  * Extracted from listLsEntries to keep functions under lint line limits.

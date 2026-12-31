@@ -103,9 +103,21 @@ function processSettledResult(
   if (error) return 'unhealthy';
 
   const isCritical = checks.get(name)?.critical ?? false;
-  if (isCritical && result.status === 'unhealthy') return 'unhealthy';
-  if (overallStatus !== 'unhealthy' && result.status === 'degraded') return 'degraded';
-  if (overallStatus === 'healthy' && result.status === 'unhealthy' && !isCritical) return 'degraded';
+  return resolveOverallStatus(result.status, isCritical, overallStatus);
+}
+
+/** Fold a successful check's result into the running overall status. */
+function resolveOverallStatus(
+  resultStatus: HealthStatus,
+  isCritical: boolean,
+  overallStatus: HealthStatus,
+): HealthStatus {
+  if (resultStatus === 'unhealthy') {
+    if (isCritical) return 'unhealthy';
+    if (overallStatus === 'healthy') return 'degraded';
+    return overallStatus;
+  }
+  if (resultStatus === 'degraded' && overallStatus !== 'unhealthy') return 'degraded';
   return overallStatus;
 }
 

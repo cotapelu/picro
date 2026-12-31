@@ -67,20 +67,33 @@ function distributeAmount(
   let moved = 0;
   for (const { entry, i } of candidates) {
     if (remaining <= 0) break;
-    const weight =
-      mode === "grow" ? entry.grow ?? 0 : (entry.shrink ?? 1) * Math.max(1, sizes[i] ?? 0);
-    const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
-    const capacity =
-      mode === "grow"
-        ? Infinity
-        : Math.max(0, (sizes[i] ?? 0) - (entry.minSize ?? 0));
-    const delta = Math.min(remaining, proposed, capacity);
+    const delta = computeCandidateDelta(entry, i, sizes, mode, remaining, totalWeight);
     if (delta <= 0) continue;
-    sizes[i] = (sizes[i] ?? 0) + (mode === "grow" ? delta : -delta);
+    const direction = mode === "grow" ? 1 : -1;
+    sizes[i] = (sizes[i] ?? 0) + direction * delta;
     remaining -= delta;
     moved += delta;
   }
   return { remaining, moved };
+}
+
+/** Compute how much one candidate can move given the remaining budget. */
+function computeCandidateDelta(
+  entry: VStackEntry,
+  i: number,
+  sizes: number[],
+  mode: "grow" | "shrink",
+  remaining: number,
+  totalWeight: number,
+): number {
+  const weight =
+    mode === "grow" ? entry.grow ?? 0 : (entry.shrink ?? 1) * Math.max(1, sizes[i] ?? 0);
+  const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
+  const capacity =
+    mode === "grow"
+      ? Infinity
+      : Math.max(0, (sizes[i] ?? 0) - (entry.minSize ?? 0));
+  return Math.min(remaining, proposed, capacity);
 }
 
 function allocate(

@@ -86,20 +86,33 @@ function applyDelta(
   let moved = 0;
   for (const { entry, index } of candidates) {
     if (remaining <= 0) break;
-    const weight =
-      mode === "grow" ? entry.grow ?? 0 : (entry.shrink ?? 1) * Math.max(1, sizes[index] ?? 0);
-    const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
-    const capacity =
-      mode === "grow"
-        ? (entry.maxSize ?? Number.MAX_SAFE_INTEGER) - (sizes[index] ?? 0)
-        : (sizes[index] ?? 0) - (entry.minSize ?? 0);
-    const delta = Math.min(remaining, proposed, capacity);
+    const delta = computeCandidateDelta(entry, index, sizes, mode, remaining, totalWeight);
     if (delta <= 0) continue;
-    sizes[index] = (sizes[index] ?? 0) + (mode === "grow" ? delta : -delta);
+    const direction = mode === "grow" ? 1 : -1;
+    sizes[index] = (sizes[index] ?? 0) + direction * delta;
     remaining -= delta;
     moved += delta;
   }
   return { remaining, moved };
+}
+
+/** Compute how much one candidate can move given the remaining budget. */
+function computeCandidateDelta(
+  entry: StackLayoutEntry,
+  index: number,
+  sizes: number[],
+  mode: "grow" | "shrink",
+  remaining: number,
+  totalWeight: number,
+): number {
+  const weight =
+    mode === "grow" ? entry.grow ?? 0 : (entry.shrink ?? 1) * Math.max(1, sizes[index] ?? 0);
+  const proposed = Math.max(1, Math.floor((remaining * weight) / totalWeight));
+  const capacity =
+    mode === "grow"
+      ? (entry.maxSize ?? Number.MAX_SAFE_INTEGER) - (sizes[index] ?? 0)
+      : (sizes[index] ?? 0) - (entry.minSize ?? 0);
+  return Math.min(remaining, proposed, capacity);
 }
 
 /** Phân phối hoặc thu hẹp không gian giữa các dòng. */

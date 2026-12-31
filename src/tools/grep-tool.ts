@@ -39,6 +39,39 @@ function buildRipgrepArgs(
   return args;
 }
 
+/** Mutable state shared with the ripgrep line handler. */
+interface GrepLineState {
+  matchCount: number;
+  output: string;
+}
+
+/** Apply one ripgrep JSON line to the shared state. */
+function applyGrepLine(line: string, state: GrepLineState): void {
+  if (!line.trim()) return;
+  try {
+    const event = JSON.parse(line) as Record<string, unknown>;
+    if (event.type === "match") {
+      applyGrepMatch(event, state);
+    }
+  } catch {
+    // Skip malformed lines
+  }
+}
+
+/** Apply a single ripgrep "match" event to the shared state. */
+function applyGrepMatch(event: Record<string, unknown>, state: GrepLineState): void {
+  state.matchCount++;
+  const data = event.data as
+    | { path?: { text?: string }; line_number?: number; lines?: { text?: string } }
+    | undefined;
+  const filePath = data?.path?.text;
+  const lineNumber = data?.line_number;
+  const lineText = data?.lines?.text;
+  if (filePath && lineNumber !== undefined) {
+    state.output += `${filePath}:${lineNumber}: ${lineText || ""}\n`;
+  }
+}
+
 function formatGrepOutput(
   matchCount: number,
   output: string,
@@ -77,27 +110,10 @@ export async function grepTool(
   const child = spawn("rg", args, { stdio: ["ignore", "pipe", "pipe"] });
   const rl = createInterface({ input: child.stdout });
 
-  let matchCount = 0;
-  let output = "";
+  const state: GrepLineState = { matchCount: 0, output: "" };
 
   await new Promise<void>((resolve, reject) => {
-    rl.on("line", (line) => {
-      if (!line.trim()) return;
-      try {
-        const event = JSON.parse(line);
-        if (event.type === "match") {
-          matchCount++;
-          const filePath = event.data?.path?.text;
-          const lineNumber = event.data?.line_number;
-          const lineText = event.data?.lines?.text;
-          if (filePath && lineNumber !== undefined) {
-            output += `${filePath}:${lineNumber}: ${lineText || ""}\n`;
-          }
-        }
-      } catch {
-        // Skip malformed lines
-      }
-    });
+    rl.on("line", (line) => applyGrepLine(line, state));
 
     child.on("close", () => {
       resolve();
@@ -108,7 +124,7 @@ export async function grepTool(
     });
   });
 
-  return formatGrepOutput(matchCount, output, limit);
+  return formatGrepOutput(state.matchCount, state.output, limit);
 }
 
 export function createGrepToolDefinition(cwd: string) {

@@ -48,12 +48,18 @@ function skipEscapeSequence(line: string, i: number): number {
     while (j < line.length && !"mGKHJ".includes(line[j])) j++;
     j = Math.min(line.length, j + 1);
   } else if (next === "]" || next === "_") {
-    while (j < line.length && line[j] !== "\x07" && !(line[j] === "\x1b" && line[j + 1] === "\\")) j++;
-    if (line[j] === "\x07") j += 1;
-    else j = Math.min(line.length, j + 2);
+    j = skipOscSequence(line, j);
   } else {
     j = i + 1;
   }
+  return j;
+}
+
+/** Advance j past an OSC/APC sequence terminated by BEL or ST. */
+function skipOscSequence(line: string, j: number): number {
+  while (j < line.length && line[j] !== "\x07" && !(line[j] === "\x1b" && line[j + 1] === "\\")) j++;
+  if (line[j] === "\x07") j += 1;
+  else j = Math.min(line.length, j + 2);
   return j;
 }
 

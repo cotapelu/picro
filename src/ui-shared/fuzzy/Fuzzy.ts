@@ -59,18 +59,30 @@ function matchQuery(query: string, textLower: string): FuzzyMatch {
 }
 
 function trySwappedQuery(q: string, t: string): FuzzyMatch | null {
-  const alphaNum = /^(?<letters>[a-z]+)(?<digits>[0-9]+)$/.exec(q);
-  const numAlpha = /^(?<digits>[0-9]+)(?<letters>[a-z]+)$/.exec(q);
-  const swapped = alphaNum
-    ? `${alphaNum.groups?.digits ?? ""}${alphaNum.groups?.letters ?? ""}`
-    : numAlpha
-      ? `${numAlpha.groups?.letters ?? ""}${numAlpha.groups?.digits ?? ""}`
-      : "";
+  const swapped = swappedQueryOf(q);
   if (!swapped) return null;
 
   const swappedMatch = matchQuery(swapped, t);
   if (!swappedMatch.matches) return null;
   return { matches: true, score: swappedMatch.score + 5 };
+}
+
+/** Build the digit/letter swapped form of q, or "" when q is not alpha+digit. */
+function swappedQueryOf(q: string): string {
+  const alphaNum = /^(?<letters>[a-z]+)(?<digits>[0-9]+)$/.exec(q);
+  if (alphaNum?.groups) {
+    return joinSwapGroups(alphaNum.groups.digits, alphaNum.groups.letters);
+  }
+  const numAlpha = /^(?<digits>[0-9]+)(?<letters>[a-z]+)$/.exec(q);
+  if (numAlpha?.groups) {
+    return joinSwapGroups(numAlpha.groups.letters, numAlpha.groups.digits);
+  }
+  return "";
+}
+
+/** Join the two parts of a swapped query form. */
+function joinSwapGroups(first: string | undefined, second: string | undefined): string {
+  return `${first ?? ""}${second ?? ""}`;
 }
 
 /** Khớp mờ hai chiều: chữ-số hoặc số-chữ. */

@@ -29,18 +29,30 @@ export function normalizeNewlines(value: string): string {
 /** Coerce a YAML scalar to the type callers expect (booleans, numbers, text). */
 export function parseScalar(raw: string): string | number | boolean {
   const value = raw.trim();
-  if (value === "" || value === "~" || value === "null") return "";
+  if (isEmptyScalar(value)) return "";
   if (value === "true") return true;
   if (value === "false") return false;
-  if (/^-?\d+$/.test(value)) return Number(value);
-  if (/^-?\d*\.\d+$/.test(value)) return Number(value);
-  if (
+  if (isNumericScalar(value)) return Number(value);
+  if (isQuotedScalar(value)) return value.slice(1, -1);
+  return value;
+}
+
+/** Whether the trimmed value is an empty/null YAML scalar. */
+function isEmptyScalar(value: string): boolean {
+  return value === "" || value === "~" || value === "null";
+}
+
+/** Whether the trimmed value looks like a number. */
+function isNumericScalar(value: string): boolean {
+  return /^-?\d+$/.test(value) || /^-?\d*\.\d+$/.test(value);
+}
+
+/** Whether the trimmed value is a quoted string. */
+function isQuotedScalar(value: string): boolean {
+  return (
     (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
     (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
-  ) {
-    return value.slice(1, -1);
-  }
-  return value;
+  );
 }
 
 /** Check if a line is a continuation of a multi-line scalar value. */

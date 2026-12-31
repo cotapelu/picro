@@ -55,28 +55,41 @@ export const DEFAULT_MAX_LINE_LENGTH = 10000;
 function isBinaryString(str: string, sampleSize = SAMPLE_SIZE): boolean {
   const sample = str.slice(0, sampleSize);
   if (!sample) return false;
+  if (hasNullByte(sample)) return true;
+  if (hasInvalidUtf8(sample)) return true;
+  if (hasHighAsciiRatio(sample)) return true;
+  if (hasControlCharRatio(sample)) return true;
+  return false;
+}
 
-  // Heuristic 1: Null byte presence
-  if (sample.includes('\0')) return true;
+/** Heuristic 1: Null byte presence. */
+function hasNullByte(sample: string): boolean {
+  return sample.includes('\0');
+}
 
-  // Heuristic 2: Invalid UTF-8 sequences
+/** Heuristic 2: Invalid UTF-8 sequences. */
+function hasInvalidUtf8(sample: string): boolean {
   try {
     const encoder = new TextEncoder();
     const decoder = new TextDecoder('utf-8', { fatal: true });
     decoder.decode(encoder.encode(sample));
+    return false;
   } catch {
     return true; // Invalid UTF-8 = binary
   }
+}
 
-  // Heuristic 3: High ASCII ratio (non-ASCII characters)
+/** Heuristic 3: high ASCII ratio (non-ASCII characters). */
+function hasHighAsciiRatio(sample: string): boolean {
   let nonAscii = 0;
   for (let i = 0; i < sample.length; i++) {
     if (sample.charCodeAt(i) > MAX_ASCII_CODE) nonAscii++;
   }
-  const ratio = nonAscii / sample.length;
-  if (ratio > NON_ASCII_RATIO_THRESHOLD) return true; // >30% high ASCII
+  return (nonAscii / sample.length) > NON_ASCII_RATIO_THRESHOLD;
+}
 
-  // Heuristic 4: Control characters (excluding \n, \r, \t)
+/** Heuristic 4: control characters (excluding \n, \r, \t). */
+function hasControlCharRatio(sample: string): boolean {
   let controlChars = 0;
   for (let i = 0; i < sample.length; i++) {
     const code = sample.charCodeAt(i);
@@ -84,9 +97,7 @@ function isBinaryString(str: string, sampleSize = SAMPLE_SIZE): boolean {
       controlChars++;
     }
   }
-  if (controlChars > sample.length * CONTROL_CHAR_RATIO_THRESHOLD) return true; // >10% control chars
-
-  return false;
+  return controlChars > sample.length * CONTROL_CHAR_RATIO_THRESHOLD;
 }
 
 /**
@@ -160,14 +171,19 @@ export function sanitizeOutput(
 
   // Check line length
   const lines = result.split('\n');
+  applyLineTruncation(lines, maxLineLength, truncateIndicator);
+  result = lines.join('\n');
+
+  return result;
+}
+
+/** Truncate lines longer than maxLineLength, appending the truncate indicator. */
+function applyLineTruncation(lines: string[], maxLineLength: number, truncateIndicator: string): void {
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].length > maxLineLength) {
       lines[i] = lines[i].slice(0, maxLineLength) + truncateIndicator;
     }
   }
-  result = lines.join('\n');
-
-  return result;
 }
 
 /**

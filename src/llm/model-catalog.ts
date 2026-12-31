@@ -237,16 +237,16 @@ export class ModelCatalog {
       // thể ghi đè `provider`/`id` (entry của provider này mang tên provider khác).
       models[id] = {
         ...model,
-        id: model.id ?? id,
-        name: model.name ?? id,
-        api: model.api ?? 'openai',
+        id: withDefault(model.id, id),
+        name: withDefault(model.name, id),
+        api: withDefault(model.api, 'openai'),
         provider,
-        baseUrl: model.baseUrl ?? '',
-        reasoning: model.reasoning ?? false,
-        input: model.input ?? ['text'],
-        cost: model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        contextWindow: model.contextWindow ?? 0,
-        maxTokens: model.maxTokens ?? 0,
+        baseUrl: withDefault(model.baseUrl, ''),
+        reasoning: withDefault(model.reasoning, false),
+        input: withDefault(model.input, ['text']),
+        cost: withDefault(model.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }),
+        contextWindow: withDefault(model.contextWindow, 0),
+        maxTokens: withDefault(model.maxTokens, 0),
       };
     }
     return models;
@@ -320,4 +320,9 @@ function handleRefreshError(
 
 export function createModelCatalog(options?: ModelCatalogOptions): ModelCatalog {
   return new ModelCatalog(options);
+}
+
+/** Return the override when present, otherwise the fallback. */
+function withDefault<T>(value: T | undefined, fallback: T): T {
+  return value ?? fallback;
 }

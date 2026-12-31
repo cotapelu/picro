@@ -51,35 +51,55 @@ function renderToolItem(item: TranscriptItem): React.ReactNode {
 function renderItem(item: TranscriptItem): React.ReactNode {
   switch (item.kind) {
     case "user":
-      return (
-        <div key={item.id} style={{ ...box, background: "#161b22" }}>
-          {item.text ? markdownToReact(item.text) : null}
-        </div>
-      );
+      return renderUserItem(item);
     case "assistant":
       return renderAssistantItem(item);
     case "tool":
       return renderToolItem(item);
     case "bash":
-      return (
-        <div key={item.id} style={box}>
-          <div style={{ color: "#79c0ff" }}>$ {item.command}</div>
-          <pre style={{ margin: "4px 0 0", fontSize: 12 }}>{item.output}</pre>
-        </div>
-      );
+      return renderBashItem(item);
     case "compaction":
-      return (
-        <div key={item.id} style={{ ...box, borderStyle: "dashed", color: "#8b949e" }}>
-          [nén ngữ cảnh] {item.summary ?? ""}
-        </div>
-      );
+      return renderCompactionItem(item);
     default:
-      return (
-        <div key={item.id} style={{ ...box, color: "#8b949e" }}>
-          {item.text ?? item.label ?? item.summary ?? item.kind}
-        </div>
-      );
+      return renderFallbackItem(item);
   }
+}
+
+/** Render a user message item. */
+function renderUserItem(item: TranscriptItem): React.ReactNode {
+  return (
+    <div key={item.id} style={{ ...box, background: "#161b22" }}>
+      {item.text ? markdownToReact(item.text) : null}
+    </div>
+  );
+}
+
+/** Render a bash command item. */
+function renderBashItem(item: TranscriptItem): React.ReactNode {
+  return (
+    <div key={item.id} style={box}>
+      <div style={{ color: "#79c0ff" }}>$ {item.command}</div>
+      <pre style={{ margin: "4px 0 0", fontSize: 12 }}>{item.output}</pre>
+    </div>
+  );
+}
+
+/** Render a compaction summary item. */
+function renderCompactionItem(item: TranscriptItem): React.ReactNode {
+  return (
+    <div key={item.id} style={{ ...box, borderStyle: "dashed", color: "#8b949e" }}>
+      [nén ngữ cảnh] {item.summary ?? ""}
+    </div>
+  );
+}
+
+/** Render an item without a dedicated renderer. */
+function renderFallbackItem(item: TranscriptItem): React.ReactNode {
+  return (
+    <div key={item.id} style={{ ...box, color: "#8b949e" }}>
+      {item.text ?? item.label ?? item.summary ?? item.kind}
+    </div>
+  );
 }
 
 export const Transcript: React.FC<{ bridge: HttpControllerBridge }> = ({ bridge }) => {

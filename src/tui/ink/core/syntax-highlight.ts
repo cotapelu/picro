@@ -135,26 +135,35 @@ function scanComment(
   lang: string,
   tokens: SyntaxToken[],
 ): { advance: number; done: boolean } {
-  const c = code[i];
-  if (c === "/" && code[i + 1] === "/") {
+  if (isLineComment(code, i, lang)) {
     syntaxPush(tokens, "comment", code.slice(i));
     return { advance: n, done: true };
   }
-  if (c === "#" && (lang === "python" || lang === "bash" || lang === "yaml" || lang === "ruby")) {
-    syntaxPush(tokens, "comment", code.slice(i));
-    return { advance: n, done: true };
-  }
-  if (c === "-" && code[i + 1] === "-" && lang === "sql") {
-    syntaxPush(tokens, "comment", code.slice(i));
-    return { advance: n, done: true };
-  }
-  if (c === "/" && code[i + 1] === "*") {
+  if (code[i] === "/" && code[i + 1] === "*") {
     const end = code.indexOf("*/", i + 2);
     const stop = end === -1 ? n : end + 2;
     syntaxPush(tokens, "comment", code.slice(i, stop));
     return { advance: stop - i, done: false };
   }
   return { advance: 0, done: false };
+}
+
+/** Whether the position starts a line comment for the given language. */
+function isLineComment(code: string, i: number, lang: string): boolean {
+  if (code[i] === "/" && code[i + 1] === "/") return true;
+  if (isHashLineComment(code, i, lang)) return true;
+  if (isSqlDashDashComment(code, i, lang)) return true;
+  return false;
+}
+
+/** Whether the position starts a "#"-style line comment. */
+function isHashLineComment(code: string, i: number, lang: string): boolean {
+  return code[i] === "#" && (lang === "python" || lang === "bash" || lang === "yaml" || lang === "ruby");
+}
+
+/** Whether the position starts a "--" line comment (SQL). */
+function isSqlDashDashComment(code: string, i: number, lang: string): boolean {
+  return code[i] === "-" && code[i + 1] === "-" && lang === "sql";
 }
 
 function scanString(
@@ -214,6 +223,12 @@ function scanIdentifier(
   return { advance: j - i };
 }
 
+/** Whether the position starts a number literal. */
+function isNumberStart(code: string, i: number): boolean {
+  if (/[0-9]/.test(code[i] ?? "")) return true;
+  return code[i] === "." && /[0-9]/.test(code[i + 1] ?? "");
+}
+
 function scanOperator(
   code: string,
   i: number,
@@ -245,7 +260,7 @@ function advanceOneToken(
   if (c === '"' || c === "'" || c === "`") {
     return scanString(code, i, n, tokens).advance;
   }
-  if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] ?? ""))) {
+  if (isNumberStart(code, i)) {
     return scanNumber(code, i, n, tokens).advance;
   }
   if (/[A-Za-z_$]/.test(c)) {

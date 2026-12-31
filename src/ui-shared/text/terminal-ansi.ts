@@ -78,18 +78,27 @@ export function ansiCodeLength(str: string, pos: number): number {
   const next = str[pos + 1];
 
   if (next === "[") {
-    for (let j = pos + 2; j < str.length; j++) {
-      if (CSI_FINAL_BYTES.has(str.charCodeAt(j))) return j + 1 - pos;
-    }
-    return 0;
+    return csiSequenceLength(str, pos + 2);
   }
   if (next === "]" || next === "_") {
-    for (let j = pos + 2; j < str.length; j++) {
-      const c = str.charCodeAt(j);
-      if (c === BEL_CODE) return j + 1 - pos;
-      if (c === ESC_CODE && str[j + 1] === "\\") return j + 2 - pos;
-    }
-    return 0;
+    return oscSequenceLength(str, pos + 2);
+  }
+  return 0;
+}
+
+/** Length of a CSI sequence found after "ESC["; 0 when unterminated. */
+function csiSequenceLength(str: string, from: number): number {
+  for (let j = from; j < str.length; j++) {
+    if (CSI_FINAL_BYTES.has(str.charCodeAt(j))) return j + 3 - from;
+  }
+  return 0;
+}
+
+/** Length of an OSC sequence found after its introducer; 0 when unterminated. */
+function oscSequenceLength(str: string, from: number): number {
+  for (let j = from; j < str.length; j++) {
+    if (str.charCodeAt(j) === BEL_CODE) return j + 3 - from;
+    if (str.charCodeAt(j) === ESC_CODE && str[j + 1] === "\\") return j + 4 - from;
   }
   return 0;
 }
@@ -123,6 +132,16 @@ function formatOsc8(link: Osc8Link): string {
 
 function formatOsc8Close(terminator: typeof BEL | typeof ST): string {
   return `${OSC8_PREFIX};${terminator}`;
+}
+
+/** Whether the code selects one of the basic/bright foreground SGR codes. */
+function isBasicFgCode(code: number): boolean {
+  return (code >= SGR_FG_BASIC_LO && code <= SGR_FG_BASIC_HI) || (code >= SGR_FG_BRIGHT_LO && code <= SGR_FG_BRIGHT_HI);
+}
+
+/** Whether the code selects one of the basic/bright background SGR codes. */
+function isBasicBgCode(code: number): boolean {
+  return (code >= SGR_BG_BASIC_LO && code <= SGR_BG_BASIC_HI) || (code >= SGR_BG_BRIGHT_LO && code <= SGR_BG_BRIGHT_HI);
 }
 
 /**
@@ -243,17 +262,11 @@ export class AnsiCodeTracker {
       this.bg = "";
       return;
     }
-    const fgBasic =
-      (code >= SGR_FG_BASIC_LO && code <= SGR_FG_BASIC_HI) ||
-      (code >= SGR_FG_BRIGHT_LO && code <= SGR_FG_BRIGHT_HI);
-    if (fgBasic) {
+    if (isBasicFgCode(code)) {
       this.fg = String(code);
       return;
     }
-    const bgBasic =
-      (code >= SGR_BG_BASIC_LO && code <= SGR_BG_BASIC_HI) ||
-      (code >= SGR_BG_BRIGHT_LO && code <= SGR_BG_BRIGHT_HI);
-    if (bgBasic) this.bg = String(code);
+    if (isBasicBgCode(code)) this.bg = String(code);
   }
 
   private reset(): void {
@@ -270,6 +283,14 @@ export class AnsiCodeTracker {
 
   /** Escape cần ghi ở đầu dòng tiếp theo để khôi phục trạng thái. */
   activeCodes(): string {
+    const codes = this.collectActiveCodes();
+    let out = codes.length > 0 ? `${SGR_OPEN}${codes.join(";")}m` : "";
+    if (this.link) out += formatOsc8(this.link);
+    return out;
+  }
+
+  /** Collect the SGR codes for the currently active flags/colors. */
+  private collectActiveCodes(): string[] {
     const codes: string[] = [];
     if (this.bold) codes.push("1");
     if (this.dim) codes.push("2");
@@ -279,9 +300,7 @@ export class AnsiCodeTracker {
     if (this.strikethrough) codes.push("9");
     if (this.fg) codes.push(this.fg);
     if (this.bg) codes.push(this.bg);
-    let out = codes.length > 0 ? `${SGR_OPEN}${codes.join(";")}m` : "";
-    if (this.link) out += formatOsc8(this.link);
-    return out;
+    return codes;
   }
 
   /** Escape cần ghi ở CUỐI dòng để không loang sang padding. */

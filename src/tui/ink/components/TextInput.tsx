@@ -115,35 +115,70 @@ function handleDeleteKeys(
     deleteGrapheme(ref, undoStack, apply, 'forward');
     return true;
   }
+  return handleWordOrLineDelete(keyId, kb, ref, killRing, undoStack, lastAction, apply);
+}
+
+/** Handle word/line deletion keys after the single-character delete keys. */
+function handleWordOrLineDelete(
+  keyId: string,
+  kb: ReturnType<typeof getKeybindings>,
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  killRing: React.MutableRefObject<KillRing>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+): boolean {
   if (kb.matchesKeyId(keyId, "tui.editor.deleteWordBackward") || keyId === "ctrl+w" || keyId === "alt+backspace") {
     deleteWordBackward(ref, killRing, lastAction, apply);
     return true;
   }
   if (kb.matchesKeyId(keyId, "tui.editor.deleteToLineStart") || keyId === "ctrl+u") {
-    undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
-    if (ref.current.cursor > 0) {
-      killRing.current.push(ref.current.text.slice(0, ref.current.cursor), {
-        prepend: true,
-        accumulate: lastAction.current === "kill",
-      });
-      lastAction.current = "kill";
-      apply(ref.current.text.slice(ref.current.cursor), 0);
-    }
-    return true;
+    return deleteToLineStart(ref, undoStack, killRing, lastAction, apply);
   }
   if (kb.matchesKeyId(keyId, "tui.editor.deleteToLineEnd") || keyId === "ctrl+k") {
-    undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
-    if (ref.current.cursor < ref.current.text.length) {
-      killRing.current.push(ref.current.text.slice(ref.current.cursor), {
-        prepend: false,
-        accumulate: lastAction.current === "kill",
-      });
-      lastAction.current = "kill";
-      apply(ref.current.text.slice(0, ref.current.cursor), ref.current.cursor);
-    }
-    return true;
+    return deleteToLineEnd(ref, undoStack, killRing, lastAction, apply);
   }
   return false;
+}
+
+/** Delete back to the start of the current line. */
+function deleteToLineStart(
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+): boolean {
+  undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
+  if (ref.current.cursor > 0) {
+    killRing.current.push(ref.current.text.slice(0, ref.current.cursor), {
+      prepend: true,
+      accumulate: lastAction.current === "kill",
+    });
+    lastAction.current = "kill";
+    apply(ref.current.text.slice(ref.current.cursor), 0);
+  }
+  return true;
+}
+
+/** Delete forward to the end of the current line. */
+function deleteToLineEnd(
+  ref: React.MutableRefObject<{ text: string; cursor: number }>,
+  undoStack: React.MutableRefObject<UndoStack<{ value: string; cursor: number }>>,
+  killRing: React.MutableRefObject<KillRing>,
+  lastAction: React.MutableRefObject<"kill" | "yank" | "type-word" | null>,
+  apply: (nextText: string, nextCursor: number) => void,
+): boolean {
+  undoStack.current.push({ value: ref.current.text, cursor: ref.current.cursor });
+  if (ref.current.cursor < ref.current.text.length) {
+    killRing.current.push(ref.current.text.slice(ref.current.cursor), {
+      prepend: false,
+      accumulate: lastAction.current === "kill",
+    });
+    lastAction.current = "kill";
+    apply(ref.current.text.slice(0, ref.current.cursor), ref.current.cursor);
+  }
+  return true;
 }
 
 function handleBracketedPaste(input: string): { handled: boolean; payload?: string } {
@@ -224,24 +259,23 @@ function handleTabAndCtrlKeys(
   onCtrlP?: () => void,
   onCtrlN?: () => void,
 ): boolean {
-  if (keyId === "tab" && onTab) {
-    onTab();
-    return true;
+  const actions: ReadonlyArray<{ keyId: string; run: () => boolean }> = [
+    { keyId: "tab", run: () => invokeAction(onTab) },
+    { keyId: "ctrl+r", run: () => invokeAction(onCtrlR) },
+    { keyId: "ctrl+s", run: () => invokeAction(onCtrlS) },
+    { keyId: "ctrl+p", run: () => invokeAction(onCtrlP) },
+    { keyId: "ctrl+n", run: () => invokeAction(onCtrlN) },
+  ];
+  for (const action of actions) {
+    if (action.keyId === keyId) return action.run();
   }
-  if (keyId === "ctrl+r" && onCtrlR) {
-    onCtrlR();
-    return true;
-  }
-  if (keyId === "ctrl+s" && onCtrlS) {
-    onCtrlS();
-    return true;
-  }
-  if (keyId === "ctrl+p" && onCtrlP) {
-    onCtrlP();
-    return true;
-  }
-  if (keyId === "ctrl+n" && onCtrlN) {
-    onCtrlN();
+  return false;
+}
+
+/** Invoke an optional callback; true when it ran, false when absent. */
+function invokeAction(action?: () => void): boolean {
+  if (action) {
+    action();
     return true;
   }
   return false;
@@ -359,6 +393,13 @@ function handleInput(
   }
 }
 
+/** Whether the input should be processed as multiple tokens (text/control). */
+function isMultiTokenInput(input: string, key: Key | undefined): boolean {
+  if (input.length <= 1) return false;
+  if (input.includes("\u001b")) return false;
+  return !(key && (key.ctrl || key.meta));
+}
+
 function createTextInputKeyHandler(
   interactive: boolean,
   disabled: boolean,
@@ -380,7 +421,7 @@ function createTextInputKeyHandler(
   return (input, key) => {
     if (!interactive || disabled) return;
 
-    if (input.length > 1 && !input.includes("\u001b") && !(key && (key.ctrl || key.meta))) {
+    if (isMultiTokenInput(input, key)) {
       for (const token of splitInputTokens(input)) {
         if (token.kind === "text") {
           insertAtCursor(token.text, ref, undoStack, apply);

@@ -110,28 +110,60 @@ function formatMessageLabel(
   entry: SessionEntry,
 ): string {
   const role = message.role;
-  if (role === "user") {
-    return bold(t.fg("accent", "user: ")) + normalize(extractText(message.content));
-  }
-  if (role === "assistant") {
-    const text = normalize(extractText(message.content));
-    if (text) return bold(t.fg("success", "assistant: ")) + text;
-    if (message.stopReason === "aborted")
-      return bold(t.fg("success", "assistant: ")) + t.fg("muted", "(đã hủy)");
-    if (message.errorMessage)
-      return bold(t.fg("success", "assistant: ")) + t.fg("error", normalize(message.errorMessage).slice(0, MAX_LINE_PREVIEW));
-    return bold(t.fg("success", "assistant: ")) + t.fg("muted", "(không nội dung)");
-  }
-  if (role === "toolResult") {
-    const call = entry.toolCallId ? toolCalls.get(entry.toolCallId) : undefined;
-    return call
-      ? t.fg("muted", formatToolCall(call.name, call.arguments))
-      : t.fg("muted", `[${entry.toolName ?? "tool"}]`);
-  }
-  if (role === "inappExecution") {
-    return t.fg("dim", `[inapp cmd]: ${normalize(entry.command ?? "")}`);
-  }
+  if (role === "user") return userMessageLabel(message, bold, t, normalize);
+  if (role === "assistant") return assistantMessageLabel(message, bold, t, normalize);
+  if (role === "toolResult") return toolResultMessageLabel(entry, toolCalls, t);
+  if (role === "inappExecution") return inappExecutionLabel(entry, normalize, t);
   return t.fg("dim", `[${role}]`);
+}
+
+/** Label for a user message. */
+function userMessageLabel(
+  message: { role?: string; content?: unknown; stopReason?: string; errorMessage?: string },
+  bold: (s: string) => string,
+  t: ReturnType<typeof import("../theme/index.js").getTheme>,
+  normalize: (s: string) => string,
+): string {
+  return bold(t.fg("accent", "user: ")) + normalize(extractText(message.content));
+}
+
+/** Label for an assistant message, covering text, abort, and error cases. */
+function assistantMessageLabel(
+  message: { role?: string; content?: unknown; stopReason?: string; errorMessage?: string },
+  bold: (s: string) => string,
+  t: ReturnType<typeof import("../theme/index.js").getTheme>,
+  normalize: (s: string) => string,
+): string {
+  const text = normalize(extractText(message.content));
+  if (text) return bold(t.fg("success", "assistant: ")) + text;
+  if (message.stopReason === "aborted") {
+    return bold(t.fg("success", "assistant: ")) + t.fg("muted", "(đã hủy)");
+  }
+  if (message.errorMessage) {
+    return bold(t.fg("success", "assistant: ")) + t.fg("error", normalize(message.errorMessage).slice(0, MAX_LINE_PREVIEW));
+  }
+  return bold(t.fg("success", "assistant: ")) + t.fg("muted", "(không nội dung)");
+}
+
+/** Label for a tool result message. */
+function toolResultMessageLabel(
+  entry: SessionEntry,
+  toolCalls: Map<string, ToolCallInfo>,
+  t: ReturnType<typeof import("../theme/index.js").getTheme>,
+): string {
+  const call = entry.toolCallId ? toolCalls.get(entry.toolCallId) : undefined;
+  return call
+    ? t.fg("muted", formatToolCall(call.name, call.arguments))
+    : t.fg("muted", `[${entry.toolName ?? "tool"}]`);
+}
+
+/** Label for an inapp execution message. */
+function inappExecutionLabel(
+  entry: SessionEntry,
+  normalize: (s: string) => string,
+  t: ReturnType<typeof import("../theme/index.js").getTheme>,
+): string {
+  return t.fg("dim", `[inapp cmd]: ${normalize(entry.command ?? "")}`);
 }
 
 /** Chỉ báo lọc. */
@@ -253,16 +285,29 @@ export function buildToolCallsMap(allFlat: FlatNode[]): Map<string, ToolCallInfo
   const map = new Map<string, ToolCallInfo>();
   for (const flat of allFlat) {
     const entry = flat.node.entry;
-    if (entry.type === "message" && entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
-      for (const block of entry.message.content as unknown[]) {
-        if (block && typeof block === "object" && (block as { type?: string }).type === "toolCall") {
-          const tc = block as { id?: string; name?: string; arguments?: Record<string, unknown> };
-          if (tc.id) map.set(tc.id, { name: tc.name ?? "tool", arguments: tc.arguments ?? {} });
-        }
-      }
-    }
+    if (entry.type !== "message" || entry.message?.role !== "assistant") continue;
+    if (!Array.isArray(entry.message.content)) continue;
+    const messageToolCalls = toolCallsFromMessageContent(entry.message.content as unknown[]);
+    messageToolCalls.forEach((tc, id) => map.set(id, tc));
   }
   return map;
+}
+
+/** Collect toolCall blocks from an assistant message's content. */
+function toolCallsFromMessageContent(content: unknown[]): Map<string, ToolCallInfo> {
+  const map = new Map<string, ToolCallInfo>();
+  for (const block of content) {
+    if (!isToolCallBlock(block)) continue;
+    if (block.id) map.set(block.id, { name: block.name ?? "tool", arguments: block.arguments ?? {} });
+  }
+  return map;
+}
+
+/** Whether the block is a toolCall block with an id. */
+function isToolCallBlock(
+  block: unknown,
+): block is { id?: string; name?: string; arguments?: Record<string, unknown> } {
+  return Boolean(block) && typeof block === "object" && (block as { type?: string }).type === "toolCall";
 }
 
 export function getSelectedIndex(
@@ -298,14 +343,19 @@ export function formatLabelTime(timestamp: string): string {
 
 export function copyTextOf(node: SessionTreeNode | undefined): string | undefined {
   if (!node) return undefined;
-  const entry = node.entry;
-  let text: string | undefined;
-  if (entry.type === "message") {
-    if (entry.message?.role === "inappExecution") text = entry.command;
-    else text = extractText(entry.message?.content);
-  } else if (entry.type === "custom_message") text = extractText(entry.content);
-  else if (entry.type === "compaction" || entry.type === "branch_summary") text = entry.summary;
+  const text = entryText(node.entry);
   return text?.trim() ? text : undefined;
+}
+
+/** Extract the display text for a session tree entry. */
+function entryText(entry: SessionTreeNode["entry"]): string | undefined {
+  if (entry.type === "message") {
+    if (entry.message?.role === "inappExecution") return entry.command;
+    return extractText(entry.message?.content);
+  }
+  if (entry.type === "custom_message") return extractText(entry.content);
+  if (entry.type === "compaction" || entry.type === "branch_summary") return entry.summary;
+  return undefined;
 }
 
 export function isActivePath(allFlat: FlatNode[], id: string, leafId: string | null): boolean {
@@ -331,13 +381,29 @@ function prefixChar(
   const level = Math.floor(c / TREE_INDENT_MULTIPLIER);
   const posInLevel = c % TREE_INDENT_MULTIPLIER;
   const gutter = flat.gutters.find((g) => g.position === level);
-  if (gutter) return posInLevel === 0 ? (gutter.show ? "│" : " ") : " ";
-  if (connector && level === connectorPos) {
-    if (posInLevel === 0) return flat.isLast ? "└" : "├";
-    if (posInLevel === TREE_CONNECTOR_OFFSET) {
-      return foldableIds.has(flat.node.entry.id) ? (folded.has(flat.node.entry.id) ? TREE_FOLD_ICON_CLOSED : TREE_FOLD_ICON_OPEN) : "─";
-    }
-    return " ";
+  if (gutter) return gutterChar(gutter, posInLevel);
+  if (connector && level === connectorPos) return connectorChar(flat, posInLevel, foldableIds, folded);
+  return " ";
+}
+
+/** Gutter cell for a level: "│" when shown at column 0, space otherwise. */
+function gutterChar(gutter: { show: boolean }, posInLevel: number): string {
+  if (posInLevel !== 0) return " ";
+  return gutter.show ? "│" : " ";
+}
+
+/** Connector cell at the connector's level. */
+function connectorChar(
+  flat: FlatNode,
+  posInLevel: number,
+  foldableIds: Set<string>,
+  folded: Set<string>,
+): string {
+  if (posInLevel === 0) return flat.isLast ? "└" : "├";
+  if (posInLevel === TREE_CONNECTOR_OFFSET) {
+    return foldableIds.has(flat.node.entry.id)
+      ? (folded.has(flat.node.entry.id) ? TREE_FOLD_ICON_CLOSED : TREE_FOLD_ICON_OPEN)
+      : "─";
   }
   return " ";
 }

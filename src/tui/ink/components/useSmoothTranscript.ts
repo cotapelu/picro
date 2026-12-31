@@ -72,7 +72,18 @@ function detectItemChanges(
   // Phát hiện MỌI thay đổi, không chỉ dòng cuối. Controller giữ nguyên tham chiếu
   // cho dòng không đổi nên so sánh reference là O(1); chỉ khi reference đổi mới
   // phải so nội dung.
-  let hasNew = false;
+  const changed = collectChangedItems(items, prevById);
+  for (const item of changed) {
+    bufferRef.current.push(item);
+  }
+  if (changed.length > 0 && scheduleFlush) {
+    scheduleFlush();
+  }
+}
+
+/** Collect items missing from prev (by reference or by content equality). */
+function collectChangedItems(items: TranscriptItem[], prevById: Map<string, TranscriptItem>): TranscriptItem[] {
+  const changed: TranscriptItem[] = [];
   for (let n = 0; n < items.length; n++) {
     const item = items[n];
     if (item === undefined) break;
@@ -80,13 +91,9 @@ function detectItemChanges(
     const prevItem = prevById.get(id);
     if (prevItem && prevItem === item) continue;
     if (prevItem && itemsEqual(prevItem, item)) continue;
-    bufferRef.current.push(item);
-    hasNew = true;
+    changed.push(item);
   }
-
-  if (hasNew && scheduleFlush) {
-    scheduleFlush();
-  }
+  return changed;
 }
 
 export interface UseSmoothTranscriptOptions {

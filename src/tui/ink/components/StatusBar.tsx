@@ -53,6 +53,20 @@ interface StatusBarProps {
 }
 
 
+/** Resolve the top line's pwd, appending the footer git branch when present. */
+function resolveTopPwd(cwd: string | undefined, footer: FooterData | undefined, gitBranch?: string): string {
+  const home = process.env.HOME || process.env.USERPROFILE;
+  let pwd = cwd ? formatCwdForFooter(cwd, home, nodePath) : ".";
+  const footerGitBranch = footer?.git?.branch ?? gitBranch;
+  if (footerGitBranch) pwd = `${pwd} (${footerGitBranch})`;
+  return pwd;
+}
+
+/** Extract active extension status labels from footer data. */
+function extractExtensionStatuses(footer: FooterData | undefined): string[] {
+  return footer?.extensions?.filter((e) => e.active).map((e) => e.status ?? e.name) ?? [];
+}
+
 function buildUsageParts(usage: StatusBarUsage): string[] {
   const parts: string[] = [];
   if (usage.input) parts.push(`↑${formatTokens(usage.input)}`);
@@ -77,6 +91,20 @@ function colorizePercent(pctText: string): string {
   return pctText;
 }
 
+/** Derive the context percent text from explicit or computed values. */
+function computeContextPctText(
+  pctText: string | undefined,
+  used: number,
+  windowTokens: number,
+): string {
+  if (pctText) return pctText;
+  if (Number.isFinite(used) && Number.isFinite(windowTokens) && windowTokens > 0) {
+    return `${Math.round((used / windowTokens) * 100)}%`;
+  }
+  if (Number.isFinite(used) && used > 0) return formatTokens(used);
+  return "";
+}
+
 function buildContextParts(
   contextPercent: string | undefined,
   tokens: string | undefined,
@@ -86,13 +114,7 @@ function buildContextParts(
   const used = Number.parseInt(usedRaw ?? "0", 10);
   const windowTokens = Number.parseInt(windowRaw ?? "0", 10);
 
-  let pctText = contextPercent ?? "";
-  if (!pctText && Number.isFinite(used) && Number.isFinite(windowTokens) && windowTokens > 0) {
-    pctText = `${Math.round((used / windowTokens) * 100)}%`;
-  } else if (!pctText && Number.isFinite(used) && used > 0) {
-    pctText = formatTokens(used);
-  }
-
+  const pctText = computeContextPctText(contextPercent, used, windowTokens);
   if (pctText) {
     parts.push(colorizePercent(pctText));
   }
@@ -109,17 +131,22 @@ function buildModelParts(
 ): string[] {
   const parts: string[] = [];
   if (model) {
-    const slash = model.indexOf("/");
-    const provider = slash > 0 ? model.slice(0, slash) : undefined;
-    const modelName = provider ? model.slice(slash + 1) : model;
-    const segments = [provider ? `${fg("muted", `(${provider})`)} ${modelName}` : model];
-    if (thinkingLevel && thinkingLevel !== "off") segments.push(`• ${thinkingLevel}`);
-    parts.push(segments.join(" "));
+    parts.push(...modelSegmentsText(model, thinkingLevel));
   } else if (thinkingLevel && thinkingLevel !== "off") {
     parts.push(`• ${thinkingLevel}`);
   }
   if (routedModel && routedModel !== model) parts.push(`→ ${routedModel}`);
   return parts;
+}
+
+/** Model segments: "(provider) model" plus the thinking level marker. */
+function modelSegmentsText(model: string, thinkingLevel: string | undefined): string[] {
+  const slash = model.indexOf("/");
+  const provider = slash > 0 ? model.slice(0, slash) : undefined;
+  const modelName = provider ? model.slice(slash + 1) : model;
+  const segments = [provider ? `${fg("muted", `(${provider})`)} ${modelName}` : model];
+  if (thinkingLevel && thinkingLevel !== "off") segments.push(`• ${thinkingLevel}`);
+  return segments;
 }
 
 function buildLeftParts(
@@ -168,12 +195,9 @@ const StatusBarInner: React.FC<StatusBarProps> = ({
   const width = columns || DEFAULT_COLUMNS;
 
   // --- Dòng trên: pwd (~) + nhánh git -------------------------------------
-  const home = process.env.HOME || process.env.USERPROFILE;
-  let pwd = cwd ? formatCwdForFooter(cwd, home, nodePath) : ".";
-  const footerGitBranch = footer?.git?.branch ?? gitBranch;
-  if (footerGitBranch) pwd = `${pwd} (${footerGitBranch})`;
+  const pwd = resolveTopPwd(cwd, footer, gitBranch);
   const line1 = fg("dim", truncateVisual(pwd, width));
-  const extensionStatuses = footer?.extensions?.filter((e) => e.active).map((e) => e.status ?? e.name) ?? [];
+  const extensionStatuses = extractExtensionStatuses(footer);
 
   // --- Dòng dưới: thống kê bên trái, model bên phải ------------------------
   const leftParts = buildLeftParts(usage, contextPercent, tokens);

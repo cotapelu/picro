@@ -59,17 +59,21 @@ export function getCurrentTools(messages: readonly ToolStateMessage[]): Tool[] {
   const tools = new Map<string, Tool>();
   for (const message of messages) {
     if (!isSystemMessage(message)) continue;
-    for (const entry of message.toolsRemoved ?? []) {
-      const name = toolName(entry);
-      if (name !== undefined) tools.delete(name);
-    }
-    for (const entry of message.toolsAdded ?? []) {
-      if (entry && typeof entry === "object" && typeof (entry as Tool).name === "string") {
-        tools.set((entry as Tool).name, entry as Tool);
-      }
-    }
+    applyToolStateMessage(message, tools);
   }
   return [...tools.values()];
+}
+
+/** Apply one system message's tool removals then additions. */
+function applyToolStateMessage(message: ToolStateMessage, tools: Map<string, Tool>): void {
+  for (const entry of message.toolsRemoved ?? []) {
+    const name = toolName(entry);
+    if (name !== undefined) tools.delete(name);
+  }
+  for (const entry of message.toolsAdded ?? []) {
+    const name = toolName(entry);
+    if (name !== undefined) tools.set(name, entry as Tool);
+  }
 }
 
 /**

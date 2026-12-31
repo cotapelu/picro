@@ -86,20 +86,15 @@ export class CacheWarmer {
       // Create a minimal request to warm the cache
       // This sends a request with the system prompt and cache control headers
       const response = await this.sendWarmRequest(model, systemPrompt, signal);
-      
-      if (response.usage) {
-        status.tokensWarmed = response.usage.totalTokens ?? 0;
-        status.cost = response.usage.cost?.total ?? 0;
-      }
-      
+
+      applyWarmUsage(status, response);
+
       status.status = "warmed";
       status.completedAt = Date.now();
       this.emitProgress(status);
       this.emitComplete(status);
     } catch (error) {
-      const isAbort = error instanceof DOMException && error.name === "AbortError"
-        || error instanceof Error && error.name === "AbortError";
-      if (isAbort) {
+      if (isAbortError(error)) {
         status.status = "idle";
         status.completedAt = Date.now();
         this.emitProgress(status);
@@ -232,4 +227,22 @@ export class CacheWarmer {
 
 export function createCacheWarmer(options?: CacheWarmingOptions): CacheWarmer {
   return new CacheWarmer(options);
+}
+
+/** Apply warmed usage info to a status. */
+function applyWarmUsage(
+  status: CacheWarmingStatus,
+  response: { usage?: { totalTokens?: number; cost?: { total?: number } } },
+): void {
+  if (!response.usage) return;
+  status.tokensWarmed = response.usage.totalTokens ?? 0;
+  status.cost = response.usage.cost?.total ?? 0;
+}
+
+/** Detect AbortError across realms (DOMException or Error). */
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === "AbortError") ||
+    (error instanceof Error && error.name === "AbortError")
+  );
 }

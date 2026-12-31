@@ -171,6 +171,24 @@ function clusterWidth(segment: string): number {
   return width;
 }
 
+/** Remove ANSI/OSC escape sequences from a string, keeping visible text. */
+function stripEscapeSequences(clean: string): string {
+  let stripped = "";
+  let copyFrom = 0;
+  let idx = clean.indexOf(ESC);
+  while (idx !== -1) {
+    const len = ansiCodeLength(clean, idx);
+    if (len > 0) {
+      stripped += clean.slice(copyFrom, idx);
+      idx += len;
+      copyFrom = idx;
+    } else {
+      idx++;
+    }
+    idx = clean.indexOf(ESC, idx);
+  }
+  return stripped + clean.slice(copyFrom);
+}
 /** Chiều rộng hiển thị của chuỗi (không tính mã màu). */
 export function visibleWidth(str: string): number {
   if (str.length === 0) return 0;
@@ -184,24 +202,7 @@ export function visibleWidth(str: string): number {
   let clean = str;
   if (str.includes("\t")) clean = clean.replace(/\t/g, "   ");
 
-  const escapeIndex = clean.indexOf(ESC);
-  if (escapeIndex !== -1) {
-    let stripped = "";
-    let copyFrom = 0;
-    let idx = escapeIndex;
-    while (idx !== -1) {
-      const len = ansiCodeLength(clean, idx);
-      if (len > 0) {
-        stripped += clean.slice(copyFrom, idx);
-        idx += len;
-        copyFrom = idx;
-      } else {
-        idx++;
-      }
-      idx = clean.indexOf(ESC, idx);
-    }
-    clean = stripped + clean.slice(copyFrom);
-  }
+  clean = stripEscapeSequences(clean);
 
   let width = 0;
   for (const { segment } of graphemeSegmenter.segment(clean)) {

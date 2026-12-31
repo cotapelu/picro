@@ -73,6 +73,14 @@ export function buildAssistantContent(response: any): ContentBlock[] {
 }
 
 /** Build content blocks from raw array content. */
+type RawBlockBuilder = (block: any) => ContentBlock | null;
+
+const RAW_BLOCK_BUILDERS: Record<string, RawBlockBuilder> = {
+  text: buildTextBlock,
+  thinking: buildThinkingBlock,
+  toolCall: buildToolCallBlock,
+};
+
 function buildContentBlocksFromRaw(rawContent: any): ContentBlock[] {
   if (!Array.isArray(rawContent)) {
     return buildContentBlocksFromScalar(rawContent);
@@ -80,16 +88,10 @@ function buildContentBlocksFromRaw(rawContent: any): ContentBlock[] {
   const contentBlocks: ContentBlock[] = [];
   for (const block of rawContent) {
     if (!block || typeof block !== 'object') continue;
-    if (block.type === 'text') {
-      const textBlock = buildTextBlock(block);
-      if (textBlock) contentBlocks.push(textBlock);
-    } else if (block.type === 'thinking') {
-      const thinkingBlock = buildThinkingBlock(block);
-      if (thinkingBlock) contentBlocks.push(thinkingBlock);
-    } else if (block.type === 'toolCall') {
-      const toolCallBlock = buildToolCallBlock(block);
-      if (toolCallBlock) contentBlocks.push(toolCallBlock);
-    }
+    const builder = RAW_BLOCK_BUILDERS[block.type];
+    if (!builder) continue;
+    const built = builder(block);
+    if (built) contentBlocks.push(built);
   }
   return contentBlocks;
 }

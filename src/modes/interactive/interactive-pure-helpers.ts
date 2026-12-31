@@ -75,6 +75,20 @@ export function textOfMessage(message: any): string {
     .join('\n');
 }
 
+/** Whether the message role is one of the known session roles. */
+function isKnownRole(role: unknown): role is 'user' | 'assistant' | 'system' | 'tool' {
+  return role === 'user' || role === 'assistant' || role === 'system' || role === 'tool';
+}
+
+/** Extract the joined text of message content (blocks or scalar). */
+function messageContentText(content: unknown): string {
+  if (!Array.isArray(content)) return String(content ?? '');
+  return content
+    .filter((c) => (c as { type?: unknown } | null | undefined)?.type === 'text')
+    .map((c) => String((c as { text?: unknown })?.text ?? ''))
+    .join('\n');
+}
+
 /** Chuyển session message (dạng thô) thành ChatMessage cho controller. Pure. */
 export function convertSessionMessagePure(
   message: unknown,
@@ -84,14 +98,8 @@ export function convertSessionMessagePure(
   const m = message as { role?: unknown; content?: unknown; timestamp?: unknown; stopReason?: unknown } | null;
   if (!m) return null;
   const role = m.role;
-  if (role !== 'user' && role !== 'assistant' && role !== 'system' && role !== 'tool') return null;
-  const content = m.content;
-  const text = Array.isArray(content)
-    ? content
-        .filter((c: any) => c?.type === 'text')
-        .map((c: any) => c?.text ?? '')
-        .join('\n')
-    : String(content ?? '');
+  if (!isKnownRole(role)) return null;
+  const text = messageContentText(m.content);
   if (!text.trim()) return null;
   return {
     id: `msg-${index}-${text.length}-${text.slice(0, idPreviewLen)}`,

@@ -48,24 +48,38 @@ function parseHexChannel(channel: string): number | undefined {
 
 function parseOscColorValue(raw: string): RgbColor | undefined {
   const value = raw.trim();
-  if (value.startsWith("#")) {
-    const hex = value.slice(1);
-    if (/^[0-9a-f]{6}$/i.test(hex)) return hexToRgb(value);
-    if (/^[0-9a-f]{12}$/i.test(hex)) {
-      const r = parseHexChannel(hex.slice(0, HEX_RGBA_CHANNEL_WIDTH));
-      const g = parseHexChannel(hex.slice(HEX_RGBA_CHANNEL_WIDTH, HEX_RGBA_CHANNEL_WIDTH * 2));
-      const b = parseHexChannel(hex.slice(HEX_RGBA_CHANNEL_WIDTH * 2, HEX_RGBA_CHANNEL_WIDTH * 3));
-      return r !== undefined && g !== undefined && b !== undefined ? { r, g, b } : undefined;
-    }
-    return undefined;
-  }
+  if (value.startsWith("#")) return parseHexColor(value);
   const rgb = value.replace(/^rgba?:/i, "");
   const [red, green, blue] = rgb.split("/");
   if (red === undefined || green === undefined || blue === undefined) return undefined;
   const r = parseHexChannel(red);
   const g = parseHexChannel(green);
   const b = parseHexChannel(blue);
-  return r !== undefined && g !== undefined && b !== undefined ? { r, g, b } : undefined;
+  return rgbFromChannels(r, g, b);
+}
+
+/** Parse a "#rrggbb" or "#rrggbbaa" color value. */
+function parseHexColor(value: string): RgbColor | undefined {
+  const hex = value.slice(1);
+  if (/^[0-9a-f]{6}$/i.test(hex)) return hexToRgb(value);
+  if (/^[0-9a-f]{12}$/i.test(hex)) {
+    const r = parseHexChannel(hex.slice(0, HEX_RGBA_CHANNEL_WIDTH));
+    const g = parseHexChannel(hex.slice(HEX_RGBA_CHANNEL_WIDTH, HEX_RGBA_CHANNEL_WIDTH * 2));
+    const b = parseHexChannel(hex.slice(HEX_RGBA_CHANNEL_WIDTH * 2, HEX_RGBA_CHANNEL_WIDTH * 3));
+    return rgbFromChannels(r, g, b);
+  }
+  return undefined;
+}
+
+/** Build an RgbColor from three parsed channels, or undefined when any is missing. */
+function rgbFromChannels(
+  red: number | undefined,
+  green: number | undefined,
+  blue: number | undefined,
+): RgbColor | undefined {
+  return red !== undefined && green !== undefined && blue !== undefined
+    ? { r: red, g: green, b: blue }
+    : undefined;
 }
 
 /** Phân tích phản hồi màu OSC; rgb undefined nếu không đọc được. */

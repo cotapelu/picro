@@ -53,6 +53,12 @@ function isValidColorValue(value: unknown): boolean {
 export function validateThemeJson(label: string, json: unknown): ThemeJsonInput {
   if (themeJsonValidator) return themeJsonValidator(label, json);
 
+  requireThemeDoc(label, json);
+  return json as ThemeJsonInput;
+}
+
+/** Validate the theme document shape; returns the partial doc. */
+function requireThemeDoc(label: string, json: unknown): Partial<ThemeJsonInput> {
   if (typeof json !== "object" || json === null) {
     throw new Error(`Theme "${label}" không phải object`);
   }
@@ -78,7 +84,12 @@ export function validateThemeJson(label: string, json: unknown): ThemeJsonInput 
         `Xem theme có sẵn (dark.json, light.json) để tham khảo giá trị.`,
     );
   }
+  validateThemeColors(label, colors);
+  return doc;
+}
 
+/** Validate every color entry is a known token with a valid value. */
+function validateThemeColors(label: string, colors: Record<string, unknown>): void {
   for (const [token, value] of Object.entries(colors)) {
     if (!(token in THEME_TOKENS)) {
       throw new Error(`Theme "${label}" có token lạ: ${token}`);
@@ -87,8 +98,6 @@ export function validateThemeJson(label: string, json: unknown): ThemeJsonInput 
       throw new Error(`Theme "${label}" token ${token} có giá trị không hợp lệ: ${String(value)}`);
     }
   }
-
-  return json as ThemeJsonInput;
 }
 
 /** Parse tham chiếu biến trong giá trị màu, phát hiện vòng lặp. */

@@ -40,6 +40,11 @@ export function readTrustFile(path: string): Record<string, boolean | null> {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to read trust store ${path}: ${message}`, { cause: error });
   }
+  return assertValidTrustData(parsed, path);
+}
+
+/** Validate the parsed trust store shape and map entries to booleans/null. */
+function assertValidTrustData(parsed: unknown, path: string): Record<string, boolean | null> {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new Error(`Invalid trust store ${path}: expected an object`);
   }

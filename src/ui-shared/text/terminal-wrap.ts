@@ -280,6 +280,16 @@ export function truncateToWidth(text: string, maxWidth: number, ellipsis = "..."
   const targetWidth = maxWidth - visibleWidth(ellipsis);
   if (targetWidth <= 0) return pad ? " ".repeat(maxWidth) : ellipsis.slice(0, maxWidth);
 
+  const { state, i } = advanceToEnd(text, targetWidth, maxWidth);
+  return finishTruncate(state, i, text.length, maxWidth, ellipsis, pad);
+}
+
+/** Advance the truncation state over the input until it is consumed or overflows. */
+function advanceToEnd(
+  text: string,
+  targetWidth: number,
+  maxWidth: number,
+): { state: TruncState; i: number } {
   const state: TruncState = {
     result: "",
     pendingAnsi: "",
@@ -292,7 +302,7 @@ export function truncateToWidth(text: string, maxWidth: number, ellipsis = "..."
   while (i < text.length && !state.overflowed) {
     i = advanceTruncate(text, i, state, targetWidth, maxWidth);
   }
-  return finishTruncate(state, i, text.length, maxWidth, ellipsis, pad);
+  return { state, i };
 }
 
 interface SliceState {

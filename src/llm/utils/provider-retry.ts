@@ -9,9 +9,6 @@
 /** Default maximum retry attempts. */
 const DEFAULT_MAX_RETRIES = 3;
 
-/** Default base delay in ms. */
-const DEFAULT_BASE_DELAY_MS = 1000;
-
 /** Default maximum delay in ms. */
 const DEFAULT_MAX_DELAY_MS = 30_000;
 
@@ -48,8 +45,6 @@ const SERVER_ERROR_THRESHOLD = 500;
 export interface ProviderRetryOptions {
   /** Maximum retry attempts (default: 3). */
   readonly maxRetries?: number;
-  /** Base delay in ms (default: 1000). */
-  readonly baseDelayMs?: number;
   /** Maximum delay in ms (default: 30000). */
   readonly maxDelayMs?: number;
   /** Abort signal to cancel retries. */
@@ -178,7 +173,6 @@ export async function retryProviderRequest<T>(
   options: ProviderRetryOptions = {}
 ): Promise<T> {
   const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
-  const _baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
   const maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
   let retriesRemaining = maxRetries;
 
@@ -192,18 +186,7 @@ export async function retryProviderRequest<T>(
         throw abortError;
       }
 
-      if (isProviderError(error)) {
-        if (error.status !== undefined && options.noRetryStatuses?.includes(error.status)) {
-          throw error;
-        }
-        if (!isRetryableProviderError(error)) {
-          throw error;
-        }
-      } else if (!(error instanceof Error)) {
-        throw error;
-      }
-
-      if (retriesRemaining <= 0) throw error;
+      if (isFatalProviderError(error, options) || retriesRemaining <= 0) throw error;
 
       retriesRemaining--;
       const retryIndex = maxRetries - retriesRemaining;
@@ -211,4 +194,12 @@ export async function retryProviderRequest<T>(
       await abortableSleep(delay, options.signal);
     }
   }
+}
+
+/** Whether the caught error must be rethrown instead of retried. */
+function isFatalProviderError(error: unknown, options: ProviderRetryOptions): boolean {
+  if (!(error instanceof Error)) return true;
+  if (!isProviderError(error)) return false;
+  if (error.status !== undefined && options.noRetryStatuses?.includes(error.status)) return true;
+  return !isRetryableProviderError(error);
 }

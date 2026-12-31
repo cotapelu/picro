@@ -82,16 +82,8 @@ function buildGuidelines(
     }
   };
 
-  const hasBash = tools.includes("bash");
-  const hasGrep = tools.includes("grep");
-  const hasFind = tools.includes("find");
-  const hasLs = tools.includes("ls");
-
-  if (hasBash && !hasGrep && !hasFind && !hasLs) {
-    addGuideline("Use bash for file operations like ls, rg, find");
-  } else if (hasBash && (hasGrep || hasFind || hasLs)) {
-    addGuideline("Prefer grep/find/ls tools over bash for file exploration (faster, respects .gitignore)");
-  }
+  const bashGuideline = bashGuidelineFor(tools);
+  if (bashGuideline) addGuideline(bashGuideline);
 
   for (const guideline of promptGuidelines ?? []) {
     const normalized = guideline.trim();
@@ -102,6 +94,22 @@ function buildGuidelines(
   addGuideline("Show file paths clearly when working with files");
 
   return Array.from(guidelinesSet).map((g) => `- ${g}`).join("\n");
+}
+
+/** Bash-specific guideline depending on which exploration tools are present. */
+function bashGuidelineFor(tools: string[]): string | undefined {
+  const hasBash = tools.includes("bash");
+  if (!hasBash) return undefined;
+  const hasGrep = tools.includes("grep");
+  const hasFind = tools.includes("find");
+  const hasLs = tools.includes("ls");
+  if (!hasGrep && !hasFind && !hasLs) {
+    return "Use bash for file operations like ls, rg, find";
+  }
+  if (hasGrep || hasFind || hasLs) {
+    return "Prefer grep/find/ls tools over bash for file exploration (faster, respects .gitignore)";
+  }
+  return undefined;
 }
 
 function buildContextFilesSection(options: BuildSystemPromptOptions): string {
