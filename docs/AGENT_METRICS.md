@@ -4,6 +4,28 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
+### Iteration 61 (2026-12-29) — Enable type-check for test files via tsconfig.test.json
+
+- **Focus**: Enable type-checking for test files via separate tsconfig.test.json and fix common type error patterns
+- **Tasks Completed**:
+  - Create tsconfig.test.json extending tsconfig.json with test files included
+  - Add `types: ["vitest/globals", "node"]` to tsconfig.test.json compilerOptions
+  - Fix common type error patterns across ~37 test files:
+    - `"dequeue-one"` → `"one-at-a-time"` (QueueMode type change) in 10 test files
+    - Add `cacheRead: 0, cacheWrite: 0` to usage objects missing them (~32 occurrences)
+    - Fix AgentLoop constructor calls (remove extra `undefined, []` args) in 13 test files
+    - Fix async generator pattern: `createMockLLMStream`/`createMockLLMStreamErrorNoDone`/`idleStream` now return functions instead of Promises
+    - Wrap `vi.fn()` declarations as `as any` in ~36 test files
+    - Fix `AgentSessionInterface.modelRuntime` access by casting `mockSession` as `any` in session-share.test.ts
+    - Fix `sessionManager` mock objects by casting as `any`
+    - Fix `agent` mock objects by casting as `any`
+    - Remove 15 unused `@ts-expect-error` directives from 4 test files
+  - Fix `textOfToolResult` to accept `string` directly in interactive-controller.ts
+- **Verification**: `npx tsrs --noEmit` (source only): 0 errors; `npm run build`: pass; Test file type errors reduced from ~1215 → ~911; vitest: pre-existing failures unchanged
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~180 phút.
+- **Lesson**: Fix type errors systematically by pattern rather than file-by-file. Use negative lookahead in regex to avoid breaking `vi.fn().mock...` chains.
+
+
 ### Iteration 56 (2026-12-29) — Complete P0-1/P0-4/P0-5/P0-6
 
 - **Focus**: Complete remaining P0 tasks: P0-1 (xóa eslint-disable toàn file interactive-controller.ts), P0-4 (npm audit glob@15), P0-5 (session-share.ts require() CJS), P0-6 (interactive-mode.ts deprecated)
