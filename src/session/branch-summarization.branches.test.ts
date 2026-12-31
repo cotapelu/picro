@@ -63,7 +63,7 @@ describe('branch-summarization branch tests', () => {
       const msg: AgentMessage = makeAssistantMessage([
         { type: 'toolCall', name: 'read', arguments: { path: '/a/b' } },
       ]);
-      extractFileOpsFromMessage(msg, fileOps);
+      extractFileOpsFromMessage(msg as any, fileOps);
       expect(fileOps.read.has('/a/b')).toBe(true);
     });
 
@@ -72,7 +72,7 @@ describe('branch-summarization branch tests', () => {
       const msg = makeAssistantMessage([
         { type: 'toolCall', name: 'write', arguments: { path: '/x/y' } },
       ]);
-      extractFileOpsFromMessage(msg, fileOps);
+      extractFileOpsFromMessage(msg as any, fileOps);
       expect(fileOps.written.has('/x/y')).toBe(true);
     });
 
@@ -81,28 +81,28 @@ describe('branch-summarization branch tests', () => {
       const msg = makeAssistantMessage([
         { type: 'toolCall', name: 'edit', arguments: { path: '/p/q' } },
       ]);
-      extractFileOpsFromMessage(msg, fileOps);
+      extractFileOpsFromMessage(msg as any, fileOps);
       expect(fileOps.edited.has('/p/q')).toBe(true);
     });
 
     it('ignores non-assistant role', () => {
       const fileOps = createFileOps();
       const msg = makeUserMessage([{ type: 'text', text: 'hi' }]);
-      extractFileOpsFromMessage(msg, fileOps);
+      extractFileOpsFromMessage(msg as any, fileOps);
       expect(fileOps.read.size + fileOps.written.size + fileOps.edited.size).toBe(0);
     });
 
     it('skips toolCall with missing args', () => {
       const fileOps = createFileOps();
       const msg = makeAssistantMessage([{ type: 'toolCall', name: 'read' }]); // no arguments
-      extractFileOpsFromMessage(msg, fileOps);
+      extractFileOpsFromMessage(msg as any, fileOps);
       expect(fileOps.read.size).toBe(0);
     });
 
     it('skips toolCall with missing path', () => {
       const fileOps = createFileOps();
       const msg = makeAssistantMessage([{ type: 'toolCall', name: 'read', arguments: {} }]);
-      extractFileOpsFromMessage(msg, fileOps);
+      extractFileOpsFromMessage(msg as any, fileOps);
       expect(fileOps.read.size).toBe(0);
     });
   });

@@ -40,6 +40,7 @@ function createMockSessionManager(overrides: any = {}) {
     appendMessage: vi.fn(),
     appendModelChange: vi.fn(),
     appendThinkingLevelChange: vi.fn(),
+    appendCompaction: vi.fn(),
     getBranch: vi.fn().mockReturnValue([]),
     buildSessionContext: vi.fn().mockReturnValue({ messages: [] }),
     getEntries: vi.fn().mockReturnValue([
@@ -48,12 +49,6 @@ function createMockSessionManager(overrides: any = {}) {
     ]),
     getTree: vi.fn().mockReturnValue([{ id: 'root', children: [] }]),
     getSessionName: vi.fn().mockReturnValue('Test Session'),
-    getSessionFile: vi.fn().mockReturnValue(undefined),
-    appendMessage: vi.fn(),
-    appendModelChange: vi.fn(),
-    appendThinkingLevelChange: vi.fn(),
-    appendCompaction: vi.fn(),
-    buildSessionContext: vi.fn().mockReturnValue({ messages: [] }),
     getLatestCompactionEntry: vi.fn().mockReturnValue(null),
   };
   return { ...defaults, ...overrides };

@@ -64,13 +64,13 @@ describe("ContextBuilder (extra)", () => {
 
     it("keeps all history when within limit", () => {
       const history = [user("a"), user("b"), user("c")];
-      const truncated = smallBuilder.truncateHistory(history, 100);
+      const truncated = (smallBuilder as any).truncateHistory(history, 100);
       expect(truncated.length).toBe(3);
     });
 
     it("truncates oldest when exceeding limit", () => {
       const history = Array.from({ length: 10 }, (_, i) => user(`msg${i}`));
-      const truncated = smallBuilder.truncateHistory(history, 5);
+      const truncated = (smallBuilder as any).truncateHistory(history, 5);
       expect(truncated.length).toBeLessThan(history.length);
       const ids = truncated.map((t) => (t.content[0] as any).text);
       expect(ids).not.toContain("msg0");

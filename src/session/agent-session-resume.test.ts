@@ -141,7 +141,7 @@ describe('AgentSession Resume', () => {
     expect(resumedModel!.id).toBe(mockModel.id);
 
     // Verify agent history contains the user and assistant messages
-    const history = runtime.session.agent.runner.state.history;
+    const history = (runtime.session as any).runner.state.history;
     expect(history.length).toBe(2);
     const userMsg = history.find(m => m.role === 'user');
     const assistantMsg = history.find(m => m.role === 'assistant');

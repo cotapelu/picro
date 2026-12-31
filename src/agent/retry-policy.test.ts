@@ -931,7 +931,7 @@ describe('PrometheusMetrics', () => {
     for (let i = 1; i <= 100; i++) {
       prom.observeHistogram('h', i);
     }
-    const entry = Array.from((prom as any).histograms.entries()).find(([k]) => k === 'h')?.[1];
+    const entry = Array.from((prom as any).histograms.entries() as any).find(([k]) => k === 'h')?.[1];
     expect(entry!.values.length).toBeLessThanOrEqual(3);
     expect(entry!.count).toBe(100);
     vi.restoreAllMocks();

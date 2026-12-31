@@ -10,7 +10,7 @@ function createMockChild(options: {
   stderr?: EventEmitter | null;
   autoDestroy?: boolean;
 } = {}): any {
-  const child = new EventEmitter();
+  const child = new EventEmitter() as any;
 
   // Default to PassThrough streams for stdout/stderr if not provided
   child.stdout = options.stdout !== undefined ? options.stdout : new PassThrough();

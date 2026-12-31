@@ -78,7 +78,10 @@ export interface ContextBuilderConfig {
   maxTokens?: number;
   /** Tokens reserved for the model's response. Undefined = no limit configured. */
   reservedTokens?: number;
+  /** Minimum messages before compaction */
   minMessages: number;
+  /** Enable memory injection (default: false) */
+  enableMemoryInjection?: boolean;
 }
 
 /**

@@ -127,7 +127,6 @@ describe('processProxyEvent', () => {
   describe('unknown event type', () => {
     it('returns null for unknown', () => {
       const partial = createEmptyPartial();
-      // @ts-expect-error
       const result = processProxyEvent({ type: 'unknown' }, partial);
       expect(result).toBeNull();
     });

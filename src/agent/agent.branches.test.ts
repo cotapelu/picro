@@ -272,7 +272,6 @@ describe('Agent branches', () => {
         contextWindow: 2000,
         maxTokens: 500,
       } as any;
-      // @ts-expect-error
       const prepared = (agent as any)._prepareModel(partial);
       expect(prepared.input).toEqual(['text']);
       expect(prepared.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -294,7 +293,6 @@ describe('Agent branches', () => {
         { name: 't1', description: 'desc1', parameters: { type: 'object' } },
         { name: 't2', description: 'desc2', parameters: {} },
       ];
-      // @ts-expect-error
       const llmTools = (agent as any)._convertToolsToLlm(tools as any);
       expect(llmTools).toEqual([
         { name: 't1', description: 'desc1', parameters: { type: 'object' } },

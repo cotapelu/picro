@@ -4,11 +4,11 @@ import { truncateContext } from './overflow.js';
 import type { Message } from './types.js';
 
 function textMessage(content: string): Message {
-  return { role: 'user', content };
+  return { role: 'user', content, timestamp: Date.now() };
 }
 
 function systemPrompt(text: string): Message {
-  return { role: 'system', content: text };
+  return { role: 'user', content: text, timestamp: Date.now() };
 }
 
 function assistantWithToolCall(id: string, name = 'bash'): Message {

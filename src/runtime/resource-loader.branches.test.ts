@@ -128,7 +128,7 @@ describe('DefaultResourceLoader branch coverage', () => {
         runtime: { flagValues: new Map(), pendingProviderRegistrations: [] }
       });
       const loader = createLoader({
-        extensionsOverride: (base) => ({
+        extensionsOverride: (base: any) => ({
           ...base,
           extensions: [...base.extensions, { name: 'override' }]
         }),
@@ -148,7 +148,7 @@ describe('DefaultResourceLoader branch coverage', () => {
     it('loads skills and applies skillsOverride', async () => {
       mockLoadSkills.mockReturnValue([{ id: 's1' }]);
       const loader = createLoader({
-        skillsOverride: (base) => ({
+        skillsOverride: (base: any) => ({
           skills: [...base.skills, { id: 's2' }],
           diagnostics: base.diagnostics
         }),
@@ -168,7 +168,7 @@ describe('DefaultResourceLoader branch coverage', () => {
     it('loads prompts and applies promptsOverride', async () => {
       mockLoadPromptTemplates.mockReturnValue([{ name: 'p1' }]);
       const loader = createLoader({
-        promptsOverride: (base) => ({
+        promptsOverride: (base: any) => ({
           prompts: [...base.prompts, { name: 'p2' }],
           diagnostics: base.diagnostics
         }),
@@ -196,7 +196,7 @@ describe('DefaultResourceLoader branch coverage', () => {
       (fs.existsSync as any).mockReturnValue(true);
       (fs.readFileSync as any).mockReturnValue('content');
       const loader = createLoader({
-        agentsFilesOverride: (base) => [...base, { path: '/override', content: 'override' }],
+        agentsFilesOverride: (base: any) => [...base, { path: '/override', content: 'override' }],
       });
       await loader.reload();
       const result = loader.getAgentsFiles();
@@ -213,7 +213,7 @@ describe('DefaultResourceLoader branch coverage', () => {
     it('applies systemPromptOverride', async () => {
       const loader = createLoader({
         systemPrompt: 'base',
-        systemPromptOverride: (base) => base + ' overridden',
+        systemPromptOverride: (base: any) => base + ' overridden',
       });
       await loader.reload();
       expect(loader.getSystemPrompt()).toBe('base overridden');
@@ -222,7 +222,7 @@ describe('DefaultResourceLoader branch coverage', () => {
     it('applies appendSystemPromptOverride', async () => {
       const loader = createLoader({
         appendSystemPrompt: ['base'],
-        appendSystemPromptOverride: (base) => [...base, 'overridden'],
+        appendSystemPromptOverride: (base: any) => [...base, 'overridden'],
       });
       await loader.reload();
       expect(loader.getAppendSystemPrompt()).toEqual(['base', 'overridden']);

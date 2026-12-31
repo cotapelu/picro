@@ -224,7 +224,7 @@ describe("Agent (unit)", () => {
   describe("abort", () => {
     it("calls runner.abort without throwing", () => {
       const agent = new Agent(undefined as any, [], defaultConfig());
-      const spy = vi.spyOn(agent.runner, "abort");
+      const spy = vi.spyOn((agent as any).runner, "abort");
       agent.abort();
       expect(spy).toHaveBeenCalledTimes(1);
     });

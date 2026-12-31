@@ -318,7 +318,7 @@ describe('stream', () => {
     maxTokens: 1024,
   };
   const baseContext: Context = {
-    messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+    messages: [{ role: "user", content: [{ type: "text", text: "hi" }] } as any],
     systemPrompt: 'You are a helpful assistant',
     tools: undefined,
   };

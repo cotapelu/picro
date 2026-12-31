@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { StreamBuffer, getProviderBufferConfig, createStreamBuffer } from './stream-buffer.js';
 
 describe('StreamBuffer', () => {
-  let buffer;
+  let buffer: StreamBuffer;
   let clock;
 
   beforeEach(() => {
@@ -45,7 +45,7 @@ describe('StreamBuffer', () => {
       expect(result).toBeNull();
       expect(buffer.size).toBe(4);
       // Should have scheduled a flush timer
-      expect(buffer.flushTimeout).toBeDefined();
+      expect((buffer as any).flushTimeout).toBeDefined();
     });
 
     it('should flush when maxDelay exceeded', () => {
@@ -81,9 +81,9 @@ describe('StreamBuffer', () => {
     it('should cancel any pending flush timer', () => {
       buffer = new StreamBuffer({ adaptive: false, minChunkSize: 8, maxDelay: 1000 });
       buffer.add('1234'); // schedules timer
-      expect(buffer.flushTimeout).toBeDefined();
+      expect((buffer as any).flushTimeout).toBeDefined();
       buffer.flush();
-      expect(buffer.flushTimeout).toBeNull();
+      expect((buffer as any).flushTimeout).toBeNull();
     });
   });
 
@@ -116,7 +116,7 @@ describe('StreamBuffer', () => {
     it('should set a timeout to flush after accumulationMs', () => {
       buffer = new StreamBuffer({ accumulationMs: 16 });
       buffer.add('a');
-      expect(buffer.flushTimeout).toBeDefined();
+      expect((buffer as any).flushTimeout).toBeDefined();
       clock.advanceTimersByTime(16);
       // timer should have fired
       expect(buffer.size).toBe(0);
@@ -125,10 +125,10 @@ describe('StreamBuffer', () => {
     it('should not schedule multiple timers', () => {
       buffer.add('a');
       buffer.add('b');
-      expect(buffer.flushTimeout).toBeDefined();
-      const firstTimer = buffer.flushTimeout;
+      expect((buffer as any).flushTimeout).toBeDefined();
+      const firstTimer = (buffer as any).flushTimeout;
       buffer.scheduleFlush(); // called internally on each add; but we can call explicitly
-      expect(buffer.flushTimeout).toBe(firstTimer);
+      expect((buffer as any).flushTimeout).toBe(firstTimer);
     });
   });
 

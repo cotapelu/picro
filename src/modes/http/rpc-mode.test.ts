@@ -70,7 +70,6 @@ function startServer(mockController?: Partial<InteractiveControllerLike>): Promi
     setApiKey: vi.fn(),
     removeApiKey: vi.fn(),
     navigateTree: vi.fn(),
-    fork: vi.fn(),
     shutdownViaHook: vi.fn(),
     ...mockController,
   } as unknown as InteractiveControllerLike;

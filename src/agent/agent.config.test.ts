@@ -447,7 +447,7 @@ describe("Agent config and internal methods", () => {
         toolCalls: [],
       }));
 
-      const spy = vi.spyOn(agent.runner, "run").mockResolvedValue({
+      const spy = vi.spyOn((agent as any).runner, "run").mockResolvedValue({
         success: true,
         stopReason: "stop",
         history: [],
@@ -491,7 +491,7 @@ describe("Agent config and internal methods", () => {
         yield { type: "delta", content: "x" };
         return { success: true, stopReason: "stop", history: [] };
       });
-      vi.spyOn(agent.runner, "stream").mockReturnValue(mockStream());
+      vi.spyOn((agent as any).runner, "stream").mockReturnValue(mockStream());
 
       const turns = [
         {
@@ -503,7 +503,7 @@ describe("Agent config and internal methods", () => {
       const gen = (agent as any).streamExecute(turns, undefined);
       await gen.next();
 
-      expect(agent.runner.stream).toHaveBeenCalledWith(
+      expect((agent as any).runner.stream).toHaveBeenCalledWith(
         "",
         agent.steeringQueue,
         agent.followUpQueue,

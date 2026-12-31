@@ -126,7 +126,7 @@ describe('Write Tool', () => {
     const result = await writeTool.execute({ path: 'newfile.txt', content: 'New content' });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.success).toBe(true);
     expect(value.path).toBe('newfile.txt');
     // 'New content' = 11 bytes
@@ -152,7 +152,7 @@ describe('Write Tool', () => {
     const result = await writeTool.execute({ path: 'newdir/subdir/file.txt', content: 'Deep content' });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.success).toBe(true);
     const fullPath = join(testCwd, 'newdir', 'subdir', 'file.txt');
     expect(existsSync(fullPath)).toBe(true);
@@ -198,7 +198,7 @@ describe('Edit Tool', () => {
     const result = await editTool.execute({ path: 'file1.txt', oldString: 'World', newString: 'Universe' });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.success).toBe(true);
     expect(value.changed).toBe(true);
     expect(value.path).toBe('file1.txt');
@@ -212,7 +212,7 @@ describe('Edit Tool', () => {
     const result = await editTool.execute({ path: 'file1.txt', oldString: 'Nonexistent', newString: 'New' });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.changed).toBe(false);
   });
 
@@ -221,7 +221,7 @@ describe('Edit Tool', () => {
     const result = await editTool.execute({ path: 'file1.txt', oldString: 'World', newString: 'Universe', dryRun: true });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.success).toBe(true);
     expect(value.changed).toBe(true);
     expect(value.dryRun).toBe(true);

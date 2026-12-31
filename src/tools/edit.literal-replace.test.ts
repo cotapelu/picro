@@ -32,7 +32,7 @@ describe('edit tool - literal replacement', () => {
     const result = await tool.execute({ path: 'a.txt', oldString: 'PRICE', newString: 'cost: $&' });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.changed).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('cost: $&');
   });
@@ -87,7 +87,7 @@ describe('edit tool - literal replacement', () => {
     const result = await tool.execute({ path: 'e.txt', oldString: 'zzz', newString: 'q' });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.changed).toBe(false);
     expect(readFileSync(file, 'utf8')).toBe('abc');
   });
@@ -105,7 +105,7 @@ describe('edit tool - literal replacement', () => {
     });
 
     expect(result.ok).toBe(true);
-    const value = result.value;
+    const value = (result as any).value;
     expect(value.dryRun).toBe(true);
     expect(readFileSync(file, 'utf8')).toBe('abc');
   });

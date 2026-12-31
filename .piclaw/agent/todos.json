@@ -3,52 +3,32 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete P1-3 remaining type errors (batch 2)",
+      "name": "Complete P1-3 remaining type errors",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Fix mockReturnValue/mockImplementation/mockResolvedValue errors (32 errors)",
+          "content": "Fix remaining type errors in test files (~541 errors)",
           "status": "in_progress"
         },
         {
           "id": "task-2",
-          "content": "Fix private property access errors (_session, fileEntries, leafId, byId, config) (52 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-3",
-          "content": "Fix ToolContext missing properties (12 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-4",
-          "content": "Fix state does not exist on Agent (10 errors)",
-          "status": "pending"
-        },
-        {
-          "id": "task-5",
-          "content": "Fix other remaining errors",
-          "status": "pending"
-        },
-        {
-          "id": "task-6",
           "content": "Run vitest to confirm tests pass",
           "status": "pending"
         },
         {
-          "id": "task-7",
+          "id": "task-3",
           "content": "Update docs/TODO.md progress table",
           "status": "pending"
         },
         {
-          "id": "task-8",
+          "id": "task-4",
           "content": "Commit all changes",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 9,
+  "nextTaskId": 5,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-31T00:31:51.522Z"
+  "updatedAt": "2026-12-31T00:54:11.904Z"
 }
