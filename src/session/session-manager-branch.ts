@@ -32,7 +32,8 @@ export function buildTree(
   }
 
   for (const entry of entries) {
-    const node = nodeMap.get(entry.id)!;
+    const node = nodeMap.get(entry.id);
+    if (node === undefined) continue;
     if (entry.parentId === null || entry.parentId === entry.id) {
       roots.push(node);
     } else {

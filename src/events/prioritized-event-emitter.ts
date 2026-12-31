@@ -98,10 +98,12 @@ export class PrioritizedEventEmitter {
     handler: (event: Extract<AgentEvent, { type: K }>) => Promise<void> | void
   ): () => void {
     const typedHandler = handler as EventHandler;
-    if (!this.typedListeners.has(eventType)) {
-      this.typedListeners.set(eventType, new Set());
+    let listeners = this.typedListeners.get(eventType);
+    if (listeners === undefined) {
+      listeners = new Set();
+      this.typedListeners.set(eventType, listeners);
     }
-    this.typedListeners.get(eventType)!.add(typedHandler);
+    listeners.add(typedHandler);
     return () => {
       this.typedListeners.get(eventType)?.delete(typedHandler);
     };

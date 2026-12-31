@@ -374,7 +374,8 @@ export function sliceTranscript(
   const mutableTailStart = findMutableTailStart(items);
 
   for (let n = 0; n < items.length; n++) {
-    const item = items[n]!;
+    const item = items[n];
+    if (item === undefined) break;
     const lines = itemLineCount(item, width);
     if (skipped < skipLines) {
       const take = Math.min(skipLines - skipped, lines);

@@ -114,11 +114,14 @@ function Images({ images, outputPad, showImages }: ImagesProps) {
   if (!showImages) return null;
   return (
     <>
-      {images.map((img, i) => (
-        <Box key={`img-${i}`} flexDirection="column" paddingLeft={outputPad + 2}>
-          <Image base64Data={img.data!} mimeType={img.mimeType!} maxWidthCells={60} />
-        </Box>
-      ))}
+      {images.map((img, i) => {
+        if (img.data === undefined || img.mimeType === undefined) return null;
+        return (
+          <Box key={`img-${i}`} flexDirection="column" paddingLeft={outputPad + 2}>
+            <Image base64Data={img.data} mimeType={img.mimeType} maxWidthCells={60} />
+          </Box>
+        );
+      })}
     </>
   );
 }

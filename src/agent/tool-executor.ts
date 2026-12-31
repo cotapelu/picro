@@ -127,10 +127,10 @@ export class ToolExecutor {
         // Not retryable?
         if (!this._isRetryableError(error)) throw error;
         // Max retries reached?
-        const maxRetry = maxRetries ?? this.config.toolMaxRetries!;
+        const maxRetry = maxRetries ?? this.config.toolMaxRetries ?? 1;
         if (n >= maxRetry) throw error;
         // Delay with jitter (shared policy with LLM retries)
-        const base = (baseDelayMs ?? this.config.toolRetryDelayMs!);
+        const base = (baseDelayMs ?? this.config.toolRetryDelayMs ?? 500);
         const delay = retryDelayMs(n, { baseDelayMs: base });
         await new Promise(resolve => setTimeout(resolve, delay));
         return attempt(n + 1);
