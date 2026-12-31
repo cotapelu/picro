@@ -110,7 +110,7 @@ describe('Agent missing branches', () => {
         name: 'customTool',
         description: 'A custom tool',
         parameters: { type: 'object', properties: {} },
-        handler: async () => ({ result: 'ok' }),
+        handler: (async () => ({ result: "ok" })) as any,
       };
       agent.registerTool(tool);
       expect(agent.hasTool('customTool')).toBe(true);

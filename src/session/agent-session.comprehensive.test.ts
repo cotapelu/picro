@@ -29,7 +29,7 @@ function createMockAgent() {
     getActiveTools: vi.fn().mockReturnValue([]),
     setActiveTools: vi.fn(),
     setActiveToolsByName: vi.fn(),
-  };
+  } as any;
 }
 
 function createMockSessionManager(overrides: any = {}) {
@@ -276,7 +276,7 @@ describe('AgentSession - comprehensive coverage', () => {
         { role: 'assistant', content: [{ type: 'text', text: 'Second' }], stopReason: 'aborted' },
         { role: 'assistant', content: [{ type: 'text', text: 'Third' }], stopReason: 'done' },
       ];
-      const agent = { subscribe: () => () => {}, state: { history } };
+      const agent = { subscribe: () => () => {}, state: { history } } as any;
       const session = new AgentSession({
         agent,
         sessionManager: createMockSessionManager() as any,
@@ -293,7 +293,7 @@ describe('AgentSession - comprehensive coverage', () => {
         { role: 'assistant', content: [], stopReason: 'aborted' },
         { role: 'assistant', content: [{ type: 'text', text: 'Valid' }], stopReason: 'done' },
       ];
-      const agent = { subscribe: () => () => {}, state: { history } };
+      const agent = { subscribe: () => () => {}, state: { history } } as any;
       const session = new AgentSession({
         agent,
         sessionManager: createMockSessionManager() as any,
@@ -307,7 +307,7 @@ describe('AgentSession - comprehensive coverage', () => {
 
     it('returns undefined when no assistant messages', () => {
       const history = [{ role: 'user', content: [{ type: 'text', text: 'Hello' }] }];
-      const agent = { subscribe: () => () => {}, state: { history } };
+      const agent = { subscribe: () => () => {}, state: { history } } as any;
       const session = new AgentSession({
         agent,
         sessionManager: createMockSessionManager() as any,
@@ -324,7 +324,7 @@ describe('AgentSession - comprehensive coverage', () => {
         { role: 'assistant', content: [], stopReason: 'aborted' },
         { role: 'assistant', content: [{ type: 'text', text: 'Valid' }], stopReason: 'done' },
       ];
-      const agent = { subscribe: () => () => {}, state: { history } };
+      const agent = { subscribe: () => () => {}, state: { history } } as any;
       const session = new AgentSession({
         agent,
         sessionManager: createMockSessionManager() as any,
@@ -340,7 +340,7 @@ describe('AgentSession - comprehensive coverage', () => {
       const history = [
         { role: 'assistant', content: [{ type: 'text', text: 'Hello' }, { type: 'thinking', thinking: 'thought' }, { type: 'text', text: 'World' }], stopReason: 'done' },
       ];
-      const agent = { subscribe: () => () => {}, state: { history } };
+      const agent = { subscribe: () => () => {}, state: { history } } as any;
       const session = new AgentSession({
         agent,
         sessionManager: createMockSessionManager() as any,

@@ -342,7 +342,7 @@ describe("AgentLoop Coverage", () => {
         yield { type: "done", message: { content: [{ type: "text", text: "after" }], stopReason: "stop" } };
       };
       const emitted: string[] = [];
-      emitter.onAny((event: any) => emitted.push(event.type));
+      emitter.onAny((event: any) => { emitted.push(event.type); });
 
       const result = await drainStream(
         new AgentLoop(
@@ -813,7 +813,7 @@ describe("AgentLoop Coverage", () => {
         throw new Error("hard failure");
       };
       const emitted: string[] = [];
-      emitter.onAny((event: any) => emitted.push(event.type));
+      emitter.onAny((event: any) => { emitted.push(event.type); });
 
       const result = await drainStream(
         new AgentLoop(
@@ -842,7 +842,7 @@ describe("AgentLoop Coverage", () => {
         handler: async () => "ok",
       } as any);
       const emitted: string[] = [];
-      emitter.onAny((event: any) => emitted.push(event.type));
+      emitter.onAny((event: any) => { emitted.push(event.type); });
 
       const result = await new AgentLoop(
         defaultConfig({ debug: true, maxRounds: 1 }),

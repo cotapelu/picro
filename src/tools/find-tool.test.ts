@@ -108,7 +108,7 @@ describe('createFindToolDefinition', () => {
 
   it('execute calls findTool', async () => {
     const def = createFindToolDefinition(fixtureDir);
-    const result = await def.execute({ pattern: '*.ts', path: fixtureDir }, {} as any);
+    const result = await (def as any).execute({ pattern: '*.ts', path: fixtureDir }, {} as any);
 
     expect(result.content).toHaveLength(1);
     expect(result.content[0].text).toContain('alpha.ts');
@@ -116,7 +116,7 @@ describe('createFindToolDefinition', () => {
 
   it('execute returns empty when no match', async () => {
     const def = createFindToolDefinition(fixtureDir);
-    const result = await def.execute({ pattern: '*.rs', path: fixtureDir }, {} as any);
+    const result = await (def as any).execute({ pattern: '*.rs', path: fixtureDir }, {} as any);
 
     expect(result.content[0].text).toBe('No files found matching pattern');
   });

@@ -34,19 +34,19 @@ describe('selectSession (extra)', () => {
   it('returns selected session path for valid input', async () => {
     const sessions = [{ id: 's1', path: '/proj/s1' }];
     createInterfaceMock.mockReturnValue(fakeInterfaceFactory('1'));
-    const result = await selectSession(() => Promise.resolve(sessions));
+    const result = (await selectSession(() => Promise.resolve(sessions)) as any);
     expect(result).toBe('/proj/s1');
   });
 
   it('returns null for cancel input 0', async () => {
     createInterfaceMock.mockReturnValue(fakeInterfaceFactory('0'));
-    const result = await selectSession(() => Promise.resolve([{ id: 's1', path: '/p' }]));
+    const result = (await selectSession(() => Promise.resolve([{ id: 's1', path: '/p' }])) as any);
     expect(result).toBeNull();
   });
 
   it('returns null for invalid numeric input', async () => {
     createInterfaceMock.mockReturnValue(fakeInterfaceFactory('99'));
-    const result = await selectSession(() => Promise.resolve([{ id: 's1', path: '/p' }]));
+    const result = (await selectSession(() => Promise.resolve([{ id: 's1', path: '/p' }])) as any);
     expect(result).toBeNull();
   });
 });

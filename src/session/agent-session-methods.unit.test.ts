@@ -6,7 +6,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getSessionName: vi.fn().mockReturnValue('My Session'),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -23,7 +23,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getTree: vi.fn().mockReturnValue(tree),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -39,7 +39,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getTree: vi.fn().mockReturnValue([]),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -54,7 +54,7 @@ describe('AgentSession methods', () => {
   it('getLeafId returns null when sessionManager returns null', () => {
     const sessionManager = {
       getLeafId: vi.fn().mockReturnValue(null),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -70,7 +70,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getSessionName: vi.fn().mockReturnValue(undefined),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -91,7 +91,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getEntries: vi.fn().mockReturnValue(entries),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -188,7 +188,7 @@ describe('AgentSession methods', () => {
         getLeafId: vi.fn(),
         getSessionFile: vi.fn().mockReturnValue({}),
         getSessionId: vi.fn().mockReturnValue('sid'),
-      },
+      } as any,
       settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
       resourceLoader: {} as any,
@@ -320,7 +320,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       appendModelChange: vi.fn(),
-    };
+    } as any;
     const settingsManager = {
       getCompactionEnabled: vi.fn(),
       setCompactionEnabled: vi.fn(),
@@ -409,7 +409,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       appendThinkingLevelChange: vi.fn(),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -427,7 +427,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       appendMessage: vi.fn(),
-    };
+    } as any;
     const agent = { subscribe: () => () => {} } as any;
     const agentSession = new AgentSession({
       agent,
@@ -445,7 +445,7 @@ describe('AgentSession methods', () => {
   });
 
   it('recordBashResult queues when streaming', () => {
-    const sessionManager = { getLeafId: vi.fn(), appendMessage: vi.fn() };
+    const sessionManager = { getLeafId: vi.fn(), appendMessage: vi.fn() } as any;
     const agent = { subscribe: () => () => {} } as any;
     const agentSession = new AgentSession({
       agent,
@@ -561,7 +561,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getEntries: vi.fn().mockReturnValue([]),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -578,7 +578,7 @@ describe('AgentSession methods', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       appendMessage: vi.fn(),
-    };
+    } as any;
     const agent = { subscribe: () => () => {} } as any;
     const agentSession = new AgentSession({
       agent,
@@ -606,7 +606,7 @@ describe('AgentSession methods', () => {
         getLeafId: vi.fn(),
         getSessionFile: vi.fn().mockReturnValue({}),
         getSessionId: vi.fn().mockReturnValue('sid'),
-      },
+      } as any,
       settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
       resourceLoader: {} as any,

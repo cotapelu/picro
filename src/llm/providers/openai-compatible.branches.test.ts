@@ -159,7 +159,7 @@ describe('buildParams branch coverage', () => {
           content: [
             { type: 'thinking', thinking: 'I am thinking' },
             { type: 'text', text: 'Hello' },
-          ],
+          ] as any as any,
         } as any,
       ],
     });
@@ -180,7 +180,7 @@ describe('buildParams branch coverage', () => {
           content: [
             { type: 'thinking', thinking: 'I am thinking' },
             { type: 'text', text: 'Hello' },
-          ],
+          ] as any as any,
         } as any,
       ],
     });
@@ -203,7 +203,7 @@ describe('buildParams branch coverage', () => {
               name: 'test',
               arguments: {},
             } as any,
-          ],
+          ] as any as any,
         } as any,
       ],
     });
@@ -229,7 +229,7 @@ describe('buildParams branch coverage', () => {
     it('keeps image block when model supports images', () => {
       const model = defaultModel({ input: ['text', 'image'] });
       const ctx = defaultContext({
-        messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'abc' }] }],
+        messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'abc' }] as any } as any as any],
       });
       const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
       const userMsg = params.messages.find((m: any) => m.role === 'user');
@@ -240,7 +240,7 @@ describe('buildParams branch coverage', () => {
     it('filters out image block when model lacks image support', () => {
       const model = defaultModel({ input: ['text'] });
       const ctx = defaultContext({
-        messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'abc' }] }],
+        messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'abc' }] as any } as any as any],
       });
       const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
       const userMsg = params.messages.find((m: any) => m.role === 'user');
@@ -255,8 +255,8 @@ describe('buildParams branch coverage', () => {
       const ctx = defaultContext({
         systemPrompt: '', // no system message to simplify
         messages: [
-          { role: 'toolResult', content: [{ type: 'text', text: 'result' }], toolCallId: 'c1' },
-          { role: 'user', content: [{ type: 'text', text: 'next' }] },
+          { role: 'toolResult', content: [{ type: 'text', text: 'result' }] as any as any, toolCallId: 'c1' },
+          { role: 'user', content: [{ type: 'text', text: 'next' }] as any } as any as any,
         ],
       });
       const compat = defaultCompat({ insertAssistantBetweenToolAndUser: true });
@@ -275,7 +275,7 @@ describe('buildParams branch coverage', () => {
       const ctx = defaultContext({
         messages: [{
           role: 'assistant',
-          content: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: { cmd: 'ls' } }],
+          content: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: { cmd: 'ls' } }] as any as any,
         }],
       });
       const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
@@ -284,7 +284,7 @@ describe('buildParams branch coverage', () => {
 
     it('leaves params.tools undefined when no tools and no tool calls', () => {
       const model = defaultModel();
-      const ctx = defaultContext({ messages: [{ role: 'user', content: 'hi' }] });
+      const ctx = defaultContext({ messages: [{ role: 'user', content: 'hi' } as any] });
       const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
       expect(params.tools).toBeUndefined();
     });
@@ -350,8 +350,8 @@ describe('buildParams branch coverage', () => {
       const ctx = defaultContext({
         systemPrompt: '',
         messages: [
-          { role: 'toolResult', content: [{ type: 'text', text: 'result' }], toolCallId: 'c1' },
-          { role: 'user', content: [{ type: 'text', text: 'next' }] },
+          { role: 'toolResult', content: [{ type: 'text', text: 'result' }] as any as any, toolCallId: 'c1' },
+          { role: 'user', content: [{ type: 'text', text: 'next' }] as any } as any as any,
         ],
       });
       const compat = defaultCompat({ insertAssistantBetweenToolAndUser: false });
@@ -442,7 +442,7 @@ function streamModel(overrides: Partial<Model> = {}): Model {
 
 function streamContext(overrides: Partial<Context> = {}): Context {
   return {
-    messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] as any } as any as any],
     systemPrompt: 'You are a helpful assistant',
     tools: [],
     ...overrides,
@@ -489,7 +489,7 @@ describe('buildParams: assistant turn filtering', () => {
   it('drops an assistant turn whose string content is blank', () => {
     const model = defaultModel();
     const ctx = defaultContext({
-      messages: [{ role: 'assistant', content: '   ' } as any],
+      messages: [{ role: 'assistant', content: '   ' } as any as any],
     });
     const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
     expect(params.messages.filter((m: any) => m.role === 'assistant')).toHaveLength(0);
@@ -503,7 +503,7 @@ describe('buildParams: assistant turn filtering', () => {
     // dropEmptyAssistantTurns đã thừa nhận dạng content này (typeof === 'string').
     const model = defaultModel();
     const ctx = defaultContext({
-      messages: [{ role: 'assistant', content: 'Hello there' } as any],
+      messages: [{ role: 'assistant', content: 'Hello there' } as any as any],
     });
     const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
     const assistant = params.messages.filter((m: any) => m.role === 'assistant');
@@ -523,7 +523,7 @@ describe('buildParams: assistant turn filtering', () => {
   it('drops an assistant turn that only carries a thinking block when thinking is not inlined', () => {
     const model = defaultModel();
     const ctx = defaultContext({
-      messages: [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'hmm' }] } as any],
+      messages: [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'hmm' }] as any as any } as any as any as any],
     });
     const params = buildParams(model, ctx, defaultOptions(), defaultCompat({ requiresThinkingAsText: false }));
     expect(params.messages.filter((m: any) => m.role === 'assistant')).toHaveLength(0);
@@ -540,7 +540,7 @@ describe('buildParams: tool call argument shapes', () => {
     const ctx = defaultContext({
       messages: [{
         role: 'assistant',
-        content: [{ type: 'toolCall', id: 'c1', name: 'read', arguments: '{"path":"a.ts"}' }],
+        content: [{ type: 'toolCall', id: 'c1', name: 'read', arguments: '{"path":"a.ts"}' }] as any as any,
       } as any],
     });
     const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
@@ -559,7 +559,7 @@ describe('buildParams: tool result payloads', () => {
     const ctx = defaultContext({
       messages: [{
         role: 'toolResult',
-        content: [{ type: 'image', mimeType: 'image/png', data: 'QUJD' }],
+        content: [{ type: 'image', mimeType: 'image/png', data: 'QUJD' }] as any as any,
         toolCallId: 'call_1',
         toolName: 'screenshot',
       } as any],
@@ -573,7 +573,7 @@ describe('buildParams: tool result payloads', () => {
   it('skips messages whose role the request builder does not handle', () => {
     const model = defaultModel();
     const ctx = defaultContext({
-      messages: [{ role: 'tool', content: 'raw provider tool message' } as any],
+      messages: [{ role: 'tool', content: 'raw provider tool message' } as any as any],
     });
     const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
     expect(params.messages.map((m: any) => m.role)).toEqual(['system']);
@@ -591,8 +591,8 @@ describe('buildParams: OpenRouter cache control edge cases', () => {
   it('skips tool messages while looking for the last cacheable message', () => {
     const ctx = defaultContext({
       messages: [
-        { role: 'user', content: [{ type: 'text', text: 'first' }] },
-        { role: 'toolResult', content: [{ type: 'text', text: 'tool out' }], toolCallId: 'call_1' },
+        { role: 'user', content: [{ type: 'text', text: 'first' }] as any } as any as any,
+        { role: 'toolResult', content: [{ type: 'text', text: 'tool out' }] as any as any, toolCallId: 'call_1' },
       ],
     });
     const params = buildParams(orModel(), ctx, defaultOptions(), defaultCompat());
@@ -606,7 +606,7 @@ describe('buildParams: OpenRouter cache control edge cases', () => {
     const ctx = defaultContext({
       messages: [{
         role: 'assistant',
-        content: [{ type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } }],
+        content: [{ type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } }] as any as any,
       } as any],
     });
     const params = buildParams(orModel(), ctx, defaultOptions(), defaultCompat());
@@ -619,7 +619,7 @@ describe('buildParams: OpenRouter cache control edge cases', () => {
   it('marks no cache point when the last message has no text part', () => {
     const model = orModel({ input: ['text', 'image'] });
     const ctx = defaultContext({
-      messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'QUJD' }] }],
+      messages: [{ role: 'user', content: [{ type: 'image', mimeType: 'image/png', data: 'QUJD' }] as any } as any as any],
     });
     const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
     const user = params.messages.find((m: any) => m.role === 'user');

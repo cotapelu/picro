@@ -18,7 +18,7 @@ describe("Agent tool registration", () => {
       model: "gpt-4",
       apiKey: process.env.OPENAI_API_KEY,
     };
-    agent = new Agent(config);
+    agent = (new Agent(config) as any);
   });
 
   describe("registerTool", () => {
@@ -30,7 +30,7 @@ describe("Agent tool registration", () => {
           type: "object",
           properties: { text: { type: "string" } },
         },
-        handler: async (input) => input,
+        handler: (input: any) => input as any,
       };
       agent.registerTool(toolDef);
       expect(agent.hasTool("echo")).toBe(true);
@@ -41,13 +41,13 @@ describe("Agent tool registration", () => {
         name: "tool1",
         description: "Tool 1",
         parameters: { type: "object", properties: {} },
-        handler: async () => ({}),
+        handler: (async () => ({})) as any,
       });
       agent.registerTool({
         name: "tool2",
         description: "Tool 2",
         parameters: { type: "object", properties: {} },
-        handler: async () => ({}),
+        handler: (async () => ({})) as any,
       });
       expect(agent.getToolNames()).toContain("tool1");
       expect(agent.getToolNames()).toContain("tool2");
@@ -86,7 +86,7 @@ describe("Agent tool registration", () => {
         name: "check",
         description: "Check",
         parameters: { type: "object", properties: {} },
-        handler: async () => ({}),
+        handler: (async () => ({})) as any,
       });
       expect(agent.hasTool("check")).toBe(true);
     });
@@ -102,13 +102,13 @@ describe("Agent tool registration", () => {
         name: "a",
         description: "A",
         parameters: { type: "object", properties: {} },
-        handler: async () => ({}),
+        handler: (async () => ({})) as any,
       });
       agent.registerTool({
         name: "b",
         description: "B",
         parameters: { type: "object", properties: {} },
-        handler: async () => ({}),
+        handler: (async () => ({})) as any,
       });
       const names = agent.getToolNames();
       expect(names).toHaveLength(2);

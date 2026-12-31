@@ -26,7 +26,7 @@ describe('compact (LLM summarization)', () => {
     const userMsg = { role: 'user', content: [{ type: 'text', text: 'Hello' }], timestamp: Date.now() } as any;
     const assistantMsg = {
       role: 'assistant',
-      content: [{ type: 'text', text: 'Hi' }],
+      content: [{ type: 'text', text: 'Hi' }] as any as any,
       timestamp: Date.now(),
       usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
       stopReason: 'stop',

@@ -164,7 +164,7 @@ describe('ModelCatalog - remote fetch', () => {
     onError = vi.fn();
     fetchMock = vi.fn();
     global.fetch = fetchMock as unknown as typeof global.fetch;
-    catalog = createModelCatalog({ concurrency: 2, onUpdate, onError });
+    catalog = (createModelCatalog({ concurrency: 2, onUpdate, onError }) as any);
     // Force a remote URL for the provider under test.
     (catalog as any).getCatalogUrl = (p: string) => (p === provider ? 'https://catalog.test/models.json' : undefined);
   });
@@ -451,7 +451,7 @@ describe('ModelCatalog - remote fetch', () => {
   // Đã sửa: runWithConcurrency() dùng CHUNG một queue ⇒ mỗi provider đúng 1
   // fetch/pass và in-flight không vượt `concurrency`.
   it('refreshes each provider exactly once per pass within the concurrency budget', async () => {
-    const multi = createModelCatalog({ concurrency: 2, onUpdate, onError });
+    const multi = (createModelCatalog({ concurrency: 2, onUpdate, onError }) as any);
     (multi as any).getCatalogUrl = (p: string) => `https://catalog.test/${p}.json`;
     const urls: string[] = [];
     let inFlight = 0;
@@ -477,7 +477,7 @@ describe('ModelCatalog - remote fetch', () => {
   });
 
   it('does nothing at all when concurrency is zero (documented behaviour)', async () => {
-    const zero = createModelCatalog({ concurrency: 0, onUpdate, onError });
+    const zero = (createModelCatalog({ concurrency: 0, onUpdate, onError }) as any);
     (zero as any).getCatalogUrl = () => 'https://catalog.test/models.json';
 
     await zero.refreshProviders([provider]);

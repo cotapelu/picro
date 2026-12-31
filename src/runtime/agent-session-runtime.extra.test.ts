@@ -282,7 +282,7 @@ describe('AgentSessionRuntime (extended)', () => {
     const mockSwitchedSession = {};
 
     beforeEach(() => {
-      fs.existsSync = vi.fn().mockReturnValue(true);
+      vi.mocked(fs.existsSync).mockReturnValue(true);
       vi.mocked(SessionManager).open = vi.fn().mockReturnValue({ newSession: vi.fn() });
       vi.mocked(SessionManager).continueRecent = vi.fn().mockReturnValue(mockSwitchedSessionManager);
       vi.mocked(createAgentSessionFromServices).mockResolvedValue(mockSwitchedSession);
@@ -302,7 +302,7 @@ describe('AgentSessionRuntime (extended)', () => {
     });
 
     it('handles file not found', async () => {
-      fs.existsSync = vi.fn().mockReturnValue(false);
+      vi.mocked(fs.existsSync).mockReturnValue(false);
       const result = await runtime.switchSession(filePath);
       expect(result).toEqual({ cancelled: true });
     });
@@ -332,7 +332,7 @@ describe('AgentSessionRuntime (extended)', () => {
     const content = 'line1\nline2';
 
     beforeEach(() => {
-      fs.existsSync = vi.fn().mockReturnValue(true);
+      vi.mocked(fs.existsSync).mockReturnValue(true);
       fs.readFileSync = vi.fn().mockReturnValue(content);
       vi.mocked(SessionManager).importSession = vi.fn().mockReturnValue({ newSession: vi.fn() });
       vi.mocked(createAgentSessionFromServices).mockResolvedValue({});
@@ -354,7 +354,7 @@ describe('AgentSessionRuntime (extended)', () => {
     });
 
     it('returns cancelled if file not found', async () => {
-      fs.existsSync = vi.fn().mockReturnValue(false);
+      vi.mocked(fs.existsSync).mockReturnValue(false);
       const result = await runtime.importFromJsonl(filePath);
       expect(result).toEqual({ cancelled: true });
     });

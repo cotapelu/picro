@@ -74,7 +74,7 @@ function startServer(mockController?: Partial<InteractiveControllerLike>): Promi
     ...mockController,
   } as unknown as InteractiveControllerLike;
 
-  const server = new HttpServer({ port: 0, host: '127.0.0.1', runtime, controller, authToken: 'test-token', quiet: true });
+  const server = (new HttpServer({ port: 0, host: '127.0.0.1', runtime, controller, authToken: 'test-token', quiet: true }) as any);
   return server.start().then(() => {
     const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
     return typeof bound === 'object' && bound ? (bound.port ?? 0) : 0;

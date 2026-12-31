@@ -10,8 +10,8 @@ import { transformMessages } from './transform-messages.js';
 function createModel(overrides: any = {}): any {
   return {
     id: 'gpt-4',
-    provider: 'openai',
-    api: 'openai',
+    provider: 'openai' as any,
+    api: 'openai' as any,
     input: ['text'],
     reasoning: false,
     contextWindow: 8192,
@@ -28,7 +28,7 @@ describe('transformMessages branch coverage', () => {
       const msgs = [{
         role: 'user',
         content: [{ type: 'image', image: 'data:image/png;base64,abc' }],
-      }];
+      } as any];
       const result = transformMessages(msgs, model);
       expect(result[0].content).toEqual([{ type: 'text', text: '(image omitted: model does not support images)' }]);
     });
@@ -38,7 +38,7 @@ describe('transformMessages branch coverage', () => {
       const msgs = [{
         role: 'user',
         content: [{ type: 'image', image: 'abc' }],
-      }];
+      } as any];
       const result = transformMessages(msgs, model);
       expect(result[0].content[0].type).toBe('image');
     });
@@ -46,15 +46,15 @@ describe('transformMessages branch coverage', () => {
 
   describe('thinking block handling', () => {
     it('keeps thinking block for same model', () => {
-      const model = createModel({ provider: 'openai', api: 'openai', id: 'gpt-4' });
+      const model = createModel({ provider: 'openai' as any, api: 'openai' as any, id: 'gpt-4' });
       const asstMsg = {
         role: 'assistant',
-        content: [{ type: 'thinking', thinking: 'I think', thinkingSignature: 'sig' }],
-        provider: 'openai',
-        api: 'openai',
-        model: 'gpt-4',
+        content: [{ type: 'thinking', thinking: 'I think', thinkingSignature: 'sig' }] as any as any,
+        provider: 'openai' as any,
+        api: 'openai' as any,
+        model: 'gpt-4' as any
       };
-      const result = transformMessages([asstMsg], model);
+      const result = (transformMessages([asstMsg], model) as any);
       const blocks = result[0].content;
       expect(blocks).toHaveLength(1);
       expect(blocks[0].type).toBe('thinking');
@@ -65,11 +65,11 @@ describe('transformMessages branch coverage', () => {
       const model = createModel({ provider: 'other', api: 'other', id: 'other-model' });
       const asstMsg = {
         role: 'assistant',
-        content: [{ type: 'thinking', thinking: 'I am thinking' }],
-        provider: 'openai',
-        api: 'openai',
-        model: 'gpt-4',
-      };
+        content: [{ type: 'thinking', thinking: 'I am thinking' }] as any as any,
+        provider: 'openai' as any,
+        api: 'openai' as any,
+        model: 'gpt-4' as any
+      } as any;
       const result = transformMessages([asstMsg], model);
       const blocks = result[0].content;
       expect(blocks).toHaveLength(1);
@@ -81,11 +81,11 @@ describe('transformMessages branch coverage', () => {
       const model = createModel({ provider: 'other', api: 'other', id: 'other-model' });
       const asstMsg = {
         role: 'assistant',
-        content: [{ type: 'thinking', thinking: '' }],
-        provider: 'openai',
-        api: 'openai',
-        model: 'gpt-4',
-      };
+        content: [{ type: 'thinking', thinking: '' }] as any as any,
+        provider: 'openai' as any,
+        api: 'openai' as any,
+        model: 'gpt-4' as any
+      } as any;
       const result = transformMessages([asstMsg], model);
       expect(result[0].content).toHaveLength(0);
     });
@@ -101,14 +101,14 @@ describe('transformMessages branch coverage', () => {
           id: 'abc|123-xyz@456',
           name: 'test',
           arguments: { cmd: 'echo' },
-        }],
-        provider: 'openai',
-        api: 'openai',
-        model: 'gpt-4',
-      };
+        }] as any as any,
+        provider: 'openai' as any,
+        api: 'openai' as any,
+        model: 'gpt-4' as any
+      } as any;
       const result = transformMessages([asstMsg], model);
       const toolCall = result[0].content[0];
-      expect(toolCall.id).toBe('abc');
+      expect((toolCall as any).id).toBe('abc');
     });
 
     it('removes thoughtSignature from toolCall for cross-model', () => {
@@ -121,11 +121,11 @@ describe('transformMessages branch coverage', () => {
           name: 'test',
           arguments: {},
           thoughtSignature: 'sig123',
-        }],
-        provider: 'openai',
-        api: 'openai',
-        model: 'gpt-4',
-      };
+        }] as any as any,
+        provider: 'openai' as any,
+        api: 'openai' as any,
+        model: 'gpt-4' as any
+      } as any;
       const result = transformMessages([asstMsg], model);
       const toolCall = result[0].content[0];
       expect((toolCall as any).thoughtSignature).toBeUndefined();

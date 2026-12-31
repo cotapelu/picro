@@ -7,7 +7,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { AgentSessionInterface } from '../runtime/agent-session-interfaces.js';
 
 // Mock child_process with proper CommonJS module structure
 vi.mock('child_process', () => {
@@ -77,7 +76,7 @@ describe('Session Share - shareSession', () => {
       getProvider: vi.fn().mockReturnValue(undefined),
     } as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Radius authentication is not configured')
@@ -91,7 +90,7 @@ describe('Session Share - shareSession', () => {
       getEntries: vi.fn().mockImplementation(() => { throw new Error('Export failed'); }),
     } as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to export session')
@@ -106,7 +105,7 @@ describe('Session Share - shareSession', () => {
       getEntries: vi.fn().mockImplementation(() => { throw 'plain string failure'; }),
     } as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to export session: Unknown error')
@@ -124,7 +123,7 @@ describe('Session Share - shareSession', () => {
       getProvider: vi.fn().mockReturnValue(undefined),
     } as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
 
     // Export succeeded (no export error); radius path then reports missing auth.
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
@@ -176,7 +175,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       getAuth: vi.fn(),
     } as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Radius authentication is not configured')
@@ -191,7 +190,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       getAuth: vi.fn().mockResolvedValue({ apiKey: undefined }),
     } as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Radius authentication is not configured')
@@ -213,7 +212,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       text: vi.fn().mockResolvedValue('Internal Server Error'),
     });
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to upload Radius artifact')
@@ -235,7 +234,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       json: vi.fn().mockResolvedValue({ artifact: null }),
     });
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('no artifact URL returned')
@@ -257,7 +256,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       json: vi.fn().mockResolvedValue({ artifact: { canonical_url: 'https://radius.example/artifacts/123' } }),
     });
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
     
     expect(mockCallbacks.showStatus).toHaveBeenCalledWith(
       expect.stringContaining('https://radius.example/artifacts/123')
@@ -277,7 +276,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
 
     global.fetch = vi.fn().mockRejectedValue(new Error('network down'));
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to upload Radius artifact: network down')
@@ -297,7 +296,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
     // Non-Error rejection → `error instanceof Error ? ... : "Unknown error"` false branch.
     global.fetch = vi.fn().mockRejectedValue('boom string');
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to upload Radius artifact: Unknown error')
@@ -321,7 +320,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       text: vi.fn().mockRejectedValue(new Error('no body')),
     });
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Bad Gateway')
@@ -343,7 +342,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       json: vi.fn().mockRejectedValue(new Error('bad json')),
     });
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('no artifact URL returned')
@@ -366,7 +365,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
     });
 
     const noCopyCallbacks = { showStatus: vi.fn(), showError: vi.fn() };
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, noCopyCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, noCopyCallbacks);
 
     expect(noCopyCallbacks.showStatus).toHaveBeenCalledWith(
       expect.stringContaining('https://radius.example/artifacts/456')
@@ -382,7 +381,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
     // modelRuntime undefined → `modelRuntime?.getProvider?.()` optional chain branch.
     mockSession.modelRuntime = undefined as any;
 
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'radius' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'radius' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Radius authentication is not configured')
@@ -421,7 +420,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     spawnSync.mockImplementation(() => { throw new Error('ENOENT'); });
     
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('GitHub CLI (gh) is not installed')
@@ -432,7 +431,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     spawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' });
     
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('GitHub CLI is not logged in')
@@ -452,7 +451,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
     
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to create gist')
@@ -472,7 +471,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
 
     // F-21: URL chia sẻ phải là gist URL THẬT từ gh, không phải URL giả pi.dev.
     expect(mockCallbacks.showStatus).toHaveBeenCalledWith(
@@ -509,7 +508,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
       } as any,
       modelRuntime: {} as any,
     };
-    await mod.shareSession(xssSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(xssSession as any, { destination: 'gist' }, mockCallbacks);
 
     expect(capturedHtml).toContain('&lt;/pre&gt;&lt;script&gt;');
     expect(capturedHtml).not.toContain('<script>alert(1)</script>');
@@ -528,7 +527,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
       } as any,
       modelRuntime: {} as any,
     };
-    await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(secretSession as any, { destination: 'gist' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('secret pattern')
@@ -561,7 +560,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
 
     // User từ chối → hủy, không spawn.
     const declineCallbacks = { ...mockCallbacks, confirm: vi.fn().mockResolvedValue(false) };
-    await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, declineCallbacks);
+    await mod.shareSession(secretSession as any, { destination: 'gist' }, declineCallbacks);
     expect(declineCallbacks.confirm).toHaveBeenCalledWith(expect.stringContaining('GitHub token'));
     expect(declineCallbacks.showError).toHaveBeenCalledWith(expect.stringContaining('Đã hủy chia sẻ'));
     expect(spawn).not.toHaveBeenCalled();
@@ -569,7 +568,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     // User đồng ý → upload tiếp với URL thật.
     spawn.mockClear();
     const acceptCallbacks = { ...mockCallbacks, confirm: vi.fn().mockResolvedValue(true) };
-    await mod.shareSession(secretSession as AgentSessionInterface, { destination: 'gist' }, acceptCallbacks);
+    await mod.shareSession(secretSession as any, { destination: 'gist' }, acceptCallbacks);
     expect(spawn).toHaveBeenCalled();
     expect(acceptCallbacks.copyToClipboard).toHaveBeenCalledWith('https://gist.github.com/ok1');
   });
@@ -588,7 +587,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to parse gist URL from gh output')
@@ -608,7 +607,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
 
     // proc.on('error') resolves with code null → non-zero path → stderr carries error.message.
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
@@ -621,7 +620,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     spawn.mockImplementation(() => { throw new Error('ENOENT sync'); });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to create gist: ENOENT sync')
@@ -634,7 +633,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     spawn.mockImplementation(() => { throw 'sync string failure'; });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, mockCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, mockCallbacks);
 
     expect(mockCallbacks.showError).toHaveBeenCalledWith(
       expect.stringContaining('Failed to create gist: Unknown error')
@@ -654,7 +653,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
 
     const mod = await import('./session-share.js');
     const noCopyCallbacks = { showStatus: vi.fn(), showError: vi.fn() };
-    await mod.shareSession(mockSession as AgentSessionInterface, { destination: 'gist' }, noCopyCallbacks);
+    await mod.shareSession(mockSession as any, { destination: 'gist' }, noCopyCallbacks);
 
     expect(noCopyCallbacks.showStatus).toHaveBeenCalledWith(
       expect.stringContaining('https://gist.github.com/noclip1')
@@ -674,7 +673,7 @@ describe('Session Share - shareViaGist (via shareSession)', () => {
     });
 
     const mod = await import('./session-share.js');
-    await mod.shareSession(mockSession as AgentSessionInterface, {}, mockCallbacks);
+    await mod.shareSession(mockSession as any, {}, mockCallbacks);
 
     expect(spawn).toHaveBeenCalled();
     expect(mockCallbacks.copyToClipboard).toHaveBeenCalledWith('https://gist.github.com/default1');

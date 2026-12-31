@@ -135,7 +135,7 @@ describe('createGrepToolDefinition', () => {
 
   it('execute calls grepTool', async () => {
     const def = createGrepToolDefinition(fixtureDir);
-    const result = await def.execute({ pattern: 'TODO', path: fixtureDir }, {} as any);
+    const result = await (def as any).execute({ pattern: 'TODO', path: fixtureDir }, {} as any);
 
     expect(result.content).toHaveLength(1);
     expect(result.content[0].text).toContain('TODO');
@@ -143,7 +143,7 @@ describe('createGrepToolDefinition', () => {
 
   it('execute returns empty when no match', async () => {
     const def = createGrepToolDefinition(fixtureDir);
-    const result = await def.execute({ pattern: 'ZZZNONEXISTENT', path: fixtureDir }, {} as any);
+    const result = await (def as any).execute({ pattern: 'ZZZNONEXISTENT', path: fixtureDir }, {} as any);
 
     expect(result.content[0].text).toBe('No matches found');
   });

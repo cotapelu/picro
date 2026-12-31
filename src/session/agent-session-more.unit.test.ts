@@ -6,7 +6,7 @@ describe('AgentSession more unit', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getSessionId: vi.fn().mockReturnValue('test-session-id'),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -46,7 +46,7 @@ describe('AgentSession more unit', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getSessionName: vi.fn().mockReturnValue('My Session'),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,

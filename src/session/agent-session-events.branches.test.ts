@@ -29,7 +29,7 @@ function createSession(overrides = {}) {
     getBranch: vi.fn().mockReturnValue([]),
     buildSessionContext: vi.fn().mockReturnValue({ messages: [] }),
     getLatestCompactionEntry: vi.fn().mockReturnValue(null),
-  };
+  } as any;
   const settingsManager = SettingsManager.inMemory({});
   const modelRegistry = { hasConfiguredAuth: vi.fn().mockReturnValue(true) };
   const resourceLoader = {

@@ -307,7 +307,7 @@ describe('InteractiveController', () => {
       (controller as any).platform.confirm = vi.fn().mockResolvedValue(true);
 
       const toasts: any[] = [];
-      controller.onToastCallback = (t: any) => toasts.push(t);
+      (controller as any).onToastCallback = (t: any) => toasts.push(t);
 
       await controller.runCommand('delete');
 
@@ -324,7 +324,7 @@ describe('InteractiveController', () => {
       (controller as any).platform.confirm = vi.fn().mockResolvedValue(false);
 
       const toasts: any[] = [];
-      controller.onToastCallback = (t: any) => toasts.push(t);
+      (controller as any).onToastCallback = (t: any) => toasts.push(t);
 
       await controller.runCommand('delete');
 
@@ -340,7 +340,7 @@ describe('InteractiveController', () => {
       (controller as any).platform.confirm = vi.fn().mockResolvedValue(true);
 
       const toasts: any[] = [];
-      controller.onToastCallback = (t: any) => toasts.push(t);
+      (controller as any).onToastCallback = (t: any) => toasts.push(t);
 
       await controller.runCommand('delete');
 
@@ -358,7 +358,7 @@ describe('InteractiveController', () => {
       (runtime.session as any).isStreaming = true;
 
       const toasts: any[] = [];
-      controller.onToastCallback = (t: any) => toasts.push(t);
+      (controller as any).onToastCallback = (t: any) => toasts.push(t);
 
       await controller.runCommand('delete');
 

@@ -73,11 +73,11 @@ describe('AgentSession Resume', () => {
     });
 
     const sessionManager1 = SessionManager.continueRecent(testDir, services1.sessionDir);
-    if (!sessionManager1.file) {
+    if (!(sessionManager1 as any).file) {
       const newFile = join(services1.sessionDir, `session-${Date.now()}.jsonl`);
       (sessionManager1 as any).file = newFile;
     }
-    console.log('sessionManager1.file:', sessionManager1.file);
+    console.log('sessionManager1.file:', (sessionManager1 as any).file);
     console.log('services1.sessionDir:', services1.sessionDir);
     const fs = await import('fs');
     const files = fs.readdirSync(services1.sessionDir);
@@ -132,7 +132,7 @@ describe('AgentSession Resume', () => {
     console.log('Entries2 types:', entries2.map((e: any) => e.type));
     const ctxAfter = runtime.session.sessionManager.buildSessionContext();
     console.log('ctxAfter.model:', ctxAfter.model);
-    console.log('runtime.session.sessionManager.file:', runtime.session.sessionManager.file);
+    console.log('runtime.session.sessionManager.file:', (runtime.session.sessionManager as any).file);
 
     // Verify model restored
     const resumedModel = runtime.session.model;
@@ -143,8 +143,8 @@ describe('AgentSession Resume', () => {
     // Verify agent history contains the user and assistant messages
     const history = (runtime.session as any).runner.state.history;
     expect(history.length).toBe(2);
-    const userMsg = history.find(m => m.role === 'user');
-    const assistantMsg = history.find(m => m.role === 'assistant');
+    const userMsg = history.find((m: any) => m.role === 'user');
+    const assistantMsg = history.find((m: any) => m.role === 'assistant');
     expect(userMsg).toBeDefined();
     expect(assistantMsg).toBeDefined();
     const userContent = (userMsg!.content as any[]).find(c => c.type === 'text');

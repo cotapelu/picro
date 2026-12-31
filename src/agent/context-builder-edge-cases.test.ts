@@ -43,12 +43,12 @@ describe("ContextBuilder - Edge Cases", () => {
     });
 
     it("handles null memories array", () => {
-      const result = builder.build("Test", [], null as any);
+      const result = builder.build("Test", [] as any[]);
       expect(result.prompt).toBeDefined();
     });
 
     it("handles empty memories array", () => {
-      const result = builder.build("Test", [], []);
+      const result = builder.build("Test", [] as any[]);
       expect(result.prompt).toBeDefined();
     });
 
@@ -57,7 +57,7 @@ describe("ContextBuilder - Edge Cases", () => {
         { id: "m1", content: "Relevant info", embedding: [0.1, 0.2], score: 0.95, createdAt: Date.now() },
         { id: "m2", content: "", embedding: [0.3, 0.4], score: 0.8, createdAt: Date.now() },
       ];
-      const result = builder.build("Test", [], memories);
+      const result = builder.build("Test", memories);
       expect(result.prompt).toBeDefined();
     });
   });

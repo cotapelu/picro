@@ -30,7 +30,7 @@ describe('AuthStorage branch tests', () => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
     mockBackend = createMockBackend('{}');
-    storage = new AuthStorage(mockBackend);
+    storage = AuthStorage.fromStorage(mockBackend);
     // Reset private fields
     (storage as any).data = {};
     (storage as any).runtimeOverrides = new Map<string, string>();
@@ -172,7 +172,7 @@ describe('AuthStorage branch tests', () => {
   describe('reload()', () => {
     it('loads data from backend and clears loadError', () => {
       const mock = createMockBackend('{"anthropic":{"type":"api_key","key":"a"}}');
-      const s = new AuthStorage(mock);
+      const s = AuthStorage.fromStorage(mock);
       s.reload();
       expect((s as any).data).toEqual({ anthropic: { type: 'api_key', key: 'a' } });
       expect((s as any).loadError).toBeNull();
@@ -182,7 +182,7 @@ describe('AuthStorage branch tests', () => {
   describe('set() and remove()', () => {
     it('set updates data and calls backend', () => {
       const mock = createMockBackend('{}');
-      const s = new AuthStorage(mock);
+      const s = AuthStorage.fromStorage(mock);
       s.set(provider, { type: 'api_key', key: 'new' } as any);
       expect((s as any).data[provider]).toEqual({ type: 'api_key', key: 'new' });
       expect(mock.withLock).toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe('AuthStorage branch tests', () => {
 
     it('remove deletes provider data and calls backend', () => {
       const mock = createMockBackend('{}');
-      const s = new AuthStorage(mock);
+      const s = AuthStorage.fromStorage(mock);
       (s as any).data[provider] = { type: 'api_key', key: 'old' } as any;
       s.remove(provider);
       expect((s as any).data[provider]).toBeUndefined();

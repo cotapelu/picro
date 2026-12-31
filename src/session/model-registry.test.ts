@@ -123,7 +123,7 @@ describe('DefaultModelRegistry', () => {
 
     it('merges model-specific headers with provider headers', async () => {
       registry.setApiKey('openai', 'key', { 'X-Prov': 'prov' });
-      registry.setModelApiKey('openai', 'gpt-4', undefined, { 'X-Model': 'model' });
+      registry.setModelApiKey('openai', 'gpt-4', undefined as any, { 'X-Model': 'model' });
       const model = mockModel('openai', 'gpt-4');
       const res = await registry.getApiKeyAndHeaders(model);
       expect(res.ok).toBe(true);
@@ -132,7 +132,7 @@ describe('DefaultModelRegistry', () => {
 
     it('model-specific headers override provider headers on conflict', async () => {
       registry.setApiKey('openai', 'key', { 'X-Common': 'prov' });
-      registry.setModelApiKey('openai', 'gpt-4', undefined, { 'X-Common': 'model' });
+      registry.setModelApiKey('openai', 'gpt-4', undefined as any, { 'X-Common': 'model' });
       const model = mockModel('openai', 'gpt-4');
       const res = await registry.getApiKeyAndHeaders(model);
       expect(res.headers!['X-Common']).toBe('model');

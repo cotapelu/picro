@@ -23,7 +23,7 @@ describe('ToolExecutor Retry', () => {
       toolRetryDelayMs: 10,
     });
     call = { id: 'call-1', name: 'test_tool', arguments: {} };
-    context = { round: 0, runtimeState: {} };
+    context = ({ round: 0, runtimeState: {} } as any);
   });
 
   afterEach(async () => {

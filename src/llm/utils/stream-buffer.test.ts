@@ -90,25 +90,25 @@ describe('StreamBuffer', () => {
   describe('getAdaptiveThreshold()', () => {
     it('returns minChunkSize when adaptive is false', () => {
       buffer = new StreamBuffer({ adaptive: false, minChunkSize: 8 });
-      expect(buffer.getAdaptiveThreshold()).toBe(8);
+      expect((buffer as any).getAdaptiveThreshold()).toBe(8);
     });
 
     it('reduces threshold when avg latency < 20ms', () => {
       buffer = new StreamBuffer({ minChunkSize: 8 });
-      buffer.avgLatency = 10;
-      expect(buffer.getAdaptiveThreshold()).toBe(4); // 8-4=4
+      (buffer as any).avgLatency = 10;
+      expect((buffer as any).getAdaptiveThreshold()).toBe(4); // 8-4=4
     });
 
     it('increases threshold when avg latency > 100ms', () => {
       buffer = new StreamBuffer({ minChunkSize: 8 });
-      buffer.avgLatency = 150;
-      expect(buffer.getAdaptiveThreshold()).toBe(16); // 8*2
+      (buffer as any).avgLatency = 150;
+      expect((buffer as any).getAdaptiveThreshold()).toBe(16); // 8*2
     });
 
     it('returns minChunkSize for mid latency', () => {
       buffer = new StreamBuffer({ minChunkSize: 8 });
-      buffer.avgLatency = 50;
-      expect(buffer.getAdaptiveThreshold()).toBe(8);
+      (buffer as any).avgLatency = 50;
+      expect((buffer as any).getAdaptiveThreshold()).toBe(8);
     });
   });
 
@@ -140,13 +140,13 @@ describe('StreamBuffer', () => {
       // Simulate some latency
       buffer.chunkCount = 10;
       buffer.totalLatency = 500;
-      buffer.avgLatency = 50;
+      (buffer as any).avgLatency = 50;
       buffer.reset();
       expect(buffer.size).toBe(0);
       expect(buffer.chunks.length).toBe(0);
       expect(buffer.chunkCount).toBe(0);
       expect(buffer.totalLatency).toBe(0);
-      expect(buffer.avgLatency).toBe(50); // initial default
+      expect((buffer as any).avgLatency).toBe(50); // initial default
     });
   });
 

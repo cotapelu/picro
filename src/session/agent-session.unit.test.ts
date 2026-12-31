@@ -9,7 +9,7 @@ describe('AgentSession unit', () => {
   it('getLeafId returns sessionManager.getLeafId()', () => {
     const sessionManager = {
       getLeafId: vi.fn().mockReturnValue('leaf-123'),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -43,7 +43,7 @@ describe('AgentSession unit', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getSessionName: vi.fn().mockReturnValue('My Session'),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -60,7 +60,7 @@ describe('AgentSession unit', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getTree: vi.fn().mockReturnValue(tree),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,
@@ -81,7 +81,7 @@ describe('AgentSession unit', () => {
     const sessionManager = {
       getLeafId: vi.fn(),
       getEntries: vi.fn().mockReturnValue(entries),
-    };
+    } as any;
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
       sessionManager,

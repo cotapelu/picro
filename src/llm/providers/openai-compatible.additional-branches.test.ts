@@ -134,7 +134,7 @@ describe('openai-compatible additional branch coverage', () => {
       const ctx = defaultContext({
         messages: [
           { role: 'toolResult', content: [{ type: 'text', text: 'tool result' }], toolCallId: 'call1' } as any,
-          { role: 'user', content: [{ type: 'text', text: 'next user' }] } as any,
+          { role: 'user', content: [{ type: 'text', text: 'next user' }] } as any as any,
         ],
       });
       const opts = defaultOptions();
@@ -153,7 +153,7 @@ describe('openai-compatible additional branch coverage', () => {
       const ctx = defaultContext({
         messages: [
           { role: 'toolResult', content: [{ type: 'text', text: 'tool result' }], toolCallId: 'call1' } as any,
-          { role: 'user', content: [{ type: 'text', text: 'next user' }] } as any,
+          { role: 'user', content: [{ type: 'text', text: 'next user' }] } as any as any,
         ],
       });
       const opts = defaultOptions();
@@ -175,7 +175,7 @@ describe('openai-compatible additional branch coverage', () => {
               { type: 'text', text: 'look' },
               { type: 'image', mimeType: 'image/png', data: 'abc123' },
             ],
-          } as any,
+          } as any as any,
         ],
       });
       const opts = defaultOptions();
@@ -198,7 +198,7 @@ describe('openai-compatible additional branch coverage', () => {
               { type: 'text', text: 'look' },
               { type: 'image', mimeType: 'image/jpeg', data: 'xyz' },
             ],
-          },
+          } as any as any,
         ],
       });
       const opts = defaultOptions();
