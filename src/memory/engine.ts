@@ -3,7 +3,7 @@
  * Core memory system with crypto integrity
  * Uses: storage.ts, retrieval.ts, types.ts
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import { MemoryStore, MemoryStorage, memoryHash } from './storage.js';
 import type { AgentAction, AgentMemoryMetadata, MemoryEntry, RetrievalResult } from './types.js';

@@ -4,7 +4,7 @@
  *
  * Extensions allow adding custom tools, commands, and event handlers to pi.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type { AgentTool } from "../session/agent-types.js";
 import type { ToolDefinition } from "../agent/types.js";

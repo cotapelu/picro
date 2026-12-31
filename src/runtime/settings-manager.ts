@@ -8,7 +8,7 @@
  * - Deep merge settings
  * - Async flush queue
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, openSync, closeSync, unlinkSync } from "node:fs";
 import { validateOrThrow } from "../runtime/settings-validator.js";

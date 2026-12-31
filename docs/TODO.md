@@ -121,7 +121,7 @@
 **Verification:** `npx eslint src/` → số warnings giảm rõ rệt; `npm run check` pass.
 **Kích thước:** Lớn (5-7 ngày)
 **Dependencies:** Không
-**Trạng thái:** 🔄 in-progress — 656 total warnings (giảm từ ~1310 → 895 → 656). Removed ~330 unused eslint-disable directives across 88 files. interactive-controller.ts: 125 → 91 warnings via no-explicit-any type fixes. Event handlers typed with AgentSessionRuntimeEvent union; legacy aliases added to event type. All 328 interactive tests pass; build pass. 0 errors, 656 warnings remaining (174 auto-fixable with --fix).
+**Trạng thái:** 🔄 in-progress — 484 total warnings (giảm từ ~1310 → 895 → 656 → 484). Removed ~330 unused eslint-disable directives across 88 files + auto-fixed ~174 with --fix. Remaining: 338 no-explicit-any, 83 non-null-assertion, ~63 complexity. interactive-controller.ts: 125 → 91 warnings. All tests pass; build pass.
 
 ### P1-3: Enable type-check cho test files
 **Vấn đề:** tsconfig exclude `**/*.test.ts` → lỗi type trong test chỉ lộ ra khi vitest chạy.

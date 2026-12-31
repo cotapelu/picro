@@ -5,7 +5,7 @@
  *
  * Provides all cwd-bound services needed by AgentSession
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";

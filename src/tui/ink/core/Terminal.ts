@@ -7,7 +7,7 @@
 //   - drainInput(): chờ dữ liệu cạn trước khi thoát
 //   - Các lệnh con trỏ/màn hình/quản lý tiêu đề/tiến độ/trạng thái
 // Port sang TSX riêng, không copy code trực tiếp.
-/* eslint-disable max-statements, no-magic-numbers */
+ 
 
 
 

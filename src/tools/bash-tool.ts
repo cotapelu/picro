@@ -4,7 +4,7 @@
  *
  * This tool allows the agent to execute shell commands.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import { spawn } from "child_process";
 import * as fs from "node:fs";

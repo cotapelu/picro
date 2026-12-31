@@ -17,7 +17,7 @@ interface OpenAICompatOptions extends StreamOptions {
   reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
 }
 
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 /**
  * Hard cap on a single tool result's text before it goes into the LLM request.

@@ -4,7 +4,7 @@
  * Tool executor with timeout, caching, and hooks.
  * Different architecture: single entry point, internal timeout handling.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, @typescript-eslint/no-explicit-any, no-magic-numbers */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import type {
   ToolDefinition,

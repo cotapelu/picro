@@ -5,7 +5,7 @@
 //   - Render loop
 //   - Mouse handling
 // Port sang TSX riêng, không copy code trực tiếp.
-/* eslint-disable max-statements */
+ 
 
 
 

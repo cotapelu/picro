@@ -4,7 +4,7 @@
  * Event emitter for agent lifecycle events.
  * Uses typed event handlers with async emission.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import type { AgentEvent } from './events.js';
 

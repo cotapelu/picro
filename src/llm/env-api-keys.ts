@@ -17,7 +17,7 @@
  * → NVIDIA_NIM_API_KEY ở đây vs NVIDIA_API_KEY ở kia — ${PROVIDER}_API_KEY
  * fallback bên dưới tự vá khi dùng). Thống nhất 2 đường = refactor riêng.
  */
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, no-magic-numbers, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
+/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';

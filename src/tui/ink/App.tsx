@@ -10,7 +10,7 @@
 //   - Cuộn transcript theo DÒNG HIỂN THỊ (không theo số tin nhắn), có follow-end
 //   - Tool output mở rộng/thu gọn bằng Ctrl+T (như pi-mono setToolsExpanded)
 // Port sang Ink TSX, khong copy code truc iep.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, max-nested-callbacks, no-magic-numbers, @typescript-eslint/no-unused-vars, @typescript-eslint/no-misused-promises, @typescript-eslint/unbound-method, @typescript-eslint/no-base-to-string, @typescript-eslint/no-explicit-any */
+/* eslint-disable complexity, @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Static, Text, useWindowSize } from "ink";

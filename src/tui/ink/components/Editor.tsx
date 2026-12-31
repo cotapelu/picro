@@ -8,7 +8,7 @@
 //   - Đánh dấu paste lớn thành [paste #N +X lines] và mở rộng khi gửi
 //   - Tự cuộn để con trỏ luôn trong khung nhìn
 // Port sang Ink TSX, khong copy code truc iep.
-/* eslint-disable max-lines, max-lines-per-function, complexity, max-depth, max-statements, max-nested-callbacks, @typescript-eslint/no-explicit-any, no-magic-numbers */
+/* eslint-disable complexity */
 
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState, memo } from "react";
 import { Box, Text, useInput } from "ink";
