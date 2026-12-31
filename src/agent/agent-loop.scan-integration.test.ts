@@ -35,7 +35,7 @@ function createScanningLLM(
       content: hasTools ? "Continuing scan..." : "Scan complete",
       stopReason: hasTools ? "tool_call" : "stop",
       toolCalls: hasTools ? toolCalls : [],
-      usage: { input: 10, output: 20, totalTokens: 30, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+      usage: { input: 10, output: 20, cacheRead: 0, cacheWrite: 0, totalTokens: 30, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
     };
   };
 }

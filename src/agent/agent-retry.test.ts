@@ -42,7 +42,7 @@ describe('Agent LLM Retry', () => {
     const agent = createAgentWithConfig({ maxRetries: 2, retryDelayMs: 10 });
     const { complete } = await import('../llm/index.js');
     (complete as any).mockRejectedValueOnce({ code: 'ECONNREFUSED' })
-      .mockResolvedValueOnce({ content: 'Hello', stopReason: 'stop', usage: { input: 1, output: 1, totalTokens: 2 } });
+      .mockResolvedValueOnce({ content: 'Hello', stopReason: 'stop', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2 } });
 
     const context = {
       messages: [],
@@ -75,7 +75,7 @@ describe('Agent LLM Retry', () => {
     (complete as any).mockImplementation(async () => {
       callCount++;
       if (callCount < 2) throw { code: 'ETIMEDOUT' };
-      return { content: 'OK', stopReason: 'stop', usage: { input: 1, output: 1, totalTokens: 2 } };
+      return { content: 'OK', stopReason: 'stop', usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2 } };
     });
 
     const context = { messages: [], systemPrompt: '', tools: [] } as any;

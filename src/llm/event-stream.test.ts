@@ -15,7 +15,7 @@ function toolCallDelta(delta: string): ToolCallDelta {
 }
 
 function doneEvent(message: any): DoneEvent {
-  return { type: 'done', reason: 'stop', usage: { input: 0, output: 0, totalTokens: 0, cost: { total: 0, input: 0, output: 0 } }, message };
+  return { type: 'done', reason: 'stop', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { total: 0, input: 0, output: 0 } }, message };
 }
 
 function errorEvent(error: any): ErrorEvent {

@@ -12,7 +12,7 @@ vi.mock('../llm/index.js', () => {
   const mockComplete = vi.fn().mockResolvedValue({
     content: 'mock response',
     stopReason: 'stop',
-    usage: { input: 0, output: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+    usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
     toolCalls: [],
   });
   const mockStream = vi.fn().mockReturnValue(async function* () {

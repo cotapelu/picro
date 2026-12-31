@@ -46,7 +46,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: null,
         stopReason: "stop",
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [],
       });
 
@@ -73,7 +73,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: undefined,
         stopReason: "stop",
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [],
       });
 
@@ -102,7 +102,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: "",
         stopReason: "toolUse" as const,
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [{ id: "call_1", name: "testTool", arguments: null }],
       });
 
@@ -128,7 +128,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: "",
         stopReason: "toolUse" as const,
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [{ id: "call_1", name: "testTool", arguments: undefined }],
       });
 
@@ -154,7 +154,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: "Response",
         stopReason: "stop",
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [],
       });
 
@@ -183,25 +183,25 @@ describe("AgentLoop - Edge Cases", () => {
         {
           content: "",
           stopReason: "toolUse" as const,
-          usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           toolCalls: [{ id: "call_1", name: "testTool", arguments: {} }],
         },
         {
           content: "",
           stopReason: "toolUse" as const,
-          usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           toolCalls: [{ id: "call_2", name: "testTool", arguments: {} }],
         },
         {
           content: "",
           stopReason: "toolUse" as const,
-          usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           toolCalls: [{ id: "call_3", name: "testTool", arguments: {} }],
         },
         {
           content: "Final response",
           stopReason: "stop",
-          usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
           toolCalls: [],
         },
       ];
@@ -241,7 +241,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: "Response",
         stopReason: "stop",
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [],
       });
 
@@ -267,7 +267,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: "Response",
         stopReason: "stop",
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [],
       });
 
@@ -319,7 +319,7 @@ describe("AgentLoop - Edge Cases", () => {
       mockLLMComplete = createMockLLMComplete({
         content: "",
         stopReason: "toolUse" as const,
-        usage: { input: 5, output: 5, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        usage: { input: 5, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 10, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
         toolCalls: [{ id: "call_1", name: "testTool", arguments: {} }],
       });
 
