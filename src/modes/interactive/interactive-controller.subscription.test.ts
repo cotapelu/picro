@@ -62,7 +62,7 @@ function createMockRuntime(overrides: Record<string, any> = {}) {
       getEntries: () => [],
       getSessionId: () => 'test-session-123',
       getCwd: () => '/test/cwd',
-    },
+    } as any,
     settings: {
       getDefaultProvider: () => 'google',
       getDefaultModel: () => 'gemini-pro',

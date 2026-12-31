@@ -255,7 +255,7 @@ describe('HttpServer — /api/action dispatch', () => {
     (controller as any).runCommand = async (): Promise<void> => {
       throw new Error('boom');
     };
-    server = new HttpServer({ port: 0, host: '127.0.0.1', runtime: { sessionManager: { getEntries: () => [] } } as any, controller: controller as any, authToken: TOKEN });
+    server = new HttpServer({ port: 0, host: '127.0.0.1', runtime: { sessionManager: { getEntries: () => [] } as any } as any, controller: controller as any, authToken: TOKEN });
     await server.start();
     const port = (server as any).server.address().port as number;
     const { status } = await post(port, { action: 'runCommand', commandId: 'model' });

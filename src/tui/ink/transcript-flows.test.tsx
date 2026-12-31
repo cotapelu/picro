@@ -61,7 +61,7 @@ function makeRuntime(messageCount: number): AgentSessionRuntimeInterface & { emi
     },
     settings: { getTheme: () => 'dark' },
     services: { modelRegistry: { getAll: () => [{ id: 'gpt-4o', provider: 'openai', name: 'GPT-4o' }] } },
-    sessionManager: { getEntries: () => [], getSessionId: () => 's1', getCwd: () => '/tmp/project' },
+    sessionManager: { getEntries: () => [], getSessionId: () => 's1', getCwd: () => '/tmp/project' } as any,
     getTree: () => [],
     getLeafId: () => null,
     getUserMessagesForForking: () => [],

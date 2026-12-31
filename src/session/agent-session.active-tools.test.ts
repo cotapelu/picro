@@ -17,7 +17,7 @@ function createSession(): { session: AgentSession; agent: Agent } {
   const agent = new Agent(undefined, [], { maxRounds: 5 });
   const session = new AgentSession({
     agent: agent as any,
-    sessionManager: { getLeafId: vi.fn(), getBranch: vi.fn().mockReturnValue([]) },
+    sessionManager: { getLeafId: vi.fn(), getBranch: vi.fn().mockReturnValue([]) } as any,
     settingsManager: {
       getCompactionEnabled: vi.fn().mockReturnValue(true),
       setCompactionEnabled: vi.fn(),
@@ -69,7 +69,7 @@ describe('AgentSession.setActiveToolsByName', () => {
     const agent = new Agent(undefined, [], { maxRounds: 5 });
     const session = new AgentSession({
       agent: agent as any,
-      sessionManager: { getLeafId: vi.fn(), getBranch: vi.fn().mockReturnValue([]) },
+      sessionManager: { getLeafId: vi.fn(), getBranch: vi.fn().mockReturnValue([]) } as any,
       settingsManager: {
         getCompactionEnabled: vi.fn().mockReturnValue(true),
         setCompactionEnabled: vi.fn(),
@@ -115,7 +115,7 @@ describe('AgentSession.getSessionStats - tool result counting', () => {
         getBranch: vi.fn().mockReturnValue([]),
         getSessionFile: vi.fn().mockReturnValue('/tmp/x.jsonl'),
         getSessionId: vi.fn().mockReturnValue('sid'),
-      },
+      } as any,
       settingsManager: {
         getCompactionEnabled: vi.fn().mockReturnValue(true),
         setCompactionEnabled: vi.fn(),

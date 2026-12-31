@@ -2514,7 +2514,7 @@ describe('InteractiveController — runCommand', () => {
           getCwd: () => '/test/cwd',
           getSessionName: () => 'existing',
           setSessionName,
-        },
+        } as any,
       },
     });
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));
@@ -2559,7 +2559,7 @@ describe('InteractiveController — runCommand', () => {
           getCwd: () => '/test/cwd',
           getSessionName: () => undefined,
           setSessionName,
-        },
+        } as any,
       },
     });
     const c = track(new InteractiveController({ runtime, platform: makePlatform() }));

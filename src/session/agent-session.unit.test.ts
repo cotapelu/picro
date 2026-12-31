@@ -28,7 +28,7 @@ describe('AgentSession unit', () => {
     };
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
-      sessionManager: { getLeafId: vi.fn() },
+      sessionManager: { getLeafId: vi.fn() } as any,
       settingsManager,
       cwd: '/test',
       resourceLoader: {} as any,
@@ -106,7 +106,7 @@ describe('AgentSession unit', () => {
     const agent = { subscribe: () => () => {}, state: { history } };
     const agentSession = new AgentSession({
       agent,
-      sessionManager: { getLeafId: vi.fn() },
+      sessionManager: { getLeafId: vi.fn() } as any,
       settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
       resourceLoader: {} as any,
@@ -119,7 +119,7 @@ describe('AgentSession unit', () => {
     const abort = vi.fn();
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
-      sessionManager: { getLeafId: vi.fn() },
+      sessionManager: { getLeafId: vi.fn() } as any,
       settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
       resourceLoader: {} as any,

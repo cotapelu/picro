@@ -41,7 +41,7 @@ function createMockRuntime() {
       getSessionId: () => 'test-session-123',
       getCwd: () => '/test/cwd',
       getSessionName: () => undefined,
-    },
+    } as any,
     settings: {
       getDefaultProvider: () => 'google',
       getDefaultModel: () => 'gemini-pro',

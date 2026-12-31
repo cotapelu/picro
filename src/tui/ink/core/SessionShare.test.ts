@@ -13,7 +13,7 @@ import { WheelScrollAccelerator } from './WheelScroll.js';
 
 function session(entries: unknown[], leafId: string | null = 'leaf-9'): ShareableSession {
   return {
-    sessionManager: { getLeafId: () => leafId, getEntries: () => entries },
+    sessionManager: { getLeafId: () => leafId, getEntries: () => entries } as any,
     state: { systemPrompt: 'sys', tools: [{ name: 'read', description: 'd', parameters: { a: 1 } }] },
     settingsManager: { getSessionShareDestination: () => 'gist' },
   } as ShareableSession;

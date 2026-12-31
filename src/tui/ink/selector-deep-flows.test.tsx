@@ -66,7 +66,7 @@ function makeRuntime() {
       setApiKey: async (p: string, k: string) => { authCalls.push([p, k]); },
       removeApiKey: async (p: string) => { authCalls.push([p, '']); },
     },
-    sessionManager: { getEntries: () => [], getSessionId: () => 's1', getCwd: () => '/tmp/project' },
+    sessionManager: { getEntries: () => [], getSessionId: () => 's1', getCwd: () => '/tmp/project' } as any,
     getTree: () => [],
     getLeafId: () => null,
     getUserMessagesForForking: () => [{ entryId: 'e1', text: 'cau hoi cu' }],

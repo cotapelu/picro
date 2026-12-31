@@ -15,7 +15,7 @@ describe('buildBugReportBundle', () => {
       sessionManager: {
         getSessionName: vi.fn().mockReturnValue('test-session'),
         getCwd: vi.fn().mockReturnValue('/test/cwd'),
-      },
+      } as any,
       messages: [{ role: 'user', content: 'test' }],
       thinkingLevel: 'medium',
       extensionRunner: {
@@ -86,7 +86,7 @@ describe('buildBugReportBundle', () => {
       sessionManager: {
         getSessionName: vi.fn().mockReturnValue('test'),
         getCwd: vi.fn().mockReturnValue('/test'),
-      },
+      } as any,
       messages: [],
       thinkingLevel: 'off',
       extensionRunner: { getRegisteredCommands: vi.fn().mockReturnValue([]), getErrors: vi.fn().mockReturnValue([]) },

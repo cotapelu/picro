@@ -21,7 +21,7 @@ describe('AgentSession more unit', () => {
   it('retryAttempt returns 0 initially', () => {
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
-      sessionManager: { getLeafId: vi.fn() },
+      sessionManager: { getLeafId: vi.fn() } as any,
       settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
       resourceLoader: {} as any,
@@ -33,7 +33,7 @@ describe('AgentSession more unit', () => {
   it('isCompacting false initially', () => {
     const agentSession = new AgentSession({
       agent: { subscribe: () => () => {} } as any,
-      sessionManager: { getLeafId: vi.fn() },
+      sessionManager: { getLeafId: vi.fn() } as any,
       settingsManager: { getCompactionEnabled: vi.fn(), setCompactionEnabled: vi.fn() } as any,
       cwd: '/test',
       resourceLoader: {} as any,
