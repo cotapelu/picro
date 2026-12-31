@@ -174,7 +174,8 @@ export class PrioritizedEventEmitter {
       for (let p = PRIORITY.CRITICAL; p >= PRIORITY.LOW; p--) {
         const queue = this.queues[p];
         while (queue.length > 0) {
-          const item = queue.shift()!;
+          const item = queue.shift();
+          if (item === undefined) break;
           await this._emitInternal(item.event);
         }
       }

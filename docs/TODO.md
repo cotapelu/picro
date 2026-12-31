@@ -17,7 +17,7 @@
 | Build | ✅ Pass (tsc + copy-assets) | docs/PROJECT_STATE.md |
 | Tests | ✅ 5265 pass / 3 skipped / 0 fail (đã chạy: 283 file, 5268 tests) | docs/AGENT_METRICS.md |
 | Typecheck | ✅ 0 errors (tsrs --noEmit) | docs/AGENT_METRICS.md iter 55 |
-| Lint | ✅ 0 errors / 454 warnings (344 no-explicit-any, 48 non-null-assertion, 62 complexity) | docs/TODO.md (đo lúc nay) |
+| Lint | ✅ 0 errors / 451 warnings (344 no-explicit-any, 45 non-null-assertion, 62 complexity) | docs/TODO.md (đo lúc nay) |
 | Security | ⚠️ 1 high (ws — GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525) | npm audit |
 | Coverage | ✅ ≥80% gate | docs/PROJECT_STATE.md |
 
@@ -113,7 +113,7 @@
 **Trạng thái:** ✅ done — cli-args.ts --web flag + --mode web; main.ts startWebMode(); dist/web bundle (index.html, app.js, components); typecheck 0 errors; build pass; cli-args tests 88/88 pass; http-server tests 97/97 pass
 
 ### P1-2: Giảm eslint warning debt (461 warnings đo 2026-12-31)
-**Vấn đề:** 344 `no-explicit-any`, 48 non-null `!`, 62 complexity (đo 2026-12-31). Không block `check` nhưng làm mờ cảnh báo thực sự.
+**Vấn đề:** 344 `no-explicit-any`, 45 non-null `!`, 62 complexity (đo 2026-12-31). Không block `check` nhưng làm mờ cảnh báo thực sự.
 **Scope:**
 - Xử lý từng nhóm: `any` → type guards; `!` → optional chaining / narrowing; complexity → extract function
 - Thêm gate `--deny-warnings` vào `npm run check`
@@ -121,7 +121,7 @@
 **Verification:** `npx eslint src/` → số warnings giảm rõ rệt; `npm run check` pass.
 **Kích thước:** Lớn (5-7 ngày)
 **Dependencies:** Không
-**Trạng thái:** 🔄 in-progress — 454 total warnings (đo 2026-12-31): 344 no-explicit-any, 48 no-non-null-assertion, 62 complexity. Removed ~330 + 46 (2026-12-31 batch) + 13 (event-emitter, cache-warming, provider-retry, mermaid, resource-loader, agent-session, bash-tool, App, useSmoothTranscript, TUI, flattenTree, web/main, SettingsList, tool-executor, prioritized-event-emitter, session-manager-branch, ToolExecution, Transcript) non-null-assertion cases manually. interactive-controller.ts: 86 warnings. All tests pass; build pass. Gate --deny-warnings đã thêm vào `npm run check` (P1-2 scope).
+**Trạng thái:** 🔄 in-progress — 451 total warnings (đo 2026-12-31): 344 no-explicit-any, 45 no-non-null-assertion, 62 complexity. Removed ~330 + 46 (2026-12-31 batch) + 13 (event-emitter, cache-warming, provider-retry, mermaid, resource-loader, agent-session, bash-tool, App, useSmoothTranscript, TUI, flattenTree, web/main, SettingsList, tool-executor, prioritized-event-emitter, session-manager-branch, ToolExecution, Transcript) non-null-assertion cases manually. interactive-controller.ts: 86 warnings. All tests pass; build pass. Gate --deny-warnings đã thêm vào `npm run check` (P1-2 scope).
 
 ### P1-3: Enable type-check cho test files
 **Vấn đề:** tsconfig exclude `**/*.test.ts` → lỗi type trong test chỉ lộ ra khi vitest chạy.
@@ -204,7 +204,7 @@ Bước 11: P2-1 + P2-2 — Cập nhật docs + commit sau mỗi task
 | 5 | P0-5 session-share.ts CJS | ✅ done | grep require() trong session-share.ts: rỗng (không còn require CJS) |
 | 6 | P0-6 interactive-mode.ts deprecated | ✅ done | Thêm @deprecated JSDoc; tsrs --noEmit: 0 errors |
 | 7 | P1-1 --web CLI flag | ✅ done | cli-args.ts --web flag + --mode web; main.ts startWebMode(); dist/web bundle (index.html, app.js, components); typecheck 0 errors; build pass; cli-args tests 88/88 pass |
-| 8 | P1-2 eslint warnings | 🔄 in-progress | 454 total warnings (344 no-explicit-any, 48 no-non-null-assertion, 62 complexity); interactive-controller.ts: 86 warnings | 
+| 8 | P1-2 eslint warnings | 🔄 in-progress | 451 total warnings (344 no-explicit-any, 45 no-non-null-assertion, 62 complexity); interactive-controller.ts: 86 warnings | 
 | 9 | P1-3 type-check tests | ✅ done | Tạo tsconfig.test.json bao gồm test files vào type-check. Sửa được: 'dequeue-one'→'one-at-a-time', cacheRead/cacheWrite trong usage objects, AgentLoop constructor args, async generator pattern, as any casts cho mock objects, SessionManager mock casts, Agent mock casts, AuthStorage.fromStorage(), vi.mocked(fs.existsSync/readFileSync). Giảm từ ~1215 → ~355 lỗi type (còn lại chủ yếu là cast missing properties, private property access, import extensions trong test files). Vitest: 5254 passed / 11 failed (pre-existing, không liên quan type errors). |
 | 10 | P1-4 side-effect-in-render | ✅ done | CMDInappExecution.tsx: xóa preview.setText() và preview.invalidate() khỏi render, chuyển sang tạo VisualLinePreview mới với text đã đúng trong constructor, chỉ gọi render() (read-only). Typecheck 0 errors, eslint 0 errors, tui tests 456/456 pass. |
 | 11 | P2-1 + P2-2 docs + commit | ✅ done | Cập nhật docs/AGENT_METRICS.md (Iterations 56-60), docs/AGENT_PROFILE.md (weaknesses: warning debt ~911, side-effect-in-render fixed, test files type-check enabled), docs/TODO.md progress table. Git status sạch. |

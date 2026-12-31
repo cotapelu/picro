@@ -409,7 +409,8 @@ export function sliceTranscript(
 function findMutableTailStart(items: readonly TranscriptItem[]): number {
   let mutableTailStart = items.length;
   for (let i = items.length - 1; i >= 0; i--) {
-    if (!isMutableItem(items[i]!)) break;
+    const item = items[i];
+    if (item === undefined || !isMutableItem(item)) break;
     mutableTailStart = i;
   }
   return mutableTailStart;

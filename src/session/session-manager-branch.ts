@@ -49,7 +49,8 @@ export function buildTree(
   // Sort children by timestamp
   const stack: SessionTreeNode[] = [...roots];
   while (stack.length > 0) {
-    const node = stack.pop()!;
+    const node = stack.pop();
+    if (node === undefined) break;
     node.children.sort(
       (a, b) =>
         new Date(a.entry.timestamp).getTime() -
