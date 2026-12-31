@@ -18,7 +18,7 @@ import type { Context } from "../llm/index.js";
 
 // Helper to create mock LLM stream that errors before finalMessage
 const createMockLLMStreamErrorNoDone = (chunks: string[], errorMsg: string) => {
-  return async function* (
+  return Promise.resolve(async function* (
     _context: Context,
     _options?: any,
   ): AsyncIterable<any> {
@@ -27,7 +27,7 @@ const createMockLLMStreamErrorNoDone = (chunks: string[], errorMsg: string) => {
     }
     // Simulate error without sending 'done'
     throw new Error(errorMsg);
-  };
+  }());
 };
 
 const defaultLLMComplete = async (
@@ -48,7 +48,7 @@ const defaultLLMComplete = async (
 });
 
 const createMockLLMStream = (chunks: string[]) => {
-  return async function* (
+  return Promise.resolve(async function* (
     _context: Context,
     _options?: any,
   ): AsyncIterable<any> {
@@ -56,7 +56,7 @@ const createMockLLMStream = (chunks: string[]) => {
       yield { type: "text_delta", delta: chunk };
     }
     yield { type: "done" };
-  };
+  }());
 };
 
 class SimpleStrategy implements LoopStrategy {

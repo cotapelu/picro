@@ -39,7 +39,7 @@ const defaultLLMComplete = createMockLLMComplete({
 });
 
 const createMockLLMStream = (chunks: string[]) => {
-  return async function* (
+  return Promise.resolve(async function* (
     _context: Context,
     _options?: any,
   ): AsyncIterable<any> {
@@ -47,7 +47,7 @@ const createMockLLMStream = (chunks: string[]) => {
       yield { type: "text_delta", delta: chunk };
     }
     yield { type: "done" };
-  };
+  }());
 };
 
 const defaultLLMStream = createMockLLMStream(["Hello", " World"]);

@@ -62,7 +62,7 @@ function createLoop(streamFn: any) {
 
 /** A stream whose only turn ends with finish_reason 'length' and text only. */
 function truncatedStream() {
-  return async function* () {
+  return Promise.resolve(async function* () {
     const partial = assistantMessage([]);
     yield { type: 'start', partial };
     partial.content.push({ type: 'thinking', thinking: 'suý nghĩ rất dài...' });
@@ -70,7 +70,7 @@ function truncatedStream() {
     partial.content.push({ type: 'text', text: 'câu trả lời bị cắt' });
     partial.stopReason = 'length' as any;
     yield { type: 'done', reason: 'length', message: partial };
-  };
+  }());
 }
 
 function collectEvents(loop: AgentLoop, type: string): any[] {
@@ -183,7 +183,7 @@ describe('AgentLoop - errored/aborted responses must not execute tool calls', ()
   // command cut mid-string). They must fail with an explanation instead.
   function streamWithStopReason(stopReason: 'error' | 'aborted') {
     let call = 0;
-    return async function* () {
+    return Promise.resolve(async function* () {
       call += 1;
       const partial = assistantMessage([]);
       yield { type: 'start', partial };
@@ -196,7 +196,7 @@ describe('AgentLoop - errored/aborted responses must not execute tool calls', ()
       partial.content.push({ type: 'text', text: 'recovered' });
       partial.stopReason = 'stop' as any;
       yield { type: 'done', reason: 'stop', message: partial };
-    };
+    }());
   }
 
   it.each(['error', 'aborted'] as const)('fails tool calls from a %s response instead of executing them', async (stopReason) => {

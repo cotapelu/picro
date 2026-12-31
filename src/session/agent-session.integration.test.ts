@@ -65,7 +65,7 @@ function createSequentialMockLLM(responses: string[]) {
  */
 function createSequentialMockStreamLLM(responses: string[]) {
   let idx = 0;
-  return async function* (_prompt: string, _tools: any[]) {
+  return Promise.resolve(async function* (_prompt: string, _tools: any[]) {
     const text = responses[idx % responses.length];
     idx += 1;
     const partial: any = { role: 'assistant', content: [], stopReason: 'stop', timestamp: Date.now() };
@@ -73,7 +73,7 @@ function createSequentialMockStreamLLM(responses: string[]) {
     partial.content.push({ type: 'text', text });
     yield { type: 'text_delta', contentIndex: 0, delta: text, partial };
     yield { type: 'done', reason: 'stop', message: partial };
-  };
+  }());
 }
 
 /** Extract the assistant turn's text, so assertions check the answer not just the shape. */

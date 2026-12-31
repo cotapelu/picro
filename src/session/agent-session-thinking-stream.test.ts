@@ -56,7 +56,7 @@ function assistantMessage(content: any[], stopReason = 'stop'): AssistantMessage
  */
 function thinkingStream() {
   let rounds = 0;
-  return async function* () {
+  return Promise.resolve(async function* () {
     rounds += 1;
     const partial = assistantMessage([]);
     yield { type: 'start', partial };
@@ -74,7 +74,7 @@ function thinkingStream() {
       partial.stopReason = 'stop' as any;
       yield { type: 'done', reason: 'stop', message: partial };
     }
-  };
+  }());
 }
 
 function createLoop(streamFn: any) {
