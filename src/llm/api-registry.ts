@@ -28,7 +28,11 @@ class ApiRegistry {
 
     if (this.clients.has(key)) {
       this.stats[key].lastUsed = Date.now();
-      return this.clients.get(key)!;
+      const client = this.clients.get(key);
+      if (client === undefined) {
+        throw new Error(`Client ${key} not found`);
+      }
+      return client;
     }
 
     // Create new client

@@ -39,7 +39,8 @@ export interface InkKeyFlags {
 /** Ký tự in được (chữ, số, symbol) theo sau không có modifier đặc biệt. */
 function printable(data: string): string | undefined {
   if (data.length === 0) return undefined;
-  const code = data.codePointAt(0)!;
+  const code = data.codePointAt(0);
+  if (code === undefined) return undefined;
   return code >= 32 && code !== 127 ? data : undefined;
 }
 

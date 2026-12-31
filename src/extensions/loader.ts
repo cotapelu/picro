@@ -102,7 +102,7 @@ export async function loadExtension(
         `(expected index.ts, index.js or package.json "pi.extensions")`
       );
     }
-    extensionPath = entries[0]!;
+    extensionPath = entries[0];
   } else if (resolvedPath.endsWith(".js")) {
     extensionDir = resolve(resolvedPath, "..");
   }

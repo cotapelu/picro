@@ -58,7 +58,11 @@ export class ExtensionRunner {
     if (!this.handlers.has(eventType)) {
       this.handlers.set(eventType, new Set());
     }
-    this.handlers.get(eventType)!.add(handler);
+    const handlers = this.handlers.get(eventType);
+    if (handlers === undefined) {
+      throw new Error(`Handlers not initialized for ${eventType}`);
+    }
+    handlers.add(handler);
 
     return () => {
       this.handlers.get(eventType)?.delete(handler);

@@ -123,7 +123,8 @@ function isSpacingMark(char: string): boolean {
 
 /** Kiểm tra nhanh một đoạn có thể là emoji RGI. */
 function couldBeEmoji(segment: string): boolean {
-  const cp = segment.codePointAt(0)!;
+  const cp = segment.codePointAt(0);
+  if (cp === undefined) return false;
   return (
     (cp >= EMOJI_LO && cp <= EMOJI_HI) ||
     (cp >= MISC_TECH_LO && cp <= MISC_TECH_HI) ||
@@ -160,7 +161,8 @@ function graphemeWidth(segment: string): number {
 function clusterWidth(segment: string): number {
   const base = segment.replace(LEADING_NON_PRINTING, "");
   if (base.length === 0) return 0;
-  const baseCp = base.codePointAt(0)!;
+  const baseCp = base.codePointAt(0);
+  if (baseCp === undefined) return 0;
   let width = graphemeWidth(base);
   const rest = base.slice(String.fromCodePoint(baseCp).length);
   for (const char of rest) {
