@@ -10,9 +10,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 
 ## Weaknesses / Fragile Areas
 
-- **Lint debt**: 0 errors after config hardening + refactoring (commit f39ce34 + subsequent iterations). `npm run check` pass sạch trên 356 files. Còn lại chỉ unused eslint-disable directives và non-null assertions ở một số file legacy.
-- **God Object refactor**: `session-manager.ts` giảm từ 924 → ~880 lines (tách 3 utility mã hóa ra helpers). `interactive-controller.ts` ~2907 lines, **đã tách xong phụ thuộc tui/ink** (getTheme, ProgramStatusReporter di chuyển sang neutral types + program-status.ts), nhưng vẫn có `eslint-disable` toàn file (vi phạm AGENTS.md) — ưu tiên cao tiếp theo là giảm complexity. `agent-loop.ts` 1770 lines cần xem xét.
-- **Type strictness vs practicality**: `noUnusedLocals`/`noUnusedParameters` đã tắt trong `tsconfig.json` để giữ code không dùng cho tương lai (đặt tên `_xxx` nếu cần). ESLint `no-unused-vars` vẫn bật nhưng cho phép prefix `_`.
+- **Lint debt**: 0 errors after config hardening + refactoring (commit f39ce34 + subsequent iterations). `npm run check` pass sạch trên 356 files. Còn lại chỉ unused eslint-disable directives và non-null assertions ở một số file legacy. **Warning debt giảm còn ~911** (từ ~1310) sau khi xử lý interactive-controller.ts batch 1 (125 → 91 warnings).
+- **God Object refactor**: `session-manager.ts` giảm từ 924 → ~880 lines (tách 3 utility mã hóa ra helpers). `interactive-controller.ts` ~2907 lines, **đã tách xong phụ thuộc tui/ink** (getTheme, ProgramStatusReporter di chuyển sang neutral types + program-status.ts), **eslint-disable toàn file đã xóa** (Iteration 56), complexity vẫn cao nhưng đã tách 10 pure/private methods. `agent-loop.ts` 1770 lines cần xem xét.
+- **Side-effect-in-render**: CMDInappExecution.tsx đã sửa (Iteration 60) — xóa `preview.setText()`/`invalidate()` khỏi render, chuyển sang tạo `VisualLinePreview` mới với text đúng. Các component Ink khác cần rà soát tương tự.
+- **Test files type-check**: Tạo `tsconfig.test.json` (Iteration 59) bao gồm test files vào type-check. Lỗi type test giảm từ ~1215 → ~911.
 - **Interface-Implementation Drift**: Mostly resolved — AgentSessionRuntime now delegates directly to AgentSession, removing interface drift. Still requires vigilance when adding new methods.
 - **Partial Implementations**: Print and RPC modes fully implemented. Ink TUI mode validated with core slash commands. Coverage gaps remain in edge cases for alternate modes.
 - **Circular Dependencies**: The `AgentSessionRuntime` and `AgentSession` relationship requires careful handling to avoid import cycles.

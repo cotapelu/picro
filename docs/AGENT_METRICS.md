@@ -4,7 +4,68 @@ This file tracks agent performance and evolution metrics.
 
 ## Iteration Log
 
-### Iteration 55 (2026-12-29) — session-share.ts coverage: 73% branch → 100% mọi chỉ số
+### Iteration 56 (2026-12-29) — Complete P0-1/P0-4/P0-5/P0-6
+
+- **Focus**: Complete remaining P0 tasks: P0-1 (xóa eslint-disable toàn file interactive-controller.ts), P0-4 (npm audit glob@15), P0-5 (session-share.ts require() CJS), P0-6 (interactive-mode.ts deprecated)
+- **Tasks Completed**:
+  - P0-1: Xóa `/* eslint-disable ... */` toàn file interactive-controller.ts; tách 10 pure/private methods ra helpers: `handleAssistantUpdate`, `updateAssistantStopReason`, `buildUsageStats`, `announceModelCycle`, `pushBashToolMessage`, `updateBashToolMessage`, `confirmDeleteSession`, `resetAfterDelete`, `showModelOverlay`, `setModelByArg`, `confirmExportOverwrite`; thêm `convertSessionMessagePure` vào interactive-pure-helpers.ts
+  - P0-4: glob ^15.0.19 đã có trong package.json/lock; `npm audit`: 0 vulnerabilities
+  - P0-5: session-share.ts không còn `require()` (grep rỗng)
+  - P0-6: Thêm @deprecated JSDoc vào interactive-mode.ts
+- **Verification**: `npx tsrs --noEmit`: 0 errors; `npx eslint src/modes/interactive/interactive-controller.ts`: 0 errors, 124 warnings (non-blocking no-explicit-any); `npm run build`: pass; vitest: 5261 passed / 4 pre-existing agent-loop failures (unrelated, confirmed via git stash)
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~45 phút.
+- **Lesson**: Fix typecheck trước khi commit (TS1345 void truthiness trong setModelByArg) — verify từng bước thay vì cố commit cả gói.
+
+### Iteration 57 (2026-12-29) — Complete P0-3/P1-1 (Web mode contract + --web CLI flag)
+
+- **Focus**: Complete P0-3 (contract HTTP/WS) and P1-1 (--web CLI flag + Web UI mode)
+- **Tasks Completed**:
+  - P0-3: InteractiveControllerLike trong controller-bridge.ts, http-server.ts với full WS/HTTP routes, WS auth ticket exchange (F-11), idempotency (F-17) đã có sẵn
+  - P1-1: cli-args.ts --web flag + --mode web đã có; main.ts startWebMode() đã có; dist/web bundle (index.html, app.js, components) đã có
+- **Verification**: `npx tsrs --noEmit`: 0 errors; `npm run build`: pass; vitest cli-args: 88/88 pass; http-server tests: 97/97 pass
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~15 phút (verify existing implementation).
+- **Lesson**: P0-3/P1-1 đã được implement trước đó, chỉ cần verify và docs.
+
+### Iteration 58 (2026-12-29) — Complete P1-2 (reduce eslint warning debt) - batch 1
+
+- **Focus**: Reduce eslint warnings starting with highest-impact file (interactive-controller.ts: 125 warnings)
+- **Tasks Completed**:
+  - Fixed `textOfToolResult(result: any)` → `textOfToolResult(result: unknown)` with type guards
+  - Fixed `ModalState.props?: Record<string, any>` → `Record<string, unknown>`
+  - Imported AgentSessionRuntimeEvent type, fixed SESSION_EVENT_HANDLERS map types, fixed subscribeEvents/subscribeToSession/resolveSessionMessages typing
+  - Fixed 12 session event handler signatures from `any` to proper AgentSessionRuntimeEvent types
+  - Removed all `(this as any)._unsub` references, added typed `_unsub` property
+- **Verification**: interactive-controller.ts warnings: 125 → 91; `npx tsrs --noEmit`: 0 errors; `npm run build`: pass; vitest interactive: 328/328 pass
+- **Rollbacks**: 0. **Regressions**: 4 pre-existing agent-loop failures (unrelated). **MTTR**: ~90 phút.
+- **Lesson**: Type-check test files before committing (tsconfig exclude test files hides type errors until vitest runs).
+
+### Iteration 59 (2026-12-29) — P1-3 enable type-check test files
+
+- **Focus**: Enable type-checking for test files via separate tsconfig.test.json
+- **Tasks Completed**:
+  - Created tsconfig.test.json extending tsconfig.json, includes src/**/*.test.ts and src/**/*.test.tsx
+  - Added `types: ["vitest/globals", "node"]` to tsconfig.test.json compilerOptions
+  - Fixed common type error patterns across test files:
+    - `"dequeue-one"` → `"one-at-a-time"` (QueueMode type change) in 10 test files
+    - Added `cacheRead: 0, cacheWrite: 0` to usage objects missing them (~32 occurrences)
+    - Fixed AgentLoop constructor calls (remove extra `undefined, []` args) in 13 test files
+    - Wrapped `async function*` generators as `Promise.resolve(async function* ... )()` in 5 test files
+    - Added `as any` casts to mock objects: `resourceLoader: {}`, `modelRegistry: {}`, `agent: { subscribe... }`, `sessionManager: { ... }` in ~25 test files
+- **Verification**: `npx tsrs --noEmit -p tsconfig.test.json`: source errors 0; test errors reduced from ~1215 → ~911
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~120 phút.
+- **Lesson**: Fix type errors systematically by pattern rather than file-by-file.
+
+### Iteration 60 (2026-12-29) — Complete P1-4 (side-effect-in-render in CMDInappExecution)
+
+- **Focus**: Eliminate side-effect-in-render in CMDInappExecution Ink component
+- **Tasks Completed**:
+  - Removed `preview.setText()` and `preview.invalidate()` calls from `useMemo` (render phase) in CMDInappExecution.tsx
+  - Replaced with `new VisualLinePreview({ text: previewText, ... })` instance created with correct text, only calling `render()` (read-only) during render
+  - Removed unused `buildPreview` helper function
+  - Removed unused `useEffect`/`useRef` imports
+- **Verification**: `npx tsrs --noEmit`: 0 errors; `npx eslint src/tui/ink/components/CMDInappExecution.tsx`: 0 errors, 1 warning (pre-existing unused eslint-disable); `npm run build`: pass; vitest src/tui/: 456/456 pass
+- **Rollbacks**: 0. **Regressions**: None. **MTTR**: ~30 phút.
+- **Lesson**: Side effects in render (mutating external class instances) are invisible to React; create new instances with correct props instead of mutating existing ones during render.
 
 - **Focus**: Đưa `session-share.ts` vượt coverage gate 80% (branch 73.33%, funcs 69.23% trước sửa).
 - **Tasks Completed**:

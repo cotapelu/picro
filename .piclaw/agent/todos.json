@@ -3,37 +3,32 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete P1-4 side-effect-in-render",
+      "name": "Complete P2-1/P2-2 docs + commit",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Read P1-4 details and find Ink components with side-effect in render",
+          "content": "Read docs/AGENT_METRICS.md, AGENT_PROFILE.md, EVOLUTION.md",
           "status": "in_progress"
         },
         {
           "id": "task-2",
-          "content": "Fix side-effect-in-render in Ink components",
+          "content": "Update docs with real metrics from completed tasks",
           "status": "pending"
         },
         {
           "id": "task-3",
-          "content": "Run typecheck + build + tests",
+          "content": "Update TODO.md progress table for P2-1/P2-2",
           "status": "pending"
         },
         {
           "id": "task-4",
-          "content": "Update docs/TODO.md progress table",
-          "status": "pending"
-        },
-        {
-          "id": "task-5",
           "content": "Commit all changes",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 6,
+  "nextTaskId": 5,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-31T00:08:44.787Z"
+  "updatedAt": "2026-12-31T00:12:39.978Z"
 }
