@@ -24,11 +24,15 @@ export function buildSessionTree(sessions: readonly SessionInfo[]): SessionTreeN
 
   for (const session of sessions) {
     const sessionPath = session.path ?? session.id;
-    const node = byPath.get(sessionPath)!;
+    const node = byPath.get(sessionPath);
+    if (!node) continue;
     const parentPath = session.parentSessionPath;
 
     if (parentPath && byPath.has(parentPath)) {
-      byPath.get(parentPath)!.children.push(node);
+      const parent = byPath.get(parentPath);
+      if (parent) {
+        parent.children.push(node);
+      }
     } else {
       roots.push(node);
     }

@@ -87,7 +87,8 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
     const all: SessionTreeNode[] = [];
     const pre = [...roots];
     while (pre.length > 0) {
-      const node = pre.pop()!;
+      const node = pre.pop();
+      if (!node) continue;
       all.push(node);
       for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]);
     }

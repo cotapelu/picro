@@ -16,8 +16,10 @@ export class KillRing {
   push(text: string, opts: { prepend: boolean; accumulate?: boolean }): void {
     if (!text) return;
     if (opts.accumulate === true && this.ring.length > 0) {
-      const last = this.ring.pop()!;
-      this.ring.push(opts.prepend ? text + last : last + text);
+      const last = this.ring.pop();
+      if (last !== undefined) {
+        this.ring.push(opts.prepend ? text + last : last + text);
+      }
     } else {
       this.ring.push(text);
     }
@@ -29,8 +31,10 @@ export class KillRing {
 
   rotate(): void {
     if (this.ring.length > 1) {
-      const last = this.ring.pop()!;
-      this.ring.unshift(last);
+      const last = this.ring.pop();
+      if (last !== undefined) {
+        this.ring.unshift(last);
+      }
     }
   }
 
