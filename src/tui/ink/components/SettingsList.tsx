@@ -355,7 +355,10 @@ export const SettingsList: React.FC<SettingsListProps> = ({
     search,
     setSearch,
     submenuValue,
-    () => renderSubmenu(selected!, _onChange, setSubmenuValue, width),
+    () => {
+      if (selected === undefined) return null;
+      return renderSubmenu(selected, _onChange, setSubmenuValue, width);
+    },
     visible,
     maxLabelWidth,
     width,

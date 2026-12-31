@@ -50,7 +50,9 @@ async function bootstrap(): Promise<void> {
   await bridge.ready();
 
   const { WebApp } = await import("./WebApp.js");
-  const root = createRoot(document.getElementById("root")!);
+  const rootElement = document.getElementById("root");
+  if (rootElement === null) return;
+  const root = createRoot(rootElement);
   root.render(React.createElement(WebApp, { bridge }));
 }
 
