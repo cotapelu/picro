@@ -9,7 +9,7 @@ import * as readline from 'node:readline';
 import type { SessionInfo } from "../session/session-manager.js";
 
 /** Sessions loader function type */
-export type SessionsLoader = (onProgress?: (info: any) => void) => Promise<SessionInfo[]>;
+export type SessionsLoader = (onProgress?: (info: SessionInfo) => void) => Promise<SessionInfo[]>;
 
 /** Show CLI session selector and return selected session path or null if cancelled */
 

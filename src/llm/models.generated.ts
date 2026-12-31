@@ -6455,6 +6455,18 @@ export const MODELS = {
 			contextWindow: 1048576,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
+		"z-ai/glm-5.4:tee": {
+			id: "z-ai/glm-5.4:tee",
+			name: "Z.ai: GLM 5.4 (TEE)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 1.4, output: 4.4, cacheRead: 0.25998, cacheWrite: 0 },
+			contextWindow: 262144,
+			maxTokens: 131072
+		} satisfies Model<"openai-completions">,
 		"z-ai/glm-5v-turbo": {
 			id: "z-ai/glm-5v-turbo",
 			name: "GLM-5V-Turbo",
@@ -6786,7 +6798,7 @@ export const MODELS = {
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
-			input: ["text"],
+			input: ["text", "image"],
 			cost: { input: 1.8, output: 5.75, cacheRead: 0.45, cacheWrite: 0 },
 			contextWindow: 1048576,
 			maxTokens: 943718
