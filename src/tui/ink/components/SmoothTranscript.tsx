@@ -58,21 +58,21 @@ function truncateItemToLines(item: TranscriptItem, width: number, maxLines: numb
       // Có cả thinking và text: giữ toàn bộ text, cắt thinking xuống phần còn lại.
       const remainingForThinking = maxLines - textLines;
       if (remainingForThinking > 0) {
-        result.thinking = truncateTextToLines(item.thinking!, remainingForThinking);
+        result.thinking = truncateTextToLines(item.thinking ?? "", remainingForThinking);
       } else {
         result.thinking = undefined;
       }
     } else if (thinkingLines > 0) {
-      result.thinking = truncateTextToLines(item.thinking!, maxLines);
+      result.thinking = truncateTextToLines(item.thinking ?? "", maxLines);
     } else if (textLines > 0) {
-      result.text = truncateTextToLines(item.text!, maxLines);
+      result.text = truncateTextToLines(item.text ?? "", maxLines);
     }
   } else if (item.text) {
-    result.text = truncateTextToLines(item.text!, maxLines);
+    result.text = truncateTextToLines(item.text, maxLines);
   } else if (item.command) {
-    result.command = truncateTextToLines(item.command!, maxLines);
+    result.command = truncateTextToLines(item.command, maxLines);
   } else if (item.output) {
-    result.output = truncateTextToLines(item.output!, maxLines);
+    result.output = truncateTextToLines(item.output, maxLines);
   }
 
   return result;
@@ -94,7 +94,8 @@ function sliceViewportEnd(
   const kept: TranscriptItem[] = [];
   let used = 0;
   for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i]!;
+    const item = items[i];
+    if (item === undefined) break;
     const lines = itemLineCount(item, width);
     if (kept.length > 0 && used + lines > maxLines) {
       // Cắt item này để chỉ còn (maxLines - used) dòng, rồi dừng.

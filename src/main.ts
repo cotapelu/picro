@@ -327,7 +327,11 @@ async function main(): Promise<void> {
   } else if (parsed.fork) {
     const resolved = await resolveSessionPath(parsed.fork, cwd, services.sessionDir);
     if (resolved.type === "path" || resolved.type === "local") {
-      sessionManager = SessionManager.open(resolved.path!, services.sessionDir);
+      if (resolved.path === undefined) {
+        console.error(`No session found matching '${resolved.arg}'`);
+        process.exit(1);
+      }
+      sessionManager = SessionManager.open(resolved.path, services.sessionDir);
     } else {
       console.error(`No session found matching '${resolved.arg}'`);
       process.exit(1);
@@ -337,14 +341,22 @@ async function main(): Promise<void> {
   } else if (parsed.session) {
     const resolved = await resolveSessionPath(parsed.session, cwd, services.sessionDir);
     if (resolved.type === "path" || resolved.type === "local") {
-      sessionManager = SessionManager.open(resolved.path!, services.sessionDir);
+      if (resolved.path === undefined) {
+        console.error(`No session found matching '${resolved.arg}'`);
+        process.exit(1);
+      }
+      sessionManager = SessionManager.open(resolved.path, services.sessionDir);
     } else if (resolved.type === "global") {
       console.log(`Session found in different project: ${resolved.cwd}`);
       const shouldFork = await promptConfirm(`Fork this session into current project? (y/N): `);
       if (!shouldFork) {
         process.exit(0);
       }
-      sessionManager = SessionManager.open(resolved.path!, services.sessionDir);
+      if (resolved.path === undefined) {
+        console.error(`No session found matching '${resolved.arg}'`);
+        process.exit(1);
+      }
+      sessionManager = SessionManager.open(resolved.path, services.sessionDir);
     } else {
       console.error(`No session found matching '${resolved.arg}'`);
       process.exit(1);
@@ -440,7 +452,9 @@ async function main(): Promise<void> {
       await disposeRuntime();
       process.exit(0);
     }
-    await runtime.switchSession(missingCwdIssue.sessionFile!, { cwdOverride: selectedCwd });
+    if (missingCwdIssue.sessionFile !== undefined) {
+      await runtime.switchSession(missingCwdIssue.sessionFile, { cwdOverride: selectedCwd });
+    }
   }
 
   // Prepare initial message from files only (no stdin)

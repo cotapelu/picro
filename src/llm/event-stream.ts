@@ -35,8 +35,10 @@ export class AssistantMessageEventStream implements AsyncIterable<AssistantMessa
 
     if (event.type === 'done' || event.type === 'error') {
       this.done = true;
-      const result = event.type === 'done' ? (event as any).message! : (event as any).error!;
-      this.resolveFinal(result);
+      const result = event.type === 'done' ? event.message : event.error;
+      if (result !== undefined) {
+        this.resolveFinal(result);
+      }
     }
 
     const waiter = this.waiting.shift();
@@ -64,7 +66,8 @@ export class AssistantMessageEventStream implements AsyncIterable<AssistantMessa
       this.resolveFinal(result);
     }
     while (this.waiting.length > 0) {
-      const waiter = this.waiting.shift()!;
+      const waiter = this.waiting.shift();
+      if (waiter === undefined) break;
       waiter({ value: undefined as any, done: true });
     }
   }
@@ -76,7 +79,9 @@ export class AssistantMessageEventStream implements AsyncIterable<AssistantMessa
   async *[Symbol.asyncIterator](): AsyncIterator<AssistantMessageEvent> {
     while (true) {
       if (this.queue.length > 0) {
-        yield this.queue.shift()!;
+        const item = this.queue.shift();
+        if (item === undefined) return;
+        yield item;
       } else if (this.done) {
         return;
       } else {

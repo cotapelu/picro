@@ -319,7 +319,9 @@ export class ProcessTerminal implements Terminal {
 
     // Handler that pipes stdin data through the buffer
     this.stdinDataHandler = (data: string) => {
-      this.stdinBuffer!.process(data);
+      if (this.stdinBuffer !== undefined) {
+        this.stdinBuffer.process(data);
+      }
     };
   }
 
@@ -341,7 +343,9 @@ export class ProcessTerminal implements Terminal {
    */
   private queryAndEnableKittyProtocol(): void {
     this.setupStdinBuffer();
-    process.stdin.on("data", this.stdinDataHandler!);
+    if (this.stdinDataHandler !== undefined) {
+      process.stdin.on("data", this.stdinDataHandler);
+    }
     this.keyboardProtocolPushed = true;
     this.pendingKeyboardProtocolDeviceAttributes += 1;
     this.clearKeyboardProtocolNegotiationBuffer();
@@ -720,9 +724,10 @@ export class ProcessTerminal implements Terminal {
 
       // If onLateReply is provided, also set up a longer timeout for late replies
       if (options.onLateReply) {
+        const onLateReply = options.onLateReply;
         setTimeout(() => {
           if (this.colorQueryResolve) {
-            options.onLateReply!(this.terminalColors);
+            onLateReply(this.terminalColors);
           }
         }, options.timeoutMs * 5);
       }
