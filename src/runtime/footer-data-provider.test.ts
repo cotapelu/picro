@@ -144,15 +144,13 @@ describe('createFooterDataProvider', () => {
 
 describe('getGitInfo', () => {
   beforeEach(async () => {
-    const cp = await import('child_process');
+    const cp = await import('child_process') as any;
     // Reset the mock to a fresh mock function before each test
-    // @ts-expect-error
     cp.spawnSync = vi.fn();
   });
 
   it('returns null when not in a git repo', async () => {
-    const cp = await import('child_process');
-    // @ts-expect-error
+    const cp = await import('child_process') as any;
     cp.spawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' });
 
     const mod = await import('./footer-data-provider.js');
@@ -162,8 +160,7 @@ describe('getGitInfo', () => {
   });
 
   it('returns git info when in a git repo', async () => {
-    const cp = await import('child_process');
-    // @ts-expect-error
+    const cp = await import('child_process') as any;
     cp.spawnSync
       .mockImplementationOnce((cmd: string, args: string[]) => {
         if (cmd === 'git' && args[0] === 'branch') return { status: 0, stdout: 'main\n', stderr: '' };
@@ -190,8 +187,7 @@ describe('getGitInfo', () => {
   });
 
   it('detects dirty working tree', async () => {
-    const cp = await import('child_process');
-    // @ts-expect-error
+    const cp = await import('child_process') as any;
     cp.spawnSync
       .mockImplementationOnce((cmd: string, args: string[]) => {
         if (cmd === 'git' && args[0] === 'branch') return { status: 0, stdout: 'feature\n', stderr: '' };
@@ -213,8 +209,7 @@ describe('getGitInfo', () => {
   });
 
   it('includes ahead/behind counts', async () => {
-    const cp = await import('child_process');
-    // @ts-expect-error
+    const cp = await import('child_process') as any;
     cp.spawnSync
       .mockImplementationOnce((cmd: string, args: string[]) => {
         if (cmd === 'git' && args[0] === 'branch') return { status: 0, stdout: 'main\n', stderr: '' };
@@ -239,8 +234,7 @@ describe('getGitInfo', () => {
   });
 
   it('handles spawnSync errors gracefully', async () => {
-    const cp = await import('child_process');
-    // @ts-expect-error
+    const cp = await import('child_process') as any;
     cp.spawnSync.mockImplementation(() => {
       throw new Error('spawn failed');
     });

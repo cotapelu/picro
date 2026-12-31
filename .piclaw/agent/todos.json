@@ -3,26 +3,26 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "Complete P1-3 remaining type errors",
+      "name": "Complete P1-3 remaining type errors (batch 2)",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Fix Promise<AsyncIterable<any>> vs async generator mismatch (60 errors)",
+          "content": "Fix mockReturnValue/mockImplementation/mockResolvedValue errors (32 errors)",
           "status": "in_progress"
         },
         {
           "id": "task-2",
-          "content": "Fix showStatus/showError Mock type mismatch (25 errors)",
+          "content": "Fix private property access errors (_session, fileEntries, leafId, byId, config) (52 errors)",
           "status": "pending"
         },
         {
           "id": "task-3",
-          "content": "Fix Property 'content' does not exist on ToolResult (19 errors)",
+          "content": "Fix ToolContext missing properties (12 errors)",
           "status": "pending"
         },
         {
           "id": "task-4",
-          "content": "Fix private property access errors (_session, config, fileEntries, leafId) (60 errors)",
+          "content": "Fix state does not exist on Agent (10 errors)",
           "status": "pending"
         },
         {
@@ -50,5 +50,5 @@
   ],
   "nextTaskId": 9,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-31T00:14:58.227Z"
+  "updatedAt": "2026-12-31T00:31:51.522Z"
 }

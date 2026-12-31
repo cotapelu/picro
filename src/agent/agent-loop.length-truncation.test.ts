@@ -62,7 +62,7 @@ function createLoop(streamFn: any) {
 
 /** A stream whose only turn ends with finish_reason 'length' and text only. */
 function truncatedStream() {
-  return Promise.resolve(async function* () {
+  return async () => Promise.resolve(async function* () {
     const partial = assistantMessage([]);
     yield { type: 'start', partial };
     partial.content.push({ type: 'thinking', thinking: 'suý nghĩ rất dài...' });
@@ -183,7 +183,7 @@ describe('AgentLoop - errored/aborted responses must not execute tool calls', ()
   // command cut mid-string). They must fail with an explanation instead.
   function streamWithStopReason(stopReason: 'error' | 'aborted') {
     let call = 0;
-    return Promise.resolve(async function* () {
+    return async () => Promise.resolve(async function* () {
       call += 1;
       const partial = assistantMessage([]);
       yield { type: 'start', partial };

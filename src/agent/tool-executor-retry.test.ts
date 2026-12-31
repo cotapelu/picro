@@ -23,7 +23,7 @@ describe('ToolExecutor Retry', () => {
       toolRetryDelayMs: 10,
     });
     call = { id: 'call-1', name: 'test_tool', arguments: {} };
-    context = { round: 0 };
+    context = { round: 0, runtimeState: {} };
   });
 
   afterEach(async () => {
@@ -47,7 +47,7 @@ describe('ToolExecutor Retry', () => {
 
     const result = await executor.execute(call, context);
     expect(result.isError).toBe(true);
-    expect(result.error).toContain('Bad');
+    expect((result as any).error).toContain('Bad');
     expect(handler).toHaveBeenCalledTimes(1);
   });
 

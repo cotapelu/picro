@@ -27,7 +27,7 @@ describe('FollowUpManager', () => {
       queue.enqueue(turn);
       const result = await manager.collect(queue);
       expect(result.length).toBe(1);
-      expect(result[0].content[0].text).toBe('queued');
+      expect((result[0].content[0] as any).text).toBe('queued');
     });
 
     it('appends hook turns after queue turns', async () => {
@@ -46,7 +46,7 @@ describe('FollowUpManager', () => {
       const getFollowUp = vi.fn().mockResolvedValue(hookTurns);
       const result = await manager.collect(queue, getFollowUp);
       expect(result.length).toBe(2);
-      expect(result[1].content[0].text).toBe('hook');
+      expect((result[1].content[0] as any).text).toBe('hook');
     });
 
     it('returns queue turns if hook rejects', async () => {

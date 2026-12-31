@@ -18,16 +18,14 @@ import type { Context } from "../llm/index.js";
 
 // Helper to create mock LLM stream that errors before finalMessage
 const createMockLLMStreamErrorNoDone = (chunks: string[], errorMsg: string) => {
-  return Promise.resolve(async function* (
-    _context: Context,
-    _options?: any,
-  ): AsyncIterable<any> {
-    for (const chunk of chunks) {
-      yield { type: "text_delta", delta: chunk };
-    }
-    // Simulate error without sending 'done'
-    throw new Error(errorMsg);
-  }());
+  return async (_context: Context, _options?: any): Promise<AsyncIterable<any>> => {
+    return Promise.resolve(async function* () {
+      for (const chunk of chunks) {
+        yield { type: "text_delta", delta: chunk };
+      }
+      throw new Error(errorMsg);
+    }());
+  };
 };
 
 const defaultLLMComplete = async (
@@ -48,15 +46,14 @@ const defaultLLMComplete = async (
 });
 
 const createMockLLMStream = (chunks: string[]) => {
-  return Promise.resolve(async function* (
-    _context: Context,
-    _options?: any,
-  ): AsyncIterable<any> {
-    for (const chunk of chunks) {
-      yield { type: "text_delta", delta: chunk };
-    }
-    yield { type: "done" };
-  }());
+  return async (_context: Context, _options?: any): Promise<AsyncIterable<any>> => {
+    return Promise.resolve(async function* () {
+      for (const chunk of chunks) {
+        yield { type: "text_delta", delta: chunk };
+      }
+      yield { type: "done" };
+    }());
+  };
 };
 
 class SimpleStrategy implements LoopStrategy {
@@ -477,7 +474,6 @@ describe("AgentLoop Branch Coverage", () => {
           },
           toolCalls:
             llmCount === 1 ? [{ id: "t1", name: "test", arguments: {} }] : [],
-          raw: {},
         };
       };
 

@@ -29,6 +29,7 @@ vi.mock('../session/agent-session-services.js', () => ({
 import * as fs from 'node:fs';
 import * as clipboardy from 'clipboardy';
 import { execSync } from 'node:child_process';
+const mockExecSync = execSync as any;
 import { SessionManager } from '../session/session-manager.js';
 import { AgentSessionRuntime } from './agent-session-runtime.js';
 import { createAgentSessionFromServices } from '../session/agent-session-services.js';
@@ -65,7 +66,7 @@ describe('AgentSessionRuntime branches', () => {
     runtime = new AgentSessionRuntime({} as any, session, services);
     vi.clearAllMocks();
     (fs.existsSync as any).mockReturnValue(true);
-    createAgentSessionFromServices.mockResolvedValue({});
+    (createAgentSessionFromServices as any).mockResolvedValue({});
   });
 
   describe('constructor', () => {
@@ -128,7 +129,7 @@ describe('AgentSessionRuntime branches', () => {
       const originalCI = process.env.CI;
       delete process.env.CI;
 
-      execSync.mockImplementation(() => {});
+      mockExecSync.mockImplementation(() => {});
 
       await runtime.copyToClipboard('fallback text');
 

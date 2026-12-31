@@ -36,7 +36,7 @@ describe('MessageQueue branch coverage', () => {
       queue.enqueue(mockTurn('3'));
       expect(queue.size).toBe(2);
       const items = queue.drainAll();
-      expect(items.map(t => t.content[0].text)).toEqual(['2', '3']);
+      expect(items.map(t => (t.content[0] as any).text)).toEqual(['2', '3']);
     });
 
     it('compacts storage when head exceeds 1000', () => {
@@ -61,10 +61,10 @@ describe('MessageQueue branch coverage', () => {
       queue.enqueue(mockTurn('a'));
       queue.enqueue(mockTurn('b'));
       const t1 = queue.dequeue();
-      expect(t1?.content[0].text).toBe('a');
+      expect((t1?.content[0] as any).text).toBe('a');
       expect(queue.size).toBe(1);
       const t2 = queue.dequeue();
-      expect(t2?.content[0].text).toBe('b');
+      expect((t2?.content[0] as any).text).toBe('b');
       expect(queue.size).toBe(0);
     });
   });
@@ -79,7 +79,7 @@ describe('MessageQueue branch coverage', () => {
       queue.enqueue(mockTurn('b'));
       const all = queue.drainAll();
       expect(all.length).toBe(2);
-      expect(all[0].content[0].text).toBe('a');
+      expect((all[0].content[0] as any).text).toBe('a');
       expect(queue.size).toBe(0);
       expect(queue.hasPending).toBe(false);
     });

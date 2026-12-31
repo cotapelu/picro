@@ -10,7 +10,7 @@ describe('ToolExecutor with ls tool', () => {
     executor.register(toolDef);
 
     const toolCall = { id: '1', name: 'ls', arguments: {} };
-    const context = { round: 1, runtimeState: {}, signal: undefined };
+    const context = { round: 1, runtimeState: {}, signal: undefined } as any;
 
     const result = await executor.execute(toolCall, context);
 
@@ -33,12 +33,12 @@ describe('ToolExecutor with ls tool', () => {
     executor.register(toolDef);
 
     const toolCall = { id: '1', name: 'ls', arguments: { path: 'src' } };
-    const context = { round: 1, runtimeState: {}, signal: undefined };
+    const context = { round: 1, runtimeState: {}, signal: undefined } as any;
 
     const result = await executor.execute(toolCall, context);
 
     expect(result.isError).toBe(false);
-    const text = (result.content[0] as any).text;
+    const text = ((result as any).content[0] as any).text;
     expect(text).toMatch(/src/);
   });
 });

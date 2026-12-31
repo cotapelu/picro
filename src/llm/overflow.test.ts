@@ -39,7 +39,8 @@ describe('truncateContext', () => {
   const makeLongMessage = (len: number): Message => ({
     role: 'user',
     content: 'x'.repeat(len),
-  });
+    timestamp: Date.now(),
+  } as Message);
 
   it('returns original if within limit', () => {
     const context = {

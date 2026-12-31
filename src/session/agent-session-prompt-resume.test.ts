@@ -61,8 +61,8 @@ describe('AgentSession.prompt - context persistence', () => {
     const session = createSession({
       modelRegistry: { hasConfiguredAuth: vi.fn().mockReturnValue(true) } as any,
     });
-    session.agent.state.isRunning = false;
-    session.agent.state.history = [];
+    (session.agent as any).state.isRunning = false;
+    (session.agent as any).state.history = [];
     (session as any)._model = { provider: 'openai', contextWindow: 10000 } as any;
     (session as any).waitForRetry = vi.fn().mockResolvedValue(undefined);
     await session.prompt('first message');
@@ -79,8 +79,8 @@ describe('AgentSession.prompt - context persistence', () => {
     const session = createSession({
       modelRegistry: { hasConfiguredAuth: vi.fn().mockReturnValue(true) } as any,
     });
-    session.agent.state.isRunning = false;
-    session.agent.state.history = [
+    (session.agent as any).state.isRunning = false;
+    (session.agent as any).state.history = [
       { role: 'user', content: [{ type: 'text', text: 'previous' }], timestamp: Date.now() },
       { role: 'assistant', content: [{ type: 'text', text: 'response' }], timestamp: Date.now() },
     ];

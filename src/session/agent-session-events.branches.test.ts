@@ -37,7 +37,11 @@ function createSession(overrides = {}) {
     getSkills: () => undefined,
     getAppendSystemPrompt: () => [],
     getExtensions: () => ({ runtime: { flagValues: new Map() }, extensions: [], errors: [] }),
-  };
+    getPrompts: () => [],
+    getThemes: () => [],
+    getSystemPrompt: () => '',
+    reload: () => Promise.resolve(),
+  } as any;
   const session = new AgentSession({
     agent,
     sessionManager,

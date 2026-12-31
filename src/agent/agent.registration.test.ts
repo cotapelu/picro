@@ -30,7 +30,7 @@ describe("Agent tool registration", () => {
           type: "object",
           properties: { text: { type: "string" } },
         },
-        execute: async (input) => input,
+        handler: async (input) => input,
       };
       agent.registerTool(toolDef);
       expect(agent.hasTool("echo")).toBe(true);
@@ -41,13 +41,13 @@ describe("Agent tool registration", () => {
         name: "tool1",
         description: "Tool 1",
         parameters: { type: "object", properties: {} },
-        execute: async () => ({}),
+        handler: async () => ({}),
       });
       agent.registerTool({
         name: "tool2",
         description: "Tool 2",
         parameters: { type: "object", properties: {} },
-        execute: async () => ({}),
+        handler: async () => ({}),
       });
       expect(agent.getToolNames()).toContain("tool1");
       expect(agent.getToolNames()).toContain("tool2");
@@ -59,7 +59,7 @@ describe("Agent tool registration", () => {
         name: "duplicate",
         description: "Original",
         parameters: { type: "object", properties: {} },
-        execute: originalImpl,
+        handler: originalImpl,
       });
       expect(agent.hasTool("duplicate")).toBe(true);
 
@@ -69,7 +69,7 @@ describe("Agent tool registration", () => {
         name: "duplicate",
         description: "Overridden",
         parameters: { type: "object", properties: {} },
-        execute: newImpl,
+        handler: newImpl,
       });
       expect(agent.hasTool("duplicate")).toBe(true);
       // The underlying ToolExecutor should have replaced it
@@ -86,7 +86,7 @@ describe("Agent tool registration", () => {
         name: "check",
         description: "Check",
         parameters: { type: "object", properties: {} },
-        execute: async () => ({}),
+        handler: async () => ({}),
       });
       expect(agent.hasTool("check")).toBe(true);
     });
@@ -102,13 +102,13 @@ describe("Agent tool registration", () => {
         name: "a",
         description: "A",
         parameters: { type: "object", properties: {} },
-        execute: async () => ({}),
+        handler: async () => ({}),
       });
       agent.registerTool({
         name: "b",
         description: "B",
         parameters: { type: "object", properties: {} },
-        execute: async () => ({}),
+        handler: async () => ({}),
       });
       const names = agent.getToolNames();
       expect(names).toHaveLength(2);

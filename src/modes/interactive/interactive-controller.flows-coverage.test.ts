@@ -46,6 +46,7 @@ type Listener = (event: any) => void;
 interface Harness {
   runtime: any;
   session: any;
+  _session: any;
   listeners: Set<Listener>;
 }
 
@@ -109,7 +110,7 @@ function harness(
     prompt: async () => {},
     ...opts.runtime,
   };
-  return { runtime, session, listeners };
+  return { runtime, session, _session: session, listeners };
 }
 
 function makePlatform(o: Record<string, any> = {}): PlatformAdapter {

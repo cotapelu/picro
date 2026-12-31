@@ -31,8 +31,8 @@ describe('ToolExecutor branch coverage', () => {
     it('skips tool handler and afterToolCall when beforeToolCall returns block: true', async () => {
       const handler = vi.fn().mockResolvedValue('handled');
       const afterHook = vi.fn() as any;
-      executor.config.beforeToolCall = async () => ({ block: true });
-      executor.config.afterToolCall = afterHook;
+      (executor as any).config.beforeToolCall = async () => ({ block: true });
+      (executor as any).config.afterToolCall = afterHook;
 
       const tool = makeTool('blocked', handler);
       executor.register(tool);
@@ -46,14 +46,14 @@ describe('ToolExecutor branch coverage', () => {
       expect(handler).not.toHaveBeenCalled();
       expect(afterHook).not.toHaveBeenCalled();
       expect(result.isError).toBe(true);
-      expect(result.error).toBe('Tool execution blocked by before hook'); // default message
+      expect((result as any).error).toBe('Tool execution blocked by before hook'); // default message
     });
 
     it('continues normally when beforeToolCall returns no block', async () => {
       const handler = vi.fn().mockResolvedValue('ok');
       const afterHook = vi.fn() as any;
-      executor.config.beforeToolCall = async () => ({});
-      executor.config.afterToolCall = afterHook;
+      (executor as any).config.beforeToolCall = async () => ({});
+      (executor as any).config.afterToolCall = afterHook;
 
       const tool = makeTool('normal', handler);
       executor.register(tool);
@@ -71,7 +71,7 @@ describe('ToolExecutor branch coverage', () => {
 
     it('propagates error when beforeToolCall throws', async () => {
       const handler = vi.fn().mockResolvedValue('ok');
-      executor.config.beforeToolCall = async () => { throw new Error('hook fail'); };
+      (executor as any).config.beforeToolCall = async () => { throw new Error('hook fail'); };
 
       const tool = makeTool('tool', handler);
       executor.register(tool);
@@ -89,7 +89,7 @@ describe('ToolExecutor branch coverage', () => {
   describe('afterToolCall success override', () => {
     it('can modify result via after hook', async () => {
       const handler = vi.fn().mockResolvedValue('original');
-      executor.config.afterToolCall = async () => ({ result: 'modified' });
+      (executor as any).config.afterToolCall = async () => ({ result: 'modified' });
 
       const tool = makeTool('mod', handler);
       executor.register(tool);
@@ -100,12 +100,12 @@ describe('ToolExecutor branch coverage', () => {
         undefined
       );
 
-      expect(result.content[0].text).toBe('modified');
+      expect((result as any).content[0].text).toBe('modified');
     });
 
     it('can set isError: true via after hook', async () => {
       const handler = vi.fn().mockResolvedValue('ok');
-      executor.config.afterToolCall = async () => ({ isError: true, errorMessage: 'marked error' });
+      (executor as any).config.afterToolCall = async () => ({ isError: true, errorMessage: 'marked error' });
 
       const tool = makeTool('err', handler);
       executor.register(tool);
@@ -117,12 +117,12 @@ describe('ToolExecutor branch coverage', () => {
       );
 
       expect(result.isError).toBe(true);
-      expect(result.error).toBe('marked error');
+      expect((result as any).error).toBe('marked error');
     });
 
     it('can attach details to metadata', async () => {
       const handler = vi.fn().mockResolvedValue('ok');
-      executor.config.afterToolCall = async () => ({ details: { extra: 'info' } });
+      (executor as any).config.afterToolCall = async () => ({ details: { extra: 'info' } });
 
       const tool = makeTool('meta', handler);
       executor.register(tool);
@@ -138,7 +138,7 @@ describe('ToolExecutor branch coverage', () => {
 
     it('can set terminate flag', async () => {
       const handler = vi.fn().mockResolvedValue('ok');
-      executor.config.afterToolCall = async () => ({ terminate: true });
+      (executor as any).config.afterToolCall = async () => ({ terminate: true });
 
       const tool = makeTool('term', handler);
       executor.register(tool);
@@ -156,7 +156,7 @@ describe('ToolExecutor branch coverage', () => {
   describe('afterToolCall error path override', () => {
     it('can override error message', async () => {
       const handler = vi.fn().mockRejectedValue(new Error('original error'));
-      executor.config.afterToolCall = async () => ({ errorMessage: 'overridden error' });
+      (executor as any).config.afterToolCall = async () => ({ errorMessage: 'overridden error' });
 
       const tool = makeTool('err', handler);
       executor.register(tool);
@@ -168,7 +168,7 @@ describe('ToolExecutor branch coverage', () => {
       );
 
       expect(result.isError).toBe(true);
-      expect(result.error).toBe('overridden error');
+      expect((result as any).error).toBe('overridden error');
     });
   });
 
@@ -188,7 +188,7 @@ describe('ToolExecutor branch coverage', () => {
       );
 
       expect(result.isError).toBe(true);
-      expect(result.error).toMatch(/timeout/i);
+      expect((result as any).error).toMatch(/timeout/i);
     });
   });
 
@@ -214,7 +214,7 @@ describe('ToolExecutor branch coverage', () => {
       );
 
       expect(handler).toHaveBeenCalledTimes(1);
-      expect(call2.content[0].text).toBe('cached value');
+      expect((call2 as any).content[0].text).toBe('cached value');
     });
 
     it('does not cache when cacheDisabled', async () => {
@@ -322,7 +322,7 @@ describe('ToolExecutor branch coverage', () => {
 
       // Should complete with abort error
       expect(result[0].isError).toBe(true);
-      expect(result[0].error).toMatch(/abort/i);
+      expect((result[0] as any).error).toMatch(/abort/i);
     });
   });
 

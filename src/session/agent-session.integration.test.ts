@@ -65,7 +65,7 @@ function createSequentialMockLLM(responses: string[]) {
  */
 function createSequentialMockStreamLLM(responses: string[]) {
   let idx = 0;
-  return Promise.resolve(async function* (_prompt: string, _tools: any[]) {
+  return async (_prompt: string, _tools: any[]) => Promise.resolve(async function* () {
     const text = responses[idx % responses.length];
     idx += 1;
     const partial: any = { role: 'assistant', content: [], stopReason: 'stop', timestamp: Date.now() };

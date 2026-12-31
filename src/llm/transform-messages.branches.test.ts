@@ -74,7 +74,7 @@ describe('transformMessages branch coverage', () => {
       const blocks = result[0].content;
       expect(blocks).toHaveLength(1);
       expect(blocks[0].type).toBe('text');
-      expect(blocks[0].text).toContain('I am thinking');
+      expect((blocks[0] as any).text).toContain('I am thinking');
     });
 
     it('drops empty thinking block', () => {

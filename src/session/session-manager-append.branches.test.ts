@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { SessionManager } from './session-manager.js';
 
-function makeManager() {
+function makeManager(): any {
   const manager = SessionManager.inMemory('/cwd');
   (manager as any)._persist = vi.fn(); // stub persistence
   // Reset state for each test
@@ -21,7 +21,7 @@ function makeManager() {
 }
 
 describe('SessionManager branches', () => {
-  let manager: SessionManager;
+  let manager: any;
 
   beforeEach(() => {
     manager = makeManager();

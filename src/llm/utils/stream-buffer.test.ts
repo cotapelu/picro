@@ -17,17 +17,17 @@ describe('StreamBuffer', () => {
   describe('constructor', () => {
     it('should set default config values', () => {
       const b = new StreamBuffer();
-      expect(b.config.minChunkSize).toBe(8);
-      expect(b.config.maxDelay).toBe(50);
-      expect(b.config.accumulationMs).toBe(16);
-      expect(b.config.minBufferCount).toBe(3);
-      expect(b.config.adaptive).toBe(true);
+      expect((b as any).config.minChunkSize).toBe(8);
+      expect((b as any).config.maxDelay).toBe(50);
+      expect((b as any).config.accumulationMs).toBe(16);
+      expect((b as any).config.minBufferCount).toBe(3);
+      expect((b as any).config.adaptive).toBe(true);
     });
 
     it('should accept custom config', () => {
       const b = new StreamBuffer({ minChunkSize: 10, maxDelay: 100 });
-      expect(b.config.minChunkSize).toBe(10);
-      expect(b.config.maxDelay).toBe(100);
+      expect((b as any).config.minChunkSize).toBe(10);
+      expect((b as any).config.maxDelay).toBe(100);
     });
   });
 
@@ -177,7 +177,7 @@ describe('StreamBuffer provider helpers', () => {
 
   it('createStreamBuffer creates with provider config', () => {
     const buffer = createStreamBuffer('anthropic');
-    expect(buffer.config.minChunkSize).toBe(8);
-    expect(buffer.config.maxDelay).toBe(32);
+    expect((buffer as any).config.minChunkSize).toBe(8);
+    expect((buffer as any).config.maxDelay).toBe(32);
   });
 });

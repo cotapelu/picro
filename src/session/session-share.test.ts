@@ -21,7 +21,9 @@ vi.mock('child_process', () => {
   };
 });
 
-import { spawnSync, spawn } from 'child_process';
+import { spawnSync as realSpawnSync, spawn as realSpawn } from 'child_process';
+const spawnSync = realSpawnSync as any;
+const spawn = realSpawn as any;
 
 describe('Session Share - Structure', () => {
   it('should create temp directory', () => {
@@ -37,12 +39,8 @@ describe('Session Share - Structure', () => {
 });
 
 describe('Session Share - shareSession', () => {
-  let mockSession: Partial<AgentSessionInterface>;
-  let mockCallbacks: {
-    showStatus: ReturnType<typeof vi.fn>;
-    showError: ReturnType<typeof vi.fn>;
-    copyToClipboard: ReturnType<typeof vi.fn>;
-  };
+  let mockSession: any;
+  let mockCallbacks: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -139,12 +137,8 @@ describe('Session Share - shareSession', () => {
 });
 
 describe('Session Share - tryShareViaRadius (via shareSession)', () => {
-  let mockSession: Partial<AgentSessionInterface>;
-  let mockCallbacks: {
-    showStatus: ReturnType<typeof vi.fn>;
-    showError: ReturnType<typeof vi.fn>;
-    copyToClipboard: ReturnType<typeof vi.fn>;
-  };
+  let mockSession: any;
+  let mockCallbacks: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -225,7 +219,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       expect.stringContaining('Failed to upload Radius artifact')
     );
     
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('should handle radius artifact missing URL', async () => {
@@ -247,7 +241,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       expect.stringContaining('no artifact URL returned')
     );
     
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('should succeed on radius upload and copy URL', async () => {
@@ -270,7 +264,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
     );
     expect(mockCallbacks.copyToClipboard).toHaveBeenCalledWith('https://radius.example/artifacts/123');
     
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('reports network failures when fetch throws', async () => {
@@ -289,7 +283,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       expect.stringContaining('Failed to upload Radius artifact: network down')
     );
 
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('reports Unknown error when fetch rejects with a non-Error value', async () => {
@@ -309,7 +303,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       expect.stringContaining('Failed to upload Radius artifact: Unknown error')
     );
 
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('falls back to statusText when the error body is unreadable', async () => {
@@ -333,7 +327,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       expect.stringContaining('Bad Gateway')
     );
 
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('treats unreadable JSON response as missing artifact', async () => {
@@ -355,7 +349,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
       expect.stringContaining('no artifact URL returned')
     );
 
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('succeeds without a clipboard callback', async () => {
@@ -379,7 +373,7 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
     );
     expect(noCopyCallbacks.showError).not.toHaveBeenCalled();
 
-    delete global.fetch;
+    delete (global as any).fetch;
   });
 
   it('handles missing modelRuntime for radius destination', async () => {
@@ -397,12 +391,8 @@ describe('Session Share - tryShareViaRadius (via shareSession)', () => {
 });
 
 describe('Session Share - shareViaGist (via shareSession)', () => {
-  let mockSession: Partial<AgentSessionInterface>;
-  let mockCallbacks: {
-    showStatus: ReturnType<typeof vi.fn>;
-    showError: ReturnType<typeof vi.fn>;
-    copyToClipboard: ReturnType<typeof vi.fn>;
-  };
+  let mockSession: any;
+  let mockCallbacks: any;
 
   beforeEach(() => {
     vi.clearAllMocks();

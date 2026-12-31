@@ -77,7 +77,11 @@ function createMockResourceLoader() {
     getSkills: () => ({ skills: [] }),
     getAppendSystemPrompt: () => [],
     getExtensions: () => ({ runtime: { flagValues: new Map() }, extensions: [], errors: [] }),
-  };
+    getPrompts: () => [],
+    getThemes: () => [],
+    getSystemPrompt: () => '',
+    reload: () => Promise.resolve(),
+  } as any;
 }
 
 

@@ -7,25 +7,25 @@ const CWD = process.cwd();
 describe('createBashHandler', () => {
   it('rejects a missing or non-string command', async () => {
     const handler = createBashHandler(CWD);
-    await expect(handler({}, {})).rejects.toThrow('command is required');
-    await expect(handler({ command: 42 }, {})).rejects.toThrow('command is required');
+    await expect(handler({}, {} as any)).rejects.toThrow('command is required');
+    await expect(handler({ command: 42 }, {} as any)).rejects.toThrow('command is required');
   });
 
   it('runs a command and returns its trimmed stdout', async () => {
     const handler = createBashHandler(CWD);
-    const out = await handler({ command: 'echo hello' }, {});
+    const out = await handler({ command: 'echo hello' }, {} as any);
     expect(out).toBe('hello');
   });
 
   it('reports "(empty output)" when the command prints nothing', async () => {
     const handler = createBashHandler(CWD);
-    const out = await handler({ command: 'true' }, {});
+    const out = await handler({ command: 'true' }, {} as any);
     expect(out).toBe('(empty output)');
   });
 
   it('appends a non-zero exit code', async () => {
     const handler = createBashHandler(CWD);
-    const out = await handler({ command: 'exit 3' }, {});
+    const out = await handler({ command: 'exit 3' }, {} as any);
     expect(out).toContain('[Exit code: 3]');
   });
 
@@ -38,7 +38,7 @@ describe('createBashHandler', () => {
 
   it('appends a timeout marker when the timeout elapses', async () => {
     const handler = createBashHandler(CWD);
-    const out = await handler({ command: 'sleep 5', timeout: 1 }, {});
+    const out = await handler({ command: 'sleep 5', timeout: 1 }, {} as any);
     expect(out).toContain('[Command timed out]');
   });
 
@@ -53,13 +53,13 @@ describe('createBashHandler', () => {
 
   it('returns an "Error:" string (does not throw) when the cwd does not exist', async () => {
     const handler = createBashHandler(CWD, { cwd: '/definitely/not/here-xyz' });
-    const out = await handler({ command: 'echo hi' }, {});
+    const out = await handler({ command: 'echo hi' }, {} as any);
     expect(out).toMatch(/^Error: Working directory does not exist/);
   });
 
   it('uses the provided options.cwd over the constructor cwd', async () => {
     const handler = createBashHandler('/nonexistent-a', { cwd: CWD });
-    const out = await handler({ command: 'echo ok-cwd' }, {});
+    const out = await handler({ command: 'echo ok-cwd' }, {} as any);
     expect(out).toBe('ok-cwd');
   });
 });
@@ -70,7 +70,7 @@ describe('F-08: dangerous env vars are filtered from bash children', () => {
     process.env.NODE_OPTIONS = '--require=/evil.js';
     try {
       const handler = createBashHandler(CWD);
-      const out = await handler({ command: 'echo ${NODE_OPTIONS:-unset}' }, {});
+      const out = await handler({ command: 'echo ${NODE_OPTIONS:-unset}' }, {} as any);
       expect(out).toBe('unset');
     } finally {
       if (original === undefined) delete process.env.NODE_OPTIONS;
@@ -85,7 +85,7 @@ describe('F-08: dangerous env vars are filtered from bash children', () => {
     process.env.BASH_ENV = '/evil.sh';
     try {
       const handler = createBashHandler(CWD);
-      const out = await handler({ command: 'echo ${LD_PRELOAD:-unset}-${BASH_ENV:-unset}' }, {});
+      const out = await handler({ command: 'echo ${LD_PRELOAD:-unset}-${BASH_ENV:-unset}' }, {} as any);
       expect(out).toBe('unset-unset');
     } finally {
       if (origPreload === undefined) delete process.env.LD_PRELOAD;
@@ -97,7 +97,7 @@ describe('F-08: dangerous env vars are filtered from bash children', () => {
 
   it('keeps ordinary variables (PATH) so commands still run', async () => {
     const handler = createBashHandler(CWD);
-    const out = await handler({ command: 'test -n "$PATH" && echo path-ok' }, {});
+    const out = await handler({ command: 'test -n "$PATH" && echo path-ok' }, {} as any);
     expect(out).toBe('path-ok');
   });
 });

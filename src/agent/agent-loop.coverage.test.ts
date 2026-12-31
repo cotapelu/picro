@@ -42,9 +42,9 @@ function defaultConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
 }
 
 /** Stream provider for the non-streaming tests below: never invoked by the loop. */
-const idleStream = async function* (): AsyncIterable<any> {
+const idleStream = () => Promise.resolve(async function* () {
   yield { type: "done", message: { content: [], stopReason: "stop" } };
-};
+}());
 
 /** Drains a stream generator and returns its final AgentRunResult. */
 async function drainStream(gen: AsyncGenerator<any, any>): Promise<any> {

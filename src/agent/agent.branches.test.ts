@@ -23,6 +23,7 @@ vi.mock('../llm/index.js', () => {
 });
 
 import { complete as mockComplete } from '../llm/index.js';
+const mockCompleteAny = mockComplete as any;
 
 function createModel(overrides: Partial<Model> = {}): Model {
   return {
@@ -150,7 +151,7 @@ describe('Agent branches', () => {
     it('processes array content by concatenating text and thinking', async () => {
       const agent = new Agent(createModel(), [], defaultConfig());
       const context = { messages: [], tools: [] } as any;
-      mockComplete.mockResolvedValue({
+      mockCompleteAny.mockResolvedValue({
         content: [
           { type: 'text', text: 'Hello ' },
           { type: 'thinking', thinking: 'world' },
@@ -175,7 +176,7 @@ describe('Agent branches', () => {
         getApiKey: async () => apiKey,
       });
       const context = { messages: [] } as any;
-      mockComplete.mockResolvedValue({
+      mockCompleteAny.mockResolvedValue({
         content: 'ok',
         stopReason: 'stop',
         usage: {} as any,
@@ -192,7 +193,7 @@ describe('Agent branches', () => {
     it('handles string content directly', async () => {
       const agent = new Agent(createModel(), [], defaultConfig());
       const context = { messages: [] } as any;
-      mockComplete.mockResolvedValue({
+      mockCompleteAny.mockResolvedValue({
         content: 'Plain string',
         stopReason: 'stop',
         usage: {} as any,
@@ -205,7 +206,7 @@ describe('Agent branches', () => {
     it('extracts inline toolCall blocks when result.toolCalls is absent', async () => {
       const agent = new Agent(createModel(), [], defaultConfig());
       const context = { messages: [] } as any;
-      mockComplete.mockResolvedValue({
+      mockCompleteAny.mockResolvedValue({
         content: [
           { type: 'text', text: 'I will list files' },
           { type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } },
@@ -227,7 +228,7 @@ describe('Agent branches', () => {
     it('does not let an EMPTY result.toolCalls array shadow inline toolCall blocks', async () => {
       const agent = new Agent(createModel(), [], defaultConfig());
       const context = { messages: [] } as any;
-      mockComplete.mockResolvedValue({
+      mockCompleteAny.mockResolvedValue({
         content: [
           { type: 'text', text: 'I will list files' },
           { type: 'toolCall', id: 'call_1', name: 'ls', arguments: { path: '.' } },
@@ -246,7 +247,7 @@ describe('Agent branches', () => {
     it('prefers a non-empty explicit toolCalls array without duplicating inline blocks', async () => {
       const agent = new Agent(createModel(), [], defaultConfig());
       const context = { messages: [] } as any;
-      mockComplete.mockResolvedValue({
+      mockCompleteAny.mockResolvedValue({
         content: [{ type: 'text', text: 'done' }],
         stopReason: 'tool_use',
         usage: {} as any,

@@ -9,7 +9,7 @@ function createUserMessage(text: string): Message {
 
 describe('overflow edge cases', () => {
   it('handles message with both image and text blocks', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [
         { type: 'text', text: 'Look at this: ' },
@@ -46,7 +46,7 @@ describe('overflow edge cases', () => {
   });
 
   it('handles messages with toolResult role containing string content', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'toolResult',
       toolCallId: 'call123',
       toolName: 'test',
@@ -59,7 +59,7 @@ describe('overflow edge cases', () => {
   });
 
   it('handles messages with toolResult content array', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'toolResult',
       toolCallId: 'call123',
       toolName: 'test',
@@ -72,7 +72,7 @@ describe('overflow edge cases', () => {
   });
 
   it('estimates thinking blocks', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'thinking', thinking: 'abcd', signature: 'sig' } as any],
       timestamp: Date.now(),
@@ -82,7 +82,7 @@ describe('overflow edge cases', () => {
   });
 
   it('estimates toolCall blocks (name + JSON arguments)', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: { cmd: 'ls' } }],
       timestamp: Date.now(),
@@ -92,7 +92,7 @@ describe('overflow edge cases', () => {
   });
 
   it('estimates toolCall blocks without arguments as an empty object', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'toolCall', id: 'c1', name: 'x' }],
       timestamp: Date.now(),
@@ -102,7 +102,7 @@ describe('overflow edge cases', () => {
   });
 
   it('estimates toolResult content blocks that carry .text', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'toolResult', text: 'abc' } as any],
       timestamp: Date.now(),
@@ -112,7 +112,7 @@ describe('overflow edge cases', () => {
   });
 
   it('estimates toolResult content blocks that carry .content', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'toolResult', content: 'abcdef' } as any],
       timestamp: Date.now(),
@@ -122,7 +122,7 @@ describe('overflow edge cases', () => {
   });
 
   it('falls back to JSON.stringify for toolResult blocks without text/content', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'toolResult' } as any],
       timestamp: Date.now(),
@@ -132,7 +132,7 @@ describe('overflow edge cases', () => {
   });
 
   it('ignores unknown block types but still charges the per-message overhead', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [{ type: 'audio', data: 'x'.repeat(300) } as any],
       timestamp: Date.now(),
@@ -141,7 +141,7 @@ describe('overflow edge cases', () => {
   });
 
   it('sums a mixture of block types in one message', () => {
-    const msg: Message = {
+    const msg: any = {
       role: 'assistant',
       content: [
         { type: 'thinking', thinking: 'ab' },

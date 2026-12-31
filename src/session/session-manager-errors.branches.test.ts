@@ -11,7 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { SessionManager } from './session-manager.js';
 
-function makeManager() {
+function makeManager(): any {
   return SessionManager.inMemory('/cwd');
 }
 

@@ -41,6 +41,10 @@ import { loadSkills } from './skills.js';
 import { loadPromptTemplates } from './prompt-templates.js';
 import * as fs from 'node:fs';
 
+const mockDiscoverAndLoadExtensions = discoverAndLoadExtensions as any;
+const mockLoadSkills = loadSkills as any;
+const mockLoadPromptTemplates = loadPromptTemplates as any;
+
 describe('DefaultResourceLoader branch coverage', () => {
   let cwd: string;
   let agentDir: string;
@@ -51,9 +55,9 @@ describe('DefaultResourceLoader branch coverage', () => {
     vi.clearAllMocks();
     (fs.existsSync as any).mockReturnValue(false);
     (fs.readFileSync as any).mockReturnValue('');
-    discoverAndLoadExtensions.mockResolvedValue({ extensions: [], errors: [] });
-    loadSkills.mockReturnValue([]);
-    loadPromptTemplates.mockReturnValue([]);
+    mockDiscoverAndLoadExtensions.mockResolvedValue({ extensions: [], errors: [] });
+    mockLoadSkills.mockReturnValue([]);
+    mockLoadPromptTemplates.mockReturnValue([]);
   });
 
   function createLoader(overrides: any = {}) {
@@ -111,14 +115,14 @@ describe('DefaultResourceLoader branch coverage', () => {
   describe('reload branches', () => {
     it('handles discoverAndLoadExtensions error', async () => {
       const error = new Error('ext fail');
-      discoverAndLoadExtensions.mockRejectedValue(error);
+      mockDiscoverAndLoadExtensions.mockRejectedValue(error);
       const loader = createLoader();
       await expect(loader.reload()).resolves.toBeUndefined();
       expect(discoverAndLoadExtensions).toHaveBeenCalled();
     });
 
     it('applies extensionsOverride', async () => {
-      discoverAndLoadExtensions.mockResolvedValue({
+      mockDiscoverAndLoadExtensions.mockResolvedValue({
         extensions: [{ name: 'ext1' }],
         errors: [],
         runtime: { flagValues: new Map(), pendingProviderRegistrations: [] }
@@ -142,7 +146,7 @@ describe('DefaultResourceLoader branch coverage', () => {
     });
 
     it('loads skills and applies skillsOverride', async () => {
-      loadSkills.mockReturnValue([{ id: 's1' }]);
+      mockLoadSkills.mockReturnValue([{ id: 's1' }]);
       const loader = createLoader({
         skillsOverride: (base) => ({
           skills: [...base.skills, { id: 's2' }],
@@ -162,7 +166,7 @@ describe('DefaultResourceLoader branch coverage', () => {
     });
 
     it('loads prompts and applies promptsOverride', async () => {
-      loadPromptTemplates.mockReturnValue([{ name: 'p1' }]);
+      mockLoadPromptTemplates.mockReturnValue([{ name: 'p1' }]);
       const loader = createLoader({
         promptsOverride: (base) => ({
           prompts: [...base.prompts, { name: 'p2' }],

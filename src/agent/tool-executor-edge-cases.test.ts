@@ -77,7 +77,7 @@ describe("ToolExecutor - Edge Cases", () => {
 
       expect(result).toBeDefined();
       expect(result.isError).toBe(true);
-      expect(result.error).toBeDefined();
+      expect((result as any).error).toBeDefined();
     });
 
     it("handles unknown tool", async () => {
@@ -89,7 +89,7 @@ describe("ToolExecutor - Edge Cases", () => {
 
       expect(result).toBeDefined();
       expect(result.isError).toBe(true);
-      expect(result.error?.toString()).toContain("not found");
+      expect((result as any).error?.toString()).toContain("not found");
     });
 
     it("handles tool with empty params", async () => {

@@ -13,6 +13,7 @@ import { compact } from './compaction.js';
 import type { CompactionPreparation } from './compaction.js';
 import type { Model } from '../llm/index.js';
 import { complete as llmComplete } from '../llm/index.js';
+const mockLlmComplete = llmComplete as any;
 
 describe('compact (LLM summarization)', () => {
   const mockModel = {} as Model;
@@ -45,7 +46,7 @@ describe('compact (LLM summarization)', () => {
       settings: { enabled: true, reserveTokens: 16384, keepRecentTokens: 20000, summarize: true },
     };
 
-    llmComplete.mockResolvedValue({ content: [{ text: 'Mock summary from LLM' }] });
+    mockLlmComplete.mockResolvedValue({ content: [{ text: 'Mock summary from LLM' }] });
 
     const result = await compact(prep, mockModel, 'fake-key');
 
@@ -76,7 +77,7 @@ describe('compact (LLM summarization)', () => {
       settings: { enabled: true, reserveTokens: 16384, keepRecentTokens: 20000, summarize: true },
     };
 
-    llmComplete.mockRejectedValue(new Error('LLM error'));
+    mockLlmComplete.mockRejectedValue(new Error('LLM error'));
 
     const result = await compact(prep, {} as Model, 'key');
 
@@ -87,20 +88,20 @@ describe('compact (LLM summarization)', () => {
   it('should include custom instructions in system prompt when provided', async () => {
     const prep = makePrep([{ role: 'user', content: [{ type: 'text', text: 'test' }], timestamp: Date.now() } as any]);
     const custom = 'Focus on technical details and code snippets';
-    llmComplete.mockResolvedValue({ content: [{ text: 'Summary' }] });
+    mockLlmComplete.mockResolvedValue({ content: [{ text: 'Summary' }] });
     await compact(prep, mockModel, 'key', undefined, custom);
 
-    const call = llmComplete.mock.calls[0];
+    const call = mockLlmComplete.mock.calls[0];
     const context = call[1] as any;
     expect(context.systemPrompt).toContain(custom);
   });
 
   it('should pass reasoningEffort to LLM call when provided', async () => {
     const prep = makePrep([{ role: 'user', content: [{ type: 'text', text: 'test' }], timestamp: Date.now() } as any]);
-    llmComplete.mockResolvedValue({ content: [{ text: 'Summary' }] });
+    mockLlmComplete.mockResolvedValue({ content: [{ text: 'Summary' }] });
     await compact(prep, mockModel, 'key', undefined, undefined, undefined, 'high');
 
-    const call = llmComplete.mock.calls[0];
+    const call = mockLlmComplete.mock.calls[0];
     const opts = call[2] as any;
     expect(opts.reasoningEffort).toBe('high');
   });

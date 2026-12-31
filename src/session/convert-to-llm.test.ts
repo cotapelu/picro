@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect } from 'vitest';
 import { convertSessionMessagesToLlm } from './convert-to-llm.js';
-import type { Message } from '../llm/index.js';
 
 describe('convertSessionMessagesToLlm', () => {
   describe('standard messages pass through', () => {
     it('passes through user messages', () => {
-      const userMsg: Message = {
+      const userMsg: any = {
         role: 'user',
         content: [{ type: 'text', text: 'Hello' }],
         timestamp: Date.now(),
@@ -16,7 +15,7 @@ describe('convertSessionMessagesToLlm', () => {
     });
 
     it('passes through assistant messages', () => {
-      const assistantMsg: Message = {
+      const assistantMsg: any = {
         role: 'assistant',
         content: 'Hi there',
         timestamp: Date.now(),
@@ -26,7 +25,7 @@ describe('convertSessionMessagesToLlm', () => {
     });
 
     it('passes through toolResult messages', () => {
-      const toolMsg: Message = {
+      const toolMsg: any = {
         role: 'toolResult',
         content: 'Tool output',
         timestamp: Date.now(),
@@ -66,7 +65,7 @@ describe('convertSessionMessagesToLlm', () => {
         timestamp: Date.now(),
       };
       const result = convertSessionMessagesToLlm([bashMsg]);
-      expect(result[0].content[0].text).toContain('(no output)');
+      expect((result[0].content[0] as any).text).toContain('(no output)');
     });
 
     it('appends cancelled message when cancelled', () => {
@@ -80,7 +79,7 @@ describe('convertSessionMessagesToLlm', () => {
         timestamp: Date.now(),
       };
       const result = convertSessionMessagesToLlm([bashMsg]);
-      expect(result[0].content[0].text).toContain('(command cancelled)');
+      expect((result[0].content[0] as any).text).toContain('(command cancelled)');
     });
 
     it('appends exit code when non-zero', () => {
@@ -94,7 +93,7 @@ describe('convertSessionMessagesToLlm', () => {
         timestamp: Date.now(),
       };
       const result = convertSessionMessagesToLlm([bashMsg]);
-      expect(result[0].content[0].text).toContain('exited with code 1');
+      expect((result[0].content[0] as any).text).toContain('exited with code 1');
     });
 
     it('skips when excludeFromContext is true', () => {
@@ -124,7 +123,7 @@ describe('convertSessionMessagesToLlm', () => {
         timestamp: Date.now(),
       };
       const result = convertSessionMessagesToLlm([bashMsg]);
-      expect(result[0].content[0].text).toContain('Full output: /tmp/full.log');
+      expect((result[0].content[0] as any).text).toContain('Full output: /tmp/full.log');
     });
   });
 
@@ -139,7 +138,7 @@ describe('convertSessionMessagesToLlm', () => {
       const result = convertSessionMessagesToLlm([branchMsg]);
       expect(result).toHaveLength(1);
       expect(result[0].role).toBe('user');
-      const text = result[0].content[0].text;
+      const text = (result[0].content[0] as any).text;
       expect(text).toContain('summary of a branch');
       expect(text).toContain('User asked about weather');
     });
@@ -156,7 +155,7 @@ describe('convertSessionMessagesToLlm', () => {
       const result = convertSessionMessagesToLlm([compactionMsg]);
       expect(result).toHaveLength(1);
       expect(result[0].role).toBe('user');
-      const text = result[0].content[0].text;
+      const text = (result[0].content[0] as any).text;
       expect(text).toContain('conversation history before this point was compacted');
       expect(text).toContain('Discussed project goals');
     });

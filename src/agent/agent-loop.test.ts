@@ -39,15 +39,14 @@ const defaultLLMComplete = createMockLLMComplete({
 });
 
 const createMockLLMStream = (chunks: string[]) => {
-  return Promise.resolve(async function* (
-    _context: Context,
-    _options?: any,
-  ): AsyncIterable<any> {
-    for (const chunk of chunks) {
-      yield { type: "text_delta", delta: chunk };
-    }
-    yield { type: "done" };
-  }());
+  return async (_context: Context, _options?: any): Promise<AsyncIterable<any>> => {
+    return Promise.resolve(async function* () {
+      for (const chunk of chunks) {
+        yield { type: "text_delta", delta: chunk };
+      }
+      yield { type: "done" };
+    }());
+  };
 };
 
 const defaultLLMStream = createMockLLMStream(["Hello", " World"]);
@@ -353,7 +352,6 @@ describe("AgentLoop", () => {
               cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ name: "echo", arguments: { message: "hello" } }],
-            raw: {},
           };
         } else {
           return {
@@ -368,7 +366,6 @@ describe("AgentLoop", () => {
               cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [],
-            raw: {},
           };
         }
       };
@@ -437,7 +434,6 @@ describe("AgentLoop", () => {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ name: "bad", arguments: {} }],
-        raw: {},
       });
 
       // Use simple strategy to avoid multiple rounds
@@ -533,7 +529,6 @@ describe("AgentLoop", () => {
                   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
                 },
                 toolCalls: [],
-                raw: {},
               }),
             5000,
           );
@@ -550,7 +545,6 @@ describe("AgentLoop", () => {
             cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
-          raw: {},
         };
       };
 
@@ -730,7 +724,6 @@ describe("AgentLoop", () => {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [],
-        raw: {},
       };
       const turn = (loop as any).createAssistantTurn(response);
       expect(turn.role).toBe("assistant");
@@ -899,7 +892,6 @@ describe("AgentLoop", () => {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "1", name: "echo", arguments: {} }],
-        raw: {},
       });
       loop = new AgentLoop(
         { ...config, maxRounds: 2 },
@@ -977,7 +969,6 @@ describe("AgentLoop", () => {
               cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
             },
             toolCalls: [{ id: "t1", name: "t", arguments: {} }],
-            raw: {},
           };
         }
         return {
@@ -992,7 +983,6 @@ describe("AgentLoop", () => {
             cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
           },
           toolCalls: [],
-          raw: {},
         };
       };
       loop = new AgentLoop(
@@ -1038,7 +1028,6 @@ describe("AgentLoop", () => {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "c1", name: "e", arguments: {} }],
-        raw: {},
       });
       loop = new AgentLoop(
         config,
@@ -1088,7 +1077,6 @@ describe("AgentLoop", () => {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "c2", name: "e", arguments: {} }],
-        raw: {},
       });
       loop = new AgentLoop(
         { ...config, maxRounds: 2 },
@@ -1178,7 +1166,6 @@ describe("AgentLoop", () => {
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
         },
         toolCalls: [{ id: "callABC", name: "g", arguments: {} }],
-        raw: {},
       });
       loop = new AgentLoop(
         config,
@@ -1464,7 +1451,7 @@ describe("AgentLoop", () => {
         },
         toolCalls: [{ id: "t1", name: "term", arguments: {} }],
       });
-      toolExecutor.config.afterToolCall = async () => ({ terminate: true });
+      (toolExecutor as any).config.afterToolCall = async () => ({ terminate: true });
       const continueStrategy: LoopStrategy = {
         shouldContinue: (response) =>
           !!(response.toolCalls && response.toolCalls.length > 0),
@@ -1544,7 +1531,7 @@ describe("AgentLoop", () => {
           toolCalls: [],
         };
       };
-      toolExecutor.config.afterToolCall = async (ctx: any) => {
+      (toolExecutor as any).config.afterToolCall = async (ctx: any) => {
         if (ctx.toolCall.name === "term") {
           return { terminate: true };
         }
@@ -1586,7 +1573,7 @@ describe("AgentLoop", () => {
         parameters: { type: "object", properties: {} },
         handler: async () => "done",
       } as any);
-      toolExecutor.config.afterToolCall = async () => ({ terminate: true });
+      (toolExecutor as any).config.afterToolCall = async () => ({ terminate: true });
 
       const followUpQueue = new MessageQueue();
       followUpQueue.enqueue({

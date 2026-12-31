@@ -12,6 +12,7 @@ vi.mock('fs', () => {
 });
 
 import * as fs from 'fs';
+const mockFs = fs as any;
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -34,8 +35,8 @@ const CWD_AUTH = join(process.cwd(), 'auth.json');
  * máy làm test flaky). `existing`: những path "tồn tại"; `contents`: nội dung.
  */
 function fakeFs(existing: string[], contents: Record<string, string> = {}): void {
-  fs.existsSync.mockImplementation((p: unknown) => existing.includes(String(p)));
-  fs.readFileSync.mockImplementation((p: unknown) => {
+  mockFs.existsSync.mockImplementation((p: unknown) => existing.includes(String(p)));
+  mockFs.readFileSync.mockImplementation((p: unknown) => {
     const content = contents[String(p)];
     if (content === undefined) throw new Error(`unexpected read: ${String(p)}`);
     return content;
@@ -48,8 +49,8 @@ describe('env-api-keys branches', () => {
     vi.resetModules();
     envApiKeys = await import('./env-api-keys.js');
     // Set default implementations for fs mocks
-    fs.existsSync.mockReturnValue(false);
-    fs.readFileSync.mockImplementation(() => { throw new Error('unexpected read'); });
+    mockFs.existsSync.mockReturnValue(false);
+    mockFs.readFileSync.mockImplementation(() => { throw new Error('unexpected read'); });
     // Clear common env vars
     delete process.env.OPENAI_API_KEY;
     delete process.env.NVIDIA_NIM_API_KEY;
@@ -112,9 +113,9 @@ describe('env-api-keys branches', () => {
         [CWD_AUTH]: '{"myprovider":{"type":"api_key","key":"planted-auth"}}',
       });
       expect((envApiKeys as any).getApiKey('myprovider')).toBeUndefined();
-      expect(fs.readFileSync).not.toHaveBeenCalled();
+      expect(mockFs.readFileSync).not.toHaveBeenCalled();
       // loadSecrets early-return + loadAuth bỏ cwd: chỉ hỏi 2 path home.
-      expect(fs.existsSync).toHaveBeenCalledTimes(2);
+      expect(mockFs.existsSync).toHaveBeenCalledTimes(2);
     });
 
     it('F-03: reads cwd secrets.json when trust flag ON (opt-in)', () => {
@@ -136,8 +137,8 @@ describe('env-api-keys branches', () => {
         [CWD_AUTH]: '{"myprovider":{"type":"api_key","key":"cwd-auth-key"}}',
       });
       expect((envApiKeys as any).getApiKey('myprovider')).toBeUndefined();
-      expect(fs.readFileSync).not.toHaveBeenCalled();
-      expect(fs.existsSync).toHaveBeenCalledTimes(2); // chỉ home
+      expect(mockFs.readFileSync).not.toHaveBeenCalled();
+      expect(mockFs.existsSync).toHaveBeenCalledTimes(2); // chỉ home
     });
 
     it('F-03: reads cwd auth.json when trust flag ON', () => {
@@ -157,14 +158,14 @@ describe('env-api-keys branches', () => {
 
     it('prefers explicitKey over all other sources', () => {
       process.env.OPENAI_API_KEY = 'env-key';
-      fs.existsSync.mockReturnValue(true);
-      fs.readFileSync.mockReturnValue('{"openai":"secrets-key"}');
+      mockFs.existsSync.mockReturnValue(true);
+      mockFs.readFileSync.mockReturnValue('{"openai":"secrets-key"}');
       expect((envApiKeys as any).getApiKey('openai', 'explicit-key')).toBe('explicit-key');
     });
 
     it('returns undefined if no source found', () => {
       // No env, no files -> undefined
-      fs.existsSync.mockReturnValue(false);
+      mockFs.existsSync.mockReturnValue(false);
       expect((envApiKeys as any).getApiKey('unknown')).toBeUndefined();
     });
   });
