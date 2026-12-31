@@ -41,7 +41,7 @@ export function formatSkillsForPrompt(skills: Array<{ name: string; description:
 }
 
 function buildCustomPrompt(options: BuildSystemPromptOptions, date: string, promptCwd: string, appendSection: string): string {
-  let prompt = options.customPrompt!;
+  let prompt = options.customPrompt ?? "";
 
   if (appendSection) {
     prompt += appendSection;
@@ -161,9 +161,10 @@ Pi documentation (read only when the user asks about pi itself, its SDK, extensi
 
 function buildDefaultPrompt(options: BuildSystemPromptOptions, date: string, promptCwd: string, appendSection: string): string {
   const tools = options.selectedTools || ["read", "bash", "edit", "write"];
-  const visibleTools = options.toolSnippets ? tools.filter((name) => !!options.toolSnippets![name]) : tools;
+  const toolSnippets = options.toolSnippets;
+  const visibleTools = toolSnippets ? tools.filter((name) => !!toolSnippets[name]) : tools;
   const toolsList = visibleTools.length > 0
-    ? visibleTools.map((name) => `- ${name}: ${options.toolSnippets![name]}`).join("\n")
+    ? visibleTools.map((name) => `- ${name}: ${toolSnippets?.[name] ?? "(n/a)"}`).join("\n")
     : "(none)";
   const guidelines = buildGuidelines(tools, options.promptGuidelines);
 

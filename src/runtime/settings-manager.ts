@@ -452,20 +452,24 @@ export class SettingsManager {
   private markModified(field: keyof Settings, nestedKey?: string): void {
     this.modifiedFields.add(field);
     if (nestedKey) {
-      if (!this.modifiedNestedFields.has(field)) {
-        this.modifiedNestedFields.set(field, new Set());
+      let nested = this.modifiedNestedFields.get(field);
+      if (nested === undefined) {
+        nested = new Set();
+        this.modifiedNestedFields.set(field, nested);
       }
-      this.modifiedNestedFields.get(field)!.add(nestedKey);
+      nested.add(nestedKey);
     }
   }
 
   private markProjectModified(field: keyof Settings, nestedKey?: string): void {
     this.modifiedProjectFields.add(field);
     if (nestedKey) {
-      if (!this.modifiedProjectNestedFields.has(field)) {
-        this.modifiedProjectNestedFields.set(field, new Set());
+      let nested = this.modifiedProjectNestedFields.get(field);
+      if (nested === undefined) {
+        nested = new Set();
+        this.modifiedProjectNestedFields.set(field, nested);
       }
-      this.modifiedProjectNestedFields.get(field)!.add(nestedKey);
+      nested.add(nestedKey);
     }
   }
 
@@ -518,7 +522,7 @@ export class SettingsManager {
       for (const field of modifiedFields) {
         const value = snapshotSettings[field];
         if (modifiedNestedFields.has(field) && typeof value === "object" && value !== null) {
-          const nestedModified = modifiedNestedFields.get(field)!;
+          const nestedModified = modifiedNestedFields.get(field) ?? new Set<string>();
           const baseNested = (currentFileSettings[field] as Record<string, unknown>) ?? {};
           const inMemoryNested = value as Record<string, unknown>;
           const mergedNested = { ...baseNested };
