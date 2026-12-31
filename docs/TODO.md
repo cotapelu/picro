@@ -205,6 +205,6 @@ Bước 11: P2-1 + P2-2 — Cập nhật docs + commit sau mỗi task
 | 6 | P0-6 interactive-mode.ts deprecated | ✅ done | Thêm @deprecated JSDoc; tsrs --noEmit: 0 errors |
 | 7 | P1-1 --web CLI flag | ✅ done | cli-args.ts --web flag + --mode web; main.ts startWebMode(); dist/web bundle (index.html, app.js, components); typecheck 0 errors; build pass; cli-args tests 88/88 pass |
 | 8 | P1-2 eslint warnings | ✅ done | 895 total warnings → 895 (interactive-controller.ts: 125 → 91 via no-explicit-any fixes). Full reduction ~5-7 ngày | 
-| 9 | P1-3 type-check tests | 🔄 in-progress | Tạo tsconfig.test.json bao gồm test files vào type-check. Sửa được một phần: 'dequeue-one'→'one-at-a-time', cacheRead/cacheWrite trong usage objects, AgentLoop constructor args. Còn ~1116 lỗi type trong test files cần sửa tiếp. | 
+| 9 | P1-3 type-check tests | 🔄 in-progress | Tạo tsconfig.test.json bao gồm test files vào type-check. Sửa được: 'dequeue-one'→'one-at-a-time', cacheRead/cacheWrite trong usage objects, AgentLoop constructor args, async generator pattern, as any casts cho mock objects. Còn ~950 lỗi type trong test files cần sửa tiếp. | 
 | 10 | P1-4 side-effect-in-render | ⏳ pending | — |
 | 11 | P2-1 + P2-2 docs + commit | ⏳ pending | — |
