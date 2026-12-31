@@ -5,9 +5,18 @@
  */
 
 // Prometheus standard histogram buckets (ORDER.md §11)
+const BUCKET_5MS_S = 0.005;
+const BUCKET_10MS_S = 0.01;
+const BUCKET_25MS_S = 0.025;
+const BUCKET_50MS_S = 0.05;
+const BUCKET_100MS_S = 0.1;
+const BUCKET_250MS_S = 0.25;
+const BUCKET_500MS_S = 0.5;
+const BUCKET_2_5S = 2.5;
 
 const HISTOGRAM_BUCKETS = [
-  0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
+  BUCKET_5MS_S, BUCKET_10MS_S, BUCKET_25MS_S, BUCKET_50MS_S, BUCKET_100MS_S,
+  BUCKET_250MS_S, BUCKET_500MS_S, 1, BUCKET_2_5S, 5, 10,
 ];
  
 

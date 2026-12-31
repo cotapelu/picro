@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeEach } from "vitest";
 import { ContextBuilder } from "./context-manager.js";
-import type { ConversationTurn, MemoryEntry } from "./types.js";
+import type { ConversationTurn } from "./types.js";
 
 describe("ContextBuilder - Edge Cases", () => {
   let builder: ContextBuilder;
@@ -52,12 +52,12 @@ describe("ContextBuilder - Edge Cases", () => {
       expect(result.prompt).toBeDefined();
     });
 
-    it("handles memories with empty content", () => {
-      const memories: MemoryEntry[] = [
-        { id: "m1", content: "Relevant info", embedding: [0.1, 0.2], score: 0.95, createdAt: Date.now() },
-        { id: "m2", content: "", embedding: [0.3, 0.4], score: 0.8, createdAt: Date.now() },
+    it("handles history turns with empty content", () => {
+      const history: ConversationTurn[] = [
+        { id: "h1", role: "user", content: [{ type: "text", text: "Relevant info" }], timestamp: Date.now() },
+        { id: "h2", role: "assistant", content: [], timestamp: Date.now() },
       ];
-      const result = builder.build("Test", memories);
+      const result = builder.build("Test", history);
       expect(result.prompt).toBeDefined();
     });
   });

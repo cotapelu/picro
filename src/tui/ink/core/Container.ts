@@ -170,10 +170,12 @@ export class Container implements Component {
 
   private visibleWidth(text: string): number {
     // Simple width calculation ignoring ANSI
+// eslint-disable-next-line no-control-regex
     return text.replace(/\x1b\[[0-9;]*m/g, "").length;
   }
 
   private truncateToWidth(text: string, width: number): string {
+// eslint-disable-next-line no-control-regex
     const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
     if (plain.length <= width) return text;
     return plain.slice(0, width) + "\x1b[0m";
@@ -256,6 +258,7 @@ export class HStack implements Component {
       for (let i = 0; i < this.children.length; i++) {
         const w = childWidths[i];
         const childLine = childLines[i][row] ?? "";
+// eslint-disable-next-line no-control-regex
         const plainWidth = childLine.replace(/\x1b\[[0-9;]*m/g, "").length;
         line += childLine + " ".repeat(Math.max(0, w - plainWidth));
       }

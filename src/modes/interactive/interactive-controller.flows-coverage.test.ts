@@ -714,6 +714,8 @@ describe('InteractiveController — session list and tree', () => {
       modified: 5,
       messageCount: 3,
       firstMessage: 'hello a',
+      path: '/p/aaaa.jsonl',
+      parentSessionPath: '/p/root.jsonl',
     });
     // Sessions without `modified` and without `parentSessionPath` keep those keys
     // undefined rather than being dropped.

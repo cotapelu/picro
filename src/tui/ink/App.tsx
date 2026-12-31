@@ -160,6 +160,13 @@ function getSlashCommands(): Array<{ name: string; description?: string; argumen
   );
 }
 
+function updateToasts(prev: ToastItem[], toast: ToastItem, removed: boolean): ToastItem[] {
+  if (removed) {
+    return prev.filter((t) => t.id !== toast.id);
+  }
+  return [...prev.filter((t) => t.id !== toast.id), toast];
+}
+
 export const App: React.FC<AppProps> = ({
   runtime,
   controller,
@@ -353,13 +360,9 @@ export const App: React.FC<AppProps> = ({
     setCwd(runtime.cwd || ".");
 
     // Đăng ký callback toast từ controller
-    controller.onToast((toast, removed) =>
-      setToasts((prev) =>
-        removed
-          ? prev.filter((t) => t.id !== toast.id)
-          : [...prev.filter((t) => t.id !== toast.id), toast],
-      ),
-    );
+    controller.onToast((toast, removed) => {
+      setToasts((prev) => updateToasts(prev, toast, removed ?? false));
+    });
     controller.onOverlayRequest((request) => {
       setOverlay(request.kind);
       setOverlayProps(request.props ?? {});
@@ -509,6 +512,7 @@ export const App: React.FC<AppProps> = ({
       {search.active ? (
         <Box flexDirection="column" width={width}>
           <AltScreenSearch
+// eslint-disable-next-line no-control-regex
             lines={searchableLines.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""))}
             query={search.query}
             resultLabel={
@@ -708,6 +712,7 @@ const PendingQueue: React.FC<{
 
 /** Cắt một dòng theo chiều rộng khung nhìn (bỏ qua escape). */
 function truncateLine(text: string, width: number): string {
+// eslint-disable-next-line no-control-regex
   const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
   if (plain.length <= width) return text;
   return text.slice(0, Math.max(0, width - 1)) + "…";

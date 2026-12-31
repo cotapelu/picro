@@ -142,29 +142,29 @@ export function hasClipboardImage(): boolean {
   // In practice, you'd want an async version
   return false;
 }
+/** Độ dài tối thiểu để nhận diện magic bytes của các định dạng ảnh. */
+const MIN_IMAGE_HEADER_BYTES = 12;
+
+/** Magic bytes nổi tiếng cho từng định dạng ảnh. */
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47] as const;
+const JPEG_MAGIC = [0xff, 0xd8] as const;
+const GIF_MAGIC = [0x47, 0x49, 0x46] as const;
+const WEBP_MAGIC = [0x52, 0x49, 0x46, 0x46] as const;
+const BMP_MAGIC = [0x42, 0x4d] as const;
+
+/** Kiểm tra `data` có bắt đầu bằng `magic` không. */
+function hasMagicBytes(data: Buffer, magic: readonly number[]): boolean {
+  return magic.every((byte, i) => data[i] === byte);
+}
+
 /** Phát hiện loại MIME của dữ liệu ảnh từ bytes. */
 export function detectImageMimeType(data: Buffer): string {
-  if (data.length < 12) return "application/octet-stream";
-  // PNG
-  if (data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) {
-    return "image/png";
-  }
-  // JPEG
-  if (data[0] === 0xff && data[1] === 0xd8) {
-    return "image/jpeg";
-  }
-  // GIF
-  if (data[0] === 0x47 && data[1] === 0x49 && data[2] === 0x46) {
-    return "image/gif";
-  }
-  // WebP
-  if (data[0] === 0x52 && data[1] === 0x49 && data[2] === 0x46 && data[3] === 0x46) {
-    return "image/webp";
-  }
-  // BMP
-  if (data[0] === 0x42 && data[1] === 0x4d) {
-    return "image/bmp";
-  }
+  if (data.length < MIN_IMAGE_HEADER_BYTES) return "application/octet-stream";
+  if (hasMagicBytes(data, PNG_MAGIC)) return "image/png";
+  if (hasMagicBytes(data, JPEG_MAGIC)) return "image/jpeg";
+  if (hasMagicBytes(data, GIF_MAGIC)) return "image/gif";
+  if (hasMagicBytes(data, WEBP_MAGIC)) return "image/webp";
+  if (hasMagicBytes(data, BMP_MAGIC)) return "image/bmp";
   return "application/octet-stream";
 }
 /** Phần mở rộng file cho MIME type. */

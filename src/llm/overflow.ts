@@ -33,34 +33,43 @@ function estimateMessageTokens(msg: Message): number {
   if (typeof msg.content === 'string') {
     tokens += estimateTokens(msg.content);
   } else {
-    for (const block of msg.content) {
-      const b = block as any;
-      if (b.type === 'text') {
-        tokens += estimateTokens(b.text);
-      } else if (b.type === 'image') {
-        tokens += IMAGE_APPROX_TOKEN_COST; // Approx base64 image token cost
-      } else if (b.type === 'thinking') {
-        tokens += estimateTokens(b.thinking);
-      } else if (b.type === 'toolCall') {
-        // Tool calls carry name + JSON arguments - count them fully so we
-        // truncate before the provider sees an orphaned/invalid call.
-        tokens += estimateTokens(b.name);
-        tokens += estimateTokens(JSON.stringify(b.arguments ?? {}));
-      } else if (b.type === 'toolResult') {
-        // Tool results (scan output, file contents) can be very large.
-        if (typeof b.text === 'string') {
-          tokens += estimateTokens(b.text);
-        } else if (typeof b.content === 'string') {
-          tokens += estimateTokens(b.content);
-        } else {
-          tokens += estimateTokens(JSON.stringify(b));
-        }
-      }
-    }
+    tokens += estimateBlockTokens(msg.content);
   }
   // Add overhead for role and formatting (roughly 5 tokens)
   tokens += 5;
   return tokens;
+}
+
+/** Estimate tokens from an array of content blocks. */
+function estimateBlockTokens(blocks: any[]): number {
+  let tokens = 0;
+  for (const block of blocks) {
+    const b = block as any;
+    if (b.type === 'text') {
+      tokens += estimateTokens(b.text);
+    } else if (b.type === 'image') {
+      tokens += IMAGE_APPROX_TOKEN_COST;
+    } else if (b.type === 'thinking') {
+      tokens += estimateTokens(b.thinking);
+    } else if (b.type === 'toolCall') {
+      tokens += estimateTokens(b.name);
+      tokens += estimateTokens(JSON.stringify(b.arguments ?? {}));
+    } else if (b.type === 'toolResult') {
+      tokens += estimateToolResultTokens(b);
+    }
+  }
+  return tokens;
+}
+
+/** Estimate tokens for a toolResult block. */
+function estimateToolResultTokens(b: any): number {
+  if (typeof b.text === 'string') {
+    return estimateTokens(b.text);
+  }
+  if (typeof b.content === 'string') {
+    return estimateTokens(b.content);
+  }
+  return estimateTokens(JSON.stringify(b));
 }
 
 /**

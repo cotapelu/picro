@@ -183,19 +183,13 @@ function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
 
   const chunks: TextChunk[] = [];
   const segments = segmentsOf(line);
-  let currentWidth = 0;
-  let chunkStart = 0;
-  let wrapOppIndex = -1;
-  let wrapOppWidth = 0;
+  const graphemeIndex = buildGraphemeIndex(segments);
+  const currentWidth = 0;
+  const chunkStart = 0;
+  const wrapOppIndex = -1;
+  const wrapOppWidth = 0;
 
-  const graphemeIndex: number[] = [];
-  {
-    let offset = 0;
-    for (const seg of segments) {
-      graphemeIndex.push(offset);
-      offset += seg.length;
-    }
-  }
+  const state: WrapState = { currentWidth, chunkStart, wrapOppIndex, wrapOppWidth };
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
@@ -203,41 +197,85 @@ function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
     const charIndex = graphemeIndex[i];
     const isWs = isWhitespaceChar(seg);
 
-    if (currentWidth + gWidth > maxWidth) {
-      if (wrapOppIndex >= 0 && currentWidth - wrapOppWidth + gWidth <= maxWidth) {
-        chunks.push({ text: line.slice(chunkStart, wrapOppIndex), startIndex: chunkStart, endIndex: wrapOppIndex });
-        chunkStart = wrapOppIndex;
-        currentWidth -= wrapOppWidth;
-      } else if (chunkStart < charIndex) {
-        chunks.push({ text: line.slice(chunkStart, charIndex), startIndex: chunkStart, endIndex: charIndex });
-        chunkStart = charIndex;
-        currentWidth = 0;
-      }
-      wrapOppIndex = -1;
+    if (state.currentWidth + gWidth > maxWidth) {
+      closeOverflowingLine(line, maxWidth, state, chunks, charIndex, gWidth);
     }
 
     if (gWidth > maxWidth) {
-      const sub = wordWrapLine(seg, maxWidth);
-      for (let j = 0; j < sub.length - 1; j++) {
-        const sc = sub[j];
-        chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
-      }
-      const last = sub[sub.length - 1];
-      chunkStart = charIndex + last.startIndex;
-      currentWidth = visibleWidth(last.text);
-      wrapOppIndex = -1;
+      // Một grapheme rộng hơn cả khung: đệ quy tách nó thành nhiều dòng.
+      state.chunkStart = emitOversizedGrapheme(line, seg, charIndex, maxWidth, chunks, state);
       continue;
     }
 
-    currentWidth += gWidth;
+    state.currentWidth += gWidth;
     const next = segments[i + 1];
     if (isWs && next && !isWhitespaceChar(next)) {
-      wrapOppIndex = graphemeIndex[i + 1]!;
-      wrapOppWidth = currentWidth;
+      state.wrapOppIndex = graphemeIndex[i + 1]!;
+      state.wrapOppWidth = state.currentWidth;
     }
   }
-  chunks.push({ text: line.slice(chunkStart), startIndex: chunkStart, endIndex: line.length });
+  chunks.push({ text: line.slice(state.chunkStart), startIndex: state.chunkStart, endIndex: line.length });
   return chunks;
+}
+
+/** Trạng thái hiện tại trong vòng lặp wrap (tránh closure). */
+interface WrapState {
+  currentWidth: number;
+  chunkStart: number;
+  wrapOppIndex: number;
+  wrapOppWidth: number;
+}
+
+/** Đóng dòng hiện tại khi thêm grapheme sẽ vượt maxWidth. */
+function closeOverflowingLine(
+  line: string,
+  maxWidth: number,
+  state: WrapState,
+  chunks: TextChunk[],
+  charIndex: number,
+  gWidth: number,
+): void {
+  if (state.wrapOppIndex >= 0 && state.currentWidth - state.wrapOppWidth + gWidth <= maxWidth) {
+    chunks.push({ text: line.slice(state.chunkStart, state.wrapOppIndex), startIndex: state.chunkStart, endIndex: state.wrapOppIndex });
+    state.chunkStart = state.wrapOppIndex;
+    state.currentWidth -= state.wrapOppWidth;
+  } else if (state.chunkStart < charIndex) {
+    chunks.push({ text: line.slice(state.chunkStart, charIndex), startIndex: state.chunkStart, endIndex: charIndex });
+    state.chunkStart = charIndex;
+    state.currentWidth = 0;
+  }
+  state.wrapOppIndex = -1;
+}
+
+/** Đẩy một grapheme rộng hơn maxWidth thành nhiều chunk, trả về chunkStart mới. */
+function emitOversizedGrapheme(
+  line: string,
+  seg: string,
+  charIndex: number,
+  maxWidth: number,
+  chunks: TextChunk[],
+  state: WrapState,
+): number {
+  const sub = wordWrapLine(seg, maxWidth);
+  for (let j = 0; j < sub.length - 1; j++) {
+    const sc = sub[j];
+    chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
+  }
+  const last = sub[sub.length - 1];
+  state.currentWidth = visibleWidth(last.text);
+  state.wrapOppIndex = -1;
+  return charIndex + last.startIndex;
+}
+
+/** Tạo mapping index grapheme từ các segments. */
+function buildGraphemeIndex(segments: string[]): number[] {
+  const index: number[] = [];
+  let offset = 0;
+  for (const seg of segments) {
+    index.push(offset);
+    offset += seg.length;
+  }
+  return index;
 }
 
 /** Ngắt một dòng logic thành các dòng hiển thị. */
@@ -432,54 +470,84 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
     return visual.length - 1;
   }, []);
 
-  /** Bố trí các dòng hiển thị kèm vị trí con trỏ. */
-  const layoutText = useCallback(
-    (contentWidth: number): LayoutLine[] => {
-      const layoutLines: LayoutLine[] = [];
-      const { lines, cursorLine, cursorCol } = stateRef.current;
+  /** Đẩy một chunk wrapped vào layoutLines, trả về consumed mới. */
+function pushWrappedChunk(
+  text: string,
+  idx: number,
+  wrapped: string[],
+  isCurrent: boolean,
+  consumed: number,
+  cursorCol: number,
+  layoutLines: LayoutLine[],
+): number {
+  const isLastChunk = idx === wrapped.length - 1;
+  if (!isCurrent) {
+    layoutLines.push({ text, hasCursor: false });
+  } else {
+    const startIndex = consumed;
+    const endIndex = consumed + text.length;
+    let hasCursor: boolean;
+    let adjusted: number;
+    if (isLastChunk) {
+      hasCursor = cursorCol >= startIndex;
+      adjusted = cursorCol - startIndex;
+    } else {
+      hasCursor = cursorCol >= startIndex && cursorCol < endIndex;
+      adjusted = hasCursor ? cursorCol - startIndex : 0;
+    }
+    layoutLines.push({
+      text,
+      hasCursor,
+      cursorPos: Math.min(adjusted, text.length),
+    });
+  }
+  return consumed + text.length;
+}
 
-      if (lines.length === 1 && lines[0] === "") {
-        layoutLines.push({ text: "", hasCursor: true, cursorPos: 0 });
-        return layoutLines;
-      }
+/** Tạo hàm thay thế paste marker, đánh số lại id lớn hơn targetId. */
+function makePasteRenumberer(targetId: number) {
+  return (full: string, idGroup: string, suffixGroup: string | undefined): string => {
+    const id = Number(idGroup);
+    if (id <= targetId) return full;
+    return `[paste #${id - 1}${suffixGroup ?? ""}]`;
+  };
+}
 
-      lines.forEach((line, i) => {
-        const isCurrent = i === cursorLine;
-        if (line.length === 0) {
-          layoutLines.push({ text: "", hasCursor: isCurrent, cursorPos: 0 });
-          return;
-        }
-        const wrapped = wrapLineIntoDisplay(line, contentWidth);
-        let consumed = 0;
-        wrapped.forEach((text, idx) => {
-          const isLastChunk = idx === wrapped.length - 1;
-          if (!isCurrent) {
-            layoutLines.push({ text, hasCursor: false });
-          } else {
-            const startIndex = consumed;
-            const endIndex = consumed + text.length;
-            let hasCursor: boolean;
-            let adjusted: number;
-            if (isLastChunk) {
-              hasCursor = cursorCol >= startIndex;
-              adjusted = cursorCol - startIndex;
-            } else {
-              hasCursor = cursorCol >= startIndex && cursorCol < endIndex;
-              adjusted = hasCursor ? cursorCol - startIndex : 0;
-            }
-            layoutLines.push({
-              text,
-              hasCursor,
-              cursorPos: Math.min(adjusted, text.length),
-            });
-          }
-          consumed += text.length;
-        });
-      });
-      return layoutLines;
-    },
-    [],
-  );
+/** Xây dựng mảng LayoutLine từ các dòng logic, vị trí con trỏ và chiều khung. */
+function buildLayoutLines(
+  lines: string[],
+  cursorLine: number,
+  cursorCol: number,
+  contentWidth: number,
+): LayoutLine[] {
+  const layoutLines: LayoutLine[] = [];
+  if (lines.length === 1 && lines[0] === "") {
+    layoutLines.push({ text: "", hasCursor: true, cursorPos: 0 });
+    return layoutLines;
+  }
+  lines.forEach((line, i) => {
+    const isCurrent = i === cursorLine;
+    if (line.length === 0) {
+      layoutLines.push({ text: "", hasCursor: isCurrent, cursorPos: 0 });
+      return;
+    }
+    const wrapped = wrapLineIntoDisplay(line, contentWidth);
+    let consumed = 0;
+    wrapped.forEach((text, idx) => {
+      consumed = pushWrappedChunk(text, idx, wrapped, isCurrent, consumed, cursorCol, layoutLines);
+    });
+  });
+  return layoutLines;
+}
+
+/** Bố trí các dòng hiển thị kèm vị trí con trỏ. */
+const layoutText = useCallback(
+  (contentWidth: number): LayoutLine[] => {
+    const { lines, cursorLine, cursorCol } = stateRef.current;
+    return buildLayoutLines(lines, cursorLine, cursorCol, contentWidth);
+  },
+  [],
+);
 
   const insertCharacter = useCallback(
     (char: string) => {
@@ -573,11 +641,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       setPasteCounter((c) => Math.max(0, c - 1));
       const current = stateRef.current;
       const renumbered = current.lines.map((line) =>
-        line.replace(PASTE_MARKER_REGEX, (full, idGroup, suffixGroup) => {
-          const id = Number(idGroup);
-          if (id <= targetId) return full;
-          return `[paste #${id - 1}${suffixGroup ?? ""}]`;
-        }),
+        line.replace(PASTE_MARKER_REGEX, makePasteRenumberer(targetId)),
       );
       setLines({ ...current, lines: renumbered }, { undo: false });
     },

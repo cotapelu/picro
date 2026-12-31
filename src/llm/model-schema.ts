@@ -125,64 +125,17 @@ export function validateModel(model: Record<string, unknown>) {
   const errors: { field: string; message: string; value?: unknown }[] = [];
   const warnings: { field: string; message: string; value?: unknown }[] = [];
 
-  function isStringVal(val: unknown): val is string {
-    return typeof val === "string";
-  }
-
   // Required fields
-  for (const field of ["id", "name", "api", "provider", "baseUrl"]) {
-    const val = model[field];
-    if (!isStringVal(val) || val.trim() === "") {
-      errors.push({ field, message: "required non-empty string", value: val });
-    }
-  }
+  validateRequiredFields(model, errors);
 
   // reasoning
-  if (model.reasoning !== undefined && typeof model.reasoning !== "boolean") {
-    errors.push({ field: "reasoning", message: "must be boolean", value: model.reasoning });
-  }
+  validateReasoning(model.reasoning, errors);
 
   // input modalities
-  if (!Array.isArray(model.input) || model.input.length === 0) {
-    errors.push({ field: "input", message: "must be non-empty array", value: model.input });
-  } else {
-    for (const modality of model.input) {
-      if (!["text", "image"].includes(modality as string)) {
-        warnings.push({ field: "input", message: `unknown modality: ${modality}`, value: modality });
-      }
-    }
-  }
+  validateInputModalities(model.input, errors, warnings);
 
   // cost
-  if (model.cost === undefined) {
-    errors.push({ field: "cost", message: "required", value: undefined });
-  } else {
-    const cost = model.cost as Record<string, unknown>;
-    const rateErrors = validateCostRates(cost, "cost");
-    if (rateErrors.length > 0) errors.push(...rateErrors);
-    if (Array.isArray(cost.tiers)) {
-      for (let i = 0; i < cost.tiers.length; i++) {
-        const tier = cost.tiers[i] as Record<string, unknown>;
-        if (!tier || typeof tier !== "object") {
-          errors.push({ field: `cost.tiers[${i}]`, message: "must be an object", value: tier });
-        } else {
-          const tierVal = tier.inputTokensAbove;
-          if (typeof tierVal !== "number" || tierVal <= 0 || !Number.isFinite(tierVal)) {
-            errors.push({ field: `cost.tiers[${i}].inputTokensAbove`, message: "must be a positive number", value: tierVal });
-          }
-          const rateErrors = validateCostRates(tier, `cost.tiers[${i}]`);
-          if (rateErrors.length > 0) errors.push(...rateErrors);
-        }
-      }
-      // Check tiers are sorted by inputTokensAbove
-      const tiers = cost.tiers as Array<{ inputTokensAbove: number }>;
-      for (let i = 1; i < tiers.length; i++) {
-        if (tiers[i].inputTokensAbove <= tiers[i - 1].inputTokensAbove) {
-          warnings.push({ field: `cost.tiers[${i}]`, message: "tiers should be sorted by inputTokensAbove ascending", value: tiers[i] });
-        }
-      }
-    }
-  }
+  validateCost(model.cost, errors, warnings);
 
   // contextWindow, maxTokens
   for (const field of ["contextWindow", "maxTokens"]) {
@@ -193,35 +146,34 @@ export function validateModel(model: Record<string, unknown>) {
   }
 
   // promptCache
-  if (model.promptCache !== undefined) {
-    const cache = model.promptCache as Record<string, unknown>;
-    if (!cache || typeof cache !== "object") {
-      errors.push({ field: "promptCache", message: "must be an object", value: model.promptCache });
-    } else {
-      for (const key of ["short", "long"]) {
-        const val = cache[key];
-        if (typeof val !== "number" || val <= 0 || !Number.isFinite(val)) {
-          errors.push({ field: `promptCache.${key}`, message: "must be a positive number (seconds)", value: val });
-        }
-      }
-    }
-  }
+  validatePromptCache(model.promptCache, errors);
 
   // promptCacheRetention
   if (model.promptCacheRetention !== undefined && !["short", "long"].includes(model.promptCacheRetention as string)) {
     errors.push({ field: "promptCacheRetention", message: "must be 'short' or 'long'", value: model.promptCacheRetention });
   }
 
-  // inputLimits
-  if (model.inputLimits !== undefined) {
-    const limits = model.inputLimits as Record<string, unknown>;
-    if (limits && typeof limits === "object") {
-      const maxReqVal = limits.maxRequestBytes;
+  validateInputLimits(model.inputLimits, errors);
+  validateCostTiers(model.costTiers, errors);
+  validateSessionAffinityFormat(model.sessionAffinityFormat, errors);
+  validateThinkingBudgetField(model.thinkingBudgetField, errors);
+  validateThinkingLevelMap(model.thinkingLevelMap, errors, warnings);
+  validateCompat(model.compat, errors);
+  validateHeaders(model.headers, errors);
+
+  return { valid: errors.length === 0, errors, warnings };
+}
+
+function validateInputLimits(limits: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (limits !== undefined) {
+    const l = limits as Record<string, unknown>;
+    if (l && typeof l === "object") {
+      const maxReqVal = l.maxRequestBytes;
       if (maxReqVal !== undefined && (typeof maxReqVal !== "number" || maxReqVal <= 0 || !Number.isFinite(maxReqVal))) {
         errors.push({ field: "inputLimits.maxRequestBytes", message: "must be a positive number", value: maxReqVal });
       }
-      if (limits.images !== undefined) {
-        const imgLimits = limits.images as Record<string, unknown>;
+      if (l.images !== undefined) {
+        const imgLimits = l.images as Record<string, unknown>;
         if (imgLimits && typeof imgLimits === "object") {
           for (const key of ["maxPerMessage", "maxPerRequest"]) {
             const val = imgLimits[key];
@@ -248,14 +200,15 @@ export function validateModel(model: Record<string, unknown>) {
       }
     }
   }
+}
 
-  // costTiers
-  if (model.costTiers !== undefined) {
-    if (!Array.isArray(model.costTiers)) {
-      errors.push({ field: "costTiers", message: "must be an array", value: model.costTiers });
+function validateCostTiers(tiers: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (tiers !== undefined) {
+    if (!Array.isArray(tiers)) {
+      errors.push({ field: "costTiers", message: "must be an array", value: tiers });
     } else {
-      for (let i = 0; i < model.costTiers.length; i++) {
-        const tier = model.costTiers[i] as Record<string, unknown>;
+      for (let i = 0; i < tiers.length; i++) {
+        const tier = tiers[i] as Record<string, unknown>;
         if (!tier || typeof tier !== "object") {
           errors.push({ field: `costTiers[${i}]`, message: "must be an object", value: tier });
         } else {
@@ -269,20 +222,23 @@ export function validateModel(model: Record<string, unknown>) {
       }
     }
   }
+}
 
-  // sessionAffinityFormat
-  if (model.sessionAffinityFormat !== undefined && !["openai", "openai-nosession", "openrouter"].includes(model.sessionAffinityFormat as string)) {
-    errors.push({ field: "sessionAffinityFormat", message: "must be 'openai', 'openai-nosession', or 'openrouter'", value: model.sessionAffinityFormat });
+function validateSessionAffinityFormat(val: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined && !["openai", "openai-nosession", "openrouter"].includes(val as string)) {
+    errors.push({ field: "sessionAffinityFormat", message: "must be 'openai', 'openai-nosession', or 'openrouter'", value: val });
   }
+}
 
-  // thinkingBudgetField
-  if (model.thinkingBudgetField !== undefined && !["thinking_token_budget", "thinking_budget", "thinking_budget_tokens"].includes(model.thinkingBudgetField as string)) {
-    errors.push({ field: "thinkingBudgetField", message: "must be 'thinking_token_budget', 'thinking_budget', or 'thinking_budget_tokens'", value: model.thinkingBudgetField });
+function validateThinkingBudgetField(val: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined && !["thinking_token_budget", "thinking_budget", "thinking_budget_tokens"].includes(val as string)) {
+    errors.push({ field: "thinkingBudgetField", message: "must be 'thinking_token_budget', 'thinking_budget', or 'thinking_budget_tokens'", value: val });
   }
+}
 
-  // thinkingLevelMap
-  if (model.thinkingLevelMap !== undefined) {
-    const map = model.thinkingLevelMap as Record<string, unknown>;
+function validateThinkingLevelMap(val: unknown, errors: { field: string; message: string; value?: unknown }[], warnings: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined) {
+    const map = val as Record<string, unknown>;
     if (typeof map !== "object" || map === null) {
       errors.push({ field: "thinkingLevelMap", message: "must be an object", value: map });
     } else {
@@ -293,18 +249,92 @@ export function validateModel(model: Record<string, unknown>) {
       }
     }
   }
+}
 
-  // compat
-  if (model.compat !== undefined && (typeof model.compat !== "object" || model.compat === null || Array.isArray(model.compat))) {
-    errors.push({ field: "compat", message: "must be an object", value: model.compat });
+function validateCompat(val: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined && (typeof val !== "object" || val === null || Array.isArray(val))) {
+    errors.push({ field: "compat", message: "must be an object", value: val });
   }
+}
 
-  // headers
-  if (model.headers !== undefined && (typeof model.headers !== "object" || model.headers === null || Array.isArray(model.headers))) {
-    errors.push({ field: "headers", message: "must be an object", value: model.headers });
+function validateHeaders(val: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined && (typeof val !== "object" || val === null || Array.isArray(val))) {
+    errors.push({ field: "headers", message: "must be an object", value: val });
   }
+}
 
-  return { valid: errors.length === 0, errors, warnings };
+function validateRequiredFields(model: Record<string, unknown>, errors: { field: string; message: string; value?: unknown }[]) {
+  for (const field of ["id", "name", "api", "provider", "baseUrl"]) {
+    const val = model[field];
+    if (typeof val !== "string" || val.trim() === "") {
+      errors.push({ field, message: "required non-empty string", value: val });
+    }
+  }
+}
+
+function validateReasoning(val: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined && typeof val !== "boolean") {
+    errors.push({ field: "reasoning", message: "must be boolean", value: val });
+  }
+}
+
+function validateInputModalities(val: unknown, errors: { field: string; message: string; value?: unknown }[], warnings: { field: string; message: string; value?: unknown }[]) {
+  if (!Array.isArray(val) || val.length === 0) {
+    errors.push({ field: "input", message: "must be non-empty array", value: val });
+  } else {
+    for (const modality of val) {
+      if (!["text", "image"].includes(modality as string)) {
+        warnings.push({ field: "input", message: `unknown modality: ${modality}`, value: modality });
+      }
+    }
+  }
+}
+
+function validateCost(val: unknown, errors: { field: string; message: string; value?: unknown }[], warnings: { field: string; message: string; value?: unknown }[]) {
+  if (val === undefined) {
+    errors.push({ field: "cost", message: "required", value: undefined });
+  } else {
+    const cost = val as Record<string, unknown>;
+    const rateErrors = validateCostRates(cost, "cost");
+    if (rateErrors.length > 0) errors.push(...rateErrors);
+    if (Array.isArray(cost.tiers)) {
+      for (let i = 0; i < cost.tiers.length; i++) {
+        const tier = cost.tiers[i] as Record<string, unknown>;
+        if (!tier || typeof tier !== "object") {
+          errors.push({ field: `cost.tiers[${i}]`, message: "must be an object", value: tier });
+        } else {
+          const tierVal = tier.inputTokensAbove;
+          if (typeof tierVal !== "number" || tierVal <= 0 || !Number.isFinite(tierVal)) {
+            errors.push({ field: `cost.tiers[${i}].inputTokensAbove`, message: "must be a positive number", value: tierVal });
+          }
+          const tierRateErrors = validateCostRates(tier, `cost.tiers[${i}]`);
+          if (tierRateErrors.length > 0) errors.push(...tierRateErrors);
+        }
+      }
+      const tiers = cost.tiers as Array<{ inputTokensAbove: number }>;
+      for (let i = 1; i < tiers.length; i++) {
+        if (tiers[i].inputTokensAbove <= tiers[i - 1].inputTokensAbove) {
+          warnings.push({ field: `cost.tiers[${i}]`, message: "tiers should be sorted by inputTokensAbove ascending", value: tiers[i] });
+        }
+      }
+    }
+  }
+}
+
+function validatePromptCache(val: unknown, errors: { field: string; message: string; value?: unknown }[]) {
+  if (val !== undefined) {
+    const cache = val as Record<string, unknown>;
+    if (!cache || typeof cache !== "object") {
+      errors.push({ field: "promptCache", message: "must be an object", value: val });
+    } else {
+      for (const key of ["short", "long"]) {
+        const v = cache[key];
+        if (typeof v !== "number" || v <= 0 || !Number.isFinite(v)) {
+          errors.push({ field: `promptCache.${key}`, message: "must be a positive number (seconds)", value: v });
+        }
+      }
+    }
+  }
 }
 
 export function validateAllModels(models: Record<string, Record<string, Record<string, unknown>>>) {

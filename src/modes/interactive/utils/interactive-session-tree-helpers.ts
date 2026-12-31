@@ -38,33 +38,35 @@ export function buildSessionTree(sessions: readonly SessionInfo[]): SessionTreeN
     }
   }
 
-  const updateLatestActivity = (node: SessionTreeNode, seen: Set<SessionTreeNode> = new Set()): number => {
-    if (seen.has(node)) return node.session.modified ?? 0;
-    seen.add(node);
-    let latestActivity = node.session.modified ?? 0;
-    for (const child of node.children) {
-      latestActivity = Math.max(latestActivity, updateLatestActivity(child, seen));
-    }
-    node.latestActivity = latestActivity;
-    return latestActivity;
-  };
-
   for (const root of roots) {
     updateLatestActivity(root);
   }
 
-  const sortNodes = (nodes: SessionTreeNode[], seen: Set<SessionTreeNode> = new Set()): void => {
-    nodes.sort((a, b) => b.latestActivity - a.latestActivity);
-    for (const node of nodes) {
-      if (seen.has(node)) continue;
-      seen.add(node);
-      sortNodes(node.children, seen);
-    }
-  };
-
   sortNodes(roots);
 
   return roots;
+}
+
+/** Tính toán latestActivity cho node và tất cả con (guard chống cycle). */
+function updateLatestActivity(node: SessionTreeNode, seen: Set<SessionTreeNode> = new Set()): number {
+  if (seen.has(node)) return node.session.modified ?? 0;
+  seen.add(node);
+  let latestActivity = node.session.modified ?? 0;
+  for (const child of node.children) {
+    latestActivity = Math.max(latestActivity, updateLatestActivity(child, seen));
+  }
+  node.latestActivity = latestActivity;
+  return latestActivity;
+}
+
+/** Sắp xếp nodes theo latestActivity giảm dần, đệ quy qua con (guard chống cycle). */
+function sortNodes(nodes: SessionTreeNode[], seen: Set<SessionTreeNode> = new Set()): void {
+  nodes.sort((a, b) => b.latestActivity - a.latestActivity);
+  for (const node of nodes) {
+    if (seen.has(node)) continue;
+    seen.add(node);
+    sortNodes(node.children, seen);
+  }
 }
 
 /**

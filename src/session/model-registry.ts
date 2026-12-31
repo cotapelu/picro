@@ -52,12 +52,10 @@ const PROVIDER_API_KEYS: Record<string, string> = {
 export class DefaultModelRegistry implements ModelRegistry {
   private customApiKeys: Map<string, string> = new Map();
   private customHeaders: Map<string, Record<string, string>> = new Map();
-  private modelsPath?: string;
   private authStorage?: AuthStorage;
 
-  constructor(authStorage?: AuthStorage, modelsPath?: string) {
+  constructor(authStorage?: AuthStorage) {
     this.authStorage = authStorage;
-    this.modelsPath = modelsPath;
   }
 
   isUsingOAuth(model: ModelEntry): boolean {
@@ -220,7 +218,7 @@ export class DefaultModelRegistry implements ModelRegistry {
   }
 }
 
-export function createModelRegistry(_modelsPath?: string): ModelRegistry {
+export function createModelRegistry(): ModelRegistry {
   return new DefaultModelRegistry();
 }
 

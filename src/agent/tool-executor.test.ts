@@ -508,11 +508,11 @@ describe('ToolExecutor', () => {
       executor = new ToolExecutor({ emitter, cacheEnabled: true });
 
       const beforeArgs: any[] = [];
-      (executor as any).config.beforeToolCall = async () => {
+      (executor as any).config.beforeToolCall = async (ctx: any) => {
         beforeArgs.push(ctx.args);
       };
       const afterArgs: any[] = [];
-      (executor as any).config.afterToolCall = async () => {
+      (executor as any).config.afterToolCall = async (ctx: any) => {
         afterArgs.push(ctx.args);
       };
 
@@ -601,8 +601,8 @@ describe('ToolExecutor', () => {
       executor = new ToolExecutor();
       executor.register(createTool('test', async () => 'ok'));
       let capturedResult: any;
-      (executor as any).config.afterToolCall = async () => {
-        capturedResult = (result as any).content[0].text;
+      (executor as any).config.afterToolCall = async (hookCtx: any) => {
+        capturedResult = (hookCtx.result as any).content[0].text;
         return { terminate: true };
       };
       const result = await executor.execute(buildToolCall('test'), buildContext());

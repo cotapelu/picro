@@ -243,6 +243,12 @@ interface SearchDoc {
   timestamp: number;
 }
 
+/** Chuẩn hóa query thành mảng từ khóa (length > 1). */
+function normalizeQueryWords(query: string): string[] {
+  const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./-]/g, '');
+  return normalizedQuery.split(/\s+/).filter(w => w.length > 1);
+}
+
 function computeBM25(
   query: string,
   memories: any[],
@@ -266,8 +272,7 @@ function computeBM25(
   }
   const avgDocLen = totalLen / N;
 
-  // Escape regex metacharacters: a query like "foo(1)" used to throw
-  // SyntaxError here, which propagated out of retrieve() and aborted the turn.
+  // Escape regex metacharacters
   const termRegexes = queryTerms.map(term => new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'));
 
   // Compute term frequencies (tf) per document and document frequencies (df)
@@ -289,24 +294,39 @@ function computeBM25(
   // Score each document
   const results: { doc: SearchDoc; bm25Score: number }[] = [];
   for (let i = 0; i < N; i++) {
-    const mem = memories[i];
-    const docLen = docLengths[i];
-    let bm25Score = 0;
-    for (let j = 0; j < queryTerms.length; j++) {
-      const tf = tfs[i][j];
-      const df = dfs[j];
-      if (df === 0) continue;
-      const idf = Math.log((N - df + BM25_IDF_SMOOTHING) / (df + BM25_IDF_SMOOTHING) + 1);
-      const numerator = tf * k1;
-      const denominator = tf + k1 * (1 - b + b * (docLen / avgDocLen));
-      bm25Score += idf * (numerator / denominator);
-    }
-    results.push({
-      doc: { idx: mem.id || i, role: 'memory', content: mem.content, timestamp: new Date(mem.created_at).getTime() },
-      bm25Score,
-    });
+    const score = computeBm25DocScore(i, memories[i], docLengths[i], avgDocLen, queryTerms, tfs, dfs, N, k1, b);
+    results.push(score);
   }
   return results;
+}
+
+/** Compute BM25 score for a single document. */
+function computeBm25DocScore(
+  i: number,
+  mem: any,
+  docLen: number,
+  avgDocLen: number,
+  queryTerms: string[],
+  tfs: number[][],
+  dfs: number[],
+  N: number,
+  k1: number,
+  b: number,
+): { doc: SearchDoc; bm25Score: number } {
+  let bm25Score = 0;
+  for (let j = 0; j < queryTerms.length; j++) {
+    const tf = tfs[i][j];
+    const df = dfs[j];
+    if (df === 0) continue;
+    const idf = Math.log((N - df + BM25_IDF_SMOOTHING) / (df + BM25_IDF_SMOOTHING) + 1);
+    const numerator = tf * k1;
+    const denominator = tf + k1 * (1 - b + b * (docLen / avgDocLen));
+    bm25Score += idf * (numerator / denominator);
+  }
+  return {
+    doc: { idx: mem.id || i, role: 'memory', content: mem.content, timestamp: new Date(mem.created_at).getTime() },
+    bm25Score,
+  };
 }
 
 export class MemoryRetriever {
@@ -379,54 +399,63 @@ export class MemoryRetriever {
 
     const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-    // Normalize query
-    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./-]/g, '');
-    const queryWords = normalizedQuery.split(/\s+/).filter(w => w.length > 1);
-
-    // If no valid query words, return empty
+    const queryWords = normalizeQueryWords(query);
     if (queryWords.length === 0) return [];
 
-    // Compute BM25 scores for candidate set (optimized)
-    const bm25Results = computeBM25(query, memories);
+    const scored = this.scoreAllMemories(memories, query, currentProject);
+    const topScored = this.rankAndSlice(scored, maxResults);
+
+    this.cache.set(cacheKey, { memories: topScored, timestamp: Date.now() });
+    this.recordLatency(startTime);
+
+    return topScored;
+  }
+
+  /** Chấm điểm tất cả memory: scorer + BM25 boost. */
+  private scoreAllMemories(
+    memories: any[],
+    query: string,
+    currentProject: string,
+  ): Array<{ memory: any; scorerScore: number; bm25Score: number }> {
     const bm25Map = new Map<number, number>();
-    for (const s of bm25Results) {
+    for (const s of computeBM25(query, memories)) {
       bm25Map.set(s.doc.idx, s.bm25Score);
     }
-
-    // Score all memories: custom scorer + BM25 boost
-    const scored: Array<{ memory: any; scorerScore: number; bm25Score: number }> = memories.map(mem => {
+    return memories.map(mem => {
       const bm25Raw = (bm25Map.get(mem.id) || 0) * 10;
       // Exclude BM25 contribution for memories from other projects
-      const bm25Score = (mem.metadata._project && mem.metadata._project !== currentProject) ? 0 : bm25Raw;
+      const bm25Score = (mem.metadata._project && mem.metadata._project !== currentProject)
+        ? 0
+        : bm25Raw;
       return {
         memory: mem,
         scorerScore: this.scorer.score(mem, query, currentProject),
         bm25Score,
       };
     });
+  }
 
-    // Sort by combined score (scorer + bm25) descending, then by recency for ties
+  /** Sắp xếp theo combined score rồi recency, trả về top maxResults. */
+  private rankAndSlice(
+    scored: Array<{ memory: any; scorerScore: number; bm25Score: number }>,
+    maxResults: number,
+  ): Array<{ memory: any; scorerScore: number; bm25Score: number }> {
     scored.sort((a, b) => {
       const combinedA = a.scorerScore + a.bm25Score;
       const combinedB = b.scorerScore + b.bm25Score;
       if (combinedB !== combinedA) return combinedB - combinedA;
       return new Date(b.memory.created_at).getTime() - new Date(a.memory.created_at).getTime();
     });
+    return scored.filter(s => s.scorerScore + s.bm25Score > 0).slice(0, maxResults);
+  }
 
-    // Get top results with positive combined score
-    const topScored = scored.filter(s => s.scorerScore + s.bm25Score > 0).slice(0, maxResults);
-
-    // Cache the result (full objects with scores)
-    this.cache.set(cacheKey, { memories: topScored, timestamp: Date.now() });
-
-    // Record latency
+  /** Ghi lại latency của một lần search. */
+  private recordLatency(startTime: number): void {
     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startTime;
     this.retrievalTimes.push(elapsed);
     if (this.retrievalTimes.length > this.maxRetention) {
       this.retrievalTimes.shift();
     }
-
-    return topScored;
   }
 
   /**
@@ -522,41 +551,9 @@ export class MemoryRetriever {
     if (queryWords.length === 0) return [];
 
     // Score with partial matching
-    const scored: Array<{ memory: any; score: number }> = memories.map(mem => {
-      const content = mem.content.toLowerCase();
-      const metadata = mem.metadata || {};
-
-      // Filter by project
-      if (metadata._project && metadata._project !== currentProject) {
-        return { memory: mem, score: 0 };
-      }
-
-      let score = 0;
-      let matchCount = 0;
-
-      // Partial substring match with scoring
-      for (const qw of queryWords) {
-        const contentWords = content.split(/\s+/);
-        let wordMatches = 0;
-
-        for (const cw of contentWords) {
-          // Partial match (starts with or contains)
-          if (cw.startsWith(qw.slice(0, FUZZY_PREFIX_LEN)) || cw.includes(qw.slice(0, FUZZY_PREFIX_LEN))) {
-            wordMatches++;
-          }
-        }
-
-        if (wordMatches > 0) {
-          score += wordMatches;
-          matchCount++;
-        }
-      }
-
-      // Bonus for multiple word matches
-      if (matchCount >= 2) score += FUZZY_MULTI_WORD_BONUS;
-
-      return { memory: mem, score };
-    });
+    const scored: Array<{ memory: any; score: number }> = memories.map(mem =>
+      this.scoreFuzzyMemory(mem, queryWords, currentProject),
+    );
 
     // Sort by score then recency
     scored.sort((a, b) => {
@@ -565,5 +562,49 @@ export class MemoryRetriever {
     });
 
     return scored.filter(s => s.score > 0).slice(0, limit);
+  }
+
+  /** Tính điểm fuzzy match cho một memory. */
+  private scoreFuzzyMemory(
+    mem: any,
+    queryWords: string[],
+    currentProject: string,
+  ): { memory: any; score: number } {
+    const content = mem.content.toLowerCase();
+    const metadata = mem.metadata || {};
+
+    // Filter by project
+    if (metadata._project && metadata._project !== currentProject) {
+      return { memory: mem, score: 0 };
+    }
+
+    let score = 0;
+    let matchCount = 0;
+
+    // Partial substring match with scoring
+    for (const qw of queryWords) {
+      const contentWords = content.split(/\s+/);
+      let wordMatches = 0;
+
+      for (const cw of contentWords) {
+        // Partial match (starts with or contains)
+        if (
+          cw.startsWith(qw.slice(0, FUZZY_PREFIX_LEN)) ||
+          cw.includes(qw.slice(0, FUZZY_PREFIX_LEN))
+        ) {
+          wordMatches++;
+        }
+      }
+
+      if (wordMatches > 0) {
+        score += wordMatches;
+        matchCount++;
+      }
+    }
+
+    // Bonus for multiple word matches
+    if (matchCount >= 2) score += FUZZY_MULTI_WORD_BONUS;
+
+    return { memory: mem, score };
   }
 }

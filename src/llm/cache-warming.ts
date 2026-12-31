@@ -30,7 +30,6 @@ export interface CacheWarmingOptions {
 
 export class CacheWarmer {
   private statuses = new Map<string, CacheWarmingStatus>();
-  private abortController?: AbortController;
   private concurrency = 2;
 
   constructor(options: CacheWarmingOptions = {}) {

@@ -9,6 +9,7 @@
  * nine columns too early on every render.
  */
 
+// eslint-disable-next-line no-control-regex
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 const STATUS_BAR_PADDING = 3;
 const DEFAULT_TERMINAL_WIDTH_80 = 80;

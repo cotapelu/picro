@@ -85,7 +85,27 @@ export const TableComponent: React.FC<TableProps> = ({
     totalWidth,
   ]);
 
-  const headerRow = (
+  const separator = <Text>{fg("muted", "─".repeat(totalWidth))}</Text>;
+  const headerRow = renderHeaderRow(columns, colWidths, headerRenderer, totalWidth);
+  const bodyRows = data.map((row, ri) => renderBodyRow(row, ri, columns, colWidths, cellRenderer, totalWidth));
+
+  return (
+    <Box flexDirection="column" width={totalWidth}>
+      {headerRow}
+      {separator}
+      {bodyRows}
+    </Box>
+  );
+};
+
+/** Render hàng tiêu đề của bảng. */
+function renderHeaderRow(
+  columns: any[],
+  colWidths: number[],
+  headerRenderer: any,
+  totalWidth: number,
+): React.JSX.Element {
+  return (
     <Box flexDirection="row" width={totalWidth}>
       {columns.map((col, ci) => {
         const rendered = headerRenderer ? headerRenderer(col) : col.name;
@@ -100,10 +120,18 @@ export const TableComponent: React.FC<TableProps> = ({
       })}
     </Box>
   );
+}
 
-  const separator = <Text>{fg("muted", "─".repeat(totalWidth))}</Text>;
-
-  const bodyRows = data.map((row, ri) => (
+/** Render một hàng dữ liệu của bảng. */
+function renderBodyRow(
+  row: any,
+  ri: number,
+  columns: any[],
+  colWidths: number[],
+  cellRenderer: any,
+  totalWidth: number,
+): React.JSX.Element {
+  return (
     <Box flexDirection="row" key={`row-${ri}`} width={totalWidth}>
       {columns.map((col, ci) => {
         const rawValue = row[col.key] ?? "";
@@ -119,15 +147,7 @@ export const TableComponent: React.FC<TableProps> = ({
         );
       })}
     </Box>
-  ));
-
-  return (
-    <Box flexDirection="column" width={totalWidth}>
-      {headerRow}
-      {separator}
-      {bodyRows}
-    </Box>
   );
-};
+}
 
 export default TableComponent;

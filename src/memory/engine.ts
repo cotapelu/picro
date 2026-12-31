@@ -11,6 +11,31 @@ import { MemoryRetriever } from './retrieval.js';
 import { MemoryEventLog } from './events.js';
 import { performance } from 'perf_hooks';
 
+/** 5 phút tính bằng ms (cache TTL mặc định của memory engine). */
+const FIVE_MINUTES_MS = 300000;
+const DEFAULT_TOP_K = 50;
+const DEFAULT_FORGETTING_DAYS = 7;
+const DEFAULT_MAX_CANDIDATES = 500;
+const DEFAULT_MAX_CONTEXT_CHARS_PER_MEMORY = 500;
+/** Số ms trong một giờ. */
+const MS_PER_HOUR = 60 * 60 * 1000;
+/** Ngưỡng quên memory theo tuổi (giờ). */
+const FORGET_AFTER_HOURS = 168; // 7 ngày
+const LOW_ACCESS_AGE_HOURS = 72; // 3 ngày
+const LOW_ACCESS_COUNT = 2;
+const UNACCESSED_AGE_HOURS = 24; // 1 ngày
+/** Phân vị dùng cho thống kê latency. */
+const P95_PERCENTILE = 0.95;
+
+/** Map action → danh sách synonym dùng cho prefilter memory. */
+const ACTION_SYNONYMS: Record<string, string[]> = {
+  read_file: ['read','view','open','file','docs','documentation','cat','less','head'],
+  edit_file: ['edit','modify','change','update','fix','patch','correct','alter'],
+  execute_command: ['command','cmd','shell','terminal','git','install','npm','run','exec','start','stop','kill','killall','ps','grep','find','ls','cd','pwd','mkdir','rm','cp','mv','cat','echo','output','result'],
+  project_info: ['project','setup','config','configure','info','about','name','description','title','version','author','license'],
+  task_info: ['task','todo','issue','ticket','bug','feature','story','sprint','backlog'],
+};
+
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
@@ -74,17 +99,17 @@ export class MemoryEngine {
     });
     this.retriever = new MemoryRetriever();
     this.memoryCache = new Map();
-    this.cacheTTL = config.cacheTTL || 300000; // 5 min default
+    this.cacheTTL = config.cacheTTL || FIVE_MINUTES_MS; // 5 min default
     this.retriever.setCacheTTL(this.cacheTTL);
     this.eventLog = new MemoryEventLog();
     this.currentProject = config.project || "default";
-    this.topK = config.topK || 50;
-    this.forgettingDays = config.forgettingDays || 7;
+    this.topK = config.topK || DEFAULT_TOP_K;
+    this.forgettingDays = config.forgettingDays || DEFAULT_FORGETTING_DAYS;
     this.minScore = config.minScore ?? 5;
     this.prefilterMinCandidates = config.prefilterMinCandidates ?? (this.topK * 2);
-    this.maxCandidates = config.maxCandidates ?? 500; // cap candidate memories for performance
+    this.maxCandidates = config.maxCandidates ?? DEFAULT_MAX_CANDIDATES; // cap candidate memories for performance
     this.adaptiveThresholds = config.adaptiveThresholds || [5, 3, 1, 0];
-    this.maxContextCharsPerMemory = config.maxContextCharsPerMemory ?? 500; // default truncate to 500 chars
+    this.maxContextCharsPerMemory = config.maxContextCharsPerMemory ?? DEFAULT_MAX_CONTEXT_CHARS_PER_MEMORY; // default truncate to 500 chars
   }
 
   async init(): Promise<void> {
@@ -305,50 +330,8 @@ export class MemoryEngine {
     const candidates: any[] = [];
 
     for (const mem of memories) {
-      const meta = mem.metadata || {};
-
-      // 1. filePath match
-      if (meta.filePath) {
-        const path = meta.filePath.toLowerCase();
-        for (const qw of qwSet) {
-          if (path.includes(qw)) {
-            candidates.push(mem);
-            break;
-          }
-        }
-      }
-
-      // 2. Action synonym match
-      const action = meta._action;
-      if (action) {
-        const synMap: Record<string, string[]> = {
-          read_file: ['read','view','open','file','docs','documentation','cat','less','head'],
-          edit_file: ['edit','modify','change','update','fix','patch','correct','alter'],
-          execute_command: ['command','cmd','shell','terminal','git','install','npm','run','exec','start','stop','kill','killall','ps','grep','find','ls','cd','pwd','mkdir','rm','cp','mv','cat','echo','output','result'],
-          project_info: ['project','setup','config','configure','info','about','name','description','title','version','author','license'],
-          task_info: ['task','todo','issue','ticket','bug','feature','story','sprint','backlog'],
-        };
-        const syns = synMap[action] || [];
-        for (const qw of qwSet) {
-          if (syns.includes(qw)) {
-            candidates.push(mem);
-            break;
-          }
-        }
-      }
-
-      // 3. General string metadata fields
-      for (const key of Object.keys(meta)) {
-        const val = meta[key];
-        if (typeof val === 'string') {
-          const lower = val.toLowerCase();
-          for (const qw of qwSet) {
-            if (lower.includes(qw)) {
-              candidates.push(mem);
-              break;
-            }
-          }
-        }
+      if (this.matchesPrefilter(mem, qwSet)) {
+        candidates.push(mem);
       }
     }
 
@@ -362,6 +345,50 @@ export class MemoryEngine {
     });
 
     return unique;
+  }
+
+  /** Kiểm tra một memory có khớp prefilter (filePath / action synonym / string metadata). */
+  private matchesPrefilter(mem: any, qwSet: Set<string>): boolean {
+    const meta = mem.metadata || {};
+    return (
+      this.matchesFilePath(meta, qwSet) ||
+      this.matchesActionSynonym(meta, qwSet) ||
+      this.matchesStringMetadata(meta, qwSet)
+    );
+  }
+
+  /** filePath có chứa query word không. */
+  private matchesFilePath(meta: any, qwSet: Set<string>): boolean {
+    if (!meta.filePath) return false;
+    const path = String(meta.filePath).toLowerCase();
+    for (const qw of qwSet) {
+      if (path.includes(qw)) return true;
+    }
+    return false;
+  }
+
+  /** Action của memory có synonym khớp query word không. */
+  private matchesActionSynonym(meta: any, qwSet: Set<string>): boolean {
+    const action = meta._action;
+    if (!action) return false;
+    const syns = ACTION_SYNONYMS[action] || [];
+    for (const qw of qwSet) {
+      if (syns.includes(qw)) return true;
+    }
+    return false;
+  }
+
+  /** Một field string bất kỳ trong metadata có chứa query word không. */
+  private matchesStringMetadata(meta: any, qwSet: Set<string>): boolean {
+    for (const key of Object.keys(meta)) {
+      const val = meta[key];
+      if (typeof val !== 'string') continue;
+      const lower = val.toLowerCase();
+      for (const qw of qwSet) {
+        if (lower.includes(qw)) return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -399,16 +426,16 @@ export class MemoryEngine {
     
     for (const mem of allMemories) {
       const created = new Date(mem.created_at);
-      const hoursOld = (Date.now() - created.getTime()) / (1000 * 60 * 60);
+      const hoursOld = (Date.now() - created.getTime()) / MS_PER_HOUR;
       const accessCount = mem.access_count || 0;
       
       let shouldForget = false;
       
-      if (hoursOld > 168) { // Older than 7 days
+      if (hoursOld > FORGET_AFTER_HOURS) { // Older than 7 days
         shouldForget = true;
-      } else if (hoursOld > 72 && accessCount < 2) { // Older than 3 days with low access
+      } else if (hoursOld > LOW_ACCESS_AGE_HOURS && accessCount < LOW_ACCESS_COUNT) { // Older than 3 days with low access
         shouldForget = true;
-      } else if (hoursOld > 24 && accessCount === 0) { // Older than 1 day with no access
+      } else if (hoursOld > UNACCESSED_AGE_HOURS && accessCount === 0) { // Older than 1 day with no access
         shouldForget = true;
       }
       
@@ -507,7 +534,7 @@ export class MemoryEngine {
     const times = this.queryLatencies;
     if (times.length === 0) return 0;
     const sorted = [...times].sort((a, b) => a - b);
-    const idx = Math.floor(sorted.length * 0.95);
+    const idx = Math.floor(sorted.length * P95_PERCENTILE);
     return sorted[idx] || sorted[sorted.length - 1];
   }
 

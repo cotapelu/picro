@@ -59,11 +59,6 @@ export async function shareSession(
     showStatus: (message: string) => void;
     showError: (message: string) => void;
     copyToClipboard?: (text: string) => Promise<void>;
-    /**
-     * F-21: xác nhận khi phát hiện secret pattern trong session trước upload.
-     * Không truyền → fail-closed (hủy chia sẻ) khi có hit — an toàn hơn im
-     * lặng upload secret.
-     */
     confirm?: (message: string) => Promise<boolean>;
   },
 ): Promise<void> {
@@ -72,43 +67,18 @@ export async function shareSession(
   const htmlFile = join(tempDir, "session.html");
 
   try {
-    // Export session to JSONL
-    let jsonlText: string;
-    try {
-      const sessionManager = session.sessionManager as any;
-      const entries = sessionManager.getEntries();
-      const header = sessionManager.getHeader?.();
-      const lines = [JSON.stringify(header), ...entries.map((e: any) => JSON.stringify(e))];
-      jsonlText = `${lines.join("\n")}\n`;
-      writeFileSync(jsonlFile, jsonlText, "utf8");
-    } catch (error: unknown) {
-      callbacks.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);
-      return;
-    }
+    const jsonlText = await exportSessionToJSONL(session, jsonlFile, callbacks);
+    if (!jsonlText) return;
 
     // F-21: quét secret pattern TRƯỚC khi upload (cả radius lẫn gist).
     const secretHits = scanForSecrets(jsonlText);
     if (secretHits.length > 0) {
-      const warning =
-        `Phát hiện ${secretHits.length} nhóm pattern giống secret (${secretHits.join(", ")}) trong session. ` +
-        `Gist là secret gist nhưng link vẫn có thể bị forwarding — secret có thể lộ. Vẫn tải lên? (y/N)`;
-      if (callbacks.confirm) {
-        const ok = await callbacks.confirm(warning);
-        if (!ok) {
-          callbacks.showError("Đã hủy chia sẻ — secret không được upload.");
-          return;
-        }
-      } else {
-        // Fail-closed: không có khả năng xác nhận → không upload.
-        callbacks.showError(
-          `Hủy chia sẻ — phát hiện secret pattern (${secretHits.join(", ")}) và caller không hỗ trợ xác nhận.`,
-        );
-        return;
-      }
+      const confirmed = await confirmSecretUpload(secretHits, callbacks);
+      if (!confirmed) return;
     }
 
     const destination = options.destination ?? "gist";
-    
+
     if (destination === "radius") {
       if (await tryShareViaRadius(jsonlFile, session, callbacks)) return;
       callbacks.showError("Radius authentication is not configured. Run '/login radius' first.");
@@ -124,6 +94,53 @@ export async function shareSession(
       // Ignore cleanup errors
     }
   }
+}
+
+/** Xuất session ra file JSONL, trả về nội dung text hoặc null nếu lỗi. */
+async function exportSessionToJSONL(
+  session: AgentSessionInterface,
+  jsonlFile: string,
+  callbacks: {
+    showError: (message: string) => void;
+  },
+): Promise<string | null> {
+  try {
+    const sessionManager = session.sessionManager as any;
+    const entries = sessionManager.getEntries();
+    const header = sessionManager.getHeader?.();
+    const lines = [JSON.stringify(header), ...entries.map((e: any) => JSON.stringify(e))];
+    const jsonlText = `${lines.join("\n")}\n`;
+    writeFileSync(jsonlFile, jsonlText, "utf8");
+    return jsonlText;
+  } catch (error: unknown) {
+    callbacks.showError(`Failed to export session: ${error instanceof Error ? error.message : "Unknown error"}`);
+    return null;
+  }
+}
+
+/** Xác nhận upload khi phát hiện secret pattern. */
+async function confirmSecretUpload(
+  secretHits: string[],
+  callbacks: {
+    showError: (message: string) => void;
+    confirm?: (message: string) => Promise<boolean>;
+  },
+): Promise<boolean> {
+  const warning =
+    `Phát hiện ${secretHits.length} nhóm pattern giống secret (${secretHits.join(", ")}) trong session. ` +
+    `Gist là secret gist nhưng link vẫn có thể bị forwarding — secret có thể lộ. Vẫn tải lên? (y/N)`;
+  if (callbacks.confirm) {
+    const ok = await callbacks.confirm(warning);
+    if (!ok) {
+      callbacks.showError("Đã hủy chia sẻ — secret không được upload.");
+    }
+    return ok;
+  }
+  // Fail-closed: không có khả năng xác nhận → không upload.
+  callbacks.showError(
+    `Hủy chia sẻ — phát hiện secret pattern (${secretHits.join(", ")}) và caller không hỗ trợ xác nhận.`,
+  );
+  return false;
 }
 
 /** Thử chia sẻ qua Radius. */
@@ -145,32 +162,7 @@ async function tryShareViaRadius(
 
   try {
     const body = readFileSync(jsonlFile);
-    const url = new URL("/v1/artifacts", RADIUS_GATEWAY);
-    url.searchParams.set("visibility", "organization");
-    url.searchParams.set("title", "Pi session");
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/x-ndjson",
-        "Content-Length": String(body.byteLength),
-      },
-      body,
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => "");
-      callbacks.showError(`Failed to upload Radius artifact: ${text || response.statusText}`);
-      return true;
-    }
-
-    const json = (await response.json().catch(() => null)) as { artifact?: { canonical_url: string } } | null;
-    if (!json?.artifact) {
-      callbacks.showError("Failed to upload Radius artifact: no artifact URL returned");
-      return true;
-    }
-
-    const shareUrl = json.artifact.canonical_url;
+    const shareUrl = await uploadRadiusArtifact(body, token, callbacks);
     callbacks.showStatus(`Share URL: ${shareUrl}`);
     if (callbacks.copyToClipboard) await callbacks.copyToClipboard(shareUrl);
     return true;
@@ -178,6 +170,38 @@ async function tryShareViaRadius(
     callbacks.showError(`Failed to upload Radius artifact: ${error instanceof Error ? error.message : "Unknown error"}`);
     return true;
   }
+}
+
+/** Tải artifact lên Radius, trả về share URL hoặc ném lỗi. */
+async function uploadRadiusArtifact(
+  body: Buffer,
+  token: string,
+  _callbacks: { showStatus: (message: string) => void; showError: (message: string) => void },
+): Promise<string> {
+  const url = new URL("/v1/artifacts", RADIUS_GATEWAY);
+  url.searchParams.set("visibility", "organization");
+  url.searchParams.set("title", "Pi session");
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/x-ndjson",
+      "Content-Length": String(body.byteLength),
+    },
+    body: body as unknown as BodyInit,
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new Error(`Failed to upload Radius artifact: ${text || response.statusText}`);
+  }
+
+  const json = (await response.json().catch(() => null)) as { artifact?: { canonical_url: string } } | null;
+  if (!json?.artifact) {
+    throw new Error("Failed to upload Radius artifact: no artifact URL returned");
+  }
+
+  return json.artifact.canonical_url;
 }
 
 /** Chia sẻ qua GitHub gist. */
@@ -207,15 +231,7 @@ async function shareViaGist(
   callbacks.showStatus("Creating gist...");
 
   try {
-    const result = await new Promise<{ stdout: string; stderr: string; code: number | null }>((resolve) => {
-      const proc = spawn("gh", ["gist", "create", "--public=false", htmlFile]);
-      let stdout = "";
-      let stderr = "";
-      proc.stdout?.on("data", (data) => { stdout += data.toString(); });
-      proc.stderr?.on("data", (data) => { stderr += data.toString(); });
-      proc.on("error", (error) => resolve({ stdout, stderr: stderr || error.message, code: null }));
-      proc.on("close", (code) => resolve({ stdout, stderr, code }));
-    });
+    const result = await runGhGistCreate(htmlFile);
 
     if (result.code !== 0) {
       callbacks.showError(`Failed to create gist: ${result.stderr?.trim() || "Unknown error"}`);
@@ -235,4 +251,17 @@ async function shareViaGist(
   } catch (error: unknown) {
     callbacks.showError(`Failed to create gist: ${error instanceof Error ? error.message : "Unknown error"}`);
   }
+}
+
+/** Chạy `gh gist create`, trả về {stdout, stderr, code}. */
+function runGhGistCreate(htmlFile: string): Promise<{ stdout: string; stderr: string; code: number | null }> {
+  return new Promise((resolve) => {
+    const proc = spawn("gh", ["gist", "create", "--public=false", htmlFile]);
+    let stdout = "";
+    let stderr = "";
+    proc.stdout?.on("data", (data) => { stdout += data.toString(); });
+    proc.stderr?.on("data", (data) => { stderr += data.toString(); });
+    proc.on("error", (error) => resolve({ stdout, stderr: stderr || error.message, code: null }));
+    proc.on("close", (code) => resolve({ stdout, stderr, code }));
+  });
 }

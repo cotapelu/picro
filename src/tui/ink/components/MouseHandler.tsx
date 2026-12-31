@@ -24,6 +24,7 @@ export interface MouseHandlerProps {
   children?: React.ReactNode;
 }
 
+// eslint-disable-next-line no-control-regex
 const MOUSE_REGEX = /\x1b\[<(\d+);(\d+);(\d+)M/g;
 
 const MOUSE_PRESS_LEFT = 0;

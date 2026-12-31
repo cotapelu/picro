@@ -164,60 +164,58 @@ export class AgentLoop {
   private convertTurnsToMessages(turns: ConversationTurn[]): any[] {
     return turns
       .filter((turn) => turn.role !== "system")
-      .map((turn) => {
-        if (turn.role === "user") {
-          return {
-            role: "user",
-            content: turn.content
-              .map((c) => {
-                if (c.type === "text") return { type: "text", text: c.text };
-                if (c.type === "image")
-                  return {
-                    type: "image_url",
-                    image_url: { url: `data:${c.mimeType};base64,${c.data}` },
-                  };
-                return null;
-              })
-              .filter(Boolean),
-          };
-        } else if (turn.role === "assistant") {
-          return {
-            role: "assistant",
-            content: turn.content
-              .map((c) => {
-                if (c.type === "text") return { type: "text", text: c.text };
-                if (c.type === "thinking")
-                  return { type: "thinking", thinking: c.thinking };
-                if (c.type === "toolCall")
-                  return {
-                    type: "toolCall",
-                    id: c.id,
-                    name: c.name,
-                    arguments: c.arguments,
-                  };
-                return null;
-              })
-              .filter(Boolean),
-            stopReason: turn.stopReason,
-            usage: turn.usage,
-          };
-        } else if (turn.role === "tool") {
-          const textContent = turn.content
-            .filter((c) => c.type === "text")
-            .map((c) => c.text)
-            .join("");
-          return {
-            role: "toolResult",
-            content: [{ type: "text", text: textContent }],
-            toolCallId: turn.toolCallId,
-            toolName: turn.toolName,
-            isError: turn.isError,
-            timestamp: turn.timestamp,
-          };
-        }
-        return null;
-      })
+      .map((turn) => this.turnToMessage(turn))
       .filter(Boolean);
+  }
+
+  /** Chuyển một ConversationTurn thành message format cho LLM. */
+  private turnToMessage(turn: ConversationTurn): any {
+    if (turn.role === "user") {
+      return {
+        role: "user",
+        content: turn.content.map((c) => this.contentBlockToLLM(c)).filter(Boolean),
+      };
+    } else if (turn.role === "assistant") {
+      return {
+        role: "assistant",
+        content: turn.content.map((c) => this.contentBlockToLLM(c)).filter(Boolean),
+        stopReason: turn.stopReason,
+        usage: turn.usage,
+      };
+    } else if (turn.role === "tool") {
+      const textContent = turn.content
+        .filter((c) => c.type === "text")
+        .map((c) => c.text)
+        .join("");
+      return {
+        role: "toolResult",
+        content: [{ type: "text", text: textContent }],
+        toolCallId: turn.toolCallId,
+        toolName: turn.toolName,
+        isError: turn.isError,
+        timestamp: turn.timestamp,
+      };
+    }
+    return null;
+  }
+
+  /** Chuyển một content block sang format LLM. */
+  private contentBlockToLLM(c: any): any {
+    if (c.type === "text") return { type: "text", text: c.text };
+    if (c.type === "image")
+      return {
+        type: "image_url",
+        image_url: { url: `data:${c.mimeType};base64,${c.data}` },
+      };
+    if (c.type === "thinking") return { type: "thinking", thinking: c.thinking };
+    if (c.type === "toolCall")
+      return {
+        type: "toolCall",
+        id: c.id,
+        name: c.name,
+        arguments: c.arguments,
+      };
+    return null;
   }
 
   // Build LLM Context from turns
@@ -670,7 +668,9 @@ export class AgentLoop {
                   break;
 
                 case "done":
-                  finalMessage = streamingMessage ?? event.message;
+                  // Khi done kèm message, ưu tiên message cuối cùng từ provider
+                  // (streamingMessage chỉ là partial ban đầu, có thể text rỗng).
+                  finalMessage = event.message ?? streamingMessage;
                   streamingMessage = undefined;
                   await this.emitter.emit({
                     type: "message:end",

@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.044, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.038, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -4849,7 +4849,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"openrouter/free": {
 			id: "openrouter/free",
-			name: "OpenRouter Free Models Router",
+			name: "OpenRouter: Free Models Router",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -5481,7 +5481,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.04, output: 1.25, cacheRead: 0.01632, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 65536
+			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.8-flash": {
 			id: "qwen/qwen3.8-flash",
@@ -5564,8 +5564,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.029, output: 0.175, cacheRead: 0.00145, cacheWrite: 0 },
-			contextWindow: 262144,
-			maxTokens: 262144
+			contextWindow: 1048576,
+			maxTokens: 235929
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen4-max": {
 			id: "qwen/qwen4-max",
@@ -5719,7 +5719,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.05, output: 0, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 1000000,
 			maxTokens: 4096
 		} satisfies Model<"openai-completions">,
@@ -5869,7 +5869,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"tencent/hy4.1-flash": {
 			id: "tencent/hy4.1-flash",
-			name: "Tencent: Hy4.1 flash (new)",
+			name: "Tencent: Hy4.1 flash",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",

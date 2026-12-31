@@ -93,6 +93,7 @@ export function osc52Encode(text: string): string {
 /** Giải mã phản hồi OSC52 đọc clipboard từ terminal (pure function, testable). */
 export function osc52Decode(response: string): string | undefined {
 
+// eslint-disable-next-line no-control-regex
   const match = response.match(/\x1b\]52;;([A-Za-z0-9+/=]+)(?:\x07|\x1b\\)/);
   if (!match) return undefined;
   try {

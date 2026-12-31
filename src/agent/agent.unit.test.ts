@@ -85,13 +85,15 @@ describe("Agent (unit)", () => {
       expect((agent as any).steeringQueue.getMode()).toBe("drain-all");
     });
 
-    it('should map queueMode "one-at-a-time" to "one-at-a-time"', () => {
+    it('should map queueMode "one-at-a-time" to "dequeue-one"', () => {
       const agent = new Agent(
         undefined as any,
         [],
         defaultConfig({ queueMode: "one-at-a-time" }),
       );
-      expect((agent as any).steeringQueue.getMode()).toBe("one-at-a-time");
+      // MessageQueue chỉ có mode 'drain-all' | 'dequeue-one': 'one-at-a-time'
+      // tương ứng với việc dequeue từng message một.
+      expect((agent as any).steeringQueue.getMode()).toBe("dequeue-one");
     });
 
     it("should map followUpMode to followUpQueue mode", () => {
@@ -100,7 +102,7 @@ describe("Agent (unit)", () => {
         [],
         defaultConfig({ followUpMode: "one-at-a-time" }),
       );
-      expect((agent as any).followUpQueue.getMode()).toBe("one-at-a-time");
+      expect((agent as any).followUpQueue.getMode()).toBe("dequeue-one");
     });
 
     it("should register executors handlers as tools", () => {

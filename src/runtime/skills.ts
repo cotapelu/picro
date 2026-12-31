@@ -43,15 +43,7 @@ export function loadSkillFromFile(filePath: string): Skill | null {
     const rawFlag = frontmatter["disable-model-invocation"];
     const disableModelInvocation = rawFlag === true || String(rawFlag).toLowerCase() === 'true';
 
-    // Validate name (Agent Skills spec: lowercase a-z, 0-9, hyphens; no
-    // leading/trailing hyphen and no consecutive hyphens).
-    if (
-      !/^[a-z0-9-]+$/.test(name) ||
-      name.length > MAX_NAME_LENGTH ||
-      name.startsWith("-") ||
-      name.endsWith("-") ||
-      name.includes("--")
-    ) {
+    if (!validateSkillName(name)) {
       console.warn(`Invalid skill name: ${name}`);
       return null;
     }
@@ -79,6 +71,17 @@ export function loadSkillFromFile(filePath: string): Skill | null {
     console.warn(`Failed to load skill from ${filePath}:`, error);
     return null;
   }
+}
+
+/** Kiểm tra tên skill hợp lệ (lowercase a-z, 0-9, hyphens; không leading/trailing hyphen, không consecutive hyphens). */
+function validateSkillName(name: string): boolean {
+  return (
+    /^[a-z0-9-]+$/.test(name) &&
+    name.length <= MAX_NAME_LENGTH &&
+    !name.startsWith("-") &&
+    !name.endsWith("-") &&
+    !name.includes("--")
+  );
 }
 
 export function loadSkillsFromDir(dir: string): Skill[] {

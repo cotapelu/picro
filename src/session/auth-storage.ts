@@ -176,11 +176,6 @@ export class AuthStorage {
     this.fallbackResolver = resolver;
   }
 
-  private recordError(error: unknown): void {
-    const normalizedError = error instanceof Error ? error : new Error(String(error));
-    this.errors.push(normalizedError);
-  }
-
   private parseStorageData(content: string | undefined): AuthStorageData {
     if (!content) return {};
     try {

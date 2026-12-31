@@ -286,11 +286,6 @@ export class InteractiveMode {
     requestRenderBus.publish();
   }
 
-  private showWarning(message: string): void {
-    this.pendingStatus.push({ id: `wr-${Date.now()}`, message, kind: "warning" });
-    requestRenderBus.publish();
-  }
-
   /** Lấy và xóa các dòng trạng thái chờ render. */
   drainStatus(): StatusEntry[] {
     const drained = [...this.pendingStatus];

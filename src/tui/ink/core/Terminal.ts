@@ -41,10 +41,12 @@ export type KeyboardProtocolNegotiationSequence =
 export function parseKeyboardProtocolNegotiationSequence(
   sequence: string,
 ): KeyboardProtocolNegotiationSequence | undefined {
+// eslint-disable-next-line no-control-regex
   const kittyFlags = sequence.match(/^\x1b\[\?(\d+)u$/);
   if (kittyFlags) {
     return { type: "kitty-flags", flags: Number.parseInt(kittyFlags[1], 10) };
   }
+// eslint-disable-next-line no-control-regex
   if (/^\x1b\[\?[\d;]*c$/.test(sequence)) {
     return { type: "device-attributes" };
   }
@@ -52,6 +54,7 @@ export function parseKeyboardProtocolNegotiationSequence(
 }
 
 function isKeyboardProtocolNegotiationSequencePrefix(sequence: string): boolean {
+// eslint-disable-next-line no-control-regex
   return sequence === "\x1b[" || /^\x1b\[\?[\d;]*$/.test(sequence);
 }
 
@@ -520,23 +523,30 @@ export class ProcessTerminal implements Terminal {
   }
 
   stop(): void {
+    this.clearProgressIntervalAndStatus();
+    this.disableKeyboardAndKittyProtocol();
+    this.cleanupStdinAndHandlers();
+    this.restoreRawMode();
+  }
+
+  private clearProgressIntervalAndStatus(): void {
     if (this.clearProgressInterval()) {
       process.stdout.write(TERMINAL_PROGRESS_CLEAR_SEQUENCE);
     }
-    // Remove the status while stopped, for example after exit or while suspended. start() reports it again.
     if (this.programStatusSupported && this.programStatus) {
       process.stdout.write(formatProgramStatus({ state: "clear" }));
     }
     this.programStatusSupported = false;
     this.programStatusQueryPending = false;
+  }
 
+  private disableKeyboardAndKittyProtocol(): void {
     // Disable bracketed paste mode
     process.stdout.write("\x1b[?2004l");
 
     const shouldDisableKittyProtocol = this.keyboardProtocolPushed || this._kittyProtocolActive;
     this.clearKeyboardProtocolNegotiationBuffer();
 
-    // Disable Kitty keyboard protocol if not already done by drainInput()
     if (shouldDisableKittyProtocol) {
       process.stdout.write("\x1b[<u");
       this.keyboardProtocolPushed = false;
@@ -544,7 +554,9 @@ export class ProcessTerminal implements Terminal {
       setKittyProtocolActive(false);
     }
     this.disableModifyOtherKeys();
+  }
 
+  private cleanupStdinAndHandlers(): void {
     // Clean up StdinBuffer
     if (this.stdinBuffer) {
       this.stdinBuffer.destroy();
@@ -566,7 +578,9 @@ export class ProcessTerminal implements Terminal {
     // re-interpreted after raw mode is disabled. This fixes a race condition
     // where Ctrl+D could close the parent shell over SSH.
     process.stdin.pause();
+  }
 
+  private restoreRawMode(): void {
     // Restore raw mode state
     if (process.stdin.setRawMode) {
       process.stdin.setRawMode(this.wasRaw);

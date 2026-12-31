@@ -57,7 +57,6 @@ const DEFAULT_RATE_LIMIT_MS = 5000;
  */
 export class Telemetry {
   private enabled = false;
-  private endpoint = '';
   private rateLimitMs = DEFAULT_RATE_LIMIT_MS;
   private lastSent = 0;
   private onEventCallback?: (payload: TelemetryPayload) => void;
@@ -66,7 +65,6 @@ export class Telemetry {
 
   constructor(config: TelemetryConfig = {}) {
     this.enabled = config.enabled ?? false;
-    this.endpoint = config.endpoint ?? '';
     this.rateLimitMs = config.rateLimitMs ?? DEFAULT_RATE_LIMIT_MS;
     this.onEventCallback = config.onEvent;
   }

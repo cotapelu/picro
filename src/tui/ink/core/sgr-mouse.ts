@@ -47,12 +47,30 @@ const ESC = 0x1b;
 
 /** Chuỗi có phải là sequence chuột SGR không. */
 export function isSgrMouseSequence(data: string): boolean {
+// eslint-disable-next-line no-control-regex
   return /^\x1b\[<[\d;]+[Mm]$/.test(data);
 }
 
+/** Khoảng cách tối đa (ms) giữa hai click để tính là multi-click. */
+const DOUBLE_CLICK_INTERVAL_MS = 500;
+/** Số lần click tối đa trước khi vòng lại (1..3). */
+const MAX_CLICK_COUNT = 3;
+
+/** Độ dài sequence chuột X10 (ESC [ M + 3 byte toạ độ). */
+const X10_MOUSE_SEQUENCE_LEN = 6;
+/** Giá trị offset X10 cộng vào toạ độ/button. */
+const X10_MOUSE_OFFSET = 32;
+/** Bit mask trong button code của SGR mouse. */
+const MOUSE_WHEEL_BIT = 64;
+const MOUSE_MOTION_BIT = 32;
+const MOUSE_SHIFT_BIT = 4;
+const MOUSE_ALT_BIT = 8;
+const MOUSE_CTRL_BIT = 16;
+const MOUSE_BUTTON_MASK = 3;
+
 /** Chuỗi có phải là sequence chuột X10 không. */
 export function isX10MouseSequence(data: string): boolean {
-  return data.length === 6 && data.charCodeAt(0) === ESC && data[1] === "[" && data[2] === "M";
+  return data.length === X10_MOUSE_SEQUENCE_LEN && data.charCodeAt(0) === ESC && data[1] === "[" && data[2] === "M";
 }
 
 /**
@@ -60,6 +78,7 @@ export function isX10MouseSequence(data: string): boolean {
  * caller không cần try/catch, chỉ cần kiểm tra undefined.
  */
 export function parseMouseEvent(data: string): MouseEvent | undefined {
+// eslint-disable-next-line no-control-regex
   const sgr = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
   if (sgr) {
     return fromSgrParts(
@@ -70,12 +89,13 @@ export function parseMouseEvent(data: string): MouseEvent | undefined {
     );
   }
 
+// eslint-disable-next-line no-control-regex
   const x10 = /^\x1b\[M([\s\S])([\s\S])([\s\S])$/.exec(data);
   if (x10) {
     // X10 mã hóa mỗi toạ độ thành một byte có giá trị 32 + toạ độ.
-    const button = x10[1].charCodeAt(0) - 32;
-    const x = x10[2].charCodeAt(0) - 32;
-    const y = x10[3].charCodeAt(0) - 32;
+    const button = x10[1].charCodeAt(0) - X10_MOUSE_OFFSET;
+    const x = x10[2].charCodeAt(0) - X10_MOUSE_OFFSET;
+    const y = x10[3].charCodeAt(0) - X10_MOUSE_OFFSET;
     if (button < 0 || x < 0 || y < 0) return undefined;
     // X10 chỉ báo press (không phân biệt release/motion).
     return fromSgrParts(button, x, y, true);
@@ -86,12 +106,12 @@ export function parseMouseEvent(data: string): MouseEvent | undefined {
 
 /** Dựng event từ các thành phần button/x/y. */
 function fromSgrParts(button: number, x: number, y: number, press: boolean): MouseEvent {
-  const isWheel = (button & 64) !== 0;
-  const isMotion = (button & 32) !== 0;
-  const shift = (button & 4) !== 0;
-  const alt = (button & 8) !== 0;
-  const ctrl = (button & 16) !== 0;
-  const low = button & 3;
+  const isWheel = (button & MOUSE_WHEEL_BIT) !== 0;
+  const isMotion = (button & MOUSE_MOTION_BIT) !== 0;
+  const shift = (button & MOUSE_SHIFT_BIT) !== 0;
+  const alt = (button & MOUSE_ALT_BIT) !== 0;
+  const ctrl = (button & MOUSE_CTRL_BIT) !== 0;
+  const low = button & MOUSE_BUTTON_MASK;
 
   const base: MouseEvent = {
     type: "press",
@@ -138,10 +158,10 @@ export function nextClickCount(
   now: number,
   x: number,
   y: number,
-  intervalMs = 500,
+  intervalMs = DOUBLE_CLICK_INTERVAL_MS,
 ): number {
   if (!previous) return 1;
   if (now - previous.timestamp > intervalMs) return 1;
   if (previous.x !== x || previous.y !== y) return 1;
-  return (previous.count % 3) + 1;
+  return (previous.count % MAX_CLICK_COUNT) + 1;
 }

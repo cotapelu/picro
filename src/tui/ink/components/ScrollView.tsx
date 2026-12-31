@@ -113,8 +113,7 @@ function useScrollBarVisibility(
 export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
   const { children, options = {}, width = DEFAULT_TERMINAL_WIDTH, initialFollow, onScroll } =
     props;
-  const followFromOptions = (options.follow ?? "none") === "end";
-  const startFollow = initialFollow ? initialFollow === "end" : followFromOptions;
+  const startFollow = initialFollow ? initialFollow === "end" : (options.follow ?? "none") === "end";
 
   const { state, measureContent, measureViewport } = useScrollState(startFollow);
 
@@ -133,12 +132,11 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
     }
   }, [state.scrollTop, state.followingEnd, onScroll]);
 
-  const scrollbar = options.scrollbar ?? "hidden";
+  const { scrollbar, contentWidth } = resolveScrollViewLayout(options, width);
   const scrollbarTrackStyle = options.scrollbarTrackStyle ?? ((t: string) => `\x1b[90m${t}\x1b[39m`);
   const scrollbarThumbStyle = options.scrollbarThumbStyle ?? ((t: string) => `\x1b[37m${t}\x1b[39m`);
 
   const showScrollbar = useScrollBarVisibility(scrollbar, state.contentHeight, state.viewportHeight);
-  const contentWidth = scrollbar === "always" && width > 1 ? width - 1 : width;
 
   const contextValue = useMemo(() => ({ measureContent, measureViewport }), [
     measureContent,
@@ -165,6 +163,16 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
     </ScrollViewContext.Provider>
   );
 });
+
+/** Giải quyết scrollbar mode và contentWidth từ options và width. */
+function resolveScrollViewLayout(
+  options: ScrollViewProps["options"] = {},
+  width: number,
+): { scrollbar: string; contentWidth: number } {
+  const scrollbar = options.scrollbar ?? "hidden";
+  const contentWidth = scrollbar === "always" && width > 1 ? width - 1 : width;
+  return { scrollbar, contentWidth };
+}
 
 const Scrollbar: React.FC<{
   trackStyle: (t: string) => string;

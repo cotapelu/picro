@@ -350,6 +350,17 @@ export class HttpServer {
     on(() => c.onFooterDataChange?.((footer) => send({ type: "footer", footer })));
 
     // Hooks editor: backend đọc state Web gửi lên; lệnh ghi/clear/xóa đi xuống client.
+    this.setupEditorCallbacks(c, send);
+
+    ws.on("close", () => {
+      this.handleWebSocketClose(ws, unsubs);
+    });
+    // `ws.on("message")` đã được gắn trong handler `connection` (khi client
+    // chưa auth) — KHÔNG gắn lại ở đây để tránh xử lý trùng tin nhắn.
+  }
+
+  /** Cài các callback editor cho Web client. */
+  private setupEditorCallbacks(c: InteractiveControllerLike, send: (obj: unknown) => void): void {
     c.onEditorCallbacks?.({
       clear: () => send({ type: "cmd", cmd: "editor.clear" }),
       read: () => this.editorState.text,
@@ -360,20 +371,19 @@ export class HttpServer {
       insert: (text: string) => send({ type: "cmd", cmd: "editor.insert", text }),
       cursor: () => this.editorState.cursor,
     });
+  }
 
-    ws.on("close", () => {
-      unsubs.forEach((fn) => {
-        try {
-          fn();
-        } catch {
-          // best-effort unsubscribe
-        }
-      });
-      this.clients.delete(ws);
-      this.unauthClients.delete(ws);
+  /** Xử lý sự kiện đóng WebSocket của client. */
+  private handleWebSocketClose(ws: WebSocket, unsubs: Array<() => void>): void {
+    unsubs.forEach((fn) => {
+      try {
+        fn();
+      } catch {
+        // best-effort unsubscribe
+      }
     });
-    // `ws.on("message")` đã được gắn trong handler `connection` (khi client
-    // chưa auth) — KHÔNG gắn lại ở đây để tránh xử lý trùng tin nhắn.
+    this.clients.delete(ws);
+    this.unauthClients.delete(ws);
   }
 
   /** Snapshot đồng bộ toàn bộ state contract cho Web pre-fetch (Rào cản 1). */
@@ -664,6 +674,42 @@ export class HttpServer {
   private async dispatchAction(body: any): Promise<unknown> {
     const c = this.options.controller as InteractiveControllerLike;
     const action = String(body?.action || "");
+
+    for (const handler of [
+      this.dispatchSimpleAction,
+      this.dispatchEditorAction,
+      this.dispatchSessionAction,
+    ]) {
+      // Lưu ý: KHÔNG dùng `??` — handler trả `null` cho action hợp lệ,
+      // `??` sẽ coi null là chưa xử lý và rơi sang handler kế tiếp.
+      const handled = await handler.call(this, c, action, body);
+      if (handled !== undefined) return handled;
+    }
+
+    switch (action) {
+      case "navigateTree":
+        await c.navigateTree?.(String(body.entryId ?? ""));
+        return null;
+      case "fork":
+        await c.fork?.(String(body.entryId ?? ""));
+        return null;
+      case "shutdown":
+        await c.shutdownViaHook?.();
+        return null;
+      default: {
+        const err = new Error(`Unknown action: ${action}`);
+        (err as any).statusCode = 400;
+        throw err;
+      }
+    }
+  }
+
+  /** Dispatch các hành động đơn giản (không cần return phức tạp). */
+  private async dispatchSimpleAction(
+    c: InteractiveControllerLike,
+    action: string,
+    body: any,
+  ): Promise<unknown | undefined> {
     switch (action) {
       case "sendMessage":
         await c.sendMessage(String(body.text ?? ""));
@@ -694,6 +740,18 @@ export class HttpServer {
       case "cycleModel":
         await c.cycleModel?.(body.direction === "backward" ? "backward" : "forward");
         return null;
+      default:
+        return undefined;
+    }
+  }
+
+  /** Dispatch các hành động liên quan trình chỉnh sửa và suy nghĩ. */
+  private async dispatchEditorAction(
+    c: InteractiveControllerLike,
+    action: string,
+    body: any,
+  ): Promise<unknown | undefined> {
+    switch (action) {
       case "cycleThinkingLevel":
         c.cycleThinkingLevel?.();
         return null;
@@ -709,6 +767,18 @@ export class HttpServer {
       case "pasteFromClipboard":
         c.pasteFromClipboard?.(Array.isArray(body.files) ? body.files : [], String(body.text ?? ""));
         return null;
+      default:
+        return undefined;
+    }
+  }
+
+  /** Dispatch các hành động liên quan phiên và API key. */
+  private async dispatchSessionAction(
+    c: InteractiveControllerLike,
+    action: string,
+    body: any,
+  ): Promise<unknown | undefined> {
+    switch (action) {
       case "setSessionScope":
         await c.setSessionScope?.(body.scope === "all" ? "all" : "current");
         return null;
@@ -718,21 +788,35 @@ export class HttpServer {
       case "removeApiKey":
         await c.removeApiKey?.(String(body.provider ?? ""));
         return null;
-      case "navigateTree":
-        await c.navigateTree?.(String(body.entryId ?? ""));
-        return null;
-      case "fork":
-        await c.fork?.(String(body.entryId ?? ""));
-        return null;
-      case "shutdown":
-        await c.shutdownViaHook?.();
-        return null;
-      default: {
-        const err = new Error(`Unknown action: ${action}`);
-        (err as any).statusCode = 400;
-        throw err;
-      }
+      default:
+        return undefined;
     }
+  }
+
+  /** Xử lý xác thực WebSocket: nếu chưa auth, từ chối hoặc đăng ký client. */
+  private async handleWebSocketAuth(
+    ws: WebSocket,
+    msg: any,
+    send: (obj: unknown) => void,
+  ): Promise<boolean> {
+    if (this.clients.has(ws)) return false;
+
+    if (msg.type === "auth" && typeof msg.token === "string") {
+      if (this.safeTokenEqual(msg.token)) {
+        const timer = this.unauthClients.get(ws);
+        if (timer) clearTimeout(timer);
+        this.unauthClients.delete(ws);
+        this.registerWebClient(ws);
+        send({ type: "auth", ok: true });
+      } else {
+        send({ type: "auth", ok: false, error: "Invalid token" });
+        try { ws.close(1008, "Unauthorized: invalid token"); } catch { }
+      }
+    } else {
+      send({ type: "auth", ok: false, error: "Authentication required" });
+      try { ws.close(1008, "Unauthorized: authentication required"); } catch { }
+    }
+    return true;
   }
 
   private async handleWebSocketMessage(ws: WebSocket, data: string): Promise<void> {
@@ -745,79 +829,79 @@ export class HttpServer {
       // First-message auth (F-11 residual): WS handshake không dùng ?token=;
       // client phải gửi {type: "auth", token} làm tin nhắn đầu tiên. Nếu chưa
       // auth, từ chối mọi message khác (trừ auth).
-      if (!this.clients.has(ws)) {
-        if (msg.type === "auth" && typeof msg.token === "string") {
-          if (this.safeTokenEqual(msg.token)) {
-            const timer = this.unauthClients.get(ws);
-            if (timer) clearTimeout(timer);
-            this.unauthClients.delete(ws);
-            this.registerWebClient(ws);
-            send({ type: "auth", ok: true });
-          } else {
-            send({ type: "auth", ok: false, error: "Invalid token" });
-            try { ws.close(1008, "Unauthorized: invalid token"); } catch { }
-          }
-        } else {
-          send({ type: "auth", ok: false, error: "Authentication required" });
-          try { ws.close(1008, "Unauthorized: authentication required"); } catch { }
-        }
-        return;
-      }
+      if (await this.handleWebSocketAuth(ws, msg, send)) return;
 
-      // Web UI đẩy editor state (thay cho POST /api/editor-state khi dùng WS).
-      if (msg.type === "editorState") {
-        this.editorState = {
-          text: typeof msg.text === "string" ? msg.text : "",
-          cursor: Number.isInteger(msg.cursor) && msg.cursor >= 0 ? msg.cursor : 0,
-        };
-        send({ type: "ack", ok: true });
-        return;
-      }
-
-      // Hành động contract qua WS (song song POST /api/action).
-      if (msg.type === "action") {
-        const result = await this.dispatchAction(msg);
-        send({ type: "ack", action: msg.action, ok: true, result: result ?? null });
-        return;
-      }
-
-      switch (msg.type) {
-        case "prompt": {
-          await this.options.controller.sendMessage(msg.text || msg.message || "");
-          const messages = this.options.controller.getMessages();
-          send({ type: "messages", messages });
-          break;
-        }
-
-        case "get_messages": {
-          const messages = this.options.controller.getMessages();
-          send({ type: "messages", messages });
-          break;
-        }
-
-        case "get_status": {
-          const status = this.options.controller.getStatus();
-          send({ type: "status", status });
-          break;
-        }
-
-        case "get_state": {
-          send({ type: "state", state: this.buildSnapshot() });
-          break;
-        }
-
-        case "command": {
-          await this.options.controller.runCommand(msg.command, msg.args);
-          const messages = this.options.controller.getMessages();
-          send({ type: "messages", messages });
-          break;
-        }
-
-        default:
-          send({ type: "error", message: "Unknown message type" });
-      }
+      await this.handleWebSocketMessageType(ws, msg, send);
     } catch (err: any) {
       send({ type: "error", message: err.message || "Unknown error" });
+    }
+  }
+
+  /** Xử lý các loại tin nhắn WebSocket sau khi đã xác thực. */
+  private async handleWebSocketMessageType(
+    ws: WebSocket,
+    msg: any,
+    send: (obj: unknown) => void,
+  ): Promise<void> {
+    // Web UI đẩy editor state (thay cho POST /api/editor-state khi dùng WS).
+    if (msg.type === "editorState") {
+      this.editorState = {
+        text: typeof msg.text === "string" ? msg.text : "",
+        cursor: Number.isInteger(msg.cursor) && msg.cursor >= 0 ? msg.cursor : 0,
+      };
+      send({ type: "ack", ok: true });
+      return;
+    }
+
+    // Hành động contract qua WS (song song POST /api/action).
+    if (msg.type === "action") {
+      const result = await this.dispatchAction(msg);
+      send({ type: "ack", action: msg.action, ok: true, result: result ?? null });
+      return;
+    }
+
+    await this.handleWebSocketMessageSwitch(msg, send);
+  }
+
+  /** Xử lý các loại tin nhắn WebSocket qua switch statement. */
+  private async handleWebSocketMessageSwitch(
+    msg: any,
+    send: (obj: unknown) => void,
+  ): Promise<void> {
+    switch (msg.type) {
+      case "prompt": {
+        await this.options.controller.sendMessage(msg.text || msg.message || "");
+        const messages = this.options.controller.getMessages();
+        send({ type: "messages", messages });
+        break;
+      }
+
+      case "get_messages": {
+        const messages = this.options.controller.getMessages();
+        send({ type: "messages", messages });
+        break;
+      }
+
+      case "get_status": {
+        const status = this.options.controller.getStatus();
+        send({ type: "status", status });
+        break;
+      }
+
+      case "get_state": {
+        send({ type: "state", state: this.buildSnapshot() });
+        break;
+      }
+
+      case "command": {
+        await this.options.controller.runCommand(msg.command, msg.args);
+        const messages = this.options.controller.getMessages();
+        send({ type: "messages", messages });
+        break;
+      }
+
+      default:
+        send({ type: "error", message: "Unknown message type" });
     }
   }
 

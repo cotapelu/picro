@@ -48,98 +48,140 @@ interface Block {
   list?: boolean;
 }
 
+/**
+ * Thử thu thập một bảng markdown bắt đầu tại dòng `i`.
+ * Trả {lines, endIndex} nếu là bảng, null nếu không phải.
+ */
+function tryCollectTable(
+  lines: string[],
+  i: number,
+  isDelimiterRow: (line: string) => boolean,
+): { lines: string[]; endIndex: number } | null {
+  const raw = lines[i];
+  const next = lines[i + 1];
+  if (next === undefined || !raw.includes("|") || !isDelimiterRow(next)) {
+    return null;
+  }
+  const collected = [raw, next];
+  let j = i + 1;
+  while (
+    j + 1 < lines.length &&
+    (lines[j + 1] ?? "").includes("|") &&
+    (lines[j + 1] ?? "").trim() !== ""
+  ) {
+    collected.push(lines[j + 1]);
+    j++;
+  }
+  return { lines: collected, endIndex: j };
+}
+
 /** Tách markdown thô thành các khối hiển thị. */
+/** Trạng thái tạm khi phân tích markdown thành khối. */
+interface ParseState {
+  blocks: Block[];
+  buffer: string[];
+  inFence: boolean;
+  fenceBuffer: string[];
+  fenceLanguage: string;
+  tableBuffer: string[];
+}
+
 function parseBlocks(source: string): Block[] {
-  const blocks: Block[] = [];
-  let buffer: string[] = [];
-
-  const flush = () => {
-    if (buffer.length > 0) {
-      // Một khối được coi là danh sách nếu có ít nhất một dòng mục danh sách;
-      // các dòng còn lại trong khối là nội dung mục hoặc dòng nối tiếp thụt vào.
-      const list = buffer.some((line) => LIST_ITEM_RE.test(line));
-      blocks.push({ lines: buffer, list });
-      buffer = [];
-    }
+  const state: ParseState = {
+    blocks: [],
+    buffer: [],
+    inFence: false,
+    fenceBuffer: [],
+    fenceLanguage: "text",
+    tableBuffer: [],
   };
-
   const lines = source.split("\n");
-  let inFence = false;
-  let fenceBuffer: string[] = [];
-  let fenceLanguage = "text";
-  let tableBuffer: string[] = [];
-
-  const flushTable = () => {
-    if (tableBuffer.length === 0) return;
-    blocks.push({ lines: renderTableBlock(tableBuffer), table: true });
-    tableBuffer = [];
-  };
-
-  const flushFence = () => {
-    if (fenceBuffer.length === 0) return;
-    blocks.push({ lines: fenceBuffer, fenced: true, language: fenceLanguage });
-    fenceBuffer = [];
-    fenceLanguage = "text";
-  };
-
-  /** Dòng phân cách kiểu GFM: |---|---| hoặc ---|--- */
-  const isDelimiterRow = (line: string): boolean =>
-    /^\s*\|?[\s]*:?-{1,}:?[\s]*(\|[\s]*:?-{1,}:?[\s]*)*\|?\s*$/.test(line);
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
-    // Dòng trống phân cách khối: đoạn văn này kết thúc tại đây.
-    //
-    // Bản cũ đẩy mọi dòng (kể cả trống) vào một buffer duy nhất nên một đoạn
-    // văn đứng ngay trước danh sách bị coi là "dòng nối tiếp của mục danh sách"
-    // và bị thụt lùi sai. Ngoài ra Ink KHÔNG render dòng trống (xem chú thích ở
-    // return của component), nên phân cách đoạn phải do ranh giới khối tạo ra.
-    if (raw.trim() === "" && !inFence) {
-      flush();
-      flushTable();
+    // Dòng trống phân cách khối (bản cũ gộp mọi dòng vào một buffer làm sai thụt lùi).
+    if (raw.trim() === "" && !state.inFence) {
+      flushPending(state);
       continue;
     }
     if (/^\s*```/.test(raw)) {
-      if (inFence) {
-        flushFence();
-        inFence = false;
-      } else {
-        flush();
-        flushTable();
-        inFence = true;
-        // Fence info string: "```ts", "```python title=\"x\"" -> lấy từ đầu.
-        const info = raw.replace(/^\s*```/, "").trim();
-        fenceLanguage = normalizeLanguage(info.split(/\s+/)[0] || "text");
-      }
+      toggleFence(state, raw);
       continue;
     }
-    if (inFence) {
+    if (state.inFence) {
       // Giữ nguyên dòng thô: tô sáng làm lúc render để biết ngôn ngữ + width.
-      fenceBuffer.push(raw);
+      state.fenceBuffer.push(raw);
       continue;
     }
-    // Bảng: dòng hiện tại chứa "|" và dòng tiếp theo là dòng phân cách. Bản cũ
-    // không nhận diện bảng nên toàn bộ markdown table hiển thị như đoạn văn thô.
-    const next = lines[i + 1];
-    if (next !== undefined && raw.includes("|") && isDelimiterRow(next)) {
-      flush();
-      tableBuffer = [raw, next];
-      i++;
-      while (i + 1 < lines.length && (lines[i + 1] ?? "").includes("|") && (lines[i + 1] ?? "").trim() !== "") {
-        tableBuffer.push(lines[i + 1]);
-        i++;
-      }
-      flushTable();
+    const table = tryCollectTable(lines, i, isDelimiterRow);
+    if (table !== null) {
+      startTable(state, table.lines);
+      i = table.endIndex;
       continue;
     }
-    buffer.push(raw);
+    state.buffer.push(raw);
   }
-  if (inFence && fenceBuffer.length > 0) {
-    flushFence();
+
+  if (state.inFence && state.fenceBuffer.length > 0) {
+    flushFence(state);
   }
-  flushTable();
-  flush();
-  return blocks;
+  flushPending(state);
+  return state.blocks;
+}
+
+/** Dòng phân cách kiểu GFM: |---|---| hoặc ---|--- */
+function isDelimiterRow(line: string): boolean {
+  return /^\s*\|?[\s]*:?-{1,}:?[\s]*(\|[\s]*:?-{1,}:?[\s]*)*\|?\s*$/.test(line);
+}
+
+/** Xả cả block văn và block bảng đang chờ. */
+function flushPending(state: ParseState): void {
+  flushTextBlock(state);
+  flushTable(state);
+}
+
+/** Đưa buffer văn hiện tại thành một block (có thể là danh sách). */
+function flushTextBlock(state: ParseState): void {
+  if (state.buffer.length === 0) return;
+  const list = state.buffer.some((line) => LIST_ITEM_RE.test(line));
+  state.blocks.push({ lines: state.buffer, list });
+  state.buffer = [];
+}
+
+/** Đưa bảng đang chờ thành block bảng. */
+function flushTable(state: ParseState): void {
+  if (state.tableBuffer.length === 0) return;
+  state.blocks.push({ lines: renderTableBlock(state.tableBuffer), table: true });
+  state.tableBuffer = [];
+}
+
+/** Bắt đầu một bảng mới sau khi đã xả các block trước đó. */
+function startTable(state: ParseState, tableLines: string[]): void {
+  flushTextBlock(state);
+  state.tableBuffer = tableLines;
+  flushTable(state);
+}
+
+/** Đưa fence đang chờ thành block code. */
+function flushFence(state: ParseState): void {
+  if (state.fenceBuffer.length === 0) return;
+  state.blocks.push({ lines: state.fenceBuffer, fenced: true, language: state.fenceLanguage });
+  state.fenceBuffer = [];
+  state.fenceLanguage = "text";
+}
+
+/** Mở hoặc đóng fence tại dòng ``` */
+function toggleFence(state: ParseState, raw: string): void {
+  if (state.inFence) {
+    flushFence(state);
+    state.inFence = false;
+    return;
+  }
+  flushPending(state);
+  state.inFence = true;
+  // Fence info string: "```ts", "```python title=\"x\"" -> lấy từ đầu.
+  const info = raw.replace(/^\s*```/, "").trim();
+  state.fenceLanguage = normalizeLanguage(info.split(/\s+/)[0] || "text");
 }
 
 /**
@@ -380,8 +422,6 @@ export function markdownToLines(
   paddingX = 0,
   italic = false,
 ): string[] {
-  // transform ổn định trong khi stream (cùng instance) → không đưa vào key;
-  // nếu transform đổi, caller sẽ truyền width/paddingX khác hoặc content mới.
   const key = markdownLinesCacheKey(content, width, paddingX, italic);
   const cached = markdownLinesCache.get(key);
   if (cached !== undefined) return cached;
@@ -392,42 +432,63 @@ export function markdownToLines(
 
   blocks.forEach((block) => {
     if (block.fenced) {
-      const language = block.language ?? "text";
-      const styledLines = block.lines.map((line) => highlightCodeLine(line, language));
-      out.push(fg("codeBlockBorder", "```"));
-      for (const line of styledLines) {
-        out.push(padMarkdownLine(`  ${clipMarkdownLine(line, contentWidth - 2)}`, contentWidth));
-      }
-      out.push(fg("codeBlockBorder", "```"));
+      out.push(...renderFencedBlock(block, contentWidth));
       return;
     }
     if (block.table) {
-      for (const line of block.lines) {
-        out.push(clipMarkdownLine(line, contentWidth));
-      }
+      out.push(...renderTableBlockFromBlock(block, contentWidth));
       return;
     }
     if (block.list) {
       out.push(...renderListBlock(block.lines, contentWidth));
       return;
     }
-    const sourceLines = transform ? transform(block.lines.join("\n"), contentWidth).split("\n") : block.lines;
-    sourceLines.forEach((line) => {
-      const styled = styleLine(line);
-      const final = italic ? italicize(styled) : styled;
-      // WRAP trước khi clip: đoạn văn dài phải xuống dòng như pi-mono, không
-      // bị cắt cụt giữa chừng bằng "…" (bản cũ chỉ clipMarkdownLine → một
-      // đoạn văn 200 ký tự hiển thị đúng 80 ký tự đầu rồi bỏ phần còn lại).
-      // wrapTextWithAnsi giữ trạng thái SGR (italic/bold/màu) xuyên các dòng
-      // con; clip sau wrap chỉ là lưới an toàn cho ký tự không thể ngắt.
-      for (const wrapped of wrapTextWithAnsi(final, contentWidth)) {
-        out.push(clipMarkdownLine(wrapped, contentWidth));
-      }
-    });
+    out.push(...renderTextBlock(block, contentWidth, transform, italic));
   });
 
   markdownLinesCache.set(key, out);
   return out;
+}
+
+/** Render code block (fenced) thành các dòng hiển thị. */
+function renderFencedBlock(block: any, contentWidth: number): string[] {
+  const lines: string[] = [];
+  const language = block.language ?? "text";
+  const styledLines = block.lines.map((line: string) => highlightCodeLine(line, language));
+  lines.push(fg("codeBlockBorder", "```"));
+  for (const line of styledLines) {
+    lines.push(padMarkdownLine(`  ${clipMarkdownLine(line, contentWidth - 2)}`, contentWidth));
+  }
+  lines.push(fg("codeBlockBorder", "```"));
+  return lines;
+}
+
+/** Render table block (có thuộc tính table: true) thành các dòng hiển thị. */
+function renderTableBlockFromBlock(block: any, contentWidth: number): string[] {
+  const lines: string[] = [];
+  for (const line of block.lines) {
+    lines.push(clipMarkdownLine(line, contentWidth));
+  }
+  return lines;
+}
+
+/** Render text block (không fenced, không table, không list) thành các dòng hiển thị. */
+function renderTextBlock(
+  block: any,
+  contentWidth: number,
+  transform?: (markdown: string, availableWidth: number) => string,
+  italic = false,
+): string[] {
+  const lines: string[] = [];
+  const sourceLines = transform ? transform(block.lines.join("\n"), contentWidth).split("\n") : block.lines;
+  sourceLines.forEach((line: string) => {
+    const styled = styleLine(line);
+    const final = italic ? italicize(styled) : styled;
+    for (const wrapped of wrapTextWithAnsi(final, contentWidth)) {
+      lines.push(clipMarkdownLine(wrapped, contentWidth));
+    }
+  });
+  return lines;
 }
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({

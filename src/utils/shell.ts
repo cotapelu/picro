@@ -98,21 +98,33 @@ export function getShellEnv(): NodeJS.ProcessEnv {
  * Sanitize binary output for display/storage.
  * Removes characters that could crash string-width or cause display issues.
  */
+/** Mã ký tự điều khiển liên quan tới hiển thị terminal. */
+const CHAR_TAB = 0x09;
+const CHAR_LF = 0x0a;
+const CHAR_CR = 0x0d;
+const CHAR_US = 0x1f;
+const CHAR_DEL = 0x7f;
+const C1_START = 0x80;
+const C1_END = 0x9f;
+/** Dải ký tự định dạng Unicode (interlinear annotation). */
+const UNICODE_FORMAT_START = 0xfff9;
+const UNICODE_FORMAT_END = 0xfffb;
+
 export function sanitizeBinaryOutput(str: string): string {
   return Array.from(str)
     .filter((char) => {
       const code = char.codePointAt(0);
       if (code === undefined) return false;
       // Allow tab, newline, carriage return
-      if (code === 0x09 || code === 0x0a || code === 0x0d) return true;
+      if (code === CHAR_TAB || code === CHAR_LF || code === CHAR_CR) return true;
       // Filter out control characters (0x00-0x1F, except allowed)
-      if (code <= 0x1f) return false;
+      if (code <= CHAR_US) return false;
       // DEL (0x7F) and the C1 control range (0x80-0x9F) are control characters
       // too: they reach the terminal as 7-bit equivalents and can move the
       // cursor or clear the line mid-output.
-      if (code === 0x7f || (code >= 0x80 && code <= 0x9f)) return false;
+      if (code === CHAR_DEL || (code >= C1_START && code <= C1_END)) return false;
       // Filter out Unicode format characters
-      if (code >= 0xfff9 && code <= 0xfffb) return false;
+      if (code >= UNICODE_FORMAT_START && code <= UNICODE_FORMAT_END) return false;
       return true;
     })
     .join('');

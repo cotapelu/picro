@@ -181,65 +181,136 @@ export function createConsoleLogger(verbose: boolean = true): EventEmitter {
   const emitter = new EventEmitter();
 
   if (verbose) {
-    const formatTimestamp = (ts: number): string => {
-      return new Date(ts).toISOString();
-    };
-
     emitter.onAny((event) => {
-      const time = formatTimestamp(event.timestamp);
-      const roundPrefix = `[Round ${event.round}]`;
-      // message:start/message:end carry `turn` on the non-streaming path and
-      // `message` on the streaming path; reading only `turn` threw a TypeError
-      // for every streamed message (swallowed by emit(), so nothing was logged).
-      const anyEvent = event as any;
-      const messageRole = (payload: any): string => (payload?.role ?? "unknown");
-
-      switch (event.type) {
-        case 'agent:start':
-          console.log(`${time} ${roundPrefix} 🚀 Agent started: ${(event as any).initialPrompt.substring(0, 50)}...`);
-          break;
-        case 'agent:end':
-          console.log(`${time} ${roundPrefix} ✅ Agent completed`);
-          break;
-        case 'turn:start':
-          console.log(`${time} ${roundPrefix} 🔄 New turn (prompt: ${(event as any).promptLength} chars)`);
-          break;
-        case 'turn:end': {
-          const toolCount = (event as any).toolCallsExecuted;
-          console.log(`${time} ${roundPrefix} ⏹️ Turn finished (${toolCount} tools)`);
-          break;
-        }
-        case 'message:start':
-          console.log(
-            `${time} ${roundPrefix} 📝 Message start: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
-          );
-          break;
-        case 'message:end':
-          console.log(
-            `${time} ${roundPrefix} ✅ Message end: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
-          );
-          break;
-        case 'tool:call:start':
-          console.log(`${time} ${roundPrefix} 🔧 Tool call: ${(event as any).toolName}`);
-          break;
-        case 'tool:call:end': {
-          const result = (event as any).result;
-          const status = result.isError ? '❌' : '✅';
-          console.log(`${time} ${roundPrefix} ${status} Tool result: ${(event as any).toolName}`);
-          break;
-        }
-        case 'tool:error':
-          console.error(`${time} ${roundPrefix} 💥 Tool error: ${(event as any).toolName} - ${(event as any).errorMessage}`);
-          break;
-        case 'error':
-          console.error(`${time} ${roundPrefix} 💥 Error: ${(event as any).message}`);
-          break;
-        case 'memory:retrieve':
-          console.log(`${time} ${roundPrefix} 🧠 Retrieved ${(event as any).memoriesRetrieved} memories`);
-          break;
-      }
+      logConsoleEvent(event);
     });
   }
 
   return emitter;
+}
+
+/** Xử lý log một sự kiện lên console. */
+function logConsoleEvent(event: any): void {
+  const formatTimestamp = (ts: number): string => {
+    return new Date(ts).toISOString();
+  };
+
+  const time = formatTimestamp(event.timestamp);
+  const roundPrefix = `[Round ${event.round}]`;
+  const anyEvent = event as any;
+  const messageRole = (payload: any): string => (payload?.role ?? "unknown");
+
+  logEventByType(event.type, time, roundPrefix, anyEvent, messageRole);
+}
+
+/** Gán log theo loại sự kiện. */
+function logEventByType(
+  type: string,
+  time: string,
+  roundPrefix: string,
+  anyEvent: any,
+  messageRole: (payload: any) => string,
+): void {
+  switch (type) {
+    case 'agent:start':
+      logAgentStarted(time, roundPrefix, anyEvent);
+      break;
+    case 'agent:end':
+      console.log(`${time} ${roundPrefix} ✅ Agent completed`);
+      break;
+    case 'turn:start':
+      logTurnStarted(time, roundPrefix, anyEvent);
+      break;
+    case 'turn:end':
+      logTurnEnded(time, roundPrefix, anyEvent);
+      break;
+    case 'message:start':
+      logMessageStart(time, roundPrefix, anyEvent, messageRole);
+      break;
+    case 'message:end':
+      logMessageEnd(time, roundPrefix, anyEvent, messageRole);
+      break;
+    case 'tool:call:start':
+      logToolCallStart(time, roundPrefix, anyEvent);
+      break;
+    case 'tool:call:end':
+      logToolCallEnd(time, roundPrefix, anyEvent);
+      break;
+    case 'tool:error':
+      logToolError(time, roundPrefix, anyEvent);
+      break;
+    case 'error':
+      logError(time, roundPrefix, anyEvent);
+      break;
+    case 'memory:retrieve':
+      logMemoryRetrieve(time, roundPrefix, anyEvent);
+      break;
+  }
+}
+
+/** Log sự kiện agent bắt đầu. */
+function logAgentStarted(time: string, roundPrefix: string, anyEvent: any): void {
+  console.log(`${time} ${roundPrefix} 🚀 Agent started: ${(anyEvent.initialPrompt ?? "").substring(0, 50)}...`);
+}
+
+/** Log sự kiện turn bắt đầu. */
+function logTurnStarted(time: string, roundPrefix: string, anyEvent: any): void {
+  console.log(`${time} ${roundPrefix} 🔄 New turn (prompt: ${(anyEvent.promptLength ?? 0)} chars)`);
+}
+
+/** Log sự kiện turn kết thúc. */
+function logTurnEnded(time: string, roundPrefix: string, anyEvent: any): void {
+  const toolCount = anyEvent.toolCallsExecuted;
+  console.log(`${time} ${roundPrefix} ⏹️ Turn finished (${toolCount} tools)`);
+}
+
+/** Log sự kiện message bắt đầu. */
+function logMessageStart(
+  time: string,
+  roundPrefix: string,
+  anyEvent: any,
+  messageRole: (payload: any) => string,
+): void {
+  console.log(
+    `${time} ${roundPrefix} 📝 Message start: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
+  );
+}
+
+/** Log sự kiện message kết thúc. */
+function logMessageEnd(
+  time: string,
+  roundPrefix: string,
+  anyEvent: any,
+  messageRole: (payload: any) => string,
+): void {
+  console.log(
+    `${time} ${roundPrefix} ✅ Message end: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
+  );
+}
+
+/** Log sự kiện tool call bắt đầu. */
+function logToolCallStart(time: string, roundPrefix: string, anyEvent: any): void {
+  console.log(`${time} ${roundPrefix} 🔧 Tool call: ${anyEvent.toolName}`);
+}
+
+/** Log sự kiện tool call kết thúc. */
+function logToolCallEnd(time: string, roundPrefix: string, anyEvent: any): void {
+  const result = anyEvent.result;
+  const status = result?.isError ? '❌' : '✅';
+  console.log(`${time} ${roundPrefix} ${status} Tool result: ${anyEvent.toolName}`);
+}
+
+/** Log lỗi tool. */
+function logToolError(time: string, roundPrefix: string, anyEvent: any): void {
+  console.error(`${time} ${roundPrefix} 💥 Tool error: ${anyEvent.toolName} - ${anyEvent.errorMessage}`);
+}
+
+/** Log lỗi chung. */
+function logError(time: string, roundPrefix: string, anyEvent: any): void {
+  console.error(`${time} ${roundPrefix} 💥 Error: ${anyEvent.message}`);
+}
+
+/** Log sự kiện truy xuất memory. */
+function logMemoryRetrieve(time: string, roundPrefix: string, anyEvent: any): void {
+  console.log(`${time} ${roundPrefix} 🧠 Retrieved ${anyEvent.memoriesRetrieved} memories`);
 }

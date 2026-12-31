@@ -181,7 +181,7 @@ export function retryDelayMs(attempt0: number, opts?: RetryDelayOptions): number
   if (attempt0 <= 0) {
     delay = base; // 1× base (2s default)
   } else if (attempt0 === 1) {
-    delay = base * 2.5; // 2.5× base (5s default)
+    delay = base * SECOND_ATTEMPT_FACTOR; // 2.5× base (5s default)
   } else {
     // 5×, 10×, 20× … doubling from 5× onward
     delay = base * 5 * Math.pow(2, attempt0 - 2);
@@ -221,7 +221,47 @@ function retryAfterMs(err: unknown, maxDelayMs: number): number | undefined {
   return undefined;
 }
 
-const RETRYABLE_STATUS = new Set([408, 409, 429, 500, 502, 503, 504, 520, 524]);
+/** Độ dài prefix bỏ qua khi sinh random id (radix 36). */
+const RADIX_36_PREFIX_LEN = 2;
+const RANDOM_ID_LEN = 10;
+
+/** Các bucket đo latency (ms). */
+const LATENCY_10MS = 10;
+const LATENCY_50MS = 50;
+const LATENCY_100MS = 100;
+const LATENCY_200MS = 200;
+const LATENCY_500MS = 500;
+const LATENCY_1S = 1000;
+const LATENCY_2S = 2000;
+const LATENCY_5S = 5000;
+const LATENCY_10S = 10000;
+const LATENCY_30S = 30000;
+const LATENCY_60S = 60000;
+
+/** Hệ số nhân delay cho lần thử thứ hai. */
+const SECOND_ATTEMPT_FACTOR = 2.5;
+/** Mã HTTP cần retry. */
+const HTTP_TIMEOUT = 408;
+const HTTP_CONFLICT = 409;
+const HTTP_TOO_MANY_REQUESTS = 429;
+const HTTP_INTERNAL_ERROR = 500;
+const HTTP_BAD_GATEWAY = 502;
+const HTTP_SERVICE_UNAVAILABLE = 503;
+const HTTP_GATEWAY_TIMEOUT = 504;
+const HTTP_CLOUDFLARE_TIMEOUT = 520;
+const HTTP_CLOUDFLARE_TIMEOUT_ALT = 524;
+
+const RETRYABLE_STATUS = new Set([
+  HTTP_TIMEOUT,
+  HTTP_CONFLICT,
+  HTTP_TOO_MANY_REQUESTS,
+  HTTP_INTERNAL_ERROR,
+  HTTP_BAD_GATEWAY,
+  HTTP_SERVICE_UNAVAILABLE,
+  HTTP_GATEWAY_TIMEOUT,
+  HTTP_CLOUDFLARE_TIMEOUT,
+  HTTP_CLOUDFLARE_TIMEOUT_ALT,
+]);
 
 // Quota / billing / subscription limits: retrying never helps, fail fast.
 const NON_RETRYABLE_MESSAGE =
@@ -314,7 +354,7 @@ export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
  * Format: req_<timestamp>_<random>
  */
 export function generateRequestId(): string {
-  return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `req_${Date.now()}_${Math.random().toString(36).slice(RADIX_36_PREFIX_LEN, RANDOM_ID_LEN)}`;
 }
 
 /**
@@ -409,7 +449,19 @@ export class PrometheusMetrics {
   private gauges: Map<string, { name: string; value: number; labels: Record<string, string>; help: string }> = new Map();
 
   /** Default histogram buckets for latency (ms) */
-  private static readonly DEFAULT_BUCKETS = [10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 30000, 60000];
+  private static readonly DEFAULT_BUCKETS = [
+    LATENCY_10MS,
+    LATENCY_50MS,
+    LATENCY_100MS,
+    LATENCY_200MS,
+    LATENCY_500MS,
+    LATENCY_1S,
+    LATENCY_2S,
+    LATENCY_5S,
+    LATENCY_10S,
+    LATENCY_30S,
+    LATENCY_60S,
+  ];
 
   /** Max samples per histogram series (reservoir cap to bound memory). */
   private readonly maxHistogramValues: number;

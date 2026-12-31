@@ -6,6 +6,7 @@
 import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
 import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
+import type { TextContent, ThinkingContent } from '../../llm/types.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
 import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
@@ -715,24 +716,31 @@ export class InteractiveController {
   }
 
   /** Gộp text từ một message (chuỗi hoặc mảng block). */
-  private textOfMessage(message: any): string {
+  private textOfMessage(message: { role: string; content?: string | unknown[] }): string {
     const content = message?.content;
     if (typeof content === 'string') return content;
     if (!Array.isArray(content)) return '';
     return content
-      .filter((c: any) => c?.type === 'text')
-      .map((c: any) => c?.text ?? '')
+      .filter((c): c is TextContent => typeof c === 'object' && c !== null && 'type' in c && c.type === 'text')
+      .map((c) => c.text ?? '')
       .join('\n');
   }
 
   /** Gộp thinking từ một message (mảng block). */
-  private thinkingOfMessage(message: any): string {
+  private thinkingOfMessage(message: { role: string; content?: string | unknown[] }): string {
     const content = message?.content;
     if (!Array.isArray(content)) return "";
     const parts: string[] = [];
     for (const block of content) {
-      if (block?.type === "thinking" && typeof block.thinking === "string" && block.thinking.trim()) {
-        parts.push(block.thinking.trim());
+      if (
+        typeof block === 'object' &&
+        block !== null &&
+        'type' in block &&
+        block.type === 'thinking' &&
+        typeof (block as ThinkingContent).thinking === 'string' &&
+        (block as ThinkingContent).thinking.trim()
+      ) {
+        parts.push((block as ThinkingContent).thinking.trim());
       }
     }
     return parts.join("\n\n");

@@ -371,13 +371,7 @@ export function sliceTranscript(
   let skipped = 0;
   let dropped = 0;
 
-  // Xác định nhóm mutable cuối cùng (đang stream/chạy) — luôn giữ để không mất
-  // block trả lời cuối cùng (assistant, tool, bash đang chạy).
-  let mutableTailStart = items.length;
-  for (let i = items.length - 1; i >= 0; i--) {
-    if (!isMutableItem(items[i]!)) break;
-    mutableTailStart = i;
-  }
+  const mutableTailStart = findMutableTailStart(items);
 
   for (let n = 0; n < items.length; n++) {
     const item = items[n]!;
@@ -389,16 +383,12 @@ export function sliceTranscript(
         dropped++;
         continue;
       }
-      // Mục bị cắt một phần: bỏ qua hoàn toàn, KHÔNG chèn placeholder.
       dropped++;
       continue;
     }
     const isLast = n === items.length - 1;
     const isMutableTail = n >= mutableTailStart;
     if (used + lines > maxLines) {
-      // Luôn giữ item cuối cùng (đang stream hoặc vừa xong) và nhóm mutable cuối
-      // cùng dù vượt viewportHeight. Terminal sẽ tự cuộn scrollback để xem phần
-      // còn lại của block reasoning/thinking + text chính thức.
       if (isLast || isMutableTail) {
         kept.push(item);
         used += lines;
@@ -412,6 +402,16 @@ export function sliceTranscript(
   }
 
   return { items: kept, dropped, totalLines: used };
+}
+
+/** Tìm vị trí bắt đầu của nhóm mutable cuối cùng (đang stream/chạy). */
+function findMutableTailStart(items: readonly TranscriptItem[]): number {
+  let mutableTailStart = items.length;
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (!isMutableItem(items[i]!)) break;
+    mutableTailStart = i;
+  }
+  return mutableTailStart;
 }
 
 /** Gộp text thô từ một message content (mảng block hoặc chuỗi). */
