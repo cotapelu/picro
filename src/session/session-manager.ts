@@ -1,59 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 /**
- * Session Manager - Quản lý conversation sessions
+ * Session Manager - Quản lý conversation sessions (facade).
  *
- * Học từ legacy mà KHÔNG copy code:
- * - Session entries với id/parentId cho tree structure
- * - JSONL file format
- * - Branching support
- * - Labels và bookmarks
- *
- * Pure helpers & I/O utilities extracted to session-manager-helpers.ts.
- * This file contains only type definitions and the SessionManager class.
+ * Hành vi instance nằm trong `SessionManagerBase` (session-manager-core.ts);
+ * class này giữ static API (factory + import/export) và re-export type để
+ * consumer không cần đổi import. Public contract không đổi.
  */
-
 import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  unlinkSync,
-} from "node:fs";
-import { join, resolve } from "node:path";
-import {
-  CURRENT_SESSION_VERSION,
-  createSessionId,
   migrateToCurrentVersion,
   parseSessionEntries,
-  loadEntriesFromFile,
-  readSessionVersionOnDisk,
-  buildSessionContext,
-  decryptSessionText,
-  encryptSessionTextSecure,
-  decryptSessionTextSecure,
 } from "./session-manager-helpers.js";
 export * from "./session-manager-helpers.js";
 import {
-  findByLabel as searchFindByLabel,
-  findByTypes as searchFindByTypes,
-  searchMessages as searchSearchMessages,
-} from "./session-manager-search.js";
-import {
-  buildTree as branchBuildTree,
-  walkBranch as branchWalkBranch,
-  findLatestCompactionEntry as branchFindLatestCompactionEntry,
-  createBranchSummaryEntry as branchCreateBranchSummaryEntry,
-} from "./session-manager-branch.js";
-import {
-  buildMessageEntry as appendBuildMessageEntry,
-  buildThinkingLevelChangeEntry as appendBuildThinkingLevelChangeEntry,
-  buildModelChangeEntry as appendBuildModelChangeEntry,
-  buildCompactionEntry as appendBuildCompactionEntry,
-  buildCustomEntry as appendBuildCustomEntry,
-  buildSessionInfoEntry as appendBuildSessionInfoEntry,
-  buildCustomMessageEntry as appendBuildCustomMessageEntry,
-  buildLabelEntry as appendBuildLabelEntry,
-} from "./session-manager-append.js";
+  parseSessionJson,
+  decryptSessionData,
+  validateAndBuildEntries,
+  rebuildIndexes,
+} from "./session-manager-transfer.js";
+import { rewriteJsonlFile as ioRewriteJsonlFile } from "./session-manager-io.js";
 import {
   sessionManagerCreate as factoryCreate,
   sessionManagerOpen as factoryOpen,
@@ -62,14 +27,7 @@ import {
   sessionManagerList as factoryList,
   sessionManagerListAll as factoryListAll,
 } from "./session-manager-factory.js";
-import {
-  rewriteJsonlFile as ioRewriteJsonlFile,
-} from "./session-manager-io.js";
-
-// ============================================================================
-// Types (re-exported for consumers)
-// ============================================================================
-
+import { SessionManagerBase } from "./session-manager-core.js";
 import type {
   SessionEntry,
   SessionHeader,
@@ -116,375 +74,7 @@ export type {
 // SessionManager Class
 // ============================================================================
 
-export class SessionManager {
-  private sessionId: string = "";
-  private sessionFile: string | undefined;
-  private sessionDir: string;
-  private cwd: string;
-  private persist: boolean;
-  private flushed: boolean = false;
-  private fileEntries: FileEntry[] = [];
-  private byId: Map<string, SessionEntry> = new Map();
-  private labelsById: Map<string, string> = new Map();
-  private labelTimestampsById: Map<string, string> = new Map();
-  private leafId: string | null = null;
-
-  private constructor(cwd: string, sessionDir: string, sessionFile: string | undefined, persist: boolean) {
-    this.cwd = cwd;
-    this.sessionDir = sessionDir;
-    this.persist = persist;
-    if (persist && sessionDir && !existsSync(sessionDir)) {
-      mkdirSync(sessionDir, { recursive: true });
-    }
-
-    if (sessionFile) {
-      this.setSessionFile(sessionFile);
-    } else {
-      this.newSession();
-    }
-  }
-
-  setSessionFile(sessionFile: string): void {
-    this.sessionFile = resolve(sessionFile);
-    if (existsSync(this.sessionFile)) {
-      this.fileEntries = loadEntriesFromFile(this.sessionFile);
-
-      if (this.fileEntries.length === 0) {
-        const explicitPath = this.sessionFile;
-        this.newSession();
-        this.sessionFile = explicitPath;
-        this._rewriteFile();
-        this.flushed = true;
-        return;
-      }
-
-      const header = this.fileEntries.find((e) => e.type === "session");
-      this.sessionId = header?.id ?? createSessionId();
-
-      // parseSessionEntries đã migrate in-memory nên migrateToCurrentVersion
-      // không bao giờ trả true ở đây ⇒ file trên đĩa giữ version cũ VÀ thiếu
-      // id; entry append sau đó có parentId trỏ tới id không tồn tại trên đĩa
-      // ⇒ chain đứt khi load lại. Rewrite khi version trên đĩa < CURRENT.
-      if (migrateToCurrentVersion(this.fileEntries) || readSessionVersionOnDisk(this.sessionFile) < CURRENT_SESSION_VERSION) {
-        this._rewriteFile();
-      }
-
-      this._buildIndex();
-      this.flushed = true;
-    } else {
-      const explicitPath = this.sessionFile;
-      this.newSession();
-      this.sessionFile = explicitPath;
-    }
-  }
-
-  newSession(options?: { id?: string; parentSession?: string }): string | undefined {
-    this.sessionId = options?.id ?? createSessionId();
-    const timestamp = new Date().toISOString();
-    const header: SessionHeader = {
-      type: "session",
-      version: CURRENT_SESSION_VERSION,
-      id: this.sessionId,
-      timestamp,
-      cwd: this.cwd,
-      parentSession: options?.parentSession,
-    };
-    this.fileEntries = [header];
-    this.byId.clear();
-    this.labelsById.clear();
-    this.leafId = null;
-    this.flushed = false;
-
-    if (this.persist) {
-      const fileTimestamp = timestamp.replace(/[:.]/g, "-");
-      this.sessionFile = join(this.getSessionDir(), `${fileTimestamp}_${this.sessionId}.jsonl`);
-    }
-    return this.sessionFile;
-  }
-
-  private _buildIndex(): void {
-    this.byId.clear();
-    this.labelsById.clear();
-    this.labelTimestampsById.clear();
-    this.leafId = null;
-    for (const entry of this.fileEntries) {
-      if (entry.type === "session") continue;
-      this.byId.set(entry.id, entry);
-      this.leafId = entry.id;
-      if (entry.type === "label") {
-        const le = entry;
-        if (le.label) {
-          this.labelsById.set(le.targetId, le.label);
-          this.labelTimestampsById.set(le.targetId, le.timestamp);
-        } else {
-          this.labelsById.delete(le.targetId);
-          this.labelTimestampsById.delete(le.targetId);
-        }
-      }
-    }
-  }
-
-  private _rewriteFile(): void {
-    if (!this.persist || !this.sessionFile) return;
-    ioRewriteJsonlFile(this.sessionFile, this.fileEntries);
-  }
-
-  isPersisted(): boolean {
-    return this.persist;
-  }
-
-  getCwd(): string {
-    return this.cwd;
-  }
-
-  getSessionDir(): string {
-    return this.sessionDir;
-  }
-
-  getSessionId(): string {
-    return this.sessionId;
-  }
-
-  getSessionFile(): string | undefined {
-    return this.sessionFile;
-  }
-
-  /**
-   * Xóa vĩnh viễn file session hiện tại (GDPR /delete). Sau khi xóa, reset về
-   * session in-memory mới trong cùng sessionDir. Nếu session không có file
-   * (in-memory) thì ném lỗi.
-   */
-  deleteSession(): boolean {
-    if (!this.persist || !this.sessionFile) {
-      throw new Error("Cannot delete an in-memory session (no file on disk)");
-    }
-    const file = this.sessionFile;
-    try {
-      unlinkSync(file);
-    } catch (err) {
-      throw new Error(
-        `Failed to delete session file "${file}": ${err instanceof Error ? err.message : String(err)}`,
-        { cause: err },
-      );
-    }
-    // Reset về session mới trong cùng sessionDir (không ghi file ngay — sẽ ghi
-    // khi có entry đầu tiên qua _persist).
-    this.newSession();
-    return true;
-  }
-
-  getLeafId(): string | null {
-    return this.leafId;
-  }
-
-  getLeafEntry(): SessionEntry | undefined {
-    return this.leafId ? this.byId.get(this.leafId) : undefined;
-  }
-
-  getEntry(id: string): SessionEntry | undefined {
-    return this.byId.get(id);
-  }
-
-  getChildren(parentId: string): SessionEntry[] {
-    const children: SessionEntry[] = [];
-    for (const entry of this.byId.values()) {
-      if (entry.parentId === parentId) {
-        children.push(entry);
-      }
-    }
-    return children;
-  }
-
-  getLabel(id: string): string | undefined {
-    return this.labelsById.get(id);
-  }
-
-  appendMessage(message: any): string {
-    this._appendEntry(
-      appendBuildMessageEntry(this.byId, this.leafId, message)
-    );
-    return this.leafId ?? "";
-  }
-
-  /**
-   * Append a raw session entry (used for compaction, branch summaries).
-   * The entry should already have id, parentId, timestamp set.
-   */
-  appendEntry(entry: SessionEntry): void {
-    this._appendEntry(entry);
-  }
-
-  appendThinkingLevelChange(thinkingLevel: string): string {
-    this._appendEntry(
-      appendBuildThinkingLevelChangeEntry(this.byId, this.leafId, thinkingLevel)
-    );
-    return this.leafId ?? "";
-  }
-
-  appendModelChange(provider: string, modelId: string): string {
-    this._appendEntry(
-      appendBuildModelChangeEntry(this.byId, this.leafId, provider, modelId)
-    );
-    return this.leafId ?? "";
-  }
-
-  appendCompaction<T>(
-    summary: string,
-    firstKeptEntryId: string,
-    tokensBefore: number,
-    details?: T,
-    fromHook?: boolean
-  ): string {
-    this._appendEntry(
-      appendBuildCompactionEntry(
-        this.byId,
-        this.leafId,
-        summary,
-        firstKeptEntryId,
-        tokensBefore,
-        details,
-        fromHook
-      )
-    );
-    return this.leafId ?? "";
-  }
-
-  appendCustomEntry(customType: string, data?: unknown): string {
-    this._appendEntry(
-      appendBuildCustomEntry(this.byId, this.leafId, customType, data)
-    );
-    return this.leafId ?? "";
-  }
-
-  appendSessionInfo(name: string): string {
-    this._appendEntry(
-      appendBuildSessionInfoEntry(this.byId, this.leafId, name)
-    );
-    return this.leafId ?? "";
-  }
-
-  getSessionName(): string | undefined {
-    const entries = this.getEntries();
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const entry = entries[i];
-      if (entry.type === "session_info") {
-        return entry.name?.trim();
-      }
-    }
-    return undefined;
-  }
-
-  setSessionName(name: string): void {
-    this.appendSessionInfo(name);
-  }
-
-  appendCustomMessageEntry<T>(
-    customType: string,
-    content: string | any[],
-    display: boolean,
-    details?: T
-  ): string {
-    this._appendEntry(
-      appendBuildCustomMessageEntry(
-        this.byId,
-        this.leafId,
-        customType,
-        content,
-        display,
-        details
-      )
-    );
-    return this.leafId ?? "";
-  }
-
-  appendLabelChange(targetId: string, label: string | undefined): string {
-    const entry = appendBuildLabelEntry(
-      this.byId,
-      this.leafId,
-      targetId,
-      label
-    );
-    this._appendEntry(entry);
-    if (label) {
-      this.labelsById.set(targetId, label);
-      this.labelTimestampsById.set(targetId, entry.timestamp);
-    } else {
-      this.labelsById.delete(targetId);
-      this.labelTimestampsById.delete(targetId);
-    }
-    return entry.id;
-  }
-
-  private _appendEntry(entry: SessionEntry): void {
-    this.fileEntries.push(entry);
-    this.byId.set(entry.id, entry);
-    this.leafId = entry.id;
-    this._persist(entry);
-  }
-
-  private _persist(entry: SessionEntry): void {
-    if (!this.persist || !this.sessionFile) return;
-
-    // Always flush, regardless of whether any assistant message exists yet.
-    // The previous "only flush once an assistant message is present" guard
-    // caused total data loss: if the process crashed before the first LLM
-    // response, every entry appended so far (including the first user turn)
-    // was never written to disk.
-
-    if (!this.flushed) {
-      for (const e of this.fileEntries) {
-        appendFileSync(this.sessionFile, `${JSON.stringify(e)}\n`);
-      }
-      this.flushed = true;
-    } else {
-      appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
-    }
-  }
-
-  getBranch(fromId?: string): SessionEntry[] {
-    return branchWalkBranch(fromId ?? null, this.byId, this.leafId);
-  }
-
-  buildSessionContext(): SessionContext {
-    return buildSessionContext(this.getEntries(), this.leafId, this.byId);
-  }
-
-  getLatestCompactionEntry(branch: SessionEntry[]): CompactionEntry | null {
-    return branchFindLatestCompactionEntry(branch);
-  }
-
-  // ============================================================================
-  // Session Export/Import
-  // ============================================================================
-
-  /**
-   * Export the entire session (all entries) as a JSON string.
-   * This includes the header, all entries, and labels.
-   * The data is NOT encrypted by default; use encrypt parameter for encryption.
-   */
-  exportSession(encrypt: false): string;
-  exportSession(encrypt: true, password: string): string;
-  exportSession(encrypt: boolean = false, password?: string): string {
-    const sessionData = {
-      version: CURRENT_SESSION_VERSION,
-      header: this.getHeader(),
-      entries: this.getEntries(),
-      labels: Object.fromEntries(this.labelsById),
-      labelTimestamps: Object.fromEntries(this.labelTimestampsById),
-    };
-
-    const json = JSON.stringify(sessionData, null, 2);
-
-    if (encrypt && password) {
-      // F-22 (AUDIT.md): AES-256-GCM + scrypt KDF — wrapper v1 XOR chỉ còn
-      // được ĐỌC khi import (decryptSessionData), không bao giờ ghi mới.
-      const encrypted = encryptSessionTextSecure(json, password);
-      return JSON.stringify({ v: 2, alg: 'aes-256-gcm', data: encrypted });
-    }
-
-    return json;
-  }
-
+export class SessionManager extends SessionManagerBase {
   /**
    * Import a session from JSON string.
    * Can handle both plain and encrypted (with password) formats.
@@ -496,17 +86,15 @@ export class SessionManager {
     json: string,
     password?: string
   ): SessionManager {
-    const wrapper = SessionManager.parseSessionJson(json);
+    const wrapper = parseSessionJson(json);
     if (wrapper === null) {
       return SessionManager.importFromJsonlText(cwd, sessionDir, json);
     }
-    const sessionData = SessionManager.decryptSessionData(wrapper, password);
-    const entries = SessionManager.validateAndBuildEntries(sessionData);
-    // Export cũ (v3 hoặc thấp hơn) có thể chứa role cũ (vd "bashExecution");
-    // migrate TRƯỚC khi build index để dữ liệu import luôn ở format hiện tại.
+    const sessionData = decryptSessionData(wrapper, password);
+    const entries = validateAndBuildEntries(sessionData);
     migrateToCurrentVersion(entries);
     const { byId, labelsById, labelTimestampsById, leafId } =
-      SessionManager.rebuildIndexes(entries);
+      rebuildIndexes(entries);
 
     const manager = new SessionManager(cwd, sessionDir, undefined, true);
     manager.fileEntries = entries;
@@ -517,7 +105,6 @@ export class SessionManager {
     const header = entries[0] as SessionHeader;
     manager.sessionId = header.id;
 
-    // Write to file if persist
     if (manager.persist && manager.sessionFile) {
       ioRewriteJsonlFile(manager.sessionFile, entries);
     }
@@ -525,127 +112,9 @@ export class SessionManager {
     return manager;
   }
 
-  /**
-   * Parse JSON string. Trả về null nếu nội dung là JSONL (để importSession
-   * gọi importFromJsonlText). Ném lỗi nếu không phải JSON và không phải JSONL.
-   */
-  private static parseSessionJson(
-    json: string
-  ): Record<string, unknown> | null {
-    let wrapper: unknown;
-    try {
-      wrapper = JSON.parse(json);
-    } catch {
-      const looksLikeJsonl = json
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .every((line) => line.startsWith("{") && line.endsWith("}"));
-      if (!looksLikeJsonl) {
-        throw new Error("Invalid JSON");
-      }
-      return null;
-    }
-    if (
-      typeof wrapper !== "object" ||
-      wrapper === null ||
-      Array.isArray(wrapper)
-    ) {
-      throw new Error("Invalid JSON");
-    }
-    return wrapper as Record<string, unknown>;
-  }
-
-  /**
-   * Giải mã nếu session được mã hóa, ngược lại trả về wrapper nguyên bản.
-   */
-  private static decryptSessionData(
-    wrapper: Record<string, unknown>,
-    password?: string
-  ): Record<string, unknown> {
-    const alg = wrapper.alg;
-    const isEncrypted =
-      alg === "aes-256-gcm" || alg === "xor" || wrapper.encrypted || wrapper.v === 1;
-    if (!isEncrypted) {
-      return wrapper;
-    }
-    if (!password) {
-      throw new Error("Password required for encrypted session");
-    }
-    if (typeof wrapper.data !== "string") {
-      throw new Error("Failed to decrypt session: invalid password or corrupted data");
-    }
-    try {
-      // F-22: v2 = AES-256-GCM (throw khi sai password qua auth tag);
-      // v1/không alg = XOR legacy (giữ tương thích ngược export cũ).
-      const decrypted =
-        alg === "aes-256-gcm"
-          ? decryptSessionTextSecure(wrapper.data, password)
-          : decryptSessionText(wrapper.data, password);
-      const parsed = JSON.parse(decrypted);
-      if (
-        typeof parsed !== "object" ||
-        parsed === null ||
-        Array.isArray(parsed)
-      ) {
-        throw new Error("Failed to decrypt session: invalid password or corrupted data");
-      }
-      return parsed as Record<string, unknown>;
-    } catch (e) {
-      throw new Error(
-        "Failed to decrypt session: invalid password or corrupted data",
-        { cause: e }
-      );
-    }
-  }
-
-  /**
-   * Validate schema và build mảng entries. Header là bắt buộc.
-   */
-  private static validateAndBuildEntries(
-    sessionData: Record<string, unknown>
-  ): FileEntry[] {
-    if (
-      !sessionData ||
-      typeof sessionData !== "object" ||
-      !sessionData.header
-    ) {
-      throw new Error("Invalid session data: missing header");
-    }
-    const entries: FileEntry[] = [
-      sessionData.header as SessionHeader,
-    ];
-    entries.push(...((sessionData.entries as FileEntry[]) || []));
-    return entries;
-  }
-
-  /**
-   * Xây dựng indexes (byId, labelsById, labelTimestampsById, leafId) từ entries.
-   */
-  private static rebuildIndexes(entries: FileEntry[]): {
-    byId: Map<string, SessionEntry>;
-    labelsById: Map<string, string>;
-    labelTimestampsById: Map<string, string>;
-    leafId: string | null;
-  } {
-    const byId = new Map<string, SessionEntry>();
-    const labelsById = new Map<string, string>();
-    const labelTimestampsById = new Map<string, string>();
-    let leafId: string | null = null;
-
-    for (const entry of entries) {
-      if (entry.type === "session") continue;
-      byId.set(entry.id, entry);
-      leafId = entry.id;
-      if (entry.type === "label" && entry.label) {
-        labelsById.set(entry.targetId, entry.label);
-        labelTimestampsById.set(entry.targetId, entry.timestamp);
-      }
-    }
-
-    return { byId, labelsById, labelTimestampsById, leafId };
-  }
-
+    // Export cũ (v3 hoặc thấp hơn) có thể chứa role cũ (vd "bashExecution");
+    // migrate TRƯỚC khi build index để dữ liệu import luôn ở format hiện tại.
+    // Write to file if persist
   /**
    * Dựng SessionManager từ nội dung JSONL của file phiên.
    * Header là dòng đầu có type === "session"; các dòng sau là entry.
@@ -666,83 +135,8 @@ export class SessionManager {
     manager._buildIndex();
     manager.sessionId = header.id;
     manager.flushed = true;
-    // Ghi lại file để import trở thành phiên bản lưu được (không chỉ đọc).
     manager._rewriteFile();
     return manager;
-  }
-
-  getHeader(): SessionHeader | null {
-    const h = this.fileEntries.find((e) => e.type === "session");
-    return h ?? null;
-  }
-
-  getEntries(): SessionEntry[] {
-    return this.fileEntries.filter((e): e is SessionEntry => e.type !== "session");
-  }
-
-  getTree(): SessionTreeNode[] {
-    return branchBuildTree(
-      this.getEntries(),
-      this.labelsById,
-      this.labelTimestampsById
-    );
-  }
-
-  branch(branchFromId: string): void {
-    if (!this.byId.has(branchFromId)) {
-      throw new Error(`Entry ${branchFromId} not found`);
-    }
-    this.leafId = branchFromId;
-  }
-
-  resetLeaf(): void {
-    this.leafId = null;
-  }
-
-  branchWithSummary(
-    branchFromId: string | null,
-    summary: string,
-    details?: unknown,
-    fromHook?: boolean
-  ): string {
-    if (branchFromId !== null && !this.byId.has(branchFromId)) {
-      throw new Error(`Entry ${branchFromId} not found`);
-    }
-    this.leafId = branchFromId;
-    const entry = branchCreateBranchSummaryEntry(
-      branchFromId,
-      this.byId,
-      summary,
-      details,
-      fromHook
-    );
-    this._appendEntry(entry);
-    return entry.id;
-  }
-
-  // ============================================================================
-  // Search & Filtering
-  // ============================================================================
-
-  /**
-   * Find entries whose label contains the given substring (case-sensitive).
-   */
-  findByLabel(label: string): SessionEntry[] {
-    return searchFindByLabel(this.labelsById, this.byId, label);
-  }
-
-  /**
-   * Find entries whose type is in the given list.
-   */
-  findByTypes(types: string[]): SessionEntry[] {
-    return searchFindByTypes(this.fileEntries, types);
-  }
-
-  /**
-   * Search message content case-insensitively.
-   */
-  searchMessages(query: string): SessionMessageEntry[] {
-    return searchSearchMessages(this.fileEntries, query);
   }
 
   // ============================================================================
@@ -756,9 +150,9 @@ export class SessionManager {
     return new SessionManager(cwd, dir, sessionFile, persist);
   }
 
+
   // Static Methods (delegate to factory helpers)
   // ============================================================================
-
   static create(cwd: string, sessionDir?: string): SessionManager {
     return factoryCreate(cwd, sessionDir);
   }

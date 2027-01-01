@@ -86,9 +86,9 @@
 - [ ] Async function L1288 (381 dòng, 235 stmts).
 - [ ] Split file (1762 > 500) — LỚN.
 
-## NHÓM HOÃN — phương án (a), còn 7 file (11 errors)
+## NHÓM HOÃN — phương án (a), còn 6 file (10 errors)
 
-> ✅ **Đã làm:** `http-controller-bridge.ts` (652→485+252+128) · `http-server.ts` (1008→466+158 actions+98 auth+356 routes — HttpAuthManager + dispatchAction/readBody/sendJson module + routes nhận HttpRouteDeps; webDir getter live cho test hook; test webTickets→auth).
+> ✅ **Đã làm:** `http-controller-bridge.ts` (652→485+252+128) · `session-manager.ts` (785→486 core base-class +179 facade +173 transfer — **base class đầu tiên**: SessionManagerBase giữ instance, SessionManager giữ static/factory) · `http-server.ts` (1008→466+158 actions+98 auth+356 routes — HttpAuthManager + dispatchAction/readBody/sendJson module + routes nhận HttpRouteDeps; webDir getter live cho test hook; test webTickets→auth).
 > ✅ **Demo validate:** `http-controller-bridge.ts` (652→485+252+128) — tách BridgeStateStore + BridgeListenerRegistry, giữ nguyên contract, 5265 test xanh. Pattern: move verbatim + `this.XListeners`→`notifier.notifyX` + state private chạm nhau qua interface callback (slotHost/editorBridge) + giữ nguyên phần nhạy cảm (WS auth) + full test giữa chừng.
 
 Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file một commit + full test):
@@ -99,7 +99,6 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 | src/session/agent-session.ts | 2530 | class stateful | navigateTree đã tách; còn lại ~150 method instance |
 | src/agent/agent-loop.ts | 1833 | class stateful | executeLoop đã tách; còn lại vòng lặp chính |
 | src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
-| src/session/session-manager.ts | 785 | class stateful | importSession chạm private fields |
 | src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng |
 | src/agent/agent.ts | 1034 | class stateful | đã tách constructor/loop-pure |
 

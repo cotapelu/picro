@@ -2407,3 +2407,10 @@ management, and OOM safeguards all ported and working.
 - **DRY:** cast `this.options.controller as InteractiveControllerLike` lặp 4 chỗ (routeDeps/registerWebClient/buildSnapshot/WS action) → gom về 1 getter `controllerLike`. Cast còn 1 (trong getter).
 - **Verification:** typecheck 0; lint 2 file = 0; `vp test run src/modes/http` 97/97; `npm test` **5265 pass / 0 fail**; `npm run check` vẫn **11 errors** (cleanup type-safety/DRY, không phải tách file).
 - **Ghi chú:** KHÔNG đụng bridge (smell của bridge là hệ quả tất yếu của composition — ~40 delegate mỏng phải giữ contract; `applyCmd(msg:any)` nằm trong file đã eslint-disable). KHÔNG đổi design by-value/live của routeDeps (mutable-field đều immutable, không bug).
+
+### Iteration 117 (2027-01-01) — PT base class #1: session-manager.ts (785→486+179+173)
+
+- **Phương án:** base class (lựa chọn cho class stateful). `SessionManagerBase` (session-manager-core.ts, 486) giữ 11 field + constructor + ~50 method instance; `SessionManager extends SessionManagerBase` (179) giữ 9 static (importSession/importFromJsonlText/createInstance/create/open/continueRecent/inMemory/list/listAll) + re-export type/`export *`. transfer (173) đã tách trước đó.
+- **Kỹ thuật:** script tách member theo indent-2 sig (docblock tự dính vào member sau); field/constructor/`_buildIndex`/`_rewriteFile` → `protected` (subclass static chạm), `_appendEntry`/`persist` giữ `private`; public method giữ nguyên. `new SessionManager(...)` từ static hoạt động với constructor protected kế thừa (typecheck 0 ngay lần đầu).
+- **Verification:** typecheck 0; lint 3 file = 0; `vp test run src/session` **1044/1044**; `npm test` **5265 pass / 0 fail**; không có `SessionManager.prototype`/`hasOwnProperty` access vỡ; `npm run check` → **10 errors** (11→10).
+- **Lesson:** base class cho class stateful = method move nguyên văn (ít sửa nhất); điểm cần cẩn thận là constructor protected + subclass-static-instantiate (OK trong TS) và giữ public method là public để không phá API.
