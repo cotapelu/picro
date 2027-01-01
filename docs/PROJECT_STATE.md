@@ -444,3 +444,7 @@
 - **Verification** (lệnh chạy thật): `npm run typecheck` exit 0; `npm run build` exit 0; `npm run check` 0 errors/0 warnings (361 files); `npm test` → 5263 pass / 0 fail; `npx vitest run --coverage src/session/session-share.test.ts` → 32 pass, session-share.ts 100/100/100/100; pre-commit hook pass cả 4 commit.
 - **Ghi chú**: thay đổi chưa commit của user trên `src/llm/models.generated.ts` (5+/17−) giữ nguyên, không commit (prebuild regenerate idempotent với nội dung đó).
 - **Còn mở**: glob/minimatch breaking upgrade (chờ chốt), Nhóm A F-09/F-10, Nhóm C còn lại theo AUDIT.md, auto-compaction trigger (BLOCKED), SOC2 mapping, model catalog ETag refresh.
+
+---
+
+*Last updated: 2027-01-01 – Lint gate marathon (Iterations 84-114): `npm run check` 68 → 13 errors. Đã tách 21 module mới (proxy-stream, memory retrieval-scorer/bm25/engine-recall, runtime resource/settings×4/agent-session-runtime×3, session services/tree-context/compaction×2, agent retry-metrics, llm params, main-startup, tui App×4/Keys×2/theme-core/MarkdownRenderer-parse/TextInput-keys/TUI-screens, ui-shared Colors-parse/Latex×2, extensions events). Full suite 5265/0 fail, build pass. 13 errors còn lại = nhóm class-stateful cần quyết kiến trúc (bảng trong TODO.md).*

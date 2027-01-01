@@ -1,5 +1,12 @@
 # TODO — các việc còn lại cho `npm run check` (max-lines-per-function / max-statements / max-lines)
 
+> **TRẠNG THÁI 2027-01-01 (sau Iteration 114):** 68 → **13 errors**. Đã sửa toàn bộ lỗi hàm-level trừ Editor + 32 lỗi file-level.
+> **13 lỗi còn lại đều là "class/component gắn state"** — tách ≤500 dòng bắt buộc refactor kiến trúc
+> (collaborator class + state container, hoặc base-class 1 cấp). Đây là thay đổi ảnh hưởng lõi hệ thống
+> (AgentLoop/AgentSession/InteractiveController/Editor/ProcessTerminal/SessionManager/HttpServer/bridge)
+> → **cần quyết định của user** trước khi làm (xem mục "NHÓM HOÃN" bên dưới). An toàn ≠ làm ẩu:
+> sai một chỗ closure/state trong các file này = regressions khó bắt bằng test.
+
 > **Danh sách chính xác tại 2027-01-01 (sau Iteration 87):** 68 errors = 41 lỗi hàm-level + 27 lỗi file-level `max-lines`.
 > Quy tắc: mỗi iteration sửa → verify (typecheck + lint file + test liên quan) → tick `- [x]` → ghi `docs/AGENT_METRICS.md` → commit.
 >
@@ -79,23 +86,41 @@
 - [ ] Async function L1288 (381 dòng, 235 stmts).
 - [ ] Split file (1762 > 500) — LỚN.
 
+## NHÓM HOÃN — cần quyết định kiến trúc (13 errors)
+
+| File | Dòng | Loại | Ghi chú |
+|---|---|---|---|
+| src/modes/interactive/interactive-controller.ts | 2927 | class stateful | trái tim UI; tách = collaborator refactor lớn |
+| src/session/agent-session.ts | 2530 | class stateful | navigateTree đã tách; còn lại ~150 method instance |
+| src/agent/agent-loop.ts | 1833 | class stateful | executeLoop đã tách; còn lại vòng lặp chính |
+| src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
+| src/session/session-manager.ts | 785 | class stateful | importSession chạm private fields |
+| src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng |
+| src/web/http-controller-bridge.ts | 652 | class stateful | listener sets + apply* handlers private |
+| src/agent/agent.ts | 1034 | class stateful | đã tách constructor/loop-pure |
+| src/modes/http/http-server.ts | 1008 | class stateful | routes đã tách method; còn lại trong class |
+
+**Phương án (chờ chốt):** (a) collaborator class + state container cho từng file (an toàn nhất, chậm,
+cần review kỹ closure/state); (b) base-class 1 cấp cho vài file (nhanh hơn nhưng đổi hierarchy);
+(c) giữ nguyên + ghi nhận nợ kỹ thuật (gate vẫn đỏ 13 errors).
+
 ## P1 — file-level max-lines (>500 dòng), chỉ cần split (không còn lỗi hàm)
 
 - [ ] src/agent/agent.ts (1034)
-- [ ] src/agent/retry-policy.ts (637)
-- [ ] src/extensions/types.ts (581)
+- [x] src/agent/retry-policy.ts (637) ✅ (đã tách — xem AGENT_METRICS)
+- [x] src/extensions/types.ts (581) ✅ (đã tách — xem AGENT_METRICS)
 - [ ] src/modes/http/http-server.ts (1008)
 - [ ] src/modes/interactive/interactive-controller.ts (2927) — LỚN
-- [ ] src/session/compaction.ts (722)
-- [ ] src/session/session-manager-helpers.ts (608)
+- [x] src/session/compaction.ts (722) ✅ (đã tách — xem AGENT_METRICS)
+- [x] src/session/session-manager-helpers.ts (608) ✅ (đã tách — xem AGENT_METRICS)
 - [ ] src/session/session-manager.ts (785)
-- [ ] src/tui/ink/components/MarkdownRenderer.tsx (534)
-- [ ] src/tui/ink/components/TextInput.tsx (537)
-- [ ] src/tui/ink/core/TUI.ts (531)
+- [x] src/tui/ink/components/MarkdownRenderer.tsx (534) ✅ (đã tách — xem AGENT_METRICS)
+- [x] src/tui/ink/components/TextInput.tsx (537) ✅ (đã tách — xem AGENT_METRICS)
+- [x] src/tui/ink/core/TUI.ts (531) ✅ (đã tách — xem AGENT_METRICS)
 - [ ] src/tui/ink/core/Terminal.ts (774)
-- [ ] src/tui/ink/theme/theme.ts (660)
-- [ ] src/ui-shared/color/Colors.ts (543)
-- [ ] src/ui-shared/latex/Latex.ts (727)
+- [x] src/tui/ink/theme/theme.ts (660) ✅ (đã tách — xem AGENT_METRICS)
+- [x] src/ui-shared/color/Colors.ts (543) ✅ (đã tách — xem AGENT_METRICS)
+- [x] src/ui-shared/latex/Latex.ts (727) ✅ (đã tách — xem AGENT_METRICS)
 - [ ] src/web/http-controller-bridge.ts (652)
 
 *Ghi chú: split file của agent-loop / tool-executor / memory engine+retrieval / agent-session-runtime / settings-manager / agent-session / main / Keys / App / Editor nằm trong các iteration P0 tương ứng ở trên.*
