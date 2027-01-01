@@ -2348,3 +2348,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Split theo subsystem rõ ràng (metrics vs policy): globalRetryMetrics singleton move theo cluster, re-export tại entry cũ giữ mọi consumer.
+
+### Iteration 111 (2027-01-01) — session-manager-helpers.ts split: session-tree-context.ts
+
+- **Focus:** Tách cluster tree traversal + context building (buildByIdMap/resolveLeaf/collectPath/deriveSessionState/SessionStateInfo/appendMessageToList/appendKeptEntriesBeforeCompaction/appendPathEntries/appendPathMessages/buildSessionContext — 161 dòng) sang `session-tree-context.ts` (176). helpers còn 449. `buildSessionContext` re-export từ helpers giữ contract (session-manager.ts + agent-session dùng). Import giữa-file `convertSessionMessagesToLlm` (chỉ cluster dùng) move theo.
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); session 1044/1044 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Cluster tự trị (chỉ依赖 1 import + types) tách an toàn nhất; re-export tại file cũ = contract bất biến.
