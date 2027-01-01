@@ -2259,3 +2259,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~50 phút.
 - **Lesson:** Limit 10 stmts cho mọi hàm trong main.ts: tách theo phase + context object (`CliContext`) thay vì lần truyền tham số dài; nhánh if/else dispatch giữ nguyên thứ tự side-effect (migrations trước services, file processing trước controller).
+
+### Iteration 100 (2027-01-01) — MultiLineInput: component 276 dòng → pure functions + 5 hooks
+
+- **Focus:** Tách `MultiLineInput` (component 276 dòng + handleInput 107/58): buffer operations → 7 pure functions module-level; state → `useMultiLineInputState`; edits → `useMultiLineInputCursorEdits` (insert/newline/move/paste) + `useMultiLineInputDeletions` (backward/forward); keys → `dispatchKeyAction` (module, giữ nguyên trình tự check 13 nhánh + nhánh `key.return` thứ 2 dead) + `useMultiLineInputKeyHandlers` + `useMultiLineInputKeyHandler`; render → `renderDisplayLines`. Component còn ~20 dòng. Giữ nguyên các quirk hành vi: setCursor-gọi-trong-updater (deleteBackward/Forward), `Math.min(len, 0)` trong sync effect, dependency arrays theo field-level như cũ.
+- **Files Changed:** `src/tui/ink/components/MultiLineInput.tsx` (316 → ~430, vẫn < 500).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` → 0 vi phạm (trước: 3); `npx vp test run src/tui/ink/components` → 12 files / 84 tests PASS.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
+- **Lesson:** Component React lớn vượt max-lines: tách theo ranh giới state/pure-ops/keys thay vì gộp 1 hook lớn (hook cũng chịu max-lines 50); giữ nguyên các side-effect quirk trong updater vì "preserve behavior" — sửa quirk là thay đổi hành vi, cần approval riêng.

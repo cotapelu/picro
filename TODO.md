@@ -61,9 +61,9 @@
 ### Iteration 101 — src/tui/ink/theme/system-theme.ts
 - [ ] `generateSystemThemeColors` (110 dòng, 73 stmts).
 
-### Iteration 102 — src/tui/ink/components/MultiLineInput.tsx
-- [ ] Hàm L39 (276 dòng).
-- [ ] Hàm L164 (107 dòng, 58 stmts). *(file 316 dòng — không cần split)*
+### Iteration 100 — src/tui/ink/components/MultiLineInput.tsx ✅
+- [x] Component (276 dòng) → 6 pure functions (insertGraphemeAt/computeBackwardEdit/computeForwardEdit/computeMovedCursor/computeNewlineInsert/computePasteEdit/renderDisplayLines) + 5 hooks (state/cursorEdits/deletions/keyHandlers/keyHandler); component còn ~20 dòng.
+- [x] handleInput (107 dòng, 58 stmts) → dispatchKeyAction (module, giữ nguyên trình tự check + nhánh return dead) + handlePasteChunk. Giữ nguyên quirk: setCursor trong updater, `Math.min(x, 0)`. Verify: lint = 0, components 84/84 pass.
 
 ### Iteration 103 — src/tui/ink/components/SessionSelector.tsx
 - [ ] Hàm L75 (213 dòng). *(file 299 dòng — không cần split)*
