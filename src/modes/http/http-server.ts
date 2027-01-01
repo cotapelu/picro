@@ -201,58 +201,8 @@ export class HttpServer {
 
   async start(): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.server = http.createServer((req, res) => {
-        // Bỏ qua auth cho health check — so path (đã tách query), để probe
-        // kiểu /health?verbose=1 không bị 401 oan.
-        const healthPath = (req.url || "/").split("?")[0];
-        if (healthPath === "/health" && reqMethod(req) === "GET") {
-          void this.handleHttpRequest(req, res);
-          return;
-        }
-        // Bỏ qua auth cho bundle tĩnh (/, /app.js): browser tải /app.js không
-        // kèm query token. Ranh giới bảo mật là API (token), không phải file
-        // tĩnh trên server loopback.
-        const staticPath = (req.url || "/").split("?")[0];
-        if (req.method === "GET" && (staticPath === "/" || staticPath === "/index.html" || staticPath === "/app.js")) {
-          void this.handleHttpRequest(req, res);
-          return;
-        }
-        // F-11: ticket exchange exempt khỏi token auth — bản thân ticket là
-        // credential one-time ngắn hạn (xem consumeWebTicket + route bên dưới).
-        if (staticPath === "/api/auth/exchange" && req.method === "POST") {
-          void this.handleHttpRequest(req, res);
-          return;
-        }
-        if (!this.checkAuth(req)) {
-          this.sendUnauthorized(res);
-          return;
-        }
-        void this.handleHttpRequest(req, res);
-      });
-
-      // Cap WS frame size like HTTP bodies: the ws default (100MiB) let a
-      // single huge frame spike memory past the HTTP MAX_BODY_BYTES bound.
-      this.wss = new WebSocketServer({ server: this.server, maxPayload: MAX_BODY_BYTES });
-
-      this.wss.on("connection", (ws: WebSocket, _req: http.IncomingMessage) => {
-        // WS handshake KHÔNG auth qua ?token= (token trong URL handshake rơi vào
-        // browser history / proxy log / access log — vi phạm F-11). Client kết
-        // nối chưa auth, server chờ first-message `auth` (xử lý trong
-        // handleWebSocketMessage). Nếu không auth trong WsAuthTimeoutMS thì close.
-        const timer = setTimeout(() => {
-          if (!this.clients.has(ws)) {
-            try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: no auth message"); } catch { }
-          }
-        }, WS_AUTH_TIMEOUT_MS);
-        this.unauthClients.set(ws, timer);
-        // Mỗi client mới kết nối chưa auth: gắn handler xử lý first-message `auth`
-        // (trong handleWebSocketMessage). registerWebClient chỉ được gọi sau khi
-        // auth thành công, nên KHÔNG gắn lại handler ở đó để tránh trùng lặp.
-        ws.on("message", (data: string) => {
-          void this.handleWebSocketMessage(ws, data);
-        });
-        // Không gọi registerWebClient ngay — chỉ đăng ký sau khi auth thành công.
-      });
+      this.server = http.createServer((req, res) => this.routeRequestAuth(req, res));
+      this.setupWebSocketServer(this.server);
 
       // Ba trạng thái này là CALLBACK SLOT (view gán controller.onX = cb):
       // server gán broadcaster cho mọi WS client, chain với callback cũ.
@@ -261,21 +211,7 @@ export class HttpServer {
       this.server.listen(this.options.port, this.options.host, () => {
         const addr = this.server?.address();
         const port = typeof addr === "object" && addr ? addr.port : this.options.port;
-        const bindHost = this.options.host || "0.0.0.0";
-        logger.info(`Picro HTTP API server listening on ${bindHost}:${port}`);
-        if (!this.options.quiet) {
-          logger.info(`Auth token: ${this.authToken}`);
-        }
-        // Cảnh báo nếu bind ra ngoài loopback
-        if (!isLoopbackHost(bindHost)) {
-          logger.warn(
-            `[security] HTTP API is bound to ${bindHost} (not loopback). ` +
-            `Requests still require the auth token, but the token — and any ?token= URLs — ` +
-            `can leak over the network (browser history, proxies, logs), and a leaked token ` +
-            `allows driving the agent (including its bash tool) on this machine. ` +
-            `Bind to 127.0.0.1 or put it behind an authenticating reverse proxy.`
-          );
-        }
+        this.logStartupInfo(port);
         resolve(undefined);
       });
 
@@ -283,6 +219,84 @@ export class HttpServer {
         reject(err);
       });
     });
+  }
+
+  /**
+   *Boundary auth ở tầng server: route exempt thì đi thẳng vào handler, còn lại
+   * phải có token hợp lệ. Health check exempt theo path đã tách query (probe
+   * kiểu /health?verbose=1 không bị 401 oan); bundle tĩnh exempt vì browser
+   * không kèm token khi tải file (ranh giới bảo mật là API, không phải file
+   * tĩnh trên server loopback); /api/auth/exchange exempt vì bản thân ticket
+   * là credential one-time ngắn hạn (F-11 — xem consumeWebTicket).
+   */
+  private routeRequestAuth(req: http.IncomingMessage, res: http.ServerResponse): void {
+    const path = (req.url || "/").split("?")[0];
+    const exempt = this.isAuthExemptRoute(req, path);
+    if (!exempt && !this.checkAuth(req)) {
+      this.sendUnauthorized(res);
+      return;
+    }
+    void this.handleHttpRequest(req, res);
+  }
+
+  /** Route không cần token auth ở tầng server (xem routeRequestAuth). */
+  private isAuthExemptRoute(req: http.IncomingMessage, path: string): boolean {
+    if (path === "/health" && reqMethod(req) === "GET") return true;
+    if (req.method === "GET" && (path === "/" || path === "/index.html" || path === "/app.js")) return true;
+    if (path === "/api/auth/exchange" && req.method === "POST") return true;
+    return false;
+  }
+
+  /** Dựng WebSocketServer gắn vào HTTP server + handler kết nối chưa auth. */
+  private setupWebSocketServer(server: http.Server): void {
+    // Cap WS frame size like HTTP bodies: the ws default (100MiB) let a
+    // single huge frame spike memory past the HTTP MAX_BODY_BYTES bound.
+    this.wss = new WebSocketServer({ server, maxPayload: MAX_BODY_BYTES });
+    this.wss.on("connection", (ws: WebSocket, _req: http.IncomingMessage) => {
+      this.handleUnauthWsConnection(ws);
+    });
+  }
+
+  /**
+   * WS handshake KHÔNG auth qua ?token= (token trong URL handshake rơi vào
+   * browser history / proxy log / access log — vi phạm F-11). Client kết
+   * nối chưa auth, server chờ first-message `auth` (xử lý trong
+   * handleWebSocketMessage). Nếu không auth trong WsAuthTimeoutMS thì close.
+   * registerWebClient chỉ được gọi sau khi auth thành công, nên KHÔNG gắn
+   * lại handler message ở đó để tránh trùng lặp.
+   */
+  private handleUnauthWsConnection(ws: WebSocket): void {
+    const timer = setTimeout(() => {
+      if (!this.clients.has(ws)) {
+        try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: no auth message"); } catch { }
+      }
+    }, WS_AUTH_TIMEOUT_MS);
+    this.unauthClients.set(ws, timer);
+    // Mỗi client mới kết nối chưa auth: gắn handler xử lý first-message `auth`
+    // (trong handleWebSocketMessage).
+    ws.on("message", (data: string) => {
+      void this.handleWebSocketMessage(ws, data);
+    });
+    // Không gọi registerWebClient ngay — chỉ đăng ký sau khi auth thành công.
+  }
+
+  /** Log thông tin khởi động + cảnh báo bảo mật nếu bind ngoài loopback. */
+  private logStartupInfo(port: number | undefined): void {
+    const bindHost = this.options.host || "0.0.0.0";
+    logger.info(`Picro HTTP API server listening on ${bindHost}:${port}`);
+    if (!this.options.quiet) {
+      logger.info(`Auth token: ${this.authToken}`);
+    }
+    // Cảnh báo nếu bind ra ngoài loopback
+    if (!isLoopbackHost(bindHost)) {
+      logger.warn(
+        `[security] HTTP API is bound to ${bindHost} (not loopback). ` +
+        `Requests still require the auth token, but the token — and any ?token= URLs — ` +
+        `can leak over the network (browser history, proxies, logs), and a leaked token ` +
+        `allows driving the agent (including its bash tool) on this machine. ` +
+        `Bind to 127.0.0.1 or put it behind an authenticating reverse proxy.`
+      );
+    }
   }
 
   /**

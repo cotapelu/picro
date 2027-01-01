@@ -2133,3 +2133,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** Route chain dài = bảng điều phối; mỗi route là trách nhiệm riêng trả `boolean` (đã xử lý chưa) giữ thứ tự ưu tiên như if-chain cũ; helper `sendJson`消灭 duplication thay vì nhân bản writeHead theo từng route.
+
+### Iteration 86 (2027-01-01) — start (85 dòng) + executor (83 dòng) tách phase khởi tạo
+
+- **Focus:** Tiếp task-23: tách `start` (85 dòng) + Promise executor (83 dòng) trong `src/modes/http/http-server.ts` — phase listener HTTP + auth bypass → `routeRequestAuth` + `isAuthExemptRoute` (giữ nguyên语义: health dùng `reqMethod` default GET, static/exchange dùng `req.method === "GET"/"POST"` không default); phase WS server → `setupWebSocketServer(server)` + `handleUnauthWsConnection(ws)` (timer auth 5s + first-message handler F-11); phase log khởi động + security warning → `logStartupInfo(port)`. `start` còn ~18 dòng orchestration.
+- **Files Changed:** `src/modes/http/http-server.ts` — thêm `routeRequestAuth`, `isAuthExemptRoute`, `setupWebSocketServer`, `handleUnauthWsConnection`, `logStartupInfo`; `start` ≤50 dòng.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/modes/http/http-server.ts` → không còn vi phạm `start`/executor (chỉ còn pre-existing: file max-lines 1008); `npx vp test run src/modes/http src/web` → 7 files / 125 tests PASS; `npm run check` → **68 errors** (72 → 70 sau Iteration 85 → 68 sau Iteration 86).
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Promise executor của server bootstrap = 3 phase độc lập (HTTP listener / WS server / listen+log); tách theo phase giữ nguyên semantic auth-exempt (2 kiểu so sánh method khác nhau của code cũ được giữ đúng như cũ).
