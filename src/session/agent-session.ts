@@ -879,49 +879,7 @@ export class AgentSession {
     this._emit({ type: 'compaction_start', reason: 'manual' });
 
     try {
-      const model = this._model;
-      if (!model) throw new Error('No model selected for compaction');
-
-      const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
-      if (!auth.ok || !auth.apiKey) throw new Error(`No API key for ${model.provider}/${model.id}`);
-
-      const entries = this.sessionManager.getBranch();
-      const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
-
-      const preparation = prepareCompaction(entries, settings);
-      if (!preparation) {
-        this._emit({ type: 'compaction_end', reason: 'manual', result: undefined, aborted: false, willRetry: false });
-        return;
-      }
-
-      const result = await performCompaction(
-        preparation,
-        model,
-        auth.apiKey,
-        auth.headers,
-        undefined,
-        this._compactionAbortController.signal,
-        this.thinkingLevel
-      );
-
-      this.sessionManager.appendCompaction(
-        result.summary,
-        result.firstKeptEntryId,
-        result.tokensBefore,
-        result.details,
-        false
-      );
-
-      const sessionContext = this.sessionManager.buildSessionContext();
-      this._agentState.history = sessionContext.messages;
-
-      this._emit({
-        type: 'compaction_end',
-        reason: 'manual',
-        result: { summary: result.summary, tokensBefore: result.tokensBefore, entriesAdded: 1 },
-        aborted: false,
-        willRetry: false,
-      });
+      await this._compactWithModel();
     } catch (error: any) {
       if (this._compactionAbortController?.signal.aborted) {
         this._emit({ type: 'compaction_end', reason: 'manual', result: undefined, aborted: true, willRetry: false });
@@ -933,6 +891,52 @@ export class AgentSession {
       this._compactionAbortController = undefined;
       this._reconnectToAgent();
     }
+  }
+
+  private async _compactWithModel(): Promise<void> {
+    const model = this._model;
+    if (!model) throw new Error('No model selected for compaction');
+
+    const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
+    if (!auth.ok || !auth.apiKey) throw new Error(`No API key for ${model.provider}/${model.id}`);
+
+    const entries = this.sessionManager.getBranch();
+    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
+
+    const preparation = prepareCompaction(entries, settings);
+    if (!preparation) {
+      this._emit({ type: 'compaction_end', reason: 'manual', result: undefined, aborted: false, willRetry: false });
+      return;
+    }
+
+    const result = await performCompaction(
+      preparation,
+      model,
+      auth.apiKey,
+      auth.headers,
+      undefined,
+      this._compactionAbortController?.signal,
+      this.thinkingLevel
+    );
+
+    this.sessionManager.appendCompaction(
+      result.summary,
+      result.firstKeptEntryId,
+      result.tokensBefore,
+      result.details,
+      false
+    );
+
+    const sessionContext = this.sessionManager.buildSessionContext();
+    this._agentState.history = sessionContext.messages;
+
+    this._emit({
+      type: 'compaction_end',
+      reason: 'manual',
+      result: { summary: result.summary, tokensBefore: result.tokensBefore, entriesAdded: 1 },
+      aborted: false,
+      willRetry: false,
+    });
   }
 
   /**

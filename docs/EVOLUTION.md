@@ -560,3 +560,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Verify:** typecheck 0 lỗi; src/agent 618/618 tests PASS.
 - **Remaining hotspots:** executeLoop (510 dòng) — streaming branch (~279 dòng) chưa tách; các file-level max-lines (~25 file >500 dòng).
 - **Planned:** Thiết kế executeLoop theo 3 phase: (1) `_prepareRound`, (2) streaming branch qua async generator delegation (yield event + per-type event handlers), (3) `_processRoundTurns` + turnEnded handling; rồi tách hotspot còn lại theo TODO.md.
+
+## Update (Iteration 76 - 2027-01-01) — compact() tách _compactWithModel
+
+- **Done:** `compact` (68 dòng) tách: control flow (enabled check, start/abort, catch/finally) ở `compact()`; model/auth/preparation/perform/appendCompaction/history update ở `_compactWithModel()`.
+- **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+- **Remaining hotspots:** constructor (88), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts.

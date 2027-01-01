@@ -388,3 +388,8 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 
 - **Fragile module:** `src/agent/agent-loop.ts` — executeLoop (569→510 dòng, 162→~150 stmts) vẫn vi phạm (max-lines-per-function 50, max-statements 30). Streaming branch (~279 dòng: retry loop + event switch) là hotspot lớn nhất; cần thiết kế async generator delegation (open stream → consume events với per-type handler) trước khi tách.
 - **Verification:** typecheck 0 lỗi; src/agent 618/618 tests PASS.
+
+## Update (Iteration 76 - 2027-01-01) — compact() tách _compactWithModel
+
+- **Fragile module (đã giảm):** `src/session/agent-session.ts` — `compact` (68 dòng) xong (control flow); `_compactWithModel` (~48 dòng) mới. Còn lại: constructor (88), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93).
+- **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.

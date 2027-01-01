@@ -2043,3 +2043,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** executeLoop cần tách tuần tự: prepareRound → request/response (streaming branch design generator) → processRoundTurns; mỗi bước verify bằng test agent (618 tests) trước khi tiếp bước tiếp theo.
+
+### Iteration 76 (2027-01-01) — compact() (68 dòng) tách _compactWithModel
+
+- **Focus:** Tiếp task-23: tách `compact` (68 dòng) trong `src/session/agent-session.ts` — thân chính (control flow + catch/finally) giữ trong `compact()`, logic model/auth/preparation/perform chuyển sang `_compactWithModel()`.
+- **Files Changed:** `src/session/agent-session.ts` — thêm `_compactWithModel()`; `compact()` ~35 dòng.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session.ts` → không còn vi phạm max-lines-per-function/max-statements cho `compact`/`_compactWithModel` (chỉ còn pre-existing: constructor 88 dòng, navigateTree 166, _handleAgentEvent 108, _processAgentEvent 95, _runAutoCompaction 93); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Phân tách control flow (start/abort/catch/finally) khỏi business logic (model/auth/preparation/perform) giúp mỗi method ≤50 dòng.
