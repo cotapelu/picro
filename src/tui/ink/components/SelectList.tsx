@@ -14,7 +14,7 @@ import { Box, Text, useInput } from "ink";
 import { fg } from "../theme/index.js";
 import { truncateToWidth, visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 import { DEFAULT_TERMINAL_WIDTH } from "../../../ui-shared/constants.js";
-import { inkKeyId } from "../core/InkKeys.js";
+import { inkKeyId, type InkKeyFlags } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import { Focusable } from "../core/TuiTypes.js";
 
@@ -155,7 +155,7 @@ function handleSelectListActionKey(
 
 function handleSelectListKey(
   data: string,
-  key: any,
+  key: InkKeyFlags,
   items: SelectItem[],
   selected: number,
   maxVisible: number,
@@ -252,7 +252,7 @@ const SelectList = forwardRef<SelectListHandle, SelectListProps>(
     const imperativeHandle = createSelectListImperativeHandle(focusedRef, items, selected, setSelected, onCancel);
     useImperativeHandle(ref, () => imperativeHandle, [items, selected]);
 
-    const handleKey = (data: string, key: any) =>
+    const handleKey = (data: string, key: InkKeyFlags) =>
       handleSelectListKey(data, key, items, selected, maxVisible, setSelected, onSelect, onCancel);
 
     useInput(handleKey);

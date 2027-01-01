@@ -14,6 +14,7 @@ import type { SessionTreeNode } from "../session/session-manager.js";
 import type { SessionStats } from "../session/agent-session-types.js";
 import type { MarkdownTransformer } from "../modes/interactive/renderers/markdown-transform.js";
 import type { ContextUsage } from "../utils/context-usage.js";
+import type { AuthStorage } from "../session/auth-storage.js";
 
 /* ------------------------------------------------------------------ */
 /* Focused interfaces                                                 */
@@ -209,11 +210,7 @@ export interface AgentSessionRuntimeInterface {
   // Current model (may be undefined if not configured)
   get model(): any;
   // Auth
-  get authStorage(): {
-    getProviders(): any[];
-    setApiKey(provider: string, apiKey: string): Promise<void>;
-    removeApiKey(provider: string): Promise<void>;
-  };
+  get authStorage(): AuthStorage;
   // Clipboard (optional, may use system)
   copyToClipboard(text: string): Promise<void>;
 

@@ -17,7 +17,7 @@ import type { Model } from "../llm/index.js";
 export function resolveRuntimeModel(
   services: AgentSessionServices,
   sessionManager: SessionManager,
-  modelOption: any,
+  modelOption: Model | string | undefined,
 ): Model | undefined {
   if (modelOption) {
     if (typeof modelOption === "string") {

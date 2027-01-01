@@ -53,6 +53,42 @@ export interface PerformanceMetrics {
 }
 
 /**
+ * Toàn bộ snapshot mà collectDiagnostics() trả về — dùng chung cho
+ * generateDiagnosticReport() để không cần cast.
+ */
+export interface DiagnosticsReport {
+  timestamp: string;
+  environment: {
+    NODE_ENV: string | undefined;
+    PI_DEV: string | undefined;
+    TERM: string | undefined;
+    TERM_PROGRAM: string | undefined;
+  };
+  system: SystemInfo;
+  process: {
+    pid: number;
+    ppid: number;
+    uid: number | undefined;
+    gid: number | undefined;
+    cwd: string;
+    execPath: string;
+  };
+  memory: { rssMB: number; heapUsedMB: number; heapTotalMB: number };
+  performance: { upTimeMS: number; cpuUserMS: number; cpuSystemMS: number };
+  network: NetworkInterfaceInfo[];
+  moduleInfo: { agentVersion: string };
+}
+
+/**
+ * Một số môi trường (test harness) gắn hook flush setImmediate lên globalThis.
+ * Gọi nếu có; truy cập typed qua toán tử `in` thay vì cast any.
+ */
+function runSetImmediateHookIfPresent(): void {
+  const hook: unknown = Reflect.get(globalThis, "__setImmediateCallback");
+  if (typeof hook === "function") hook();
+}
+
+/**
  * Get system information
  */
 export function getSystemInfo(): SystemInfo {
@@ -130,7 +166,7 @@ export function getPerformanceMetrics(): PerformanceMetrics {
 
   // Approximate event loop delay (simple check)
   Date.now()
-  if ((global as any).__setImmediateCallback) (global as any).__setImmediateCallback();
+  runSetImmediateHookIfPresent();
 
   return {
     upTimeMS: process.uptime() * 1000,
@@ -181,7 +217,7 @@ export function isTest(): boolean {
 /**
  * Collect comprehensive diagnostic information
  */
-export function collectDiagnostics(): Record<string, unknown> {
+export function collectDiagnostics(): DiagnosticsReport {
   const mem = getMemoryInfo();
   const sys = getSystemInfo();
   const perf = getPerformanceMetrics();
@@ -227,8 +263,10 @@ function getPackageVersion(): string | null {
   try {
     const pkgPath = join(process.cwd(), 'package.json');
     if (existsSync(pkgPath)) {
-      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-      return pkg.version;
+      const pkg: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'));
+      if (typeof pkg === "object" && pkg !== null && "version" in pkg) {
+        return typeof pkg.version === "string" ? pkg.version : null;
+      }
     }
   } catch {}
   return null;
@@ -238,7 +276,7 @@ function getPackageVersion(): string | null {
  * Generate a diagnostic report string
  */
 export function generateDiagnosticReport(): string {
-  const diag = collectDiagnostics() as any; // Cast for simplicity
+  const diag = collectDiagnostics();
   const lines: string[] = [];
 
   lines.push('=== Diagnostic Report ===');

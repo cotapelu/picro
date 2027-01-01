@@ -17,7 +17,7 @@
  * → NVIDIA_NIM_API_KEY ở đây vs NVIDIA_API_KEY ở kia — ${PROVIDER}_API_KEY
  * fallback bên dưới tự vá khi dùng). Thống nhất 2 đường = refactor riêng.
  */
-/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
+/* eslint-disable complexity */
 
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -89,6 +89,27 @@ function isCwdConfigTrusted(): boolean {
   return process.env[TRUST_CWD_CONFIG_ENV] === '1';
 }
 
+/**
+ * models.json legacy: { providers: { "<name>": { apiKey?: string } } }.
+ * Chỉ nhận apiKey là string khác rỗng (type Record<string, string> là thật,
+ * không phải type lie như bản cast any cũ).
+ */
+function extractApiKey(config: unknown): string | undefined {
+  if (typeof config !== 'object' || config === null || !('apiKey' in config)) return undefined;
+  const { apiKey } = config;
+  return typeof apiKey === 'string' && apiKey.length > 0 ? apiKey : undefined;
+}
+
+/** secrets.json: object key-value; chỉ giữ các giá trị string. */
+function assignStringSecrets(target: Record<string, string>, parsed: unknown): void {
+  if (typeof parsed !== 'object' || parsed === null) return;
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value === 'string') {
+      target[key] = value;
+    }
+  }
+}
+
 function loadSecrets(): Record<string, string> | null {
   // F-03: cwd chỉ được đọc khi opt-in; tắt trust thì xoá cache cũ để lần bật
   // sau đọc tươi (cache module-level không invalidate theo cờ).
@@ -103,18 +124,21 @@ function loadSecrets(): Record<string, string> | null {
     // 1. Load secrets.json (simple key-value)
     const secretsPath = join(process.cwd(), 'secrets.json');
     if (existsSync(secretsPath)) {
-      Object.assign(secrets, JSON.parse(readFileSync(secretsPath, 'utf-8')));
+      assignStringSecrets(secrets, JSON.parse(readFileSync(secretsPath, 'utf-8')));
     }
 
     // 2. Load models.json (legacy format: { providers: { "provider-name": { apiKey: "..." } } })
     const modelsPath = join(process.cwd(), 'models.json');
     if (existsSync(modelsPath)) {
-      const data = JSON.parse(readFileSync(modelsPath, 'utf-8'));
-      if (data.providers) {
-        for (const [provider, config] of Object.entries(data.providers)) {
-          const cfg = config as any;
-          if (cfg.apiKey) {
-            secrets[provider] = cfg.apiKey;
+      const data: unknown = JSON.parse(readFileSync(modelsPath, 'utf-8'));
+      if (typeof data === 'object' && data !== null && 'providers' in data) {
+        const providers: unknown = data.providers;
+        if (typeof providers === 'object' && providers !== null) {
+          for (const [provider, config] of Object.entries(providers)) {
+            const apiKey = extractApiKey(config);
+            if (apiKey !== undefined) {
+              secrets[provider] = apiKey;
+            }
           }
         }
       }

@@ -37,9 +37,12 @@ const PROMPT_CACHE_DEFAULTS: Record<string, { short: number; long: number }> = {
   'google-vertex': { short: 300, long: 3600 },
 };
 
+// View typed của GENERATED_MODELS (cùng reference — mutation vẫn chạm object gốc).
+// Mỗi model trong file generated đã `satisfies Model` nên assignment này an toàn.
+const modelsByProvider: Record<string, Record<string, Model>> = GENERATED_MODELS;
+
 // Apply prompt cache defaults to models that don't have them
-const modelsRecord = GENERATED_MODELS as Record<string, Record<string, any>>;
-for (const [provider, models] of Object.entries(modelsRecord)) {
+for (const [provider, models] of Object.entries(modelsByProvider)) {
   const defaults = PROMPT_CACHE_DEFAULTS[provider];
   if (defaults) {
     for (const model of Object.values(models)) {
@@ -61,8 +64,7 @@ export type { Model, ModelCostTier, ModelPromptCache };
 
 // Lookup functions
 export function getModel(provider: string, modelId: string): Model | undefined {
-  const all = GENERATED_MODELS as any;
-  const providerModels = all[provider] as Record<string, Model> | undefined;
+  const providerModels: Record<string, Model> | undefined = modelsByProvider[provider];
   return providerModels?.[modelId];
 }
 
@@ -71,8 +73,7 @@ export function getProviders(): string[] {
 }
 
 export function getModels(provider: string): Model[] {
-  const all = GENERATED_MODELS as any;
-  const providerModels = all[provider] as Record<string, Model> | undefined;
+  const providerModels: Record<string, Model> | undefined = modelsByProvider[provider];
   return providerModels ? Object.values(providerModels) : [];
 }
 

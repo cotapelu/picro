@@ -4,7 +4,6 @@
 // Thuần quản lý订阅/hủy订阅 + phát sự kiện; không giữ state cache, không I/O.
 // Hành vi giống hệt trước: mỗi `on*` trả về hàm hủy đăng ký; `dispose` của bridge
 // gọi `clearAll()` để gỡ toàn bộ.
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type {
   ChatMessageLike,
@@ -15,18 +14,26 @@ import type {
   ToastLike,
 } from "../modes/interactive/controller-bridge.js";
 
-type Listener = (...args: any[]) => void;
+type MessageListener = (messages: ChatMessageLike[]) => void;
+type EventListener = (event: unknown) => void;
+type StatusListener = (status: ControllerStatus) => void;
+type ToastListener = (toast: ToastLike, removed?: boolean) => void;
+type IndicatorListener = (state: IndicatorState) => void;
+type OverlayRequestListener = (request: OverlayRequest) => void;
+type OverlayCloseListener = () => void;
+type FooterListener = (data: FooterData) => void;
+type ShutdownHook = () => void;
 
 export class BridgeListenerRegistry {
-  private eventListeners = new Set<Listener>();
-  private messageListeners = new Set<Listener>();
-  private statusListeners = new Set<Listener>();
-  private toastListeners = new Set<Listener>();
-  private indicatorListeners = new Set<Listener>();
-  private overlayRequestListeners = new Set<Listener>();
-  private overlayCloseListeners = new Set<Listener>();
-  private footerListeners = new Set<Listener>();
-  private shutdownHooks = new Set<Listener>();
+  private eventListeners = new Set<EventListener>();
+  private messageListeners = new Set<MessageListener>();
+  private statusListeners = new Set<StatusListener>();
+  private toastListeners = new Set<ToastListener>();
+  private indicatorListeners = new Set<IndicatorListener>();
+  private overlayRequestListeners = new Set<OverlayRequestListener>();
+  private overlayCloseListeners = new Set<OverlayCloseListener>();
+  private footerListeners = new Set<FooterListener>();
+  private shutdownHooks = new Set<ShutdownHook>();
 
   // ---- Subscriptions (trả về hàm hủy) ------------------------------------
 
@@ -84,11 +91,11 @@ export class BridgeListenerRegistry {
     this.statusListeners.forEach((fn) => fn(status));
   }
 
-  notifyToast(toast: ToastLike | undefined, removed: boolean | undefined): void {
+  notifyToast(toast: ToastLike, removed: boolean | undefined): void {
     this.toastListeners.forEach((fn) => fn(toast, removed));
   }
 
-  notifyIndicator(indicator: unknown): void {
+  notifyIndicator(indicator: IndicatorState): void {
     this.indicatorListeners.forEach((fn) => fn(indicator));
   }
 

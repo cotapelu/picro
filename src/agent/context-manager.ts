@@ -5,6 +5,7 @@
  */
 
 import type {
+  ContentBlock,
   ConversationTurn,
   ContextBuilderConfig,
 } from "./types.js";
@@ -148,7 +149,7 @@ export class ContextBuilder {
   /**
    * Extract plain text from content blocks.
    */
-  private extractTextContent(content: any[]): string {
+  private extractTextContent(content: readonly ContentBlock[]): string {
     return content
       .map((block) => {
         if (block.type === "text") {

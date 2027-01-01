@@ -8,6 +8,7 @@ import { fg } from "../theme/index.js";
 import { DynamicBorder } from "./DynamicBorder.js";
 import { TextInput } from "./TextInput.js";
 import { isPrintableText } from "../core/input-chunk.js";
+import type { InkKeyFlags } from "../core/InkKeys.js";
 
 const DEFAULT_LOGIN_PANEL_WIDTH = 80;
 
@@ -22,7 +23,7 @@ export interface LoginPanelProps {
 
 function handleKeyMode(
   input: string,
-  keyEvent: any,
+  keyEvent: InkKeyFlags,
   keyMode: string | null,
   key: string,
   setKeyMode: React.Dispatch<React.SetStateAction<string | null>>,
@@ -53,7 +54,7 @@ function handleKeyMode(
 
 function handleNormalMode(
   input: string,
-  keyEvent: any,
+  keyEvent: InkKeyFlags,
   selected: number,
   setSelected: React.Dispatch<React.SetStateAction<number>>,
   providers: Array<{ id: string; name: string; hasKey: boolean }>,

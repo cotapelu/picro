@@ -4,6 +4,8 @@
  * Moved from agent/ to session/ because these are session-specific message types.
  */
 
+import type { Model } from "../llm/types.js";
+
 export interface TextContent {
   type: "text";
   text: string;
@@ -82,7 +84,7 @@ export type ThinkingLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhi
 
 export interface AgentState {
   systemPrompt: string;
-  model?: any;
+  model?: Model;
   thinkingLevel: ThinkingLevel;
   messages: AgentMessage[];
   tools: AgentTool[];
@@ -95,7 +97,8 @@ export interface AgentTool {
   description: string;
   parameters?: {
     type: 'object';
-    properties: Record<string, any>;
+    /** JSON Schema properties (tên tham số → schema của tham số). */
+    properties: Record<string, unknown>;
     required?: string[];
   };
   handler: ToolHandler;

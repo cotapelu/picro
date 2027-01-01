@@ -170,3 +170,25 @@ export const CURSOR_MARKER = "\u200B";
 export function renderFakeCursor(char: string): string {
   return `\x1b[7m${char}\x1b[27m`;
 }
+
+// ============================================================================
+// Capability type guards — thay cho cast `(component as any).method()`
+// ============================================================================
+
+/** Capability: component nhận được child (layout root của fullscreen). */
+export interface AddChildCapable {
+  addChild(child: Component): void;
+}
+
+/** Capability: component báo vị trí con trỏ để renderNow định vị. */
+export interface CursorCapable {
+  getCursor(): { x: number; y: number } | undefined;
+}
+
+export function hasAddChild(component: Component): component is Component & AddChildCapable {
+  return "addChild" in component;
+}
+
+export function hasGetCursor(component: Component): component is Component & CursorCapable {
+  return "getCursor" in component;
+}

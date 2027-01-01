@@ -10,7 +10,7 @@
 
 
 
-import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent } from "./TuiTypes.js";
+import { Component, Focusable, TUI as TUIInterface, TuiMouseEvent, hasGetCursor } from "./TuiTypes.js";
 import { Terminal } from "./Terminal.js";
 
 export interface RenderState {
@@ -112,8 +112,8 @@ export abstract class BaseTUI implements TUIInterface {
     }
 
     // Position cursor
-    if (this.focusedComponent && "getCursor" in this.focusedComponent) {
-      const cursor = (this.focusedComponent as any).getCursor();
+    if (this.focusedComponent && hasGetCursor(this.focusedComponent)) {
+      const cursor = this.focusedComponent.getCursor();
       if (cursor) {
         output += `\x1b[${cursor.y + 1};${cursor.x + 1}H`;
       }

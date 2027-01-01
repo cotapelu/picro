@@ -8,6 +8,7 @@
 
 // Models and lookup functions
 export { MODELS, getModel, getProviders, getModels, getModelPromptCacheConfig, getModelPromptCacheRetention, calculateCost } from './models.js';
+import type { Model } from './types.js';
 
 // Re-export from types
 export type { 
@@ -72,7 +73,7 @@ export type { ModelCatalogOptions, ModelsStoreEntry, ModelCatalogEntry, RemoteCa
 export type Api = "openai" | "anthropic" | "google" | "custom";
 
 // Simple model lookup - returns Model from MODELS
-export function getModelById(modelId: string): any {
+export function getModelById(modelId: string): Model | undefined {
   return getModel("any", modelId);
 }
 

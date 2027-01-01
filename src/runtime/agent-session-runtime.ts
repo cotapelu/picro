@@ -6,13 +6,19 @@
  * This is the highest-level API for creating and managing agent sessions.
  * It serves as the composition root for the entire agent system.
  */
-/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
+/* eslint-disable complexity */
 
 import * as fs from "node:fs";
 
 import { AgentSession } from "../session/agent-session.js";
 import { createAgentSessionServices, createAgentSessionFromServices, type AgentSessionServices } from "../session/agent-session-services.js";
-import { SessionManager } from "../session/session-manager.js";
+import { SessionManager, type SessionTreeNode } from "../session/session-manager.js";
+import type { Agent } from "../agent/agent.js";
+import type { ToolDefinition, ThinkingLevel } from "../agent/types.js";
+import type { Model } from "../llm/types.js";
+import type { SessionStats, AgentSessionEvent } from "../session/agent-session-types.js";
+import type { AuthStorage } from "../session/auth-storage.js";
+import type { SettingsManager } from "./settings-manager.js";
 import { computeContextUsage, type ContextUsage } from "../utils/context-usage.js";
 import { resolveRuntimeModel } from "./agent-session-runtime-model.js";
 import { copyTextToClipboard } from "./agent-session-runtime-clipboard.js";
@@ -36,7 +42,7 @@ export type {
  * AgentSessionRuntime - The top-level runtime that owns everything
  */
 export class AgentSessionRuntime {
-  private _agent: any; // Agent - avoid circular import
+  private _agent: Agent;
   private _session: AgentSession;
   private _services: AgentSessionServices;
   private _cwd: string;
@@ -45,7 +51,7 @@ export class AgentSessionRuntime {
   private _rebindSession?: (sessionPath?: string) => Promise<void>;
 
   constructor(
-    agent: any,
+    agent: Agent,
     session: AgentSession,
     services: AgentSessionServices
   ) {
@@ -78,15 +84,15 @@ export class AgentSessionRuntime {
   /**
    * Get current model (may be undefined if not configured)
    */
-  get model(): any { return this._session.model; }
+  get model(): Model | undefined { return this._session.model; }
   /**
    * Get auth storage
    */
-  get authStorage(): any { return this._services.authStorage; }
+  get authStorage(): AuthStorage { return this._services.authStorage; }
   /**
    * Get settings manager
    */
-  get settings(): any { return this._services.settingsManager; }
+  get settings(): SettingsManager { return this._services.settingsManager; }
   /**
    * Prompt the agent (high-level API)
    */
@@ -106,20 +112,20 @@ export class AgentSessionRuntime {
   // === Delegate session methods ===
   get messages(): Array<{ role: string; content: unknown[] }> { return this._session.messages;}
   get isStreaming(): boolean { return this._session.isStreaming; }
-  subscribe(listener: (event: any) => void): () => void { return this._session.subscribe(listener);}
+  subscribe(listener: (event: AgentSessionEvent) => void): () => void { return this._session.subscribe(listener);}
   abort(): void { this._session.abort();}
   getSteeringMessages(): readonly string[] { return this._session.getSteeringMessages(); }
   getFollowUpMessages(): readonly string[] { return this._session.getFollowUpMessages(); }
   clearQueue(): { steering: string[]; followUp: string[] } { return this._session.clearQueue();}
-  getToolDefinition(name: string): any { return this._session.getToolDefinition(name); }
-  getTools(): Array<{ name: string; description: string; parameters: any }> { return this._session.getTools();}
+  getToolDefinition(name: string): ToolDefinition | undefined { return this._session.getToolDefinition(name); }
+  getTools(): Array<{ name: string; description: string; parameters: unknown }> { return this._session.getTools();}
   getActiveTools(): string[] { return this._session.getActiveTools(); }
   setActiveTools(names: string[]): void { this._session.setActiveTools(names);}
-  async cycleModel(direction?: "forward" | "backward"): Promise<{ model: any; thinkingLevel?: string } | undefined> {
+  async cycleModel(direction?: "forward" | "backward"): Promise<{ model: Model; thinkingLevel: ThinkingLevel; isScoped: boolean } | undefined> {
     return this._session.cycleModel(direction);
   }
 
-  async setModel(model: any): Promise<void> { await this._session.setModel(model);}
+  async setModel(model: Model): Promise<void> { await this._session.setModel(model);}
   setAutoCompactionEnabled(enabled: boolean): void { this._session.setAutoCompactionEnabled(enabled);}
   getContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined {
     return this._session.getContextUsage();
@@ -160,13 +166,13 @@ export class AgentSessionRuntime {
     return this._session.getPerformanceStats();
   }
 
-  getTree(): any[] { return this._session.getTree(); }
+  getTree(): SessionTreeNode[] { return this._session.getTree(); }
   getLeafId(): string | null { return this._session.getLeafId(); }
   async navigateTree(branchId: string, options?: { summarize?: boolean; customInstructions?: string }): Promise<{ cancelled: boolean; selectedText?: string }> {
     return this._session.navigateTree(branchId, options);
   }
 
-  getSessionStats(): any { return this._session.getSessionStats(); }
+  getSessionStats(): SessionStats { return this._session.getSessionStats(); }
   getUserMessagesForForking(): Array<{ entryId: string; text: string }> { return this._session.getUserMessagesForForking();}
   getLastAssistantText(): string | undefined { return this._session.getLastAssistantText(); }
   async compact(): Promise<void> { await this._session.compact();}
@@ -177,7 +183,7 @@ export class AgentSessionRuntime {
   }
 
   abortBash(): void { this._session.abortBash();}
-  get sessionManager(): any { return this._session.sessionManager; }
+  get sessionManager(): SessionManager { return this._session.sessionManager; }
   /**
    * Switch to a different session file
    */

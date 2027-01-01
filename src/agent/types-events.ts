@@ -92,7 +92,7 @@ export interface MemoryRetrievalEvent extends BaseAgentEvent {
   type: 'memory:retrieve';
   query: string;
   memoriesRetrieved: number;
-  memories?: any[];
+  memories?: Array<{ content: string; relevance?: number; index: number }>;
   scores?: number[];
 }
 

@@ -13,6 +13,14 @@ import type { Settings, SettingsScope } from './settings-types.js';
 
 const LOCK_RETRY_DELAY_MS = 50;
 
+/**
+ * Lỗi hệ thống Node (fs openSync, process.kill...) luôn mang trường `code`
+ * (EEXIST, ESRCH, ...). Type-guard cho `catch (err: unknown)` thay vì cast any.
+ */
+function hasErrorCode(err: unknown, code: string): boolean {
+  return typeof err === "object" && err !== null && "code" in err && err.code === code;
+}
+
 // ============================================================================
 // Storage Backend
 // ============================================================================
@@ -85,8 +93,8 @@ export class FileSettingsStorage implements SettingsStorage {
       // Write PID
       try { writeFileSync(lockPath, `${process.pid}\n`); } catch {}
       return fd;
-    } catch (err: any) {
-      if (err.code === "EEXIST") {
+    } catch (err: unknown) {
+      if (hasErrorCode(err, "EEXIST")) {
         return this.recoverStaleLock(lockPath);
       }
       return undefined;
@@ -109,9 +117,9 @@ export class FileSettingsStorage implements SettingsStorage {
       }
       try {
         process.kill(pid, 0); // test if process exists
-      } catch (killErr: any) {
+      } catch (killErr: unknown) {
         // Only ESRCH means "no such process".
-        if (killErr?.code === "ESRCH") {
+        if (hasErrorCode(killErr, "ESRCH")) {
           unlinkSync(lockPath);
           return this.acquireLock(lockPath);
         }

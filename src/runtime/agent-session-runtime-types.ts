@@ -6,6 +6,7 @@
 import type { AgentSession } from "../session/agent-session.js";
 import type { AgentSessionServices } from "../session/agent-session-services.js";
 import type { SessionManager } from "../session/session-manager.js";
+import type { Model } from "../llm/types.js";
 
 /**
  * AgentSessionRuntimeDiagnostic - Non-fatal issues collected during runtime creation
@@ -52,9 +53,10 @@ export interface CreateAgentSessionRuntimeOptions {
   agentDir: string;
   sessionManager?: SessionManager;
   sessionStartEvent?: SessionStartEvent;
-  model?: any;
+  /** Model object hoặc string reference (được resolve qua registry). */
+  model?: Model | string;
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
-  scopedModels?: Array<{ model: any; thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" }>;
+  scopedModels?: Array<{ model: Model; thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" }>;
   tools?: string[];
   noTools?: "all" | "builtin";
   customTools?: import("../agent/types.js").ToolDefinition[];

@@ -3,12 +3,13 @@
 
 import { writeFileSync } from "fs";
 import { randomUUID } from "crypto";
+import type { SessionEntry, SessionHeader } from "./session-manager-types.js";
 
 const SHARE_ID_LENGTH = 8;
 
 interface SessionManagerSubset {
-  getEntries(): any[];
-  getHeader?(): any;
+  getEntries(): SessionEntry[];
+  getHeader?(): SessionHeader | null;
   getLeafId?(): string | null;
 }
 

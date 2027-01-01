@@ -21,6 +21,7 @@ const KEEP_ALIVE_INTERVAL_MS = 2 ** KEEP_ALIVE_INTERVAL_EXPONENT;
 const EXIT_CODE_STREAM_ERROR = 129;
 
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
+import type { Model } from "../../llm/types.js";
 import { createAgentSessionRuntime, type CreateAgentSessionRuntimeFactory } from "../../runtime/agent-session-runtime.js";
 import { getAgentDir } from "../../config.js";
 import { InteractiveController } from "./interactive-controller.js";
@@ -34,7 +35,7 @@ const logger = getLogger('picro');
 export interface InteractiveModeOptions {
   cwd?: string;
   agentDir?: string;
-  model?: unknown;
+  model?: Model | string;
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
   createRuntime?: CreateAgentSessionRuntimeFactory;
   title?: string;

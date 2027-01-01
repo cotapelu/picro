@@ -167,6 +167,16 @@ export class AuthStorage {
   }
 
   /**
+   * Xoá API key của provider (alias của `remove` theo contract UI).
+   * Trước đây method này tồn tại trên contract (AgentSessionRuntimeInterface)
+   * nhưng không có trên class → luồng xoá key thật throw TypeError lúc runtime
+   * và chỉ chạy được trong test nhờ mock. Giờ class thoả thật contract.
+   */
+  removeApiKey(provider: string): void {
+    this.remove(provider);
+  }
+
+  /**
    * Get list of providers that have OAuth credentials configured.
    */
   getOAuthProviders(): string[] {

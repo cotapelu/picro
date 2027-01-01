@@ -3,7 +3,7 @@
 // TUI cũ đã được thay bằng render Ink Box/Text) — tách để qua gate lint, không
 // đổi hành vi. BaseTUI/RenderState nằm ở TUI.ts.
 
-import { Component, TUI as TUIInterface } from "./TuiTypes.js";
+import { Component, TUI as TUIInterface, hasAddChild, hasGetCursor } from "./TuiTypes.js";
 import { Terminal, ProcessTerminal } from "./Terminal.js";
 import { BaseTUI, type RenderState } from "./TUI.js";
 
@@ -111,8 +111,8 @@ export class TuiAltScreen extends BaseTUI {
 
   override addChild(child: Component): void {
     // In fullscreen mode, children go to layoutRoot or overlay
-    if (this.layoutRoot && "addChild" in this.layoutRoot) {
-      (this.layoutRoot as any).addChild(child);
+    if (this.layoutRoot && hasAddChild(this.layoutRoot)) {
+      this.layoutRoot.addChild(child);
     } else {
       super.addChild(child);
     }
@@ -186,8 +186,8 @@ export class TuiAltScreen extends BaseTUI {
     }
 
     // Position cursor
-    if (this.focusedComponent && "getCursor" in this.focusedComponent) {
-      const cursor = (this.focusedComponent as any).getCursor();
+    if (this.focusedComponent && hasGetCursor(this.focusedComponent)) {
+      const cursor = this.focusedComponent.getCursor();
       if (cursor) {
         output += `\x1b[${cursor.y + 1};${cursor.x + 1}H`;
       }

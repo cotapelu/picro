@@ -25,11 +25,22 @@ export interface ReadToolInput {
 }
 
 /**
+ * Read tool output: nội dung đã áp offset/maxLines + metadata hiển thị.
+ */
+export interface ReadToolResult {
+  content: string;
+  path: string;
+  size: number;
+  lineCount: number;
+  hint?: string;
+}
+
+/**
  * Create read tool definition
  *
  * @param cwd - Working directory to resolve relative paths against
  */
-async function executeReadTool(input: ReadToolInput, cwd: string): Promise<any> {
+async function executeReadTool(input: ReadToolInput, cwd: string): Promise<ReadToolResult> {
   const { path: filePath, maxLines, offset = 0 } = input;
 
   // Resolve path safely within cwd
@@ -128,7 +139,7 @@ export function createReadToolDefinition(cwd: string) {
       },
       required: ["path"]
     },
-    async execute(input: ReadToolInput): Promise<any> {
+    async execute(input: ReadToolInput): Promise<ReadToolResult> {
       return executeReadTool(input, cwd);
     },
   };
