@@ -25,13 +25,13 @@
 - [x] `withLock` (83 dòng) → tách `acquireLockWithRetry`/`acquireLock`/`recoverStaleLock` trong FileSettingsStorage.
 - [x] Split file (1095 → 482): `settings-types.ts` (interfaces+constants) + `settings-merge.ts` (deepMerge/migrate/mergeScopedSettingsContent) + `settings-storage.ts` (2 backend + load helpers) + `settings-tracker.ts` (ModifiedFieldsTracker); 25 setter → `setGlobalField`; 39 getter + 18 setter single-line; re-export giữ contract. Verify: lint 5 file = 0 error (2 warning pre-existing — test gọi qua `as any`), runtime 842/842 pass.
 
-### Iteration 93 — src/runtime/agent-session-runtime.ts
-- [ ] `createAgentSessionRuntime` (123 dòng, 45 stmts).
-- [ ] Split file (693 > 500).
+### Iteration 93 — src/runtime/agent-session-runtime.ts ✅
+- [x] `createAgentSessionRuntime` (123 dòng, 45 stmts) → tách `ensureAgentDir` + `applyCustomFactoryDiagnostics` + `resolveRuntimeModel` (3 helper trong `agent-session-runtime-model.ts`); options → interface `CreateAgentSessionRuntimeOptions`.
+- [x] Split file (693 → 471): `agent-session-runtime-types.ts` + `agent-session-runtime-model.ts` + `agent-session-runtime-clipboard.ts` (F-20 stdin giữ nguyên); 37 delegate single-line. Verify: lint 4 file = 0, runtime+session+interactive 2214/2214 pass.
 
-### Iteration 94 — src/session/agent-session-services.ts
-- [ ] `createAgentSessionServices` (117 dòng, 56 stmts).
-- [ ] `createAgentSessionFromServices` (103 dòng). *(file < 500)*
+### Iteration 94 — src/session/agent-session-services.ts ✅
+- [x] `createAgentSessionServices` (117 dòng, 56 stmts) → tách `patchSettingsCompatMethods`/`ensureSessionDir`/`setupExtensionRunner` (+`registerExtensionProviders`/`applyExtensionFlagValues`)/`ensureDirectory`/`createResourceLoader`; còn ~45 dòng.
+- [x] `createAgentSessionFromServices` (103 dòng) → tách `resolveDefaultModel`/`buildBuiltinToolDefinitions`/`createConfiguredAgent`/`restoreSessionHistory`/`applyInitialModel`; còn ~45 dòng. Verify: lint = 0, session 1044/1044 pass.
 
 ### Iteration 95 — src/session/agent-session.ts
 - [ ] `navigateTree` (166 dòng, 65 stmts).

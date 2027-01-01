@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import { AuthStorage } from "./auth-storage.js";
 import { SettingsManager } from "../runtime/settings-manager.js";
 import { DefaultModelRegistry } from "./model-registry.js";
-import { DefaultResourceLoader } from "../runtime/resource-loader.js";
+import { DefaultResourceLoader, type LoadExtensionsResult } from "../runtime/resource-loader.js";
 import { SessionManager } from "../session/session-manager.js";
 import { Agent } from "../agent/agent.js";
 import { AgentSession } from "../session/agent-session.js";
@@ -112,27 +112,15 @@ export interface AgentSessionServices {
   extensionRunner?: any;
 }
 
-/**
- * Create cwd-bound runtime services
- */
-export async function createAgentSessionServices(
-  options: CreateAgentSessionServicesOptions
-): Promise<AgentSessionServices> {
-  const cwd = options.cwd;
-  const agentDir = options.agentDir ?? join(homedir(), ".pi", "agent");
-
-  // Ensure directories exist
-  if (!existsSync(agentDir)) {
-    mkdirSync(agentDir, { recursive: true });
+/** Ensure a directory exists (recursive). */
+function ensureDirectory(dir: string): void {
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
   }
+}
 
-  // Create auth storage
-  const authStorage = options.authStorage ?? AuthStorage.create(join(agentDir, "auth.json"));
-
-  // Create settings manager
-  const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
-
-  // Patch missing methods for pi-coding-agent compatibility
+/** Patch missing methods for pi-coding-agent compatibility (backwards compat). */
+function patchSettingsCompatMethods(settingsManager: SettingsManager): void {
   const smAny = settingsManager as any;
   smAny.getShowHardwareCursor = smAny.getShowHardwareCursor ?? (() => false);
   smAny.setShowHardwareCursor = smAny.setShowHardwareCursor ?? ((_show: boolean) => {});
@@ -149,76 +137,144 @@ export async function createAgentSessionServices(
   smAny.setAutocompleteSource = smAny.setAutocompleteSource ?? (() => {});
   smAny.getHttpIdleTimeoutMs = smAny.getHttpIdleTimeoutMs ?? (() => DEFAULT_HTTP_IDLE_TIMEOUT_MS);
   smAny.setHttpIdleTimeoutMs = smAny.setHttpIdleTimeoutMs ?? (() => {})
-  
+}
 
-  // Determine session directory
+/** Determine session directory + ensure it exists. */
+function ensureSessionDir(settingsManager: SettingsManager, agentDir: string): string {
   const sessionDir = settingsManager.getSessionDir() ?? join(agentDir, "sessions");
   if (!existsSync(sessionDir)) {
     mkdirSync(sessionDir, { recursive: true });
   }
+  return sessionDir;
+}
 
-  // Create model registry
-  const modelRegistry = options.modelRegistry ?? new DefaultModelRegistry(authStorage);
+/**
+ * Reload resources + load extensions + register providers/flags.
+ * Extensions are optional — mọi lỗi đều degrade về runner rỗng (hành vi cũ).
+ */
+async function setupExtensionRunner(
+  resourceLoader: DefaultResourceLoader,
+  modelRegistry: DefaultModelRegistry,
+  extensionFlagValues: Map<string, boolean | string> | undefined,
+  diagnostics: AgentSessionRuntimeDiagnostic[],
+): Promise<any> {
+  try {
+    await resourceLoader.reload();
+    const extensionsResult = resourceLoader.getExtensions();
+    const extensionRunner = new ExtensionRunner(extensionsResult.runtime);
+    extensionRunner.loadExtensions(extensionsResult);
+    registerExtensionProviders(extensionsResult, modelRegistry, diagnostics);
+    applyExtensionFlagValues(extensionsResult, extensionFlagValues, diagnostics);
+    return extensionRunner;
+  } catch (error) {
+    // Extensions are optional, so ignore errors
+    return new ExtensionRunner(createExtensionRuntime());
+  }
+}
 
-  // Create resource loader
-  const resourceLoader = options.resourceLoader ?? new DefaultResourceLoader({
+/** Register providers from extensions; lỗi từng provider → diagnostics, không throw. */
+function registerExtensionProviders(
+  extensionsResult: LoadExtensionsResult,
+  modelRegistry: DefaultModelRegistry,
+  diagnostics: AgentSessionRuntimeDiagnostic[],
+): void {
+  for (const { name, config, extensionPath } of extensionsResult.runtime.pendingProviderRegistrations) {
+    try {
+      modelRegistry.registerProvider(name, config);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      diagnostics.push({
+        type: "error",
+        message: `Extension "${extensionPath}" error: ${message}`,
+      });
+    }
+  }
+  extensionsResult.runtime.pendingProviderRegistrations = [];
+}
+
+/** Apply extension flag values if provided; unknown flags → diagnostics. */
+function applyExtensionFlagValues(
+  extensionsResult: LoadExtensionsResult,
+  extensionFlagValues: Map<string, boolean | string> | undefined,
+  diagnostics: AgentSessionRuntimeDiagnostic[],
+): void {
+  if (!extensionFlagValues) return;
+  const registeredFlags = new Map<string, { type: "boolean" | "string" }>();
+  for (const ext of extensionsResult.extensions) {
+    for (const [name, flag] of ext.flags) {
+      registeredFlags.set(name, { type: flag.type });
+    }
+  }
+  for (const [name, value] of extensionFlagValues) {
+    const flag = registeredFlags.get(name);
+    if (!flag) {
+      diagnostics.push({ type: "error", message: `Unknown option: --${name}` });
+      continue;
+    }
+    if (flag.type === "boolean") {
+      extensionsResult.runtime.flagValues.set(name, true);
+    } else {
+      if (typeof value === "string") {
+        extensionsResult.runtime.flagValues.set(name, value);
+      } else {
+        diagnostics.push({ type: "error", message: `Extension flag "--${name}" requires a value` });
+      }
+    }
+  }
+}
+
+/** Create resource loader with options (or use the provided one). */
+function createResourceLoader(
+  options: CreateAgentSessionServicesOptions,
+  cwd: string,
+  agentDir: string,
+  settingsManager: SettingsManager,
+): DefaultResourceLoader {
+  return options.resourceLoader ?? new DefaultResourceLoader({
     cwd,
     agentDir,
     settingsManager,
     ...options.resourceLoaderOptions,
   });
+}
+
+/**
+ * Create cwd-bound runtime services
+ */
+export async function createAgentSessionServices(
+  options: CreateAgentSessionServicesOptions
+): Promise<AgentSessionServices> {
+  const cwd = options.cwd;
+  const agentDir = options.agentDir ?? join(homedir(), ".pi", "agent");
+
+  // Ensure directories exist
+  ensureDirectory(agentDir);
+
+  // Create auth storage
+  const authStorage = options.authStorage ?? AuthStorage.create(join(agentDir, "auth.json"));
+
+  // Create settings manager + patch compat methods
+  const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
+  patchSettingsCompatMethods(settingsManager);
+
+  // Determine session directory
+  const sessionDir = ensureSessionDir(settingsManager, agentDir);
+
+  // Create model registry
+  const modelRegistry = options.modelRegistry ?? new DefaultModelRegistry(authStorage);
+
+  // Create resource loader
+  const resourceLoader = createResourceLoader(options, cwd, agentDir, settingsManager);
 
   const diagnostics: AgentSessionRuntimeDiagnostic[] = [];
 
   // Reload resources and set up extensions
-  let extensionRunner: any;
-  try {
-    await resourceLoader.reload();
-    const extensionsResult = resourceLoader.getExtensions();
-    extensionRunner = new ExtensionRunner(extensionsResult.runtime);
-    extensionRunner.loadExtensions(extensionsResult);
-    // Register any providers from extensions
-    for (const { name, config, extensionPath } of extensionsResult.runtime.pendingProviderRegistrations) {
-      try {
-        modelRegistry.registerProvider(name, config);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        diagnostics.push({
-          type: "error",
-          message: `Extension "${extensionPath}" error: ${message}`,
-        });
-      }
-    }
-    extensionsResult.runtime.pendingProviderRegistrations = [];
-    // Apply extension flag values if provided
-    if (options.extensionFlagValues) {
-      const registeredFlags = new Map<string, { type: "boolean" | "string" }>();
-      for (const ext of extensionsResult.extensions) {
-        for (const [name, flag] of ext.flags) {
-          registeredFlags.set(name, { type: flag.type });
-        }
-      }
-      for (const [name, value] of options.extensionFlagValues) {
-        const flag = registeredFlags.get(name);
-        if (!flag) {
-          diagnostics.push({ type: "error", message: `Unknown option: --${name}` });
-          continue;
-        }
-        if (flag.type === "boolean") {
-          extensionsResult.runtime.flagValues.set(name, true);
-        } else {
-          if (typeof value === "string") {
-            extensionsResult.runtime.flagValues.set(name, value);
-          } else {
-            diagnostics.push({ type: "error", message: `Extension flag "--${name}" requires a value` });
-          }
-        }
-      }
-    }
-  } catch (error) {
-    // Extensions are optional, so ignore errors
-    extensionRunner = new ExtensionRunner(createExtensionRuntime());
-  }
+  const extensionRunner = await setupExtensionRunner(
+    resourceLoader,
+    modelRegistry,
+    options.extensionFlagValues,
+    diagnostics,
+  );
 
   return {
     cwd,
@@ -277,54 +333,38 @@ function wrapBuiltinTool(tool: any): ToolDefinition {
   return def;
 }
 
+/** Default model từ settings (undefined nếu chưa cấu hình — không throw). */
+function resolveDefaultModel(services: AgentSessionServices): Model | undefined {
+  const defaultProvider = services.settingsManager.getDefaultProvider();
+  const defaultModelId = services.settingsManager.getDefaultModel();
+  if (!defaultProvider || !defaultModelId) return undefined;
+  return services.modelRegistry.find(defaultProvider, defaultModelId);
+}
+
 /**
- * Create an AgentSession from previously created services
+ * Built-in tools wrapped as ToolDefinition.
+ * "--no-builtin-tools" used to be parsed and then ignored, so the flag looked
+ * like it worked while the agent still ran with every built-in tool enabled.
  */
-export async function createAgentSessionFromServices(
-  options: CreateAgentSessionFromServicesOptions
-): Promise<AgentSession> {
-  const { services, sessionManager, model, scopedModels, noTools, noBuiltinTools, customTools } = options;
-  const cwd = sessionManager.getCwd();
+function buildBuiltinToolDefinitions(cwd: string, skipBuiltins: boolean): ToolDefinition[] {
+  if (skipBuiltins) return [];
+  return [
+    wrapBuiltinTool(createBashToolDefinition(cwd)),
+    wrapBuiltinTool(createReadToolDefinition(cwd)),
+    wrapBuiltinTool(createWriteToolDefinition(cwd)),
+    wrapBuiltinTool(createEditToolDefinition(cwd)),
+    wrapBuiltinTool(createLsToolDefinition(cwd)),
+    // grep/find were ported but never registered (their functions take
+    // (input, cwd) while the agent expects createXToolDefinition(cwd)), so
+    // the built-in tool list advertised two tools the model could not call.
+    wrapBuiltinTool(createGrepToolDefinition(cwd)),
+    wrapBuiltinTool(createFindToolDefinition(cwd)),
+  ];
+}
 
-  // Determine model to use (can be undefined for interactive mode)
-  let resolvedModel: Model | undefined;
-  if (model) {
-    resolvedModel = model;
-  } else {
-    // Try to get default model from settings (but don't throw if not configured)
-    const defaultProvider = services.settingsManager.getDefaultProvider();
-    const defaultModelId = services.settingsManager.getDefaultModel();
-
-    if (defaultProvider && defaultModelId) {
-      const found = services.modelRegistry.find(defaultProvider, defaultModelId);
-      if (found) {
-        resolvedModel = found;
-      }
-    }
-  }
-
-  // Build tool definitions - convert built-in tools to ToolDefinition format
-  // "--no-builtin-tools" used to be parsed and then ignored, so the flag looked
-  // like it worked while the agent still ran with every built-in tool enabled.
-  const skipBuiltins = noTools === "all" || noBuiltinTools === true;
-  const builtInTools: ToolDefinition[] = skipBuiltins
-    ? []
-    : [
-        wrapBuiltinTool(createBashToolDefinition(cwd)),
-        wrapBuiltinTool(createReadToolDefinition(cwd)),
-        wrapBuiltinTool(createWriteToolDefinition(cwd)),
-        wrapBuiltinTool(createEditToolDefinition(cwd)),
-        wrapBuiltinTool(createLsToolDefinition(cwd)),
-        // grep/find were ported but never registered (their functions take
-        // (input, cwd) while the agent expects createXToolDefinition(cwd)), so
-        // the built-in tool list advertised two tools the model could not call.
-        wrapBuiltinTool(createGrepToolDefinition(cwd)),
-        wrapBuiltinTool(createFindToolDefinition(cwd)),
-      ];
-
-  // Create Agent with built-in tools only (model can be undefined)
-  // AgentSession will register customTools separately
-  const agent = new Agent(undefined, builtInTools, {
+/** Agent cấu hình mặc định (model có thể undefined; customTools đăng ký sau). */
+function createConfiguredAgent(builtInTools: ToolDefinition[]): Agent {
+  return new Agent(undefined, builtInTools, {
     maxRounds: 10000, // Effectively unlimited - LLM decides when to stop
     verbose: false,
     toolTimeout: DEFAULT_TOOL_TIMEOUT,
@@ -343,6 +383,47 @@ export async function createAgentSessionFromServices(
     },
     debug: false,
   });
+}
+
+/** Restore existing session messages into agent state for continuity. */
+function restoreSessionHistory(session: AgentSession, sessionManager: SessionManager): void {
+  const sessionContext = sessionManager.buildSessionContext();
+  if (sessionContext.messages.length > 0) {
+    // Set agent runner's history to the existing messages
+    (session.agent as any).runner.state.history = sessionContext.messages;
+  }
+}
+
+/** Set initial model; auth errors are tolerated (interactive mode sets model later). */
+async function applyInitialModel(session: AgentSession, resolvedModel: Model): Promise<void> {
+  try {
+    await session.setModel(resolvedModel);
+  } catch (error) {
+    // If model auth not configured, that's ok for interactive mode
+    // The user can set model later after logging in
+    logger.warn(`Warning: Could not set initial model ${resolvedModel.provider}/${resolvedModel.id}:`, { error: error instanceof Error ? error.message : error });
+  }
+}
+
+/**
+ * Create an AgentSession from previously created services
+ */
+export async function createAgentSessionFromServices(
+  options: CreateAgentSessionFromServicesOptions
+): Promise<AgentSession> {
+  const { services, sessionManager, model, scopedModels, noTools, noBuiltinTools, customTools } = options;
+  const cwd = sessionManager.getCwd();
+
+  // Determine model to use (can be undefined for interactive mode)
+  const resolvedModel = model ?? resolveDefaultModel(services);
+
+  // Build tool definitions - convert built-in tools to ToolDefinition format
+  const skipBuiltins = noTools === "all" || noBuiltinTools === true;
+  const builtInTools = buildBuiltinToolDefinitions(cwd, skipBuiltins);
+
+  // Create Agent with built-in tools only (model can be undefined)
+  // AgentSession will register customTools separately
+  const agent = createConfiguredAgent(builtInTools);
 
   // Create AgentSession - it will add customTools to agent via _registerTools
   const session = new AgentSession({
@@ -359,13 +440,7 @@ export async function createAgentSessionFromServices(
 
   // Set initial model only if we have one
   if (resolvedModel) {
-    try {
-      await session.setModel(resolvedModel);
-    } catch (error) {
-      // If model auth not configured, that's ok for interactive mode
-      // The user can set model later after logging in
-      logger.warn(`Warning: Could not set initial model ${resolvedModel.provider}/${resolvedModel.id}:`, { error: error instanceof Error ? error.message : error });
-    }
+    await applyInitialModel(session, resolvedModel);
   }
 
   // Set default thinking level from settings
@@ -375,11 +450,7 @@ export async function createAgentSessionFromServices(
   }
 
   // Restore existing session messages into agent state for continuity
-  const sessionContext = sessionManager.buildSessionContext();
-  if (sessionContext.messages.length > 0) {
-    // Set agent runner's history to the existing messages
-    (session.agent as any).runner.state.history = sessionContext.messages;
-  }
+  restoreSessionHistory(session, sessionManager);
 
   return session;
 }

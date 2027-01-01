@@ -2205,3 +2205,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
 - **Lesson:** Composition root lớn: tách phần resolve (pure) + clipboard (I/O riêng) + types sang module con theo ranh giới phụ thuộc — không vòng import vì module con không cần class chính; delegate accessor single-line giảm ~100 dòng không đổi ngữ nghĩa.
+
+### Iteration 94 (2027-01-01) — agent-session-services: 2 factory functions tách thành 12 helpers
+
+- **Focus:** (1) `createAgentSessionServices` (117 dòng, 56 stmts) → orchestration ~45 dòng: `patchSettingsCompatMethods` (18 dòng compat pi-coding-agent), `ensureSessionDir`, `setupExtensionRunner` (try/catch degrade về runner rỗng giữ nguyên) + `registerExtensionProviders` + `applyExtensionFlagValues`, `ensureDirectory`, `createResourceLoader`. (2) `createAgentSessionFromServices` (103 dòng) → `resolveDefaultModel` (`model ?? resolveDefaultModel` — ?? short-circuit tương đương if/else cũ), `buildBuiltinToolDefinitions` (kèm comment lịch sử grep/find), `createConfiguredAgent` (nguyên văn options object), `restoreSessionHistory`, `applyInitialModel` (try/catch logger.warn giữ nguyên).
+- **Files Changed:** `src/session/agent-session-services.ts` (+ import type LoadExtensionsResult).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session-services.ts` → 0 vi phạm (trước: 2); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** Composition root 2 tầng (services → session): mỗi service construction là 1 helper nhỏ; giữ nguyên thứ tự side-effect (mkdir → auth → settings → patch → sessionDir → registry → loader → extensions) để không đổi hành vi khởi tạo.
