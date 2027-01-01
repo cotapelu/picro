@@ -2283,3 +2283,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
 - **Lesson:** Switch phím lớn: mỗi nhóm phím 1 hàm nhận context {data, modifier} — dispatcher chỉ gộp case-label; matchFunctionalKey gộp 6 phím nhưng phải loại `clear` khỏi union (bản gốc không dùng FUNCTIONAL_CODEPOINTS cho clear — index sẽ lỗi type, đúng là tín hiệu để tách). State `let` chung giữa 2 file → thay bằng getter export để tránh chia sẻ mutable state ngầm.
+
+### Iteration 103 (2027-01-01) — generateSystemThemeColors (110 dòng) tách derive + 4 nhóm token
+
+- **Focus:** Tách `generateSystemThemeColors`: `deriveSystemThemeColors` (toàn bộ tính fg/bg/accent/trạng thái/các mức blend → `SystemThemeDerived`) + 4 hàm gán theo nhóm: `applyForegroundTokens` (31 token), `applySyntaxTokens` (paletteAt + 9 token), `applyThinkingTokens` (thinkingRamp 6 mức), `applyBackgroundTokens` (6 token nền). Orchestration còn ~15 dòng. Giá trị blend/mix giữ nguyên từng hằng số.
+- **Verification:** `npm run typecheck` → 0; lint → 0 (trước: 2); theme 30/30 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Hàm dựng bảng màu lớn: tách "derive values" (thuần) khỏi "apply to output" (gán) theo nhóm token — mỗi nhóm ≤50 dòng, dễ diff khi đổi giá trị.

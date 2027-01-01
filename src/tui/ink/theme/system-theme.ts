@@ -79,6 +79,27 @@ function pickFromPalette(palette: RgbColor[] | undefined, base: Color, backgroun
   return { kind: "rgb", ...best };
 }
 
+/** Bộ màu suy ra từ màu terminal — chia sẻ cho các hàm gán token. */
+interface SystemThemeDerived {
+  appearance: TerminalTheme;
+  foreground: Color;
+  background: Color;
+  accent: Color;
+  success: Color;
+  warning: Color;
+  error: Color;
+  selectedBg: Color;
+  userMessageBg: Color;
+  customMessageBg: Color;
+  muted: Color;
+  dim: Color;
+  border: Color;
+  borderAccent: Color;
+  borderMuted: Color;
+  toolBg: Color;
+  thinkingText: Color;
+}
+
 /**
  * Dựng bộ màu cho chủ đề hệ thống:
  *   - Dùng màu terminal cho chữ/nền mặc định
@@ -92,6 +113,23 @@ function pickFromPalette(palette: RgbColor[] | undefined, base: Color, backgroun
  * background tokens drew with the foreground colour.
  */
 export function generateSystemThemeColors(colors: TerminalColors = {}): Record<string, ThemeColorValue> {
+  const d = deriveSystemThemeColors(colors);
+
+  const out: Record<string, ThemeColorValue> = {};
+  for (const token of Object.keys(THEME_TOKENS)) {
+    out[token] = "";
+  }
+
+  applyForegroundTokens(out, d);
+  applySyntaxTokens(out, d, colors.palette ?? []);
+  applyThinkingTokens(out, d);
+  applyBackgroundTokens(out, d);
+
+  return out;
+}
+
+/** Suy ra toàn bộ màu nền tảng (fg/bg/accent/trạng thái/các mức pha) từ màu terminal. */
+function deriveSystemThemeColors(colors: TerminalColors): SystemThemeDerived {
   const appearance = terminalAppearance(colors);
   const foreground: Color = colors.foreground
     ? ({ kind: "rgb", ...colors.foreground })
@@ -127,60 +165,69 @@ export function generateSystemThemeColors(colors: TerminalColors = {}): Record<s
   const toolBg = blend(background, foreground, appearance === "dark" ? 0.07 : 0.05);
   const thinkingText = blend(foreground, background, 0.25);
 
-  const out: Record<string, ThemeColorValue> = {};
-  for (const token of Object.keys(THEME_TOKENS)) {
-    out[token] = "";
-  }
+  return {
+    appearance, foreground, background, accent, success, warning, error,
+    selectedBg, userMessageBg, customMessageBg, muted, dim, border, borderAccent,
+    borderMuted, toolBg, thinkingText,
+  };
+}
 
-  // foreground slots
-  out.text = colorToHex(foreground);
-  out.muted = colorToHex(muted);
-  out.dim = colorToHex(dim);
-  out.accent = colorToHex(accent);
-  out.border = colorToHex(border);
-  out.borderAccent = colorToHex(borderAccent);
-  out.borderMuted = colorToHex(borderMuted);
-  out.success = colorToHex(success);
-  out.error = colorToHex(error);
-  out.warning = colorToHex(warning);
-  out.thinkingText = colorToHex(thinkingText);
-  out.toolTitle = colorToHex(foreground);
-  out.toolOutput = colorToHex(foreground);
-  out.userMessageText = colorToHex(foreground);
-  out.customMessageText = colorToHex(foreground);
-  out.customMessageLabel = colorToHex(accent);
-  out.bashMode = colorToHex(accent);
-  out.mdHeading = colorToHex(accent);
-  out.mdLink = colorToHex(accent);
-  out.mdLinkUrl = colorToHex(dim);
-  out.mdCode = colorToHex(foreground);
-  out.mdCodeBlock = colorToHex(foreground);
-  out.mdCodeBlockBorder = colorToHex(border);
-  out.mdQuote = colorToHex(muted);
-  out.mdQuoteBorder = colorToHex(border);
-  out.mdHr = colorToHex(border);
-  out.mdListBullet = colorToHex(accent);
-  out.toolDiffAdded = colorToHex(success);
-  out.toolDiffRemoved = colorToHex(error);
-  out.toolDiffContext = colorToHex(muted);
-  out.searchMatchText = colorToHex(foreground);
+function applyForegroundTokens(out: Record<string, ThemeColorValue>, d: SystemThemeDerived): void {
+  out.text = colorToHex(d.foreground);
+  out.muted = colorToHex(d.muted);
+  out.dim = colorToHex(d.dim);
+  out.accent = colorToHex(d.accent);
+  out.border = colorToHex(d.border);
+  out.borderAccent = colorToHex(d.borderAccent);
+  out.borderMuted = colorToHex(d.borderMuted);
+  out.success = colorToHex(d.success);
+  out.error = colorToHex(d.error);
+  out.warning = colorToHex(d.warning);
+  out.thinkingText = colorToHex(d.thinkingText);
+  out.toolTitle = colorToHex(d.foreground);
+  out.toolOutput = colorToHex(d.foreground);
+  out.userMessageText = colorToHex(d.foreground);
+  out.customMessageText = colorToHex(d.foreground);
+  out.customMessageLabel = colorToHex(d.accent);
+  out.bashMode = colorToHex(d.accent);
+  out.mdHeading = colorToHex(d.accent);
+  out.mdLink = colorToHex(d.accent);
+  out.mdLinkUrl = colorToHex(d.dim);
+  out.mdCode = colorToHex(d.foreground);
+  out.mdCodeBlock = colorToHex(d.foreground);
+  out.mdCodeBlockBorder = colorToHex(d.border);
+  out.mdQuote = colorToHex(d.muted);
+  out.mdQuoteBorder = colorToHex(d.border);
+  out.mdHr = colorToHex(d.border);
+  out.mdListBullet = colorToHex(d.accent);
+  out.toolDiffAdded = colorToHex(d.success);
+  out.toolDiffRemoved = colorToHex(d.error);
+  out.toolDiffContext = colorToHex(d.muted);
+  out.searchMatchText = colorToHex(d.foreground);
+}
 
+function applySyntaxTokens(
+  out: Record<string, ThemeColorValue>,
+  d: SystemThemeDerived,
+  palette: RgbColor[],
+): void {
   // Tô sáng cú pháp: lấy từ bảng màu nếu có, không thì theo vai trò.
-  const palette = colors.palette ?? [];
   const paletteAt = (i: number, fallback: Color): Color =>
     palette[i] ? ({ kind: "rgb", ...palette[i] }) : fallback;
-  out.syntaxComment = colorToHex(dim);
-  out.syntaxKeyword = colorToHex(paletteAt(4, accent));
-  out.syntaxFunction = colorToHex(paletteAt(5, accent));
-  out.syntaxVariable = colorToHex(foreground);
-  out.syntaxString = colorToHex(paletteAt(2, success));
-  out.syntaxNumber = colorToHex(paletteAt(3, warning));
-  out.syntaxType = colorToHex(paletteAt(6, accent));
-  out.syntaxOperator = colorToHex(muted);
-  out.syntaxPunctuation = colorToHex(muted);
+  out.syntaxComment = colorToHex(d.muted);
+  out.syntaxKeyword = colorToHex(paletteAt(4, d.accent));
+  out.syntaxFunction = colorToHex(paletteAt(5, d.accent));
+  out.syntaxVariable = colorToHex(d.foreground);
+  out.syntaxString = colorToHex(paletteAt(2, d.success));
+  out.syntaxNumber = colorToHex(paletteAt(3, d.warning));
+  out.syntaxType = colorToHex(paletteAt(6, d.accent));
+  out.syntaxOperator = colorToHex(d.muted);
+  out.syntaxPunctuation = colorToHex(d.muted);
+}
 
+function applyThinkingTokens(out: Record<string, ThemeColorValue>, d: SystemThemeDerived): void {
   // Viền cấp độ suy nghĩ: nhấn dần theo mức.
-  const thinkingRamp: TerminalTheme extends never ? never : Color[] = [dim, muted, accent, accent, success, warning, error];
+  const thinkingRamp: TerminalTheme extends never ? never : Color[] = [d.dim, d.muted, d.accent, d.accent, d.success, d.warning, d.error];
   const thinkingTokens: Array<[string, Color]> = [
     ["thinkingOff", thinkingRamp[0]],
     ["thinkingMinimal", thinkingRamp[1]],
@@ -190,16 +237,15 @@ export function generateSystemThemeColors(colors: TerminalColors = {}): Record<s
     ["thinkingXhigh", thinkingRamp[5]],
   ];
   for (const [token, color] of thinkingTokens) out[token] = colorToHex(color);
+}
 
-  // background slots
-  out.selectedBg = colorToHex(selectedBg);
-  out.userMessageBg = colorToHex(userMessageBg);
-  out.customMessageBg = colorToHex(customMessageBg);
-  out.toolPendingBg = colorToHex(toolBg);
-  out.toolSuccessBg = colorToHex(toolBg);
-  out.toolErrorBg = colorToHex(blend(toolBg, error, 0.2));
-
-  return out;
+function applyBackgroundTokens(out: Record<string, ThemeColorValue>, d: SystemThemeDerived): void {
+  out.selectedBg = colorToHex(d.selectedBg);
+  out.userMessageBg = colorToHex(d.userMessageBg);
+  out.customMessageBg = colorToHex(d.customMessageBg);
+  out.toolPendingBg = colorToHex(d.toolBg);
+  out.toolSuccessBg = colorToHex(d.toolBg);
+  out.toolErrorBg = colorToHex(blend(d.toolBg, d.error, 0.2));
 }
 
 export { SYSTEM_THEME_NAME as defaultThemeName };

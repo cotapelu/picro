@@ -58,8 +58,8 @@
 - [x] `matchesKey` (136 dòng) → dispatcher ~45 dòng + 12 match*Key functions (matchEscape/Space/Tab/Enter/Backspace/Functional/Clear/Arrow/FunctionKeys/Printable + KeyMatchContext); gộp case-label cùng dòng.
 - [x] Split (817 → Keys.ts 258 + `keys-match-table.ts` 466 + `keys-matches.ts` 194): constants + parse/matchers low-level + parseKeyId/matchesKeyId + getPhysicalKeyForShiftedSymbol → keys-match-table; match cluster → keys-matches; Keys.ts giữ parse/decode + Key object; re-export giữ nguyên public API (matchesKey/matchesKeyId/parseKeyId/setKittyProtocolActive/isKittyProtocolActive/getPhysicalKeyForShiftedSymbol/KeyEventType). Verify: lint 3 file = 0, core 289/289 pass.
 
-### Iteration 101 — src/tui/ink/theme/system-theme.ts
-- [ ] `generateSystemThemeColors` (110 dòng, 73 stmts).
+### Iteration 103 — src/tui/ink/theme/system-theme.ts ✅
+- [x] `generateSystemThemeColors` (110 dòng, 73 stmts) → orchestration ~15 dòng + `deriveSystemThemeColors` (SystemThemeDerived) + `applyForegroundTokens`/`applySyntaxTokens`/`applyThinkingTokens`/`applyBackgroundTokens`. Verify: lint = 0, theme 30/30 pass.
 
 ### Iteration 100 — src/tui/ink/components/MultiLineInput.tsx ✅
 - [x] Component (276 dòng) → 6 pure functions (insertGraphemeAt/computeBackwardEdit/computeForwardEdit/computeMovedCursor/computeNewlineInsert/computePasteEdit/renderDisplayLines) + 5 hooks (state/cursorEdits/deletions/keyHandlers/keyHandler); component còn ~20 dòng.
