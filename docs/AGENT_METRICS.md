@@ -2061,3 +2061,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~10 phút.
 - **Lesson:** Phân tách wiring (emitter/subscribe/track/tool-definitions population) khỏi config assignment giúp mỗi method ≤50 dòng/≤30 stmts.
+
+### Iteration 78 (2027-01-01) — _runAutoCompaction (93 dòng) tách
+
+- **Focus:** Tiếp task-23: tách `_runAutoCompaction` (93 dòng) trong `src/session/agent-session.ts` — validate model/auth/preparation vào `_resolveAutoCompactionInput`; call `performCompaction` vào `_callAutoCompactionModel`; apply kết quả (appendCompaction + recordCompaction + rebuild history + emit compaction_end) vào `_applyAutoCompactionResult`; retry scheduling vào `_scheduleAutoCompactionRecovery` + `_resumeAgentAfterCompaction`; emit end cho input unavailable vào `_emitAutoCompactionUnavailableEnd`.
+- **Files Changed:** `src/session/agent-session.ts` — thêm `AutoCompactionInput` type, `_resolveAutoCompactionInput`, `_callAutoCompactionModel`, `_applyAutoCompactionResult`, `_scheduleAutoCompactionRecovery`, `_resumeAgentAfterCompaction`, `_emitAutoCompactionUnavailableEnd`.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session.ts` → không còn vi phạm cho `_runAutoCompaction` và các method mới (chỉ còn pre-existing: navigateTree 166, _handleAgentEvent 108, _processAgentEvent 95; file max-lines 2407>500); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Validate inputs (model/auth/preparation) và apply result là hai phase độc lập; mỗi method ≤50 dòng/≤30 stmts.

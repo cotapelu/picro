@@ -114,6 +114,15 @@ type SessionEventListener = (event: any) => void;
  * - Compaction and memory management
  * - Event subscription
  */
+type AutoCompactionInput =
+  | { ok: false }
+  | {
+      ok: true;
+      preparation: NonNullable<ReturnType<typeof prepareCompaction>>;
+      model: Model;
+      auth: { apiKey: string; headers?: Record<string, string> };
+    };
+
 export class AgentSession {
   // Core dependencies
   readonly agent: Agent;
@@ -2019,82 +2028,25 @@ export class AgentSession {
   private async _runAutoCompaction(reason: 'overflow' | 'threshold', willRetry: boolean): Promise<void> {
     if (this.isCompacting) return;
 
-    const entries = this.sessionManager.getBranch();
-    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
-
     this._emit({ type: 'compaction_start', reason });
     this._autoCompactionAbortController = new AbortController();
 
     try {
-      const model = this._model;
-      if (!model) {
-        this._emit({ type: 'compaction_end', reason, result: undefined, aborted: false, willRetry });
-        return;
-      }
+      const input = await this._resolveAutoCompactionInput(reason, willRetry);
+      if (!input.ok) return;
+      const { preparation, model, auth } = input;
 
-      const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
-      if (!auth.ok || !auth.apiKey) {
-        this._emit({ type: 'compaction_end', reason, result: undefined, aborted: false, willRetry });
-        return;
-      }
-
-      const preparation = prepareCompaction(entries, settings);
-      if (!preparation) {
-        this._emit({ type: 'compaction_end', reason, result: undefined, aborted: false, willRetry });
-        return;
-      }
-
-      // Call compact (calls LLM via performCompaction)
-      const compactResult = await performCompaction(
+      const compactResult = await this._callAutoCompactionModel(
         preparation,
         model,
         auth.apiKey,
-        auth.headers,
-        undefined,
         this._autoCompactionAbortController.signal,
-        this.thinkingLevel
+        auth.headers
       );
 
-      // Append compaction entry to session
-      this.sessionManager.appendCompaction(
-        compactResult.summary,
-        compactResult.firstKeptEntryId,
-        compactResult.tokensBefore,
-        compactResult.details,
-        false // fromExtension
-      );
+      await this._applyAutoCompactionResult(reason, willRetry, compactResult);
 
-      // Update compaction metrics via AgentLoop
-      const tokensSaved = compactResult.tokensBefore - compactResult.tokensAfter;
-      this.agent?.getRunner()?.recordCompaction(tokensSaved);
-
-      // Rebuild agent state messages from session
-      const sessionContext = this.sessionManager.buildSessionContext();
-      this._agentState.history = sessionContext.messages;
-
-      this._emit({
-        type: 'compaction_end',
-        reason,
-        result: {
-          summary: compactResult.summary,
-          tokensBefore: compactResult.tokensBefore,
-          entriesAdded: 1,
-        },
-        aborted: false,
-        willRetry,
-      });
-
-      if (willRetry) {
-        // Remove any error message that triggered overflow (already done above, but double-check)
-        setTimeout(() => {
-          this.agent.resume().catch(() => {});
-        }, 0);
-      } else if (this.isStreaming) {
-        // Kick the loop if queued messages exist
-        setTimeout(() => {
-          this.agent.resume().catch(() => {});
-        }, 0);
-      }
+      this._scheduleAutoCompactionRecovery(willRetry);
     } catch (error: any) {
       const errorMessage = error instanceof Error ? error.message : 'compaction failed';
       this._emit({
@@ -2108,6 +2060,114 @@ export class AgentSession {
     } finally {
       this._autoCompactionAbortController = undefined;
     }
+  }
+
+  private async _resolveAutoCompactionInput(
+    reason: 'overflow' | 'threshold',
+    willRetry: boolean,
+  ): Promise<AutoCompactionInput> {
+    const entries = this.sessionManager.getBranch();
+    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
+
+    const model = this._model;
+    if (!model) {
+      this._emitAutoCompactionUnavailableEnd(reason, willRetry);
+      return { ok: false };
+    }
+
+    const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
+    if (!auth.ok || !auth.apiKey) {
+      this._emitAutoCompactionUnavailableEnd(reason, willRetry);
+      return { ok: false };
+    }
+
+    const preparation = prepareCompaction(entries, settings);
+    if (!preparation) {
+      this._emitAutoCompactionUnavailableEnd(reason, willRetry);
+      return { ok: false };
+    }
+
+    return { ok: true, preparation, model, auth: { apiKey: auth.apiKey, headers: auth.headers } };
+  }
+
+  private _emitAutoCompactionUnavailableEnd(reason: 'overflow' | 'threshold', willRetry: boolean): void {
+    this._emit({
+      type: 'compaction_end',
+      reason,
+      result: undefined,
+      aborted: false,
+      willRetry,
+    });
+  }
+
+  private async _callAutoCompactionModel(
+    preparation: NonNullable<ReturnType<typeof prepareCompaction>>,
+    model: Model,
+    apiKey: string,
+    signal: AbortSignal,
+    headers?: Record<string, string>,
+  ): Promise<Awaited<ReturnType<typeof performCompaction>>> {
+    // Call compact (calls LLM via performCompaction)
+    return performCompaction(
+      preparation,
+      model,
+      apiKey,
+      headers,
+      undefined,
+      signal,
+      this.thinkingLevel
+    );
+  }
+
+  private async _applyAutoCompactionResult(
+    reason: 'overflow' | 'threshold',
+    willRetry: boolean,
+    compactResult: Awaited<ReturnType<typeof performCompaction>>,
+  ): Promise<void> {
+    // Append compaction entry to session
+    this.sessionManager.appendCompaction(
+      compactResult.summary,
+      compactResult.firstKeptEntryId,
+      compactResult.tokensBefore,
+      compactResult.details,
+      false // fromExtension
+    );
+
+    // Update compaction metrics via AgentLoop
+    const tokensSaved = compactResult.tokensBefore - compactResult.tokensAfter;
+    this.agent?.getRunner()?.recordCompaction(tokensSaved);
+
+    // Rebuild agent state messages from session
+    const sessionContext = this.sessionManager.buildSessionContext();
+    this._agentState.history = sessionContext.messages;
+
+    this._emit({
+      type: 'compaction_end',
+      reason,
+      result: {
+        summary: compactResult.summary,
+        tokensBefore: compactResult.tokensBefore,
+        entriesAdded: 1,
+      },
+      aborted: false,
+      willRetry,
+    });
+  }
+
+  private _scheduleAutoCompactionRecovery(willRetry: boolean): void {
+    if (willRetry) {
+      // Remove any error message that triggered overflow (already done above, but double-check)
+      this._resumeAgentAfterCompaction();
+    } else if (this.isStreaming) {
+      // Kick the loop if queued messages exist
+      this._resumeAgentAfterCompaction();
+    }
+  }
+
+  private _resumeAgentAfterCompaction(): void {
+    setTimeout(() => {
+      this.agent.resume().catch(() => {});
+    }, 0);
   }
 
   /**
