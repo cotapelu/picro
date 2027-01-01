@@ -94,7 +94,7 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 | src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng — ✅ (iter 118: tách terminal-utils.ts + terminal-base.ts + Terminal.ts, 776→173+495+161) |
 | src/agent/agent.ts | 1034 | class stateful | ✅ (iter 119: tách agent-base.ts + Agent extends AgentBase, 1034→20+1034; agent-base.ts vẫn >500 cần split thêm) |
 | src/agent/agent-loop.ts | 1833 | class stateful | ✅ (iter 120: tách agent-loop-base.ts + AgentLoop extends AgentLoopBase, 1833→21+1833; agent-loop-base.ts vẫn >500 cần split thêm) |
-| src/session/agent-session.ts | 2530 | class stateful | navigateTree đã tách; còn lại ~150 method instance |
+| src/session/agent-session.ts | 2530 | class stateful | ✅ (iter 121: tách agent-session-base.ts + AgentSession extends AgentSessionBase, 2530→26+2530; agent-session-base.ts vẫn >500 cần split thêm) |
 | src/modes/interactive/interactive-controller.ts | 2927 | class stateful | trái tim UI; tách = collaborator refactor lớn |
 | src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
 

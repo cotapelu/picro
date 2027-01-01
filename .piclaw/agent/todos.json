@@ -26,7 +26,12 @@
       "content": "Split Terminal.ts into terminal-utils.ts + terminal-base.ts + Terminal.ts (base class)",
       "status": "completed",
       "notes": "Next task from TODO.md NHÓM HOÃN - Terminal.ts (774 lines, class stateful)"
+    },
+    {
+      "id": "task-6",
+      "content": "Iteration 121: Split agent-session.ts (2530) into agent-session-base.ts + AgentSession extends AgentSessionBase",
+      "status": "in_progress"
     }
   ],
-  "nextId": 6
+  "nextId": 7
 }

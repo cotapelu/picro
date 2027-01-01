@@ -2435,3 +2435,10 @@ management, and OOM safeguards all ported and working.
 - **Kỹ thuật:** tách `export class AgentLoop` thành `export class AgentLoopBase` trong agent-loop-base.ts, agent-loop.ts thành thin subclass. Không có static method nên không cần facade riêng.
 - **Verification:** typecheck 0; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, agent-loop-base.ts vẫn >500 do chứa toàn bộ logic instance).
 - **Lesson:** Base-class split hoạt động ổn định cho class stateful không có static method. agent-loop-base.ts vẫn >500 lines (max-lines rule) — cần split thêm thành nhiều base class hoặc collaborator class trong iteration sau.
+
+### Iteration 121 (2027-01-01) — PT base class #5: agent-session.ts (2530→26+2530)
+
+- **Phương án:** base class (lặp lại pattern iter 117-120). `agent-session-base.ts` (2530) chứa AgentSessionBase class: toàn bộ state (~20 field), constructor, ~150 method instance (lifecycle, tool, queue, event, persistence, parseSkillBlock). `agent-session.ts` (26) chứa AgentSession extends AgentSessionBase: rỗng, chỉ re-export AgentSessionBase + parseSkillBlock.
+- **Kỹ thuật:** tách `export class AgentSession` thành `export class AgentSessionBase` trong agent-session-base.ts, agent-session.ts thành thin subclass. Không có static method nên không cần facade riêng. Re-export `parseSkillBlock` để tests import từ './agent-session.js' vẫn hoạt động.
+- **Verification:** typecheck 0; `vp test run src/session` **206/206 pass**; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, agent-session-base.ts vẫn >500).
+- **Lesson:** Base-class split ổn định cho class stateful lớn (2530 lines). agent-session-base.ts vẫn >500 lines — cần split thêm thành nhiều base class hoặc collaborator class.
