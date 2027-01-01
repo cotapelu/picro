@@ -2316,3 +2316,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** Pattern split lặp lại: data/types (bottom) ← parser ← orchestration+public API; kiểm tra export công khai TRƯỚC (renderLatex/RenderLatexOptions ở lại file gốc nên consumers không đổi).
+
+### Iteration 107 (2027-01-01) — extensions/types.ts split: extension-events.ts
+
+- **Focus:** Tách `extensions/types.ts` (581): `extension-events.ts` (150) = ExtensionEvent + ~15 event interface + result types + `isToolCallEventType`; types.ts còn 438 (core interfaces + render/tool types + type guards khác). `export * from "./extension-events.js"` giữ nguyên public API (core không tham chiếu event types nên không cần import ngược — không circular).
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); extensions tests pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** File types lớn: tách theo cụm domain (events) + `export *` re-export — chỉ an toàn khi core không tham chiếu cụm tách (kiểm tra bằng grep trước).
