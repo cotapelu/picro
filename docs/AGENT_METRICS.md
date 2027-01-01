@@ -2364,3 +2364,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 1 (71 test fail giữa chừng — khôi phục re-export trong cùng phiên) — **Regressions:** None — **MTTR:** ~50 phút.
 - **Lesson:** Regex cleanup imports trên file có CẢ import lẫn re-export block cùng format = nguy hiểm; pattern an toàn: `import { x } + export { x }` (local binding) thay vì `export { x } from` khi cần vừa dùng nội bộ vừa re-export; chạy test ngay sau mỗi bước tách để bắt regression sớm.
+
+### Iteration 113 (2027-01-01) — TUI.ts split: tui-screens.ts (ghi nhận: module CHẾT)
+
+- **Focus:** Tách `tui/ink/core/TUI.ts` (531 → 267): `tui-screens.ts` (272) = TuiMainScreen + TuiAltScreen; RenderState export từ TUI.ts. **Ghi nhận quan trọng:** grep toàn repo — TUI.ts KHÔNG có consumer bên ngoài (framework TUI cũ BaseTUI/TuiMainScreen/TuiAltScreen đã bị thay bằng render Ink Box/Text; không ai import TUI.js, core/index.ts cũng không export). Tách để qua gate lint theo yêu cầu, KHÔNG xóa (rule: mention dead code, don't delete) — đề xuất xử lý dead module trong báo cáo cuối.
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); core 289/289 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Trước khi tách/sửa file lớn, grep consumer TRƯỚC — có thể phát hiện dead module (tiết kiệm effort tách + tín hiệu cho người dùng quyết định xóa).
