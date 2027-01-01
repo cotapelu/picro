@@ -38,7 +38,7 @@ function flatten(node: React.ReactNode): string {
   if (Array.isArray(node)) return node.map(flatten).join("");
   if (React.isValidElement(node)) {
     const props = node.props as Record<string, unknown>;
-    if (props.children !== undefined) return flatten(props.children as React.ReactNode);
+    if (props["children"] !== undefined) return flatten(props["children"] as React.ReactNode);
     // Ink <Text> cũng nhận nội dung qua chính element khi children bị bỏ qua;
     // trường hợp này coi như rỗng thay vì nuốt mất node.
     return "";

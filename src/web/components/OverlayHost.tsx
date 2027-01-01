@@ -42,8 +42,8 @@ function renderModelOverlay(bridge: HttpControllerBridge, props: Record<string, 
   return (
     <ModelSelector
       bridge={bridge}
-      models={(props.models as WebModelItem[]) ?? []}
-      current={props.current as string | undefined}
+      models={(props["models"] as WebModelItem[]) ?? []}
+      current={props["current"] as string | undefined}
     />
   );
 }
@@ -52,21 +52,21 @@ function renderSessionOverlay(bridge: HttpControllerBridge, props: Record<string
   return (
     <SessionSelector
       bridge={bridge}
-      sessions={(props.sessions as SessionInfo[]) ?? []}
+      sessions={(props["sessions"] as SessionInfo[]) ?? []}
     />
   );
 }
 
 function renderSettingsOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
-  return <SettingsSelector bridge={bridge} settings={(props.settings as SettingRow[]) ?? []} />;
+  return <SettingsSelector bridge={bridge} settings={(props["settings"] as SettingRow[]) ?? []} />;
 }
 
 function renderThemeOverlay(bridge: HttpControllerBridge, props: Record<string, any>): React.ReactNode {
   return (
     <ThemeSelector
       bridge={bridge}
-      themes={(props.themes as string[]) ?? []}
-      current={props.current as string | undefined}
+      themes={(props["themes"] as string[]) ?? []}
+      current={props["current"] as string | undefined}
     />
   );
 }
@@ -75,8 +75,8 @@ function renderThinkingOverlay(bridge: HttpControllerBridge, props: Record<strin
   return (
     <ThinkingSelector
       bridge={bridge}
-      levels={(props.levels as string[]) ?? []}
-      current={props.current as string | undefined}
+      levels={(props["levels"] as string[]) ?? []}
+      current={props["current"] as string | undefined}
     />
   );
 }
@@ -85,8 +85,8 @@ function renderTreeOverlay(bridge: HttpControllerBridge, props: Record<string, a
   return (
     <TreeSelector
       bridge={bridge}
-      tree={(props.tree as unknown[]) ?? []}
-      currentLeafId={(props.currentLeafId as string | null) ?? null}
+      tree={(props["tree"] as unknown[]) ?? []}
+      currentLeafId={(props["currentLeafId"] as string | null) ?? null}
     />
   );
 }
@@ -95,8 +95,8 @@ function renderForkOverlay(bridge: HttpControllerBridge, props: Record<string, a
   return (
     <ForkSelector
       bridge={bridge}
-      messages={(props.messages as Array<{ entryId: string; text: string }>) ?? []}
-      initialSelectedId={props.initialSelectedId as string | undefined}
+      messages={(props["messages"] as Array<{ entryId: string; text: string }>) ?? []}
+      initialSelectedId={props["initialSelectedId"] as string | undefined}
     />
   );
 }
@@ -105,8 +105,8 @@ function renderTrustOverlay(bridge: HttpControllerBridge, props: Record<string, 
   return (
     <TrustOverlay
       bridge={bridge}
-      cwd={props.cwd as string | undefined}
-      projectTrusted={props.projectTrusted === true}
+      cwd={props["cwd"] as string | undefined}
+      projectTrusted={props["projectTrusted"] === true}
     />
   );
 }
@@ -144,7 +144,7 @@ const OVERLAY_BODY_RENDERERS: Partial<Record<OverlayRequest["kind"], OverlayBody
   tree: (bridge, props) => renderTreeOverlay(bridge, props),
   fork: (bridge, props) => renderForkOverlay(bridge, props),
   help: () => <HelpOverlay />,
-  login: (bridge, props) => <LoginOverlay bridge={bridge} mode={props.mode as string | undefined} />,
+  login: (bridge, props) => <LoginOverlay bridge={bridge} mode={props["mode"] as string | undefined} />,
   trust: (bridge, props) => renderTrustOverlay(bridge, props),
 };
 

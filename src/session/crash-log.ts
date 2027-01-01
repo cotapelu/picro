@@ -7,7 +7,7 @@ import { homedir } from "os";
 
 
 function getCrashLogDir(): string {
-  return process.env.PI_CRASH_LOG_DIR ?? resolve(homedir(), ".pi", "agent", "crashes");
+  return process.env["PI_CRASH_LOG_DIR"] ?? resolve(homedir(), ".pi", "agent", "crashes");
 }
 
 export interface CrashEntry {

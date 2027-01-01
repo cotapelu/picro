@@ -4,7 +4,7 @@
 //   - Chỉ render lại khi item thực sự thay đổi nội dung
 //   - Không tạo component mới mỗi frame khi stream
 
-import React, { memo, useMemo } from "react";
+import { memo, useMemo } from "react";
 import { TranscriptRow } from "./Transcript.js";
 import type { TranscriptItem } from "../../../modes/interactive/types.js";
 import type { MarkdownTransformer } from "../../../modes/interactive/renderers/markdown-transform.js";

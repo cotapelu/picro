@@ -16,8 +16,6 @@ const BOLD_START_OFFSET = 2;
 const BOLD_END_OFFSET = 2;
 const ITALIC_START_OFFSET = 1;
 const ITALIC_END_OFFSET = 1;
-const _CODE_START_OFFSET = 1;
-const _CODE_END_OFFSET = 1;
 
 // Heading font size constants
 const HEADING_BASE_SIZE = 1.4;

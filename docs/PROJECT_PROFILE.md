@@ -1,21 +1,21 @@
 # Project Profile
 
-**Generated**: 2026-12-31T06:15:23.929Z
+**Generated**: 2027-01-01T15:01:05.223Z
 **Source**: Auto-detected at startup
 
 ## Size
 - Category: **LARGE**
 - Evidence:
-  - LOC: ~148,112 (toàn bộ src *.ts/tsx)
-  - Files: 648
+  - LOC: 133168
+  - Files: 563
   - Tests: 283
   - Dependencies: 49
 ## Risk
 - Category: **HIGH**
 - Evidence:
-  - High-risk keywords: 1275
-  - Medium-risk keywords: 3544
-  - Low-risk keywords: 57
+  - High-risk keywords: 1326
+  - Medium-risk keywords: 3669
+  - Low-risk keywords: 62
 - ⚠️ High-risk keywords detected – full compliance scanning enabled
 
 ## Deployment
@@ -27,7 +27,7 @@
 - Category: **SMALL**
 - Evidence:
   - Authors (30d): 2
-  - Commits (30d): 278
+  - Commits (30d): 343
   - PR estimate: 0
   - CODEOWNERS: No
 - Process: 1 review required

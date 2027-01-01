@@ -260,7 +260,7 @@ export function rawCtrlChar(key: string): string | null {
 }
 
 export function isWindowsTerminal(): boolean {
-  return Boolean(process.env.WT_SESSION) && !process.env.SSH_CONNECTION && !process.env.SSH_CLIENT && !process.env.SSH_TTY;
+  return Boolean(process.env["WT_SESSION"]) && !process.env["SSH_CONNECTION"] && !process.env["SSH_CLIENT"] && !process.env["SSH_TTY"];
 }
 
 export function matchesRawBackspace(data: string, modifier: number): boolean {

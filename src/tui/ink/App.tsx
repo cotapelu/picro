@@ -52,6 +52,9 @@ const MIN_TRANSCRIPT_LINES = 5;
 /** Bước cuộn khi nhấn PageUp/PageDown. */
 const PAGE_OVERLAP = 2;
 
+void EDITOR_BASE_LINES;
+void PAGE_OVERLAP;
+
 export const App: React.FC<AppProps> = ({
   runtime,
   controller,

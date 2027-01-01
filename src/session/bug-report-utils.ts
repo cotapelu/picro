@@ -77,6 +77,7 @@ export function collectBugReportDiagnostics(
   sessionManager: { getSessionName(): string | undefined; getEntries(): any[]; getCwd(): string; setSessionName(name: string): void },
   crashLog: CrashEntry | undefined,
 ): BugReportDiagnostics {
+  void sessionManager;
   const crashes: CrashEntry[] = [];
   if (crashLog) crashes.push(crashLog);
   return { crashes };

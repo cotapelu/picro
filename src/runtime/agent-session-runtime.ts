@@ -408,7 +408,7 @@ export class AgentSessionRuntime {
  * It sets up all services and creates the initial session.
  */
 export async function createAgentSessionRuntime(
-  createRuntime: CreateAgentSessionRuntimeFactory,
+  createRuntime: CreateAgentSessionRuntimeFactory | undefined,
   options: CreateAgentSessionRuntimeOptions,
 ): Promise<AgentSessionRuntime> {
   ensureAgentDir(options.agentDir);
@@ -464,7 +464,7 @@ function ensureAgentDir(agentDir: string): void {
 
 /** Gọi custom factory (extensions) và merge diagnostics vào services. */
 async function applyCustomFactoryDiagnostics(
-  createRuntime: CreateAgentSessionRuntimeFactory,
+  createRuntime: CreateAgentSessionRuntimeFactory | undefined,
   services: AgentSessionServices,
   event: { cwd: string; agentDir: string; sessionManager: SessionManager; sessionStartEvent?: SessionStartEvent },
 ): Promise<void> {

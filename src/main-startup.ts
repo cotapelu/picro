@@ -49,7 +49,7 @@ export async function buildCliContext(): Promise<CliContext | null> {
   if (await handleConfigCommand(args)) return null;
   const parsed = parseArgs(args);
   time("parseArgs");
-  if (parsed.verbose) process.env.VERBOSE = "true";
+  if (parsed.verbose) process.env["VERBOSE"] = "true";
   if (handleEarlyCliOutput(parsed)) return null;
   const cwd = process.cwd();
   const services = await createServicesPhase(parsed, cwd, getAgentDir());

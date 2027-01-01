@@ -97,7 +97,7 @@ function openChromeWithApp(url: string): void {
 function subscribeToSessionEvents(runtime: AgentSessionRuntime): void {
   if (!runtime || typeof runtime.subscribe !== 'function') return;
   runtime.subscribe((event: any) => {
-    if (!process.env.VERBOSE) return;
+    if (!process.env["VERBOSE"]) return;
 
     logger.error(`[picro] ${event.type}`);
     if (event.type === 'message_end') {

@@ -47,7 +47,7 @@ export function piWordmark(mode?: TerminalColorMode): string {
 }
 
 function isAppleTerminal(): boolean {
-  return process.platform === "darwin" && process.env.TERM_PROGRAM === "Apple_Terminal";
+  return process.platform === "darwin" && process.env["TERM_PROGRAM"] === "Apple_Terminal";
 }
 
 /** Chỉ báo logo cho header: 2 dòng hoặc wordmark nếu terminal không hỗ trợ. */

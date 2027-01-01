@@ -298,7 +298,7 @@ export class ToolExecutor {
       this.config.toolRetryDelayMs
     ).catch((err: any) => {
       // Xem ghi chú ở executeInner: chỉ log khi PICRO_DEBUG_TOOLS.
-      if (process.env.PICRO_DEBUG_TOOLS) {
+      if (process.env["PICRO_DEBUG_TOOLS"]) {
         logger.error('ToolExecutor executeAfter retry caught error:', { tool: toolCall.name, error: err, args: actualArgs });
       }
       throw err;
@@ -319,7 +319,7 @@ export class ToolExecutor {
       // Log thô chỉ khi bật PICRO_DEBUG_TOOLS: lỗi được rethrow và UI
       // đã hiển thị (dòng ✗ trong transcript); console.error vô điều
       // kiện làm bẩn timeline TUI giữa các frame (user report).
-      if (process.env.PICRO_DEBUG_TOOLS) {
+      if (process.env["PICRO_DEBUG_TOOLS"]) {
         logger.error('ToolExecutor executeInner caught error:', { tool: toolCall.name, error: e, args: actualArgs });
       }
       throw e;

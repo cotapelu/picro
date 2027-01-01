@@ -56,6 +56,8 @@ function handleOAuthSelectorKey(
   onSelect: (providerId: string, authType: AuthType) => void,
   onCancel: () => void,
 ): void {
+  void query;
+  void selected;
   if (matchesEscape(data, key)) {
     onCancel();
     return;

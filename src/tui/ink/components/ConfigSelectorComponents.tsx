@@ -47,6 +47,7 @@ const renderSubgroup = (entry: FlatEntry, index: number, writeScope: ConfigWrite
 };
 
 const renderItem = (entry: FlatEntry, index: number, clamped: number, writeScope: ConfigWriteScope, width: number, theme: ReturnType<typeof getTheme>) => {
+  void writeScope;
   if (!isItemEntry(entry)) return null;
   const t = theme;
   const isSelected = index === clamped;

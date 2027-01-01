@@ -37,7 +37,7 @@ async function copyTextToClipboardNative(text: string): Promise<void> {
   }
 
   const { execSync } = await import("node:child_process");
-  if (process.env.CI) {
+  if (process.env["CI"]) {
     // In CI, clipboard may not work; just log
     logger.info(`[clipboard] ${text}`);
     return;

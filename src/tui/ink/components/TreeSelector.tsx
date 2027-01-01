@@ -202,6 +202,7 @@ function handleNavigation(
 ): boolean {
   const keyId = inkKeyId(data, key);
   const _hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+  void _hit;
 
   if (key.escape) {
     return handleNavigationEscape(query, setQuery, setFolded, onCancel);
@@ -223,6 +224,7 @@ function handleActionsFold(
   setFolded: React.Dispatch<React.SetStateAction<Set<string>>>,
   setSelected: (fn: (i: number) => number) => void,
 ): boolean {
+  void keyId;
   if (hit("app.tree.foldOrUp") || data === "h") {
     const id = rows[clamped - start]?.node.entry.id;
     if (id && foldableIds.has(id) && !folded.has(id)) {
@@ -246,6 +248,7 @@ function handleActionsUnfold(
   setFolded: React.Dispatch<React.SetStateAction<Set<string>>>,
   setSelected: (fn: (i: number) => number) => void,
 ): boolean {
+  void keyId;
   if (hit("app.tree.unfoldOrDown") || data === "l") {
     const id = rows[clamped - start]?.node.entry.id;
     if (id && folded.has(id)) setFolded((prev) => {

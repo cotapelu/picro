@@ -21,10 +21,12 @@ function defaultStatus(): FooterStatus {
 }
 
 function buildModelInfo(runtime: AgentSessionRuntimeInterface): { model: string; sessionName: string } {
-  const settings = runtime.settings || {};
+  const settings = runtime.settings;
   const defaultProvider = settings.getDefaultProvider?.() || "unknown";
   const defaultModel = settings.getDefaultModel?.() || "none";
-  const sessionName = settings.getSessionName?.() || "";
+  // getSessionName nằm trên sessionManager, không phải SettingsManager — code cũ
+  // gọi trên settings và luôn trả "" nhờ type any (latent bug).
+  const sessionName = runtime.sessionManager.getSessionName() ?? "";
   return { model: `${defaultProvider}/${defaultModel}`, sessionName };
 }
 

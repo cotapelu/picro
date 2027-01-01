@@ -32,7 +32,7 @@ export interface HealthReport {
 }
 
 const startTime = Date.now();
-const version = process.env.npm_package_version ?? '0.0.0';
+const version = process.env["npm_package_version"] ?? '0.0.0';
 const checks = new Map<string, HealthCheck>();
 const checkResults = new Map<string, HealthCheckResult>();
 const eventEmitter = new EventEmitter();

@@ -55,35 +55,35 @@ export function setCellDimensions(dims: CellDimensions): void {
 }
 
 function hasTrueColorHint(): boolean {
-  const colorTerm = process.env.COLORTERM?.toLowerCase();
-  const term = process.env.TERM?.toLowerCase();
+  const colorTerm = process.env["COLORTERM"]?.toLowerCase();
+  const term = process.env["TERM"]?.toLowerCase();
   return colorTerm === "truecolor" || colorTerm === "24bit" || (term?.endsWith("-direct") ?? false);
 }
 
 /** Phát hiện khả năng terminal từ biến môi trường (không truy vấn tty). */
 export function detectCapabilitiesFromEnvironment(): TerminalCapabilities {
-  const termProgram = process.env.TERM_PROGRAM?.toLowerCase() ?? "";
-  const term = process.env.TERM?.toLowerCase() ?? "";
+  const termProgram = process.env["TERM_PROGRAM"]?.toLowerCase() ?? "";
+  const term = process.env["TERM"]?.toLowerCase() ?? "";
 
-  if (process.env.TMUX || term.startsWith("tmux")) {
+  if (process.env["TMUX"] || term.startsWith("tmux")) {
     return { images: null, trueColor: hasTrueColorHint(), hyperlinks: false };
   }
   if (term.startsWith("screen")) {
     return { images: null, trueColor: hasTrueColorHint(), hyperlinks: false };
   }
-  if (process.env.KITTY_WINDOW_ID || termProgram === "kitty") {
+  if (process.env["KITTY_WINDOW_ID"] || termProgram === "kitty") {
     return { images: "kitty", trueColor: true, hyperlinks: true };
   }
-  if (termProgram === "ghostty" || term.includes("ghostty") || process.env.GHOSTTY_RESOURCES_DIR) {
+  if (termProgram === "ghostty" || term.includes("ghostty") || process.env["GHOSTTY_RESOURCES_DIR"]) {
     return { images: "kitty", trueColor: true, hyperlinks: true };
   }
-  if (process.env.WEZTERM_PANE || termProgram === "wezterm") {
+  if (process.env["WEZTERM_PANE"] || termProgram === "wezterm") {
     return { images: "kitty", trueColor: true, hyperlinks: true };
   }
-  if (process.env.ITERM_SESSION_ID || termProgram === "iterm.app") {
+  if (process.env["ITERM_SESSION_ID"] || termProgram === "iterm.app") {
     return { images: "iterm2", trueColor: true, hyperlinks: true };
   }
-  if (process.env.WT_SESSION) {
+  if (process.env["WT_SESSION"]) {
     return { images: null, trueColor: true, hyperlinks: true };
   }
   if (termProgram === "alacritty" || term.startsWith("alacritty") || termProgram === "vscode" || termProgram === "zed") {
@@ -93,7 +93,7 @@ export function detectCapabilitiesFromEnvironment(): TerminalCapabilities {
 }
 
 export function detectCapabilities(): TerminalCapabilities {
-  const override = process.env.PI_IMAGE_PROTOCOL?.toLowerCase();
+  const override = process.env["PI_IMAGE_PROTOCOL"]?.toLowerCase();
   const detected = detectCapabilitiesFromEnvironment();
   const images: ImageProtocol =
     override === "kitty" || override === "iterm2"

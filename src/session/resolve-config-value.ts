@@ -116,6 +116,7 @@ export function resolveConfigValueToNumber(
   description: string,
   fallback?: number
 ): number | undefined {
+  void description;
   const resolved = resolveConfigValue(config);
   if (resolved === undefined) return fallback;
   const num = Number(resolved);
@@ -130,6 +131,7 @@ export function resolveConfigValueToBoolean(
   description: string,
   fallback?: boolean
 ): boolean | undefined {
+  void description;
   const resolved = resolveConfigValue(config);
   if (resolved === undefined) return fallback;
   const lower = resolved.toLowerCase();
@@ -146,6 +148,7 @@ export function resolveConfigValueToList(
   description: string,
   delimiter: string = ','
 ): string[] {
+  void description;
   const resolved = resolveConfigValue(config);
   if (!resolved) return [];
   return resolved.split(delimiter).map(s => s.trim()).filter(Boolean);

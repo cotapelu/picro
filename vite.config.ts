@@ -121,8 +121,9 @@ export default defineConfig({
   },
 
   // 3. Lint config (vp lint, vp check) — scope mirrors the retired
-  //    eslint.config.mjs ignores exactly: tests are excluded from lint in this
-  //    repo by deliberate decision (they were never covered by the typed
+  //    eslint.config.mjs ignores exactly; its core-JS + TypeScript rules were
+  //    ported into `lint.rules` above (tests are excluded from lint in this
+  //    repo by deliberate decision — they were never covered by the typed
   //    eslint pass either).
   //
   //    options.typeAware + typeCheck: the guide's setting. tsconfig.json was
@@ -166,7 +167,13 @@ export default defineConfig({
       'eslint-plugin-rakuta/**',
     ],
     rules: {
-      // Native oxlint rules — tất cả bật lên error.
+      // ---- TẤT CẢ rule oxlint/vite-plus được bật lên error ----
+      // Core JS / correctness (ported from eslint.config.mjs + oxlint defaults):
+      'eqeqeq': 'error',
+      'prefer-const': 'error',
+      'no-var': 'error',
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-control-regex': 'off', // TUI xử lý ANSI/control chars có chủ đích
       'no-eval': 'error',
       'no-debugger': 'error',
       'no-unreachable': 'error',
@@ -175,22 +182,43 @@ export default defineConfig({
       'no-fallthrough': 'error',
       'no-new-array': 'error',
       'no-console': 'error',
-      // TUI xử lý ANSI escape codes (\x1b) và control chars có chủ đích
-      // (sanitize output, strip ANSI, parse chuỗi terminal) — tắt theo intent
-      // ghi chú trong eslint.config.mjs.
-      'no-control-regex': 'off',
-      'eqeqeq': 'error',
       'no-duplicate-imports': 'error',
       'no-duplicates': 'error',
+      'no-dupe-keys': 'error',
+      'no-undef': 'error',
+      'no-empty-pattern': 'error',
+      'no-empty-function': 'error',
+      'no-delete-var': 'error',
+      'no-redeclare': 'error',
+      'no-undefined': 'error',
+      'no-prototype-builtins': 'error',
+      'no-shadow-restricted-names': 'error',
+      'no-this-before-super': 'error',
+      'no-obj-calls': 'error',
+      'no-sparse-arrays': 'error',
+      'no-func-assign': 'error',
+      'no-global-assign': 'error',
+      'no-unreachable-loop': 'error',
+      'no-useless-escape': 'error',
+      'no-unused-private-class-members': 'error',
+      // TypeScript (tseslint.configs.recommended overrides, src/**/*.ts|tsx):
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
-
-      // Quality Gate — function/file size, complexity, duplicates.
-      'max-lines-per-function': 'error',
+      // Lưu ý: no-explicit-any / no-non-null-assertion / ban-ts-comment là
+      // quy tắc TypeScript-ESLint, oxlint (vite-plus) không có corresponding
+      // rule nên không thể bật trực tiếp qua `lint.rules`. Các file test
+      // đã bị bỏ qua trong `ignorePatterns`.
+      // Style / Quality Gate — function/file size, complexity, duplicates:
+      'prefer-rest-params': 'error',
+      'prefer-spread': 'error',
+      'prefer-template': 'error',
+      'prefer-arrow-callback': 'error',
+      // 'prefer-destructure' / 'prefer-regex-literal': không tồn tại trong oxlint
       'complexity': ['error', 15],
       'max-statements': 'error',
       'max-lines': ['error', 500],
+      'max-lines-per-function': 'error',
       'max-nested-callbacks': ['error', 3],
-      'no-magic-numbers': ['error', { ignore: [-1, 0, 1, 2, 3, 4, 5, 10, 30, 100, 1000, 1024], ignoreArrayIndexes: true }],
+      'no-magic-numbers': ['error', { ignore: [-1, 0, 1, 2, 3, 4, 5, 10, 30, 100, 1024], ignoreArrayIndexes: true }],
     },
     // Per-file ratchet: backend và frontend có giới hạn statements khác nhau.
     overrides: [

@@ -44,6 +44,7 @@ function moveSelection(
   setAnalyticsIndex: React.Dispatch<React.SetStateAction<number>>,
   onThemePreview: (themeName: string) => void,
 ): void {
+  void analyticsIndex;
   if (step === "theme") {
     const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, themeIndex + delta));
     if (next !== themeIndex) {

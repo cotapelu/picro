@@ -12,7 +12,6 @@
 
 import { randomUUID, randomBytes, scryptSync, createCipheriv, createDecipheriv } from "node:crypto";
 import {
-  appendFileSync,
   closeSync,
   existsSync,
   mkdirSync,
@@ -21,11 +20,9 @@ import {
   readSync,
   readdirSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { getAgentDir } from "../config.js";
+import { join } from "node:path";
 import type {
   SessionEntry,
   FileEntry,

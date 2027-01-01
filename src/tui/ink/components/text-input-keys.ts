@@ -169,6 +169,7 @@ function handleUndoKey(
   ref: React.MutableRefObject<{ text: string; cursor: number }>,
   apply: (nextText: string, nextCursor: number) => void,
 ): boolean {
+  void ref;
   if (keyId === "ctrl+z" || keyId === "alt+u") {
     const prev = undoStack.current.pop();
     if (prev) {
@@ -186,6 +187,7 @@ function handleSubmitKey(
   apply: (nextText: string, nextCursor: number) => void,
   onSubmit?: (value: string) => void,
 ): boolean {
+  void apply;
   if (kb.matchesKeyId(keyId, "tui.input.submit")) {
     if (onSubmit) onSubmit(ref.current.text);
     return true;
@@ -212,6 +214,9 @@ function handleTabAndCtrlKeys(
   onCtrlP?: () => void,
   onCtrlN?: () => void,
 ): boolean {
+  void input;
+  void key;
+  void kb;
   const actions: ReadonlyArray<{ keyId: string; run: () => boolean }> = [
     { keyId: "tab", run: () => invokeAction(onTab) },
     { keyId: "ctrl+r", run: () => invokeAction(onCtrlR) },
@@ -241,6 +246,7 @@ function handleNavigationKey(
   kb: ReturnType<typeof getKeybindings>,
   onKey?: (data: string, isUp: boolean, isDown: boolean) => void,
 ): boolean {
+  void key;
   if (kb.matchesKeyId(keyId, "tui.editor.cursorUp") || keyId === "up") {
     if (onKey) onKey(input, true, false);
     return true;

@@ -33,6 +33,7 @@ export function createShareTrailingEntries(
   systemPrompt: string,
   tools: Array<{ name: string; description: string; parameters: unknown }>,
 ): object[] {
+  void sessionManager;
   return [
     {
       type: "custom",

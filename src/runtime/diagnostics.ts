@@ -200,8 +200,8 @@ export function formatFileSize(bytes: number): string {
  * Check if running in development mode
  */
 export function isDevelopment(): boolean {
-  return process.env.NODE_ENV === 'development' ||
-         process.env.PI_DEV === '1' ||
+  return process.env["NODE_ENV"] === 'development' ||
+         process.env["PI_DEV"] === '1' ||
          process.argv.includes('--dev');
 }
 
@@ -209,7 +209,7 @@ export function isDevelopment(): boolean {
  * Check if running in test mode
  */
 export function isTest(): boolean {
-  return process.env.NODE_ENV === 'test' ||
+  return process.env["NODE_ENV"] === 'test' ||
          process.argv.includes('--test') ||
          process.argv.includes('vitest');
 }
@@ -225,10 +225,10 @@ export function collectDiagnostics(): DiagnosticsReport {
   return {
     timestamp: new Date().toISOString(),
     environment: {
-      NODE_ENV: process.env.NODE_ENV,
-      PI_DEV: process.env.PI_DEV,
-      TERM: process.env.TERM,
-      TERM_PROGRAM: process.env.TERM_PROGRAM,
+      NODE_ENV: process.env["NODE_ENV"],
+      PI_DEV: process.env["PI_DEV"],
+      TERM: process.env["TERM"],
+      TERM_PROGRAM: process.env["TERM_PROGRAM"],
     },
     system: sys,
     process: {

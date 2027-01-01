@@ -10,11 +10,15 @@
  * Used by both agent runtime and TUI components.
  */
 
-import type { SessionTreeNode } from "../session/session-manager.js";
+import type { SessionTreeNode, SessionEntry } from "../session/session-manager.js";
 import type { SessionStats } from "../session/agent-session-types.js";
 import type { MarkdownTransformer } from "../modes/interactive/renderers/markdown-transform.js";
 import type { ContextUsage } from "../utils/context-usage.js";
 import type { AuthStorage } from "../session/auth-storage.js";
+import type { AgentSessionServices } from "../session/agent-session-services.js";
+import type { SettingsManager } from "./settings-manager.js";
+import type { ToolDefinition, ThinkingLevel } from "../agent/types.js";
+import type { Model } from "../llm/types.js";
 
 /* ------------------------------------------------------------------ */
 /* Focused interfaces                                                 */
@@ -58,19 +62,19 @@ export interface IQueueManager {
 
 /** Tool definitions and activation. */
 export interface IToolManager {
-  getToolDefinition(name: string): any;
-  getTools(): Array<{ name: string; description: string; parameters: any }>;
+  getToolDefinition(name: string): ToolDefinition | undefined;
+  getTools(): Array<{ name: string; description: string; parameters: unknown }>;
   getActiveTools(): string[];
   setActiveTools(names: string[]): void;
 }
 
 /** Model handling. */
 export interface IModelManager {
-  get model(): any;
+  get model(): Model | undefined;
   cycleModel(
     direction?: "forward" | "backward",
-  ): Promise<{ model: any; thinkingLevel?: string } | undefined>;
-  setModel(model: any): Promise<void>;
+  ): Promise<{ model: Model; thinkingLevel: ThinkingLevel; isScoped: boolean } | undefined>;
+  setModel(model: Model): Promise<void>;
 }
 
 /** Compaction control. */
@@ -117,13 +121,13 @@ export interface ISessionNav {
 export interface ISessionContext {
   sessionManager: {
     getSessionName(): string | undefined;
-    getEntries(): any[];
+    getEntries(): SessionEntry[];
     getCwd(): string;
     setSessionName(name: string): void;
   };
   settingsManager: {
     getMermaidRenderingMode?: () => "off" | "on" | "streaming";
-    getTerminalCapabilityOverrides?: () => Record<string, any>;
+    getTerminalCapabilityOverrides?: () => Record<string, unknown>;
     getTuiMode?: () => string;
     getShowHardwareCursor?: () => boolean;
     getFullscreenCopyOnSelect?: () => boolean;
@@ -173,11 +177,11 @@ export interface AgentSessionRuntimeInterface {
   session: AgentSessionInterface;
   sessionManager: {
     getSessionName(): string | undefined;
-    getEntries(): any[];
+    getEntries(): SessionEntry[];
     getCwd(): string;
     setSessionName(name: string): void;
   };
-  services: any;
+  services: AgentSessionServices;
   cwd: string;
   // Prompting (high-level API)
   prompt(text: string, options?: { images?: unknown[] }): Promise<void>;
@@ -201,14 +205,14 @@ export interface AgentSessionRuntimeInterface {
   setBeforeSessionInvalidate(handler: () => void): void;
   setRebindSession(handler: (sessionPath?: string) => Promise<void>): void;
   // Settings access
-  get settings(): any;
+  get settings(): SettingsManager;
   // Thinking level (delegated to session)
   get thinkingLevel(): "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
   setThinkingLevel(
     level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh",
   ): void;
   // Current model (may be undefined if not configured)
-  get model(): any;
+  get model(): Model | undefined;
   // Auth
   get authStorage(): AuthStorage;
   // Clipboard (optional, may use system)
@@ -308,7 +312,7 @@ export type AgentSessionRuntimeEvent =
       circuitBreakerKey?: string;
     }
   // Model change
-  | { type: "model_change"; model: any }
+  | { type: "model_change"; model: Model }
   // Session tree update
   | { type: "session_tree" }
   // Session info changed

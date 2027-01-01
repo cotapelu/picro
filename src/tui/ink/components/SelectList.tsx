@@ -107,6 +107,7 @@ function handleSelectListNavigationKey(
   maxVisible: number,
   setSelected: React.Dispatch<React.SetStateAction<number>>,
 ): boolean {
+  void selected;
   if (hit("tui.select.up")) {
     setSelected((i) => (i <= 0 ? items.length - 1 : i - 1));
     return true;

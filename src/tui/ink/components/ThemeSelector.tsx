@@ -37,6 +37,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({
   }));
 
   useInput((input, key) => {
+    void input;
     if (key.return) {
       const selected = items.find((i) => i.value === currentTheme);
       if (selected) onSelect(selected.value);

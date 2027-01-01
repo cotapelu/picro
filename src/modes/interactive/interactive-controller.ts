@@ -29,6 +29,7 @@ import {
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
 import { buildAllSettingRows } from './interactive-setting-rows.js';
+import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
 import { convertSessionMessagePure } from './interactive-pure-helpers.js';
 import { buildFreshTranscriptItem } from './interactive-transcript-builders.js';
 import { statusChanged } from './interactive-status-helpers.js';
@@ -1367,26 +1368,36 @@ export class InteractiveController {
         settings?.setTheme?.(value);
         void this.applyTheme(value);
       },
-      defaultThinkingLevel: () => settings?.setDefaultThinkingLevel?.(value),
+      defaultThinkingLevel: () => {
+        if (isThinkingLevel(value)) settings?.setDefaultThinkingLevel?.(value);
+      },
       hideThinkingBlock: () => settings?.setHideThinkingBlock?.(on),
       defaultProvider: () => settings?.setDefaultProvider?.(value),
       defaultModel: () => settings?.setDefaultModel?.(value),
-      steeringMode: () => settings?.setSteeringMode?.(value),
-      followUpMode: () => settings?.setFollowUpMode?.(value),
+      steeringMode: () => {
+        if (isQueueMode(value)) settings?.setSteeringMode?.(value);
+      },
+      followUpMode: () => {
+        if (isQueueMode(value)) settings?.setFollowUpMode?.(value);
+      },
       compactionEnabled: () => settings?.setCompactionEnabled?.(on),
       compactionSummarize: () => settings?.setCompactionSummarize?.(on),
       retryEnabled: () => settings?.setRetryEnabled?.(on),
       showImages: () => settings?.setShowImages?.(on),
       showTerminalProgress: () => settings?.setShowTerminalProgress?.(on),
       quietStartup: () => settings?.setQuietStartup?.(on),
-      doubleEscapeAction: () => settings?.setDoubleEscapeAction?.(value),
+      doubleEscapeAction: () => {
+        if (isDoubleEscapeAction(value)) settings?.setDoubleEscapeAction?.(value);
+      },
       editorPaddingX: () => settings?.setEditorPaddingX?.(Number.parseInt(value, 10) || 1),
       autocompleteMaxVisible: () => settings?.setAutocompleteMaxVisible?.(Number.parseInt(value, 10) || DEFAULT_AUTOCOMPLETE_MAX_VISIBLE),
       autocompleteProvider: () => settings?.setAutocompleteProvider?.(value),
       shellPath: () => settings?.setShellPath?.(value),
       shellCommandPrefix: () => settings?.setShellCommandPrefix?.(value),
       enableSkillCommands: () => settings?.setEnableSkillCommands?.(on),
-      transport: () => settings?.setTransport?.(value),
+      transport: () => {
+        if (isTransport(value)) settings?.setTransport?.(value);
+      },
       imageWidthCells: () => settings?.setImageWidthCells?.(Number.parseInt(value, 10) || DEFAULT_IMAGE_WIDTH_CELLS),
       clearOnShrink: () => settings?.setClearOnShrink?.(on),
       showHardwareCursor: () => settings?.setShowHardwareCursor?.(on),

@@ -6,7 +6,7 @@ STAGED=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' | gr
 if [ -n "$STAGED" ]; then
   echo "[pre-commit] lint staged files..."
   # shellcheck disable=SC2086
-  npx eslint $STAGED
+  npx vp lint $STAGED
 fi
 
 echo "[pre-commit] type-check..."

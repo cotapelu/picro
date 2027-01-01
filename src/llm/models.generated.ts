@@ -2707,7 +2707,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.041667 },
+			cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.083333 },
 			contextWindow: 1000000,
 			maxTokens: 64000
 		} satisfies Model<"openai-completions">,
@@ -2719,7 +2719,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.041667 },
+			cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.083333 },
 			contextWindow: 1000000,
 			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
@@ -2731,7 +2731,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.041667 },
+			cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.083333 },
 			contextWindow: 1000000,
 			maxTokens: 65535
 		} satisfies Model<"openai-completions">,
@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.039, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.029, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -3163,7 +3163,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.05, output: 0.08, cacheRead: 0.025, cacheWrite: 0 },
+			cost: { input: 0.02, output: 0.04, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 4096
 		} satisfies Model<"openai-completions">,
@@ -5108,7 +5108,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: 40960,
+			contextWindow: 128000,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-coder": {
@@ -5205,7 +5205,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 32768
+			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-vl-30b-a3b-instruct:tee": {
 			id: "qwen/qwen3-vl-30b-a3b-instruct:tee",
@@ -5361,7 +5361,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.6, output: 3.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 256000,
-			maxTokens: 235929
+			maxTokens: 81920
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.6-27b:tee": {
 			id: "qwen/qwen3.6-27b:tee",

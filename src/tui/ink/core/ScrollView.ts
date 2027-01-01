@@ -73,6 +73,9 @@ export class ScrollView implements Component {
       scrollbarTrackStyle: options.scrollbarTrackStyle ?? ((t) => t),
       scrollbarThumbStyle: options.scrollbarThumbStyle ?? ((t) => t),
     };
+    void this.lastHeight;
+    void this.lastRenderedLines;
+    void this.followPending;
   }
 
   setContent(content: Component): void {

@@ -55,7 +55,7 @@ interface StatusBarProps {
 
 /** Resolve the top line's pwd, appending the footer git branch when present. */
 function resolveTopPwd(cwd: string | undefined, footer: FooterData | undefined, gitBranch?: string): string {
-  const home = process.env.HOME || process.env.USERPROFILE;
+  const home = process.env["HOME"] || process.env["USERPROFILE"];
   let pwd = cwd ? formatCwdForFooter(cwd, home, nodePath) : ".";
   const footerGitBranch = footer?.git?.branch ?? gitBranch;
   if (footerGitBranch) pwd = `${pwd} (${footerGitBranch})`;

@@ -247,6 +247,7 @@ function renderModelItem(
   currentModel: string | undefined,
   fg: typeof import("../theme/index.js").fg,
 ): React.ReactNode {
+  void start;
   const isSelected = index === clamped;
   const isCurrent = model.id === currentModel;
   const mark = isCurrent ? fg("success", "✓ ") : "  ";

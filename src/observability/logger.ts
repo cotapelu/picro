@@ -126,7 +126,7 @@ let globalLogger: Logger | null = null;
 
 export function getLogger(service: string = 'picro', minLevel?: LogLevel): Logger {
   if (!globalLogger) {
-    const level = (process.env.LOG_LEVEL as LogLevel) ?? minLevel ?? 'INFO';
+    const level = (process.env["LOG_LEVEL"] as LogLevel) ?? minLevel ?? 'INFO';
     globalLogger = new Logger(service, level);
   }
   return globalLogger;

@@ -1,7 +1,6 @@
 // ModelSelector - UI Components
 // Extracted from ModelSelector.tsx
 
-import React from "react";
 import { Box, Text } from "ink";
 import { fg } from "../theme/index.js";
 import { MODEL_SELECTOR_TITLE_PADDING } from "../../../ui-shared/constants.js";
@@ -14,6 +13,7 @@ function renderModelItem(
   start: number,
   currentModel: string | undefined,
 ) {
+  void start;
   const isSelected = index === clamped;
   const isCurrent = model.id === currentModel;
   const mark = isCurrent ? fg("success", "✓ ") : "  ";

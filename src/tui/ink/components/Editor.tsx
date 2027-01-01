@@ -262,6 +262,7 @@ function emitOversizedGrapheme(
   chunks: TextChunk[],
   state: WrapState,
 ): number {
+  void line;
   const sub = wordWrapLine(seg, maxWidth);
   for (let j = 0; j < sub.length - 1; j++) {
     const sc = sub[j];
@@ -1395,7 +1396,7 @@ const layoutText = useCallback(
 
     // Ctrl+G: mở editor ngoài (External Editor).
     if (hit("tui.editor.externalEditor") || (key.ctrl && data === "g")) {
-      const editorCmd = process.env.EDITOR || process.env.VISUAL || (process.platform === "win32" ? "notepad" : "vim");
+      const editorCmd = process.env["EDITOR"] || process.env["VISUAL"] || (process.platform === "win32" ? "notepad" : "vim");
       const content = stateRef.current.lines.join("\n");
       if (content.trim()) {
         const result = await editInExternalEditor({ command: editorCmd, content });

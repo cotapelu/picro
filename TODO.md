@@ -1,11 +1,7 @@
 # TODO — các việc còn lại cho `npm run check` (max-lines-per-function / max-statements / max-lines)
 
-> **TRẠNG THÁI 2027-01-01 (sau Iteration 115):** 68 → **12 errors**. User chốt **phương án (a)** (collaborator class + state container). Demo trên `http-controller-bridge.ts` thành công (652→485+252+128, full test xanh, không regress) → validate pattern cho nhóm còn lại.
-> **13 lỗi còn lại đều là "class/component gắn state"** — tách ≤500 dòng bắt buộc refactor kiến trúc
-> (collaborator class + state container, hoặc base-class 1 cấp). Đây là thay đổi ảnh hưởng lõi hệ thống
-> (AgentLoop/AgentSession/InteractiveController/Editor/ProcessTerminal/SessionManager/HttpServer/bridge)
-> → **cần quyết định của user** trước khi làm (xem mục "NHÓM HOÃN" bên dưới). An toàn ≠ làm ẩu:
-> sai một chỗ closure/state trong các file này = regressions khó bắt bằng test.
+> **TRẠNG THÁI 2027-01-01 (sau Iteration 117):** 68 → **10 errors**. User chốt **phương án (a)/(b)** (collaborator class + state container / base-class 1 cấp). Demo trên `http-controller-bridge.ts` thành công (652→485+252+128) → validate pattern cho nhóm còn lại. Iteration 116: http-server.ts (1008→466+158+98+356). Iteration 117: session-manager.ts base-class (785→486+179+173).
+> **10 lỗi còn lại đều là "class/component gắn state"** — tách ≤500 dòng bắt buộc refactor kiến trúc (collaborator class + state container, hoặc base-class 1 cấp). Đây là thay đổi ảnh hưởng lõi hệ thống (AgentLoop/AgentSession/InteractiveController/Editor/ProcessTerminal/Agent) → cần review kỹ closure/state. Sai một chỗ = regressions khó bắt bằng test.
 
 > **Danh sách chính xác tại 2027-01-01 (sau Iteration 87):** 68 errors = 41 lỗi hàm-level + 27 lỗi file-level `max-lines`.
 > Quy tắc: mỗi iteration sửa → verify (typecheck + lint file + test liên quan) → tick `- [x]` → ghi `docs/AGENT_METRICS.md` → commit.
@@ -88,34 +84,32 @@
 
 ## NHÓM HOÃN — phương án (a), còn 6 file (10 errors)
 
-> ✅ **Đã làm:** `http-controller-bridge.ts` (652→485+252+128) · `session-manager.ts` (785→486 core base-class +179 facade +173 transfer — **base class đầu tiên**: SessionManagerBase giữ instance, SessionManager giữ static/factory) · `http-server.ts` (1008→466+158 actions+98 auth+356 routes — HttpAuthManager + dispatchAction/readBody/sendJson module + routes nhận HttpRouteDeps; webDir getter live cho test hook; test webTickets→auth).
-> ✅ **Demo validate:** `http-controller-bridge.ts` (652→485+252+128) — tách BridgeStateStore + BridgeListenerRegistry, giữ nguyên contract, 5265 test xanh. Pattern: move verbatim + `this.XListeners`→`notifier.notifyX` + state private chạm nhau qua interface callback (slotHost/editorBridge) + giữ nguyên phần nhạy cảm (WS auth) + full test giữa chừng.
+> ✅ **Đã làm:** `http-controller-bridge.ts` (652→485+252+128, iter 115) · `http-server.ts` (1008→466+158+98+356, iter 116) · `session-manager.ts` (785→486 core base-class +179 facade +173 transfer, iter 117 — **base class đầu tiên**: SessionManagerBase giữ instance, SessionManager giữ static/factory).
+> ✅ **Demo validate:** `http-controller-bridge.ts` — tách BridgeStateStore + BridgeListenerRegistry, giữ nguyên contract, 5265 test xanh. Pattern: move verbatim + `this.XListeners`→`notifier.notifyX` + state private chạm nhau qua interface callback (slotHost/editorBridge) + giữ nguyên phần nhạy cảm (WS auth) + full test giữa chừng.
 
 Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file một commit + full test):
 
 | File | Dòng | Loại | Ghi chú |
 |---|---|---|---|
-| src/modes/interactive/interactive-controller.ts | 2927 | class stateful | trái tim UI; tách = collaborator refactor lớn |
-| src/session/agent-session.ts | 2530 | class stateful | navigateTree đã tách; còn lại ~150 method instance |
+| src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng — ✅ (iter 118: tách terminal-utils.ts + terminal-base.ts + Terminal.ts, 776→173+495+161) |
+| src/agent/agent.ts | 1034 | class stateful | đã tách constructor/loop-pure — next |
 | src/agent/agent-loop.ts | 1833 | class stateful | executeLoop đã tách; còn lại vòng lặp chính |
+| src/session/agent-session.ts | 2530 | class stateful | navigateTree đã tách; còn lại ~150 method instance |
+| src/modes/interactive/interactive-controller.ts | 2927 | class stateful | trái tim UI; tách = collaborator refactor lớn |
 | src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
-| src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng |
-| src/agent/agent.ts | 1034 | class stateful | đã tách constructor/loop-pure |
 
-**Phương án (chờ chốt):** (a) collaborator class + state container cho từng file (an toàn nhất, chậm,
-cần review kỹ closure/state); (b) base-class 1 cấp cho vài file (nhanh hơn nhưng đổi hierarchy);
-(c) giữ nguyên + ghi nhận nợ kỹ thuật (gate vẫn đỏ 13 errors).
+**Phương án:** base-class 1 cấp (thực hiện đã ở iter 117 session-manager) — nhanh hơn, đổi hierarchy ít, method move nguyên văn.
 
 ## P1 — file-level max-lines (>500 dòng), chỉ cần split (không còn lỗi hàm)
 
 - [ ] src/agent/agent.ts (1034)
 - [x] src/agent/retry-policy.ts (637) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/extensions/types.ts (581) ✅ (đã tách — xem AGENT_METRICS)
-- [ ] src/modes/http/http-server.ts (1008)
+- [x] src/modes/http/http-server.ts (1008) ✅ (iter 116 — xem AGENT_METRICS)
 - [ ] src/modes/interactive/interactive-controller.ts (2927) — LỚN
 - [x] src/session/compaction.ts (722) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/session/session-manager-helpers.ts (608) ✅ (đã tách — xem AGENT_METRICS)
-- [ ] src/session/session-manager.ts (785)
+- [x] src/session/session-manager.ts (785) ✅ (iter 117 base-class — xem AGENT_METRICS)
 - [x] src/tui/ink/components/MarkdownRenderer.tsx (534) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/tui/ink/components/TextInput.tsx (537) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/tui/ink/core/TUI.ts (531) ✅ (đã tách — xem AGENT_METRICS)
@@ -123,7 +117,7 @@ cần review kỹ closure/state); (b) base-class 1 cấp cho vài file (nhanh h�
 - [x] src/tui/ink/theme/theme.ts (660) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/ui-shared/color/Colors.ts (543) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/ui-shared/latex/Latex.ts (727) ✅ (đã tách — xem AGENT_METRICS)
-- [ ] src/web/http-controller-bridge.ts (652)
+- [x] src/web/http-controller-bridge.ts (652) ✅ (iter 115 — xem AGENT_METRICS)
 
 *Ghi chú: split file của agent-loop / tool-executor / memory engine+retrieval / agent-session-runtime / settings-manager / agent-session / main / Keys / App / Editor nằm trong các iteration P0 tương ứng ở trên.*
 

@@ -6,8 +6,8 @@
 const DEFAULT_COLUMNS = 80;
 const DEFAULT_ROWS = 24;
 
-process.env.FORCE_COLOR = "0";
-process.env.TERM = "xterm-256color";
+process.env["FORCE_COLOR"] = "0";
+process.env["TERM"] = "xterm-256color";
 process.stdout.columns = process.stdout.columns ?? DEFAULT_COLUMNS;
 process.stdout.rows = process.stdout.rows ?? DEFAULT_ROWS;
 

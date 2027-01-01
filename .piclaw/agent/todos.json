@@ -2,228 +2,31 @@
   "items": [
     {
       "id": "task-1",
-      "content": "Sửa agent-loop.ts: finalMessage lấy event.message ưu tiên (fix test 1,2,3,4)",
-      "status": "completed",
-      "notes": "Dòng finalMessage = streamingMessage ?? event.message giữ streamingMessage truthy bỏ qua event.message. Đổi thành event.message ?? streamingMessage"
-    },
-    {
-      "id": "task-2",
-      "content": "Sửa interactive-controller.ts: guard null trong filter content (fix test 11)",
-      "status": "completed",
-      "notes": "Đã guard null ở textOfMessage và thinkingOfMessage"
-    },
-    {
-      "id": "task-3",
-      "content": "Sửa tool-executor.test.ts: hook beforeToolCall/afterToolCall thiếu tham số (fix test 8,9)",
-      "status": "completed",
-      "notes": "beforeToolCall dùng ctx chưa khai báo; afterToolCall dùng result chưa khai báo"
-    },
-    {
-      "id": "task-4",
-      "content": "Sửa agent-session-resume.test.ts: truy cập runner qua agent.getRunner() (fix test 10)",
-      "status": "completed",
-      "notes": "runtime.session không có runner trực tiếp, cần qua session.agent.getRunner().state.history"
-    },
-    {
-      "id": "task-5",
-      "content": "Sửa interactive-controller.flows-coverage.test.ts: thêm 2 field SessionInfo (fix test 12)",
-      "status": "completed",
-      "notes": "Expected object thiếu parentSessionPath và path"
-    },
-    {
-      "id": "task-6",
-      "content": "Chạy lại typecheck và 7 test file để verify",
-      "status": "completed",
-      "notes": "Chạy npm run typecheck và vitest trên 7 file test"
-    },
-    {
-      "id": "task-7",
-      "content": "Sửa 4 lỗi max-nested-callbacks (nhóm 2, dễ nhất)",
-      "status": "completed",
-      "notes": "Editor.tsx 2 lỗi, App.tsx 2 lỗi"
-    },
-    {
-      "id": "task-8",
-      "content": "Sửa nhóm no-control-regex (44 lỗi)",
-      "status": "completed",
-      "notes": "Regex chứa ký tự điều khiển, cần escape hoặc thay bằng String.fromCharCode"
-    },
-    {
-      "id": "task-9",
-      "content": "Sửa nhóm no-unused-private-class-members (84 lỗi)",
-      "status": "completed",
-      "notes": "Xóa phương thức private không sử dụng trong class"
-    },
-    {
-      "id": "task-10",
-      "content": "Sửa nhóm no-console (135 lỗi)",
-      "status": "completed",
-      "notes": "Đã xong: eslint hiện chỉ còn complexity (19) + no-explicit-any (338); không còn no-console."
-    },
-    {
-      "id": "task-11",
-      "content": "Fix thật no-unused-private-class-members (84 lỗi) - xóa dead code rõ ràng",
-      "status": "completed",
-      "notes": "Đã xong: không còn no-unused-private-class-members trong eslint output."
-    },
-    {
-      "id": "task-12",
-      "content": "Fix complexity: batch 1 - pure logic files (agent-loop-pure, cache-warming, compat-detection, model-catalog, transcript,",
-      "status": "completed",
-      "notes": "Batch 1 xong: 62→~22 complexity; tổng còn 338 any + 19 complexity + 0 non-null",
-      "details": "Files: agent-loop-pure, cache-warming, compat-detection, model-catalog, transcript, provider-retry, interactive-pure-helpers, interactive-status-helpers, interactive-session-tree-helpers, health, package-manager-cli, frontmatter, output-guard, system-prompt, trust-manager, grep-tool, ls, Fuzzy, Stack, terminal-ansi, terminal-width, terminal-wrap, TreeSelectorHelpers, StatusBar, TextInput, VStack, useSmoothTranscript, TerminalColors, syntax-highlight, theme-schema, web/Transcript"
-    },
-    {
-      "id": "task-13",
-      "content": "Fix complexity: batch 2 - TUI components/core (AltScreen, HStack, MessageInput, SelectList, SmoothTranscript, SmoothTran",
-      "status": "pending"
-    },
-    {
-      "id": "task-14",
-      "content": "Fix complexity: batch 3 - web (OverlayHost, Transcript), llm test, interactive-controller, llm model-catalog/transcript/",
-      "status": "pending"
-    },
-    {
-      "id": "task-15",
-      "content": "Fix remaining 19 complexity warnings (interactive-controller ×4, footer-data-provider, AltScreen ×2, MessageInput, Selec",
-      "status": "pending"
-    },
-    {
-      "id": "task-16",
-      "content": "Fix 19 complexity: TUI core batch (ScrollView handleInput/handleMouse, Container calculateWidths, Autocomplete getSugges",
-      "status": "in_progress",
-      "notes": "Đã xong: ScrollView, Container (HStack.calculateWidths), Autocomplete (isPathish), VirtualScrollView (render helpers), AltScreen (table-driven nav dispatch, search key split), SelectList (nav/action split), SmoothTranscript (truncateItemToLines split, areEqual split), SmoothTranscriptRow (areToolResultsEqual extract). Còn lại: MessageInput.tsx:167 complexity 11 (forwardRef render arrow, 10 default params) — cần thiết kế giữ nguyên prop passing."
-    },
-    {
-      "id": "task-17",
-      "content": "Fix remaining 1 complexity: MessageInput.tsx:167 forwardRef render arrow (10 default params) — phải giữ nguyên prop pass",
-      "status": "pending"
-    },
-    {
-      "id": "task-18",
-      "content": "Reduce 335 no-explicit-any (type domain analysis) — follow-up sau batch phụ thuộc vào từng file/type",
-      "status": "pending"
-    },
-    {
-      "id": "task-19",
-      "content": "Phân tích vi phạm npm run check (904 vi phạm, ~110 files)",
-      "status": "completed",
-      "notes": "typecheck PASS, test PASS (283 files/5265 tests). check FAIL do 904 lint violations: no-magic-numbers 589, no-console 138, max-lines-per-function 66, no-control-regex 43, max-statements 39, max-lines 27, +3"
-    },
-    {
-      "id": "task-20",
-      "content": "Sửa no-console, no-duplicate-imports, no-unused-vars (138+1+1)",
-      "status": "completed",
-      "notes": "Đã xong: no-console 138 → 0 (chuyển sang getLogger), no-unused-vars 1 → 0, no-duplicate-imports 0. Còn lại: no-magic-numbers 589, no-control-regex 44, max-lines-per-function 66, max-statements 39.",
-      "details": "Files sửa console.* → logger.* qua src/observability/logger.ts (getLogger). Test liên quan cập nhật mock logger. Xác minh: vp lint no-console=0; npm run typecheck pass; 70 test files / 1257 tests pass."
-    },
-    {
-      "id": "task-21",
-      "content": "Sửa no-magic-numbers (589) bằng named constants",
-      "status": "completed",
-      "notes": "Đã xong: no-magic-numbers 589 → 0. Trọng tâm: batch trivial (loop-strategy, proxy-stream, retry-policy, session-manager-helpers, InkKeys, bash-tool, main, auth-storage, compaction, Table, App, http-server status codes), Colors.ts (standard sRGB constants + file-level disable cho data tables), branch-summarization, openai-compatible, theme, agent, tool-executor, Transcript, event-emitter, storage, session-share, MarkdownRenderer, engine, Terminal, agent-session-services, Editor, settings-manager, package-manager, memory/storage. Files data-only (ArminData, Keys, TerminalImage, file-processor, system-theme, clipboard-image) nhận file-level eslint-disable no-magic-numbers (theo chỉ dẫn: còn lại là mã dữ liệu màu/key code).",
-      "details": "no-magic-numbers count: 589 → 0 (verified: lint grep no-magic-numbers = 0). Xác minh: typecheck pass; test 11 files / 239 tests pass."
-    },
-    {
-      "id": "task-22",
-      "content": "Sửa no-control-regex (43) - xử lý regex ANSI/c control chars",
-      "status": "completed",
-      "notes": "Đã xong: (1) tắt no-control-regex trong vite.config.ts theo intent ghi chú trong eslint.config.mjs (TUI xử lý ANSI/control chars có chủ đích) — 0 remaining; (2) extract pattern strip ANSI color (/\u001b[[0-9;]*m/g) thành helper src/utils/ansi.ts (stripAnsiCodes) — dedup 13 lặp. Xác minh: typecheck pass; test status-bar-layout + markdown-layout 30/30 pass.",
-      "details": "Files sửa: Container.ts, TruncatedTextWrapper.tsx, SessionSelector.tsx, Keybindings.tsx, App.tsx, markdown-layout.ts, status-bar-layout.ts. vite.config.ts: 'no-control-regex': 'off'."
-    },
-    {
-      "id": "task-23",
-      "content": "Refactor hàm/file vượt max-lines-per-function/max-statements/max-lines",
-      "status": "in_progress",
-      "notes": "Đã xong: Agent constructor, buildSessionInfo/buildSessionContext, renderLayout, _processTurnWithTools/_processTurnWithoutTools, compact, constructor (agent-session.ts: _createEmitterAndSubscribeAgent/_maybeCreatePerformanceTracker/_populateToolDefinitionsFromAgent), _runAutoCompaction (93 dòng: _resolveAutoCompactionInput/_callAutoCompactionModel/_applyAutoCompactionResult/_scheduleAutoCompactionRecovery/_resumeAgentAfterCompaction/_emitAutoCompactionUnavailableEnd), _processAgentEvent (95 dòng: _handleUserMessageQueueRemoval/_handleMessageEndPersistence/_handleAgentEndCompleted), _handleAgentEvent (108 dòng: _forwardAgentEventToSessionListeners + _mapMessageAndTurnEvents/_mapAgentStartEndEvents/_mapToolExecutionEvents/_mapErrorEvent/_mapMemoryRetrieveEvent), generateBranchSummary (97 dòng: buildSummaryPromptContext/extractSummaryFromLLMContent/buildFullSummary/summarizeWithLLM/buildFallbackSummary), TranscriptRow (96 dòng: renderUserMessage/renderAssistantMessage/renderToolMessage/renderBashMessage/renderCustomMessage/renderSkillMessage/renderCompactionMessage/renderBranchMessage/renderDefaultMessage), parseCommand (90 dòng: resolveSimpleCommandToken/parseNotCommand/parseFractionCommand/parseRootCommand/parseBinomCommand/parseMathbbCommand/parseOversetCommand/parseUndersetCommand/parsePlainWrapperCommand). Còn: navigateTree (166), executeLoop (510 dòng), tool-executor execute (275), proxy-stream (108/104), buildParams (190)/stream (172), main (372), recall (105), score (109), http-server start/handleHttpRequest, createAgentSessionRuntime (123), reload (104), createAgentSessionServices (117/56), createAgentSessionFromServices (103), executeBash (149/127), App.tsx, Editor.tsx, MultiLineInput, SessionSelector, matchesKey, generateSystemThemeColors (file-level max-lines ~27 file >500 dòng)."
-    },
-    {
-      "id": "task-24",
-      "content": "Re-run npm run typecheck và npm run test sau khi sửa",
-      "status": "pending"
-    },
-    {
-      "id": "task-25",
-      "content": "Xác nhận phạm vi: sửa toàn bộ 904 vi phạm (khuyến nghị) hay chỉ subset (complexity/size)",
-      "status": "pending",
-      "notes": "check FAIL: 904 errors + 79 warnings. typecheck PASS, test PASS. Cần user chọn scope trước khi sửa."
-    },
-    {
-      "id": "task-26",
-      "content": "Sửa no-console (138 lỗi) theo TODO task-20",
-      "status": "completed",
-      "notes": "Đã xong cùng task-20: no-console 138 → 0, no-unused-vars 1 → 0.",
-      "details": "console.* → logger.* (src/observability/logger.ts getLogger) trên 34 file; test liên quan cập nhật mock logger."
-    },
-    {
-      "id": "task-27",
-      "content": "Refactor src/agent/agent.ts constructor (115 dòng) — tách thành init methods theo pattern _initX",
-      "status": "completed",
-      "notes": "Constructor Agent (115 dòng) tách thành _initToolExecutor, _registerProvidedTools, _initContextBuilder, _initStrategy, _initQueues, _initRunner (mỗi method ≤50 dòng). 5 field dùng definite assignment (!). typecheck PASS; 39 file test src/agent (618 tests) PASS. File max-lines (1034>500) vẫn còn — xử lý ở mục file-level TODO."
-    },
-    {
-      "id": "task-28",
-      "content": "Refactor src/agent/agent-loop.ts: executeLoop (569 dòng, 162 stmts), _processTurnWithTools (76 dòng), _processTurnWithou",
-      "status": "in_progress",
-      "notes": "Đã xong: _processTurnWithTools (76 dòng) → _failTruncatedToolCallsIfAny + _executeTools + thân chính; _processTurnWithoutTools (118 dòng) → _extractTurnOutcome + _resolveTurnTruncation + _injectTruncationHint; executeLoop (569→510 dòng) tách _prepareRound (steering+context+llm request start) + _extractToolCalls + _processRoundTurns. Còn lại: streaming branch (~279 dòng) và turnEnded/after-loop/catch blocks của executeLoop — cần thiết kế async generator delegation cho streaming events. Xác minh: typecheck PASS; src/agent 39 files/618 tests PASS."
-    },
-    {
-      "id": "task-29",
-      "content": "Refactor src/session/session-manager-helpers.ts buildSessionContext (122 dòng, 47 stmts)",
-      "status": "completed",
-      "notes": "buildSessionContext (122 dòng) tách thành buildByIdMap + resolveLeaf + collectPath + deriveSessionState + appendMessageToList/appendKeptEntriesBeforeCompaction/appendPathEntries/appendPathMessages. typecheck PASS; 47 file test src/session (1044 tests) PASS."
-    },
-    {
-      "id": "task-30",
-      "content": "Fix no-unused-vars cursorInMiddle tại Editor.tsx:1031",
-      "status": "completed"
-    },
-    {
-      "id": "task-31",
-      "content": "Iteration 85: refactor handleHttpRequest (234 dòng) + start (85 dòng) trong http-server.ts",
-      "status": "completed",
-      "notes": "Iteration 85 (0fbdf0e) + 86 (269669c): handleHttpRequest + start đã tách xong; check 72→68 errors"
-    },
-    {
-      "id": "task-32",
-      "content": "Nhóm A — backend functions: proxy-stream createProxyStream+gen",
+      "content": "Batch 1: file nhỏ (1-3 any) — ~50 files",
       "status": "in_progress"
     },
     {
-      "id": "task-33",
-      "content": "Nhóm A — memory: retrieval score + engine recall + split 2 file >500",
-      "status": "pending"
+      "id": "task-2",
+      "content": "Batch 2: agent-session-interfaces + interactive-mode residual any (12+3)",
+      "status": "in_progress"
     },
     {
-      "id": "task-34",
-      "content": "Nhóm A — runtime: resource-loader reload, settings-manager withLock, agent-session-runtime createAgentSessionRuntime + s",
-      "status": "pending"
+      "id": "task-3",
+      "content": "Fix TS6133 + TS18048 (unused vars/imports) - batch 1",
+      "status": "in_progress",
+      "notes": "Dễ nhất, chỉ cần xóa hoặc thêm _ prefix"
     },
     {
-      "id": "task-35",
-      "content": "Nhóm A — session: agent-session-services 2 funcs, agent-session navigateTree + split agent-session/compaction/session-ma",
-      "status": "pending"
+      "id": "task-4",
+      "content": "Fix TS4111 (index signature) trong system-theme.ts (46 lỗi)",
+      "status": "in_progress"
     },
     {
-      "id": "task-36",
-      "content": "Nhóm A — agent: tool-executor execute, agent-loop executeLoop, split agent/agent.ts retry-policy/tool-executor/agent-loo",
-      "status": "pending"
-    },
-    {
-      "id": "task-37",
-      "content": "Nhóm A — llm/main/http: openai-compatible buildParams+stream; main.ts main + split; http-server split; interactive-contr",
-      "status": "pending"
-    },
-    {
-      "id": "task-38",
-      "content": "Nhóm B — TUI: App.tsx (3 funcs+split), Editor.tsx (1437/381+split), MultiLineInput, SessionSelector, TextInput, Keys mat",
-      "status": "pending"
-    },
-    {
-      "id": "task-39",
-      "content": "Nhóm B — ui-shared: Colors.ts, Latex.ts split; web/http-controller-bridge split",
-      "status": "pending"
+      "id": "task-5",
+      "content": "Split Terminal.ts into terminal-utils.ts + terminal-base.ts + Terminal.ts (base class)",
+      "status": "in_progress",
+      "notes": "Next task from TODO.md NHÓM HOÃN - Terminal.ts (774 lines, class stateful)"
     }
   ],
-  "nextId": 40
+  "nextId": 6
 }

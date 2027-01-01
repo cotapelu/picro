@@ -54,7 +54,7 @@ export function getShellConfig(customShellPath?: string): ShellConfig {
   if (process.platform === 'win32') {
     // 2. Try Git Bash in known locations
     const paths: string[] = [];
-    const programFiles = process.env.ProgramFiles;
+    const programFiles = process.env["ProgramFiles"];
     if (programFiles !== undefined && programFiles !== "") {
       paths.push(`${programFiles}\\Git\\bin\\bash.exe`);
     }

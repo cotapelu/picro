@@ -10,7 +10,7 @@ import { getLogger } from '../observability/logger.js';
 const logger = getLogger('picro');
 
 function isEnabled(): boolean {
-  return process.env.PI_TIMING === "1";
+  return process.env["PI_TIMING"] === "1";
 }
 
 const timings: Array<{ label: string; ms: number }> = [];

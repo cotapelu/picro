@@ -59,7 +59,7 @@ function renderModelOverlay({ props, controller, runtime, width, onClose }: Over
     <ModelSelector
       models={models}
       scopedModels={scopedModels}
-      currentModel={String(props.current ?? "")}
+      currentModel={String(props["current"] ?? "")}
       onSelect={(model) => {
         void controller.runCommand("model", `${model.provider}/${model.id}`);
         onClose();
@@ -71,7 +71,7 @@ function renderModelOverlay({ props, controller, runtime, width, onClose }: Over
 }
 
 function renderSessionOverlay({ props, controller, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const sessions = (props.sessions as SessionInfo[] | undefined) ?? [];
+  const sessions = (props["sessions"] as SessionInfo[] | undefined) ?? [];
   return (
     <SessionSelector
       sessions={sessions}
@@ -89,7 +89,7 @@ function renderSessionOverlay({ props, controller, width, onClose }: OverlayRend
 }
 
 function renderSettingsOverlay({ props, controller, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const rows = (props.settings as SettingRow[] | undefined) ?? [];
+  const rows = (props["settings"] as SettingRow[] | undefined) ?? [];
   return (
     <SettingsSelector
       settings={rows}
@@ -101,11 +101,11 @@ function renderSettingsOverlay({ props, controller, width, onClose }: OverlayRen
 }
 
 function renderThemeOverlay({ props, controller, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const themes = (props.themes as string[] | undefined) ?? ["dark", "light"];
+  const themes = (props["themes"] as string[] | undefined) ?? ["dark", "light"];
   return (
     <ThemeSelector
       themes={themes}
-      currentTheme={String(props.current ?? "dark")}
+      currentTheme={String(props["current"] ?? "dark")}
       onSelect={(name) => {
         void controller.runCommand("theme", name);
         onClose();
@@ -117,10 +117,10 @@ function renderThemeOverlay({ props, controller, width, onClose }: OverlayRender
 }
 
 function renderThinkingOverlay({ props, controller, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const levels = (props.levels as string[] | undefined) ?? ["off", "minimal", "low", "medium", "high", "xhigh"];
+  const levels = (props["levels"] as string[] | undefined) ?? ["off", "minimal", "low", "medium", "high", "xhigh"];
   return (
     <ThinkingSelector
-      currentLevel={String(props.current ?? "off")}
+      currentLevel={String(props["current"] ?? "off")}
       availableLevels={levels}
       onSelect={(level) => {
         void controller.runCommand("thinking", level);
@@ -141,11 +141,11 @@ function renderHelpOverlay({ width, onClose }: OverlayRenderOptions): React.Reac
 }
 
 function renderLoginOverlay({ props, controller, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const providers = (props.providers as Array<{ id: string; name: string; hasKey: boolean }>) ?? [];
+  const providers = (props["providers"] as Array<{ id: string; name: string; hasKey: boolean }>) ?? [];
   return (
     <LoginPanel
       providers={providers}
-      mode={props.mode as string | undefined}
+      mode={props["mode"] as string | undefined}
       onSetKey={(provider, apiKey) => void controller.setApiKey?.(provider, apiKey)}
       onRemoveKey={(provider) => void controller.removeApiKey?.(provider)}
       onCancel={onClose}
@@ -155,11 +155,11 @@ function renderLoginOverlay({ props, controller, width, onClose }: OverlayRender
 }
 
 function renderTreeOverlay({ props, controller, runtime, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const tree = (props.tree as never[]) ?? [];
+  const tree = (props["tree"] as never[]) ?? [];
   return (
     <TreeSelector
       tree={tree}
-      currentLeafId={(props.currentLeafId as string | null) ?? null}
+      currentLeafId={(props["currentLeafId"] as string | null) ?? null}
       onSelect={(entryId) => {
         const rt = runtime as unknown as {
           navigateTree(id: string): Promise<{ cancelled: boolean }>;
@@ -178,11 +178,11 @@ function renderTreeOverlay({ props, controller, runtime, width, onClose }: Overl
 }
 
 function renderForkOverlay({ props, controller, runtime, width, onClose }: OverlayRenderOptions): React.ReactNode {
-  const messages = (props.messages as Array<{ entryId: string; text: string }> | undefined) ?? [];
+  const messages = (props["messages"] as Array<{ entryId: string; text: string }> | undefined) ?? [];
   return (
     <UserMessageSelector
       messages={messages.map((m) => ({ id: m.entryId, text: m.text }))}
-      initialSelectedId={props.initialSelectedId as string | undefined}
+      initialSelectedId={props["initialSelectedId"] as string | undefined}
       onSelect={async (id) => {
         const result = await runtime.fork(id);
         if (!result.cancelled) {
@@ -199,10 +199,10 @@ function renderForkOverlay({ props, controller, runtime, width, onClose }: Overl
 function renderTrustOverlay({ props, runtime, width, onClose }: OverlayRenderOptions): React.ReactNode {
   return (
     <TrustSelector
-      cwd={String(props.cwd ?? runtime.cwd ?? ".")}
-      savedDecision={(props.savedDecision as null | undefined) ?? null}
-      projectTrusted={props.projectTrusted === true}
-      trustOptions={(props.trustOptions as never[]) ?? []}
+      cwd={String(props["cwd"] ?? runtime.cwd ?? ".")}
+      savedDecision={(props["savedDecision"] as null | undefined) ?? null}
+      projectTrusted={props["projectTrusted"] === true}
+      trustOptions={(props["trustOptions"] as never[]) ?? []}
       onSelect={() => onClose()}
       onCancel={onClose}
       width={width}

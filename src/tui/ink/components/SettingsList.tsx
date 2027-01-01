@@ -75,6 +75,8 @@ function renderListItem(
   width: number,
   theme: typeof defaultTheme,
 ): React.ReactNode {
+  void start;
+  void width;
   const isSelected = index === clamped;
   const cursor = isSelected ? theme.cursor : "  ";
   const labelPadded = item.label.padEnd(maxLabelWidth, " ");
@@ -155,6 +157,7 @@ function handleNavigationKeys(
   displayLength: number,
   setSelectedIndex: React.Dispatch<React.SetStateAction<number>>,
 ): boolean {
+  void key;
   if (kb.matches(data, "tui.select.up")) {
     setSelectedIndex((i) => (i <= 0 ? Math.max(0, displayLength - 1) : i - 1));
     return true;
@@ -235,6 +238,8 @@ function handleSettingsListKeyInput(
   onCancel: () => void,
   enableSearch: boolean,
 ): void {
+  void items;
+  void matchesKey;
   if (submenuValue !== null) {
     return;
   }

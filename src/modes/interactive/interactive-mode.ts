@@ -83,15 +83,10 @@ export class InteractiveMode {
   async start(): Promise<void> {
     const cwd = this.options.cwd || process.cwd();
     const agentDir = this.options.agentDir || getAgentDir();
-    const factory =
-      this.options.createRuntime ||
-      (async (_opts: any) => ({
-        diagnostics: [],
-        session: null as any,
-        services: null as any,
-      }));
-
-    this.runtime = await createAgentSessionRuntime(factory, {
+    // Trước đây ở đây có factory mặc định trả { session: null, services: null } —
+    // chỉ để qua type và không ai đọc (createAgentSessionRuntime chỉ merge
+    // result.diagnostics). optional param + guard sẵn có cho kết quả giống hệt.
+    this.runtime = await createAgentSessionRuntime(this.options.createRuntime, {
       cwd,
       agentDir,
       model: this.options.model,

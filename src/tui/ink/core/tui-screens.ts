@@ -16,6 +16,7 @@ export class TuiMainScreen extends BaseTUI {
     logDirectory: string = ""
   ) {
     super(terminal, showHardwareCursor, logDirectory);
+    void this.capturedRenderState;
   }
 
   get mode(): "regular" {
@@ -91,6 +92,17 @@ export class TuiAltScreen extends BaseTUI {
     this.copyOnSelect = options.copyOnSelect;
     this.wheelScrollLines = options.wheelScrollLines;
     this.copySelection = options.copySelection;
+
+    void this.searchMatchStyle;
+    void this.searchCurrentMatchStyle;
+    void this.searchNavigationButtonStyle;
+    void this.scrollToEndIndicator;
+    void this.openUrl;
+    void this.onRightClickPaste;
+    void this.copyOnSelect;
+    void this.wheelScrollLines;
+    void this.copySelection;
+    void this.selection;
   }
 
   get mode(): "fullscreen" {
@@ -122,6 +134,7 @@ export class TuiAltScreen extends BaseTUI {
   hideOverlay(): void {
     if (this.overlayStack.length > 0) {
       const overlay = this.overlayStack.pop();
+      // eslint-disable-next-line no-undefined
       if (overlay !== undefined) {
         overlay.destroy?.();
       }

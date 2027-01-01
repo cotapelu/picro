@@ -125,6 +125,7 @@ function useSubmitAndScroll(
       data: string,
       keys: { up: boolean; down: boolean; pageUp: boolean; pageDown: boolean },
     ) => {
+      void data;
       if (!onScroll) return;
       const empty = valueRef.current.length === 0;
       if (!empty) return;

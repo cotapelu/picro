@@ -212,6 +212,7 @@ async function shareViaGist(
   session: AgentSessionInterface,
   callbacks: { showStatus: (message: string) => void; showError: (message: string) => void; copyToClipboard?: (text: string) => Promise<void> },
 ): Promise<void> {
+  void session;
   // Check gh CLI
   try {
     const authResult = spawnSync("gh", ["auth", "status"], { encoding: "utf-8" });

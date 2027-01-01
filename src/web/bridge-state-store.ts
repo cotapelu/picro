@@ -118,21 +118,21 @@ export class BridgeStateStore {
   // ---- Snapshot + server message ------------------------------------------
 
   applySnapshot(state: Record<string, any>): void {
-    this.messages = state.messages ?? [];
-    this.status = state.status ?? this.status;
-    this.toasts = state.toasts ?? [];
-    this.transcript = state.transcript ?? [];
-    this.queue = state.queue ?? this.queue;
-    this.history = state.history ?? [];
-    this.footer = state.footer ?? EMPTY_FOOTER;
-    this.toolsExpanded = state.toolsExpanded ?? false;
-    this.thinkingHidden = state.thinkingHidden ?? false;
-    this.promptTemplates = state.promptTemplates ?? [];
-    this.extensionCommands = state.extensionCommands ?? [];
-    this.skillCommands = state.skillCommands ?? [];
-    this.transformerMetadata = state.transformers ?? [];
-    this.authProviders = state.authProviders ?? [];
-    if (state.editorState) this.editor.setLocalEditor(state.editorState);
+    this.messages = state["messages"] ?? [];
+    this.status = state["status"] ?? this.status;
+    this.toasts = state["toasts"] ?? [];
+    this.transcript = state["transcript"] ?? [];
+    this.queue = state["queue"] ?? this.queue;
+    this.history = state["history"] ?? [];
+    this.footer = state["footer"] ?? EMPTY_FOOTER;
+    this.toolsExpanded = state["toolsExpanded"] ?? false;
+    this.thinkingHidden = state["thinkingHidden"] ?? false;
+    this.promptTemplates = state["promptTemplates"] ?? [];
+    this.extensionCommands = state["extensionCommands"] ?? [];
+    this.skillCommands = state["skillCommands"] ?? [];
+    this.transformerMetadata = state["transformers"] ?? [];
+    this.authProviders = state["authProviders"] ?? [];
+    if (state["editorState"]) this.editor.setLocalEditor(state["editorState"]);
   }
 
   handleServerMessage(raw: string): void {

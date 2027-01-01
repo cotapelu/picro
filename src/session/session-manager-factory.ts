@@ -29,8 +29,8 @@ export function sessionManagerCreate(
     sessionDir ??
     getDefaultSessionDir(
       cwd,
-      process.env.PI_AGENT_DIR ||
-        join(process.env.HOME || "", ".pi", "agent")
+      process.env["PI_AGENT_DIR"] ||
+        join(process.env["HOME"] || "", ".pi", "agent")
     );
   return SessionManager.createInstance(cwd, dir, undefined, true);
 }
@@ -62,8 +62,8 @@ export function sessionManagerContinueRecent(
     sessionDir ??
     getDefaultSessionDir(
       cwd,
-      process.env.PI_AGENT_DIR ||
-        join(process.env.HOME || "", ".pi", "agent")
+      process.env["PI_AGENT_DIR"] ||
+        join(process.env["HOME"] || "", ".pi", "agent")
     );
   const mostRecent = findMostRecentSession(dir);
   if (mostRecent) {

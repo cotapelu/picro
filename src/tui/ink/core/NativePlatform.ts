@@ -33,11 +33,11 @@ function findCommand(name: string): string | undefined {
 
 /** Clipboard Linux qua xsel/xclip/wl-paste. */
 function createLinuxClipboard(): NativeClipboard | undefined {
-  const hasDisplay = Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+  const hasDisplay = Boolean(process.env["DISPLAY"] || process.env["WAYLAND_DISPLAY"]);
   if (!hasDisplay && process.platform === "linux") return undefined;
 
   const reader =
-    (process.env.WAYLAND_DISPLAY && findCommand("wl-paste")) ||
+    (process.env["WAYLAND_DISPLAY"] && findCommand("wl-paste")) ||
     findCommand("xsel") ||
     findCommand("xclip");
 

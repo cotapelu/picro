@@ -5,7 +5,6 @@
 // Bắt chước nguyên tắc pi-mono InteractiveMode: chạy TUI fullscreen,
 // fallback sang readline khi stdin không phải raw-mode TTY.
 
-import React from "react";
 import readline from "node:readline";
 import { render } from "ink";
 import { App } from "./App.js";

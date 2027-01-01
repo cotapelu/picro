@@ -287,7 +287,7 @@ export class AgentLoop {
         if (this.config.setModel) {
           this.config.setModel(overrides.model);
         } else {
-          this.state.metadata.nextModel = overrides.model;
+          this.state.metadata["nextModel"] = overrides.model;
         }
       }
       if (overrides?.context) {
