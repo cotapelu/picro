@@ -88,6 +88,119 @@ async function readWithIdleTimeout(
   }
 }
 
+/** State chia sẻ giữa các ranh giới generator: đã thấy terminal event (done/error) chưa. */
+interface ProxyStreamRunState {
+  sawTerminalEvent: boolean;
+}
+
+/** Dựng body JSON gửi tới proxy. */
+function buildProxyRequestBody(
+  options: ProxyOptions,
+  model: any,
+  context: any,
+  streamOptions: any,
+): unknown {
+  return {
+    model,
+    context,
+    options: {
+      temperature: options.temperature,
+      maxTokens: options.maxTokens,
+      reasoning: options.reasoning,
+      sessionId: streamOptions?.sessionId,
+    },
+  };
+}
+
+/** POST tới proxy + kiểm tra response + extract reader. Throw khi !ok / không có body. */
+async function openProxyResponse(
+  options: ProxyOptions,
+  model: any,
+  context: any,
+  streamOptions: any,
+): Promise<ReadableStreamDefaultReader<Uint8Array>> {
+  const response = await fetch(`${options.proxyUrl}/api/stream`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${options.authToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(buildProxyRequestBody(options, model, context, streamOptions)),
+    signal: options.signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(extractProxyError(await response.json().catch(() => null), response.status, response.statusText));
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error('No response body');
+  }
+  return reader;
+}
+
+/** Vòng đọc SSE: decode → tách dòng → processStreamLine → yield event; đánh dấu terminal event. */
+async function* readProxySSE(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  options: ProxyOptions,
+  partial: AssistantTurn,
+  state: ProxyStreamRunState,
+): AsyncGenerator<LLMStreamEvent, void, unknown> {
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    if (options.signal?.aborted) {
+      throw new Error('Request aborted');
+    }
+
+    const { done, value } = await readWithIdleTimeout(reader, options.signal);
+
+    if (done || !value) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      for (const event of processStreamLine(line, decoder, buffer, partial, options.signal)) {
+        if (event.type === 'done' || event.type === 'error') {
+          state.sawTerminalEvent = true;
+        }
+        yield event;
+      }
+    }
+  }
+}
+
+/** Event done cuối cùng khi stream kết thúc không có terminal event từ provider. */
+function buildProxyDoneEvent(partial: AssistantTurn): LLMStreamEvent {
+  return {
+    type: 'done',
+    reason: 'stop',
+    usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+    message: partial,
+  };
+}
+
+/** Event error yield khi stream thất bại (phân biệt aborted vs error). */
+function buildProxyErrorEvent(options: ProxyOptions, partial: AssistantTurn, error: any): LLMStreamEvent {
+  return {
+    type: 'error',
+    reason: options.signal?.aborted ? 'aborted' : 'error',
+    error: {
+      ...partial,
+      errorMessage: error.message,
+      stopReason: 'error',
+    },
+  };
+}
+
+/**
+ * Stream function that proxies requests through a server.
+ * Reconstructs assistant message from delta events.
+ */
 export function createProxyStream(
   options: ProxyOptions
 ): (model: any, context: any, streamOptions?: any) => AsyncIterable<LLMStreamEvent> {
@@ -100,40 +213,9 @@ export function createProxyStream(
     };
 
     let onAbort: (() => void) | undefined;
-    let sawTerminalEvent = false;
-    let lastActivity = Date.now();
 
     try {
-      const response = await fetch(`${options.proxyUrl}/api/stream`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${options.authToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model,
-          context,
-          options: {
-            temperature: options.temperature,
-            maxTokens: options.maxTokens,
-            reasoning: options.reasoning,
-            sessionId: streamOptions?.sessionId,
-          },
-        }),
-        signal: options.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(extractProxyError(await response.json().catch(() => null), response.status, response.statusText));
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error('No response body');
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = '';
+      const reader = await openProxyResponse(options, model, context, streamOptions);
 
       // Setup abort
       onAbort = () => {
@@ -143,52 +225,19 @@ export function createProxyStream(
         options.signal.addEventListener('abort', onAbort);
       }
 
-      while (true) {
-        if (options.signal?.aborted) {
-          throw new Error('Request aborted');
-        }
-
-        const { done, value } = await readWithIdleTimeout(reader, options.signal);
-
-        if (done || !value) break;
-
-        lastActivity = Date.now();
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          for (const event of processStreamLine(line, decoder, buffer, partial, options.signal)) {
-            if (event.type === 'done' || event.type === 'error') {
-              sawTerminalEvent = true;
-            }
-            yield event;
-          }
-        }
+      const state: ProxyStreamRunState = { sawTerminalEvent: false };
+      for await (const event of readProxySSE(reader, options, partial, state)) {
+        yield event;
       }
 
-      if (!sawTerminalEvent) {
+      if (!state.sawTerminalEvent) {
         throw new Error('Stream ended without terminal event (no done/error from provider)');
       }
 
       // Emit final done
-      yield {
-        type: 'done',
-        reason: 'stop',
-        usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
-        message: partial,
-      };
+      yield buildProxyDoneEvent(partial);
     } catch (error: any) {
-      yield {
-        type: 'error',
-        reason: options.signal?.aborted ? 'aborted' : 'error',
-        error: {
-          ...partial,
-          errorMessage: error.message,
-          stopReason: 'error',
-        },
-      };
+      yield buildProxyErrorEvent(options, partial, error);
     } finally {
       if (options.signal && onAbort) {
         options.signal.removeEventListener('abort', onAbort);
