@@ -35,8 +35,13 @@
     {
       "id": "task-7",
       "content": "Iteration 122: Split interactive-controller.ts (2938) into interactive-controller-base.ts + InteractiveController extend",
+      "status": "completed"
+    },
+    {
+      "id": "task-8",
+      "content": "Iteration 123: Split Editor.tsx (1763 lines) into editor-base.ts + Editor.tsx thin component",
       "status": "in_progress"
     }
   ],
-  "nextId": 8
+  "nextId": 9
 }

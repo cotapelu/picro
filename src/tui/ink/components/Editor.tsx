@@ -31,141 +31,36 @@ import type {
 import { getKeybindings } from "../core/Keybindings.js";
 import { editInExternalEditor } from "../core/ExternalEditor.js";
 import { readClipboardText, readClipboardImage } from "../../../utils/clipboard.js";
-import { getLogger } from '../../../observability/logger.js';
-const DEFAULT_ROWS = 24;
-const DEFAULT_WIDTH = 80;
-const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 50;
-const SCALE_FACTOR = 0.3;
-const logger = getLogger('picro');
-
-export interface EditorProps {
-  /** Báo chiều cao THỰC TẾ của editor lên cha để cha trừ vào khung nhìn transcript. */
-  onHeightChange?: (lines: number) => void;
-  /** Lịch sử lệnh đã gửi (mới nhất trước) để du lịch bằng mũi tên lên/xuống. */
-  history?: readonly string[];
-  value?: string;
-  /** Nhà cung cấp gợi ý (lệnh slash + đường dẫn). Không truyền = tắt autocomplete. */
-  autocompleteProvider?: AutocompleteProvider;
-  /** Số mục gợi ý tối đa. */
-  autocompleteMaxVisible?: number;
-  onSubmit?: (text: string) => void;
-  onChange?: (text: string) => void;
-  /** Tắt hành vi tự gửi (vd khi hội thoại đang xử lý). */
-  disableSubmit?: boolean;
-  /** Chiều rộng khung nhìn để wrap; mặc định 80. */
-  width?: number;
-  /**
-   * Nhận phím điều hướng (mũi tên lên/xuống, PageUp/PageDown) để lớp ngoài can
-   * thiệp — ví dụ cuộn transcript khi ô nhập rỗng thay vì duyệt lịch sử.
-   */
-  onKey?: (data: string, keys: { up: boolean; down: boolean; pageUp: boolean; pageDown: boolean }) => void;
-  /**
-   * Alt+Enter: xếp hàng nội dung thay vì gửi/xuống dòng (pi-mono
-   * app.message.followUp). Terminal không có Shift+Enter thường gửi alt+enter
-   * cho hành động này.
-   */
-  onQueue?: (text: string) => void;
-  /** Ctrl+T: mở rộng/thu gọn tool output (pi-mono app.tools.expand). */
-  onToggleExpand?: () => void;
-  /** Hành động ứng dụng theo phím (pi-mono `onAction("app.*")`).
-   * Editor là component duy nhất nhận useInput nên mọi phím toàn cục phải đi
-   * qua đây: Ctrl+C/D/Z, Esc, Ctrl+G, Ctrl+V, Ctrl+P/N.
-   */
-  onAppAction?: (action: AppAction) => void;
-  /** Ô nhập đang ở chế độ bash ("!" đầu dòng) → viền đổi màu. */
-  bashMode?: boolean;
-  /** Có hộp tìm kiếm đang mở không? (để route phím). */
-  searchActive?: boolean;
-  /** Callback thay đổi truy vấn tìm kiếm. */
-  onSearchChange?: (query: string) => void;
-  /** Callback nhấn Enter trong hộp tìm kiếm (chuyển kết quả tiếp). */
-  onSearchSubmit?: () => void;
-  /** Callback nhấn Esc trong hộp tìm kiếm (đóng hộp). */
-  onSearchCancel?: () => void;
-  /** Lấy cwd hiện tại cho autocomplete basePath (backend qua contract). */
-  getCwd?: () => string;
-}
-
-/**
- * Danh tính phím -> hành động ứng dụng (pi-mono `onAction("app.*")`).
- *
- * So bằng DANH TÍNH phím, không phải byte: Ink giao Ctrl+C như ("c", ctrl) nên
- * so byte `data === "\x03"` không bao giờ đúng (xem core/InkKeys.ts).
- */
-const APP_ACTION_KEYS: Record<string, AppAction> = {
-  "ctrl+c": "clear",
-  "ctrl+d": "exit",
-  "ctrl+z": "suspend",
-  escape: "escape",
-  "ctrl+g": "externalEditor",
-  "ctrl+v": "clipboardPaste",
-  "ctrl+p": "modelCycleForward",
-  "ctrl+n": "modelCycleBackward",
-  "ctrl+o": "dequeue",
-  "ctrl+y": "copyMessage",
-  "ctrl+shift+p": "thinkingCycleForward",
-  "ctrl+shift+n": "thinkingCycleBackward",
-  "ctrl+shift+t": "toggleThinkingBlock",
-  "ctrl+shift+f": "transcriptSearch",
-};
-
-/** Hành động ứng dụng editor gửi lên lớp controller. */
-export type AppAction =
-  | "clear" // Ctrl+C (app.clear)
-  | "exit" // Ctrl+D (app.exit)
-  | "suspend" // Ctrl+Z (app.suspend)
-  | "escape" // Esc
-  | "externalEditor" // Ctrl+G (app.editor.external)
-  | "clipboardPaste" // Ctrl+V
-  | "modelCycleForward" // Ctrl+P (app.model.cycleForward)
-  | "modelCycleBackward" // Ctrl+N (app.model.cycleBackward)
-  | "dequeue" // Ctrl+O (app.message.dequeue)
-  | "copyMessage" // Ctrl+Y (app.message.copy)
-  | "thinkingCycleForward" // Ctrl+Shift+P
-  | "thinkingCycleBackward" // Ctrl+Shift+N
-  | "toggleThinkingBlock" // Ctrl+Shift+T
-  | "transcriptSearch"; // Ctrl+Shift+F (tìm trong transcript)
-
-interface EditorState {
-  lines: string[];
-  cursorLine: number;
-  cursorCol: number;
-}
-
-interface EditorSnapshot extends EditorState {
-  pastes: Map<number, string>;
-  pasteCounter: number;
-}
-
-interface LayoutLine {
-  text: string;
-  hasCursor: boolean;
-  cursorPos?: number;
-}
-
-interface VisualLine {
-  logicalLine: number;
-  startCol: number;
-  length: number;
-}
-
-interface TextChunk {
-  text: string;
-  startIndex: number;
-  endIndex: number;
-}
-
-const PASTE_MARKER_REGEX = /\[paste #(\d+)( (\+\d+ lines|\d+ chars))?\]/g;
-const PASTE_MARKER_SINGLE = /^\[paste #(\d+)( (\+\d+ lines|\d+ chars))?\]$/;
-const MAX_HISTORY = 100;
-const PASTE_MAX_LINES = 10;
-const PASTE_MAX_CHARS = 1000;
-
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-function segmentsOf(text: string): string[] {
-  return [...graphemeSegmenter.segment(text)].map((s) => s.segment);
-}
+// Types, constants, pure functions moved to editor-base.ts
+import {
+  DEFAULT_ROWS,
+  DEFAULT_WIDTH,
+  DEFAULT_AUTOCOMPLETE_MAX_VISIBLE,
+  SCALE_FACTOR,
+  logger,
+  APP_ACTION_KEYS,
+  PASTE_MARKER_REGEX,
+  PASTE_MARKER_SINGLE,
+  MAX_HISTORY,
+  PASTE_MAX_LINES,
+  PASTE_MAX_CHARS,
+  graphemeSegmenter,
+  segmentsOf,
+  wordWrapLine,
+  closeOverflowingLine,
+  emitOversizedGrapheme,
+  buildGraphemeIndex,
+  wrapLineIntoDisplay,
+  providerCommands,
+  type EditorProps,
+  type AppAction,
+  type EditorState,
+  type EditorSnapshot,
+  type LayoutLine,
+  type VisualLine,
+  type TextChunk,
+  type EditorHandle,
+} from "./editor-base.js";
 
 /** Chiều cao terminal hiện tại (theo dõi resize), dùng cho vùng xem editor. */
 function useTerminalRows(): number {
@@ -180,140 +75,6 @@ function useTerminalRows(): number {
   return rows;
 }
 
-/** Wrap một dòng thành chunk có đánh chỉ số nguồn. */
-function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
-  if (!line || maxWidth <= 0) return [{ text: "", startIndex: 0, endIndex: 0 }];
-  if (visibleWidth(line) <= maxWidth) {
-    return [{ text: line, startIndex: 0, endIndex: line.length }];
-  }
-
-  const chunks: TextChunk[] = [];
-  const segments = segmentsOf(line);
-  const graphemeIndex = buildGraphemeIndex(segments);
-  const currentWidth = 0;
-  const chunkStart = 0;
-  const wrapOppIndex = -1;
-  const wrapOppWidth = 0;
-
-  const state: WrapState = { currentWidth, chunkStart, wrapOppIndex, wrapOppWidth };
-
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    const gWidth = visibleWidth(seg);
-    const charIndex = graphemeIndex[i];
-    const isWs = isWhitespaceChar(seg);
-
-    if (state.currentWidth + gWidth > maxWidth) {
-      closeOverflowingLine(line, maxWidth, state, chunks, charIndex, gWidth);
-    }
-
-    if (gWidth > maxWidth) {
-      // Một grapheme rộng hơn cả khung: đệ quy tách nó thành nhiều dòng.
-      state.chunkStart = emitOversizedGrapheme(line, seg, charIndex, maxWidth, chunks, state);
-      continue;
-    }
-
-    state.currentWidth += gWidth;
-    const next = segments[i + 1];
-    if (isWs && next && !isWhitespaceChar(next)) {
-      state.wrapOppIndex = graphemeIndex[i + 1] ?? 0;
-      state.wrapOppWidth = state.currentWidth;
-    }
-  }
-  chunks.push({ text: line.slice(state.chunkStart), startIndex: state.chunkStart, endIndex: line.length });
-  return chunks;
-}
-
-/** Trạng thái hiện tại trong vòng lặp wrap (tránh closure). */
-interface WrapState {
-  currentWidth: number;
-  chunkStart: number;
-  wrapOppIndex: number;
-  wrapOppWidth: number;
-}
-
-/** Đóng dòng hiện tại khi thêm grapheme sẽ vượt maxWidth. */
-function closeOverflowingLine(
-  line: string,
-  maxWidth: number,
-  state: WrapState,
-  chunks: TextChunk[],
-  charIndex: number,
-  gWidth: number,
-): void {
-  if (state.wrapOppIndex >= 0 && state.currentWidth - state.wrapOppWidth + gWidth <= maxWidth) {
-    chunks.push({ text: line.slice(state.chunkStart, state.wrapOppIndex), startIndex: state.chunkStart, endIndex: state.wrapOppIndex });
-    state.chunkStart = state.wrapOppIndex;
-    state.currentWidth -= state.wrapOppWidth;
-  } else if (state.chunkStart < charIndex) {
-    chunks.push({ text: line.slice(state.chunkStart, charIndex), startIndex: state.chunkStart, endIndex: charIndex });
-    state.chunkStart = charIndex;
-    state.currentWidth = 0;
-  }
-  state.wrapOppIndex = -1;
-}
-
-/** Đẩy một grapheme rộng hơn maxWidth thành nhiều chunk, trả về chunkStart mới. */
-function emitOversizedGrapheme(
-  line: string,
-  seg: string,
-  charIndex: number,
-  maxWidth: number,
-  chunks: TextChunk[],
-  state: WrapState,
-): number {
-  void line;
-  const sub = wordWrapLine(seg, maxWidth);
-  for (let j = 0; j < sub.length - 1; j++) {
-    const sc = sub[j];
-    chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
-  }
-  const last = sub[sub.length - 1];
-  state.currentWidth = visibleWidth(last.text);
-  state.wrapOppIndex = -1;
-  return charIndex + last.startIndex;
-}
-
-/** Tạo mapping index grapheme từ các segments. */
-function buildGraphemeIndex(segments: string[]): number[] {
-  const index: number[] = [];
-  let offset = 0;
-  for (const seg of segments) {
-    index.push(offset);
-    offset += seg.length;
-  }
-  return index;
-}
-
-/** Ngắt một dòng logic thành các dòng hiển thị. */
-function wrapLineIntoDisplay(line: string, maxWidth: number): string[] {
-  if (line.length <= maxWidth) return [line];
-  return wrapTextWithAnsi(line, maxWidth);
-}
-
-export interface EditorHandle {
-  /** Nội dung hiển thị trong editor (chưa mở rộng paste marker). */
-  getText(): string;
-  /** Đặt lại nội dung (ví dụ sau khi gửi, hoặc khôi phục tin nhắn đã queue). */
-  setText(text: string): void;
-  /** Chèn văn bản tại con trỏ (clipboard paste, khôi phục hàng đợi). */
-  insert(text: string): void;
-  /** Vị trí con trỏ (0-based) trong chuỗi nhiều dòng. */
-  getCursor(): number;
-  /** Thêm vào lịch sử duyệt bằng mũi tên lên/xuống. */
-  addToHistory(text: string): void;
-}
-
-/**
- * Lấy danh sách lệnh slash từ provider (nếu provider là CombinedAutocompleteProvider).
- *
- * AutocompleteProvider chuẩn không nhất thiết phải khai báo commands, nên ta đọc
- * field nội bộ qua duck-typing thay vì ép kiểu.
- */
-function providerCommands(provider: AutocompleteProvider): SlashCommand[] | undefined {
-  const commands = (provider as unknown as { commands?: SlashCommand[] }).commands;
-  return Array.isArray(commands) ? commands : undefined;
-}
 
 const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
   (
@@ -1759,5 +1520,5 @@ EditorInner.displayName = "Editor";
 
 const EditorMemo = memo(EditorInner);
 export default EditorMemo;
-export { EditorInner, EditorMemo as Editor };
+export { EditorInner, EditorMemo as Editor, EditorHandle, AppAction };
 

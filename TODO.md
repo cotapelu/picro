@@ -96,7 +96,7 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 | src/agent/agent-loop.ts | 1833 | class stateful | ✅ (iter 120: tách agent-loop-base.ts + AgentLoop extends AgentLoopBase, 1833→21+1833; agent-loop-base.ts vẫn >500 cần split thêm) |
 | src/session/agent-session.ts | 2530 | class stateful | ✅ (iter 121: tách agent-session-base.ts + AgentSession extends AgentSessionBase, 2530→26+2530; agent-session-base.ts vẫn >500 cần split thêm) |
 | src/modes/interactive/interactive-controller.ts | 2927 | class stateful | ✅ (iter 122: tách interactive-controller-base.ts + InteractiveController extends InteractiveControllerBase, 2938→24+2938; interactive-controller-base.ts vẫn >500 cần split thêm) |
-| src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
+| src/tui/ink/components/Editor.tsx | 1762 | component stateful | ✅ (iter 123: tách editor-base.ts + Editor.tsx component, 1763→173+~1300; editor-base.ts có types, constants, pure functions; Editor.tsx còn component body) |
 
 **Phương án:** base-class 1 cấp (thực hiện đã ở iter 117 session-manager) — nhanh hơn, đổi hierarchy ít, method move nguyên văn.
 

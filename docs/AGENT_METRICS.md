@@ -2449,3 +2449,13 @@ management, and OOM safeguards all ported and working.
 - **Kỹ thuật:** tách `export class InteractiveController` thành `export class InteractiveControllerBase` trong interactive-controller-base.ts, interactive-controller.ts thành thin subclass. Static methods `SESSION_EVENT_HANDLERS` và `COMMAND_DISPATCH` được di chuyển vào base class, type annotation `self: InteractiveController` → `self: InteractiveControllerBase`. Re-export types (ChatMessage, RuntimeStatus, etc.) để các file khác import từ './interactive-controller.js' vẫn hoạt động.
 - **Verification:** typecheck 0; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, interactive-controller-base.ts vẫn >500).
 - **Lesson:** Base-class split hoạt động cho class có static methods (SESSION_EVENT_HANDLERS, COMMAND_DISPATCH) - chỉ cần cập nhật type annotation `self` và re-export types. interactive-controller-base.ts vẫn >500 lines — cần split thêm thành nhiều base class hoặc collaborator class.
+
+### Iteration 123 (2027-01-01) — Split Editor.tsx (1763→173+~1300)
+
+- **Phương án:** Tách types, constants, pure functions ra editor-base.ts, giữ Editor.tsx làm component component (React.forwardRef). Không dùng base-class pattern vì Editor là functional component (React.forwardRef), không phải class.
+- **Kỹ thuật:** 
+  - editor-base.ts (173): Tất cả types (EditorProps, AppAction, EditorState, EditorSnapshot, LayoutLine, VisualLine, TextChunk, EditorHandle), constants (DEFAULT_ROWS, DEFAULT_WIDTH, etc.), pure functions (segmentsOf, wordWrapLine, closeOverflowingLine, emitOversizedGrapheme, buildGraphemeIndex, wrapLineIntoDisplay, providerCommands)
+  - Editor.tsx (~1300): Component body (state, handlers, useInput, JSX render) import từ editor-base.ts
+  - useTerminalRows (React hook) giữ trong Editor.tsx vì dùng useState/useEffect
+- **Verification:** typecheck 0; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, editor-base.ts vẫn <500 nên OK, nhưng Editor.tsx component body vẫn >500 lines và có hàm >50 statements — cần split thêm component body nếu muốn giảm error)
+- **Lesson:** Tách types/constants/pure functions từ React component ra file riêng giúp giảm file size, nhưng component body (JSX + hooks) vẫn còn lớn. Cần tách thêm component body thành custom hooks hoặc sub-components để giảm max-lines-per-function.
