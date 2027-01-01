@@ -2124,3 +2124,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Promise executor lớn = state machine ngầm; đưa state vào context object + tách từng phase (spawn/timeout/abort/accumulate/result) thành hàm thuần giúp orchestrator ≤50 dòng mà không đổi hành vi (early-return trong `appendOutputChunk` tương đương nhánh `else if (!tempFilePath)` vì tempFilePath chỉ được tạo khi đã vượt cap).
+
+### Iteration 85 (2027-01-01) — handleHttpRequest (234 dòng, 133 stmts) tách thành route table
+
+- **Focus:** Tiếp task-23: tách `handleHttpRequest` (234 dòng, 133 stmts) trong `src/modes/http/http-server.ts` — 14 route (`/health`, `/api/auth/exchange`, `/metrics`, static, `/api/state`, `/api/sessions`, `/api/session-tree`, `/api/path-suggestions`, `/api/action`, `/api/editor-state`, `/sessions`, `/prompt`, `/messages`, `/status`) mỗi route thành method riêng `routeX(ctx): Promise<boolean>`; dispatcher `dispatchRoute` chạy theo thứ tự (pattern `.call(this, ctx)` giống `dispatchAction` sẵn có); 404 còn lại trong `handleHttpRequest` (~12 dòng). Thêm `sendJson(res, status, payload)` gom 20+ chỗ `writeHead+end(JSON.stringify(...))` trùng lặp; interface `HttpRequestContext {req,res,url,method,path}` trung chuyển. Hành vi giữ nguyên 100%: thứ tự route, auth re-check `/metrics`, error mapping 400/409/500 của `/api/action`, idempotency F-17, ticket F-11, validate editor-state.
+- **Files Changed:** `src/modes/http/http-server.ts` — thêm `HttpRequestContext`, `sendJson`, `dispatchRoute`, 14 `routeX`; `handleHttpRequest` còn ~12 dòng.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/modes/http/http-server.ts` → không còn vi phạm `handleHttpRequest` (chỉ còn pre-existing: `start` 85/83, file max-lines 994); `npx vp test run src/modes/http` → 2 files / 97 tests PASS; `npx vp test run src/web` → 5 files / 28 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** Route chain dài = bảng điều phối; mỗi route là trách nhiệm riêng trả `boolean` (đã xử lý chưa) giữ thứ tự ưu tiên như if-chain cũ; helper `sendJson`消灭 duplication thay vì nhân bản writeHead theo từng route.

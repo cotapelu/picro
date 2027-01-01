@@ -52,6 +52,15 @@ interface HttpServerOptions {
   quiet?: boolean;
 }
 
+/** Bối cảnh một request HTTP đang được dispatch qua các route. */
+interface HttpRequestContext {
+  req: http.IncomingMessage;
+  res: http.ServerResponse;
+  url: string;
+  method: string;
+  path: string;
+}
+
 /** Hard cap on request bodies: unbounded accumulation let any client OOM the agent process. */
 const MAX_BODY_BYTES = 10 * KILOBYTE * KILOBYTE; // 10MB
 
@@ -420,240 +429,272 @@ export class HttpServer {
     };
   }
 
+  /** Gửi phản hồi JSON — gom 20+ chỗ writeHead+end trùng lặp. */
+  private sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(payload));
+  }
+
+  /** Dispatch request tới route đầu tiên khớp; false = 404. */
+  private async dispatchRoute(ctx: HttpRequestContext): Promise<boolean> {
+    const routes: ReadonlyArray<(ctx: HttpRequestContext) => Promise<boolean>> = [
+      this.routeHealth,
+      this.routeAuthExchange,
+      this.routeMetrics,
+      this.routeStatic,
+      this.routeApiState,
+      this.routeApiSessions,
+      this.routeApiSessionTree,
+      this.routeApiPathSuggestions,
+      this.routeApiAction,
+      this.routeEditorState,
+      this.routeLegacySessions,
+      this.routePrompt,
+      this.routeMessages,
+      this.routeStatus,
+    ];
+    for (const route of routes) {
+      if (await route.call(this, ctx)) return true;
+    }
+    return false;
+  }
+
+  private async routeHealth(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/health" || ctx.method !== "GET") return false;
+    this.sendJson(ctx.res, STATUS_OK, { status: "ok", timestamp: Date.now() });
+    return true;
+  }
+
+  /**
+   * Đổi ticket one-time lấy token cho Web UI (F-11 — AUDIT.md): URL mở
+   * Chrome chỉ chứa ticket; token dài hạn không bao giờ đi qua URL.
+   */
+  private async routeAuthExchange(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/auth/exchange" || ctx.method !== "POST") return false;
+    const { req, res } = ctx;
+    try {
+      const body = JSON.parse(await this.readBody(req)) as { ticket?: unknown };
+      if (!this.consumeWebTicket(body.ticket)) {
+        this.sendJson(res, STATUS_FORBIDDEN, { error: "Invalid, expired, or already-used ticket" });
+        return true;
+      }
+      this.sendJson(res, STATUS_OK, { token: this.authToken });
+    } catch (err: any) {
+      // JSON hỏng là lỗi client (400), không phải lỗi server (500).
+      const isBadRequest = err?.statusCode === STATUS_BAD_REQUEST || err instanceof SyntaxError;
+      this.sendJson(res, isBadRequest ? STATUS_BAD_REQUEST : STATUS_SERVER_ERROR, {
+        error: err.message || "Ticket exchange failed",
+      });
+    }
+    return true;
+  }
+
+  /** Prometheus metrics (text format) — auth required (system info). */
+  private async routeMetrics(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/metrics" || ctx.method !== "GET") return false;
+    const { req, res } = ctx;
+    if (!this.checkAuth(req)) {
+      this.sendUnauthorized(res);
+      return true;
+    }
+    res.writeHead(STATUS_OK, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+    res.end(globalRetryMetrics.toTextFormat());
+    return true;
+  }
+
+  /** Static Web UI bundle (dist/web) — chỉ file tĩnh, không traverse được. */
+  private async routeStatic(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.method !== "GET") return false;
+    return this.serveStatic(ctx.path, ctx.res);
+  }
+
+  /** Snapshot toàn bộ state (Web pre-fetch). */
+  private async routeApiState(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/state" || ctx.method !== "GET") return false;
+    this.sendJson(ctx.res, STATUS_OK, { state: this.buildSnapshot() });
+    return true;
+  }
+
+  /** Danh sách phiên theo phạm vi (backend lọc cwd). */
+  private async routeApiSessions(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/sessions" || ctx.method !== "GET") return false;
+    const { res, url } = ctx;
+    try {
+      const scopeParam = new URL(url, "http://localhost").searchParams.get("scope");
+      const scope: SessionScope = scopeParam === "all" ? "all" : "current";
+      const c = this.options.controller as InteractiveControllerLike;
+      const sessions = c.getSessions ? await c.getSessions(scope) : [];
+      this.sendJson(res, STATUS_OK, { sessions });
+    } catch (err: any) {
+      this.sendJson(res, STATUS_SERVER_ERROR, { error: err.message || "Failed to list sessions" });
+    }
+    return true;
+  }
+
+  /** Cây phiên đã xử lý sẵn (build tree, flatten, filter, sort). */
+  private async routeApiSessionTree(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/session-tree" || ctx.method !== "GET") return false;
+    const { res, url } = ctx;
+    try {
+      const params = new URL(url, "http://localhost").searchParams;
+      const scope: SessionScope = params.get("scope") === "all" ? "all" : "current";
+      const query = params.get("query") ?? "";
+      const sortMode = (params.get("sortMode") as SessionSortMode) ?? "threaded";
+      const nameFilter = (params.get("nameFilter") as SessionNameFilter) ?? "all";
+      const c = this.options.controller as InteractiveControllerLike;
+      const tree = c.getSessionTree
+        ? await c.getSessionTree(scope, query, sortMode, nameFilter)
+        : { roots: [], flatNodes: [] };
+      this.sendJson(res, STATUS_OK, tree);
+    } catch (err: any) {
+      this.sendJson(res, STATUS_SERVER_ERROR, { error: err.message || "Failed to get session tree" });
+    }
+    return true;
+  }
+
+  /** Gợi ý đường dẫn cho autocomplete. */
+  private async routeApiPathSuggestions(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/path-suggestions" || ctx.method !== "GET") return false;
+    const { res, url } = ctx;
+    try {
+      const params = new URL(url, "http://localhost").searchParams;
+      const prefix = params.get("prefix") ?? "";
+      const c = this.options.controller as InteractiveControllerLike;
+      const suggestions = c.getPathSuggestions ? await c.getPathSuggestions(prefix) : [];
+      this.sendJson(res, STATUS_OK, suggestions);
+    } catch (err: any) {
+      this.sendJson(res, STATUS_SERVER_ERROR, { error: err.message || "Failed to get path suggestions" });
+    }
+    return true;
+  }
+
+  /**
+   * Điều khiển: một endpoint cho mọi hành động ghi của contract.
+   * F-17 (AUDIT.md): hỗ trợ idempotency key — client retry cùng key nhận lại
+   * kết quả cũ thay vì double-execute mutation. Không key = hành vi cũ
+   * (backward compatible); action THẤT BẠI không bị cache (retry được).
+   */
+  private async routeApiAction(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/action" || ctx.method !== "POST") return false;
+    const { req, res } = ctx;
+    try {
+      const idemKey = this.readIdempotencyKey(req);
+      const body = JSON.parse(await this.readBody(req));
+      const outcome: IdempotencyResult<unknown> = idemKey
+        ? await withIdempotency(
+            () => this.dispatchAction(body),
+            { store: this.idempotencyStore },
+            idemKey,
+          )
+        : { executed: true, result: await this.dispatchAction(body) };
+      if (outcome.error) throw outcome.error;
+      this.sendJson(res, STATUS_OK, {
+        ok: true,
+        result: outcome.result ?? null,
+        idempotentReplay: !outcome.executed,
+      });
+    } catch (err: any) {
+      // JSON hỏng / key invalid là lỗi client (400); key trùng đang chạy là
+      // 409 (request đầu chưa xong); còn lại 500.
+      const isConflict = typeof err?.message === "string" && err.message.includes("already in progress");
+      const isBadRequest = err?.statusCode === STATUS_BAD_REQUEST || err instanceof SyntaxError;
+      const status = isConflict ? STATUS_CONFLICT : isBadRequest ? STATUS_BAD_REQUEST : STATUS_SERVER_ERROR;
+      this.sendJson(res, status, { ok: false, error: err.message || "Action failed" });
+    }
+    return true;
+  }
+
+  /** Web UI đẩy trạng thái ô nhập lên backend (Rào cản 3). */
+  private async routeEditorState(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/api/editor-state" || ctx.method !== "POST") return false;
+    const { req, res } = ctx;
+    try {
+      const body = JSON.parse(await this.readBody(req)) ?? {};
+      this.editorState = {
+        text: typeof body.text === "string" ? body.text : "",
+        // Validate range: cursor phải là số nguyên không âm (X.md §14 —
+        // validate type/range của mọi external input).
+        cursor: Number.isInteger(body.cursor) && body.cursor >= 0 ? body.cursor : 0,
+      };
+      this.sendJson(res, STATUS_OK, { ok: true });
+    } catch (err: any) {
+      this.sendJson(res, STATUS_BAD_REQUEST, { error: err.message || "Invalid editor state" });
+    }
+    return true;
+  }
+
+  /** List sessions (entries của session manager) — endpoint cũ. */
+  private async routeLegacySessions(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/sessions" || ctx.method !== "GET") return false;
+    const { res } = ctx;
+    try {
+      const sessionMgr = (this.options.runtime.sessionManager as any) ?? {};
+      const entries = sessionMgr.getEntries?.() || [];
+      this.sendJson(res, STATUS_OK, { sessions: entries });
+    } catch {
+      this.sendJson(res, STATUS_SERVER_ERROR, { error: "Failed to list sessions" });
+    }
+    return true;
+  }
+
+  /** Send message — endpoint cũ. */
+  private async routePrompt(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/prompt" || ctx.method !== "POST") return false;
+    const { req, res } = ctx;
+    try {
+      const body = await this.readBody(req);
+      const data = JSON.parse(body);
+      const text = data.text || data.message || "";
+
+      if (!text) {
+        this.sendJson(res, STATUS_BAD_REQUEST, { error: "Missing text/message field" });
+        return true;
+      }
+
+      await this.options.controller.sendMessage(text);
+      this.sendJson(res, STATUS_OK, { status: "ok", message: "Message sent" });
+    } catch (err: any) {
+      this.sendJson(res, STATUS_SERVER_ERROR, { error: err.message || "Failed to send message" });
+    }
+    return true;
+  }
+
+  /** Get messages — endpoint cũ. */
+  private async routeMessages(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/messages" || ctx.method !== "GET") return false;
+    try {
+      const messages = this.options.controller.getMessages();
+      this.sendJson(ctx.res, STATUS_OK, { messages });
+    } catch (err: any) {
+      this.sendJson(ctx.res, STATUS_SERVER_ERROR, { error: err.message || "Failed to get messages" });
+    }
+    return true;
+  }
+
+  /** Get status — endpoint cũ. */
+  private async routeStatus(ctx: HttpRequestContext): Promise<boolean> {
+    if (ctx.path !== "/status" || ctx.method !== "GET") return false;
+    try {
+      const status = this.options.controller.getStatus();
+      this.sendJson(ctx.res, STATUS_OK, { status });
+    } catch (err: any) {
+      this.sendJson(ctx.res, STATUS_SERVER_ERROR, { error: err.message || "Failed to get status" });
+    }
+    return true;
+  }
+
   private async handleHttpRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = req.url || "/";
     const method = req.method || "GET";
     const path = url.split("?")[0];
+    const ctx: HttpRequestContext = { req, res, url, method, path };
 
-    // Health check
-    if (path === "/health" && method === "GET") {
-      res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ status: "ok", timestamp: Date.now() }));
-      return;
-    }
-
-    // Đổi ticket one-time lấy token cho Web UI (F-11 — AUDIT.md): URL mở
-    // Chrome chỉ chứa ticket; token dài hạn không bao giờ đi qua URL.
-    if (path === "/api/auth/exchange" && method === "POST") {
-      try {
-        const body = JSON.parse(await this.readBody(req)) as { ticket?: unknown };
-        if (!this.consumeWebTicket(body.ticket)) {
-          res.writeHead(STATUS_FORBIDDEN, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Invalid, expired, or already-used ticket" }));
-          return;
-        }
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ token: this.authToken }));
-      } catch (err: any) {
-        // JSON hỏng là lỗi client (400), không phải lỗi server (500).
-        const isBadRequest = err?.statusCode === STATUS_BAD_REQUEST || err instanceof SyntaxError;
-        res.writeHead(isBadRequest ? STATUS_BAD_REQUEST : STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Ticket exchange failed" }));
-      }
-      return;
-    }
-
-    // Prometheus metrics (text format) — auth required (system info).
-    if (path === "/metrics" && method === "GET") {
-      if (!this.checkAuth(req)) {
-        this.sendUnauthorized(res);
-        return;
-      }
-      res.writeHead(STATUS_OK, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
-      res.end(globalRetryMetrics.toTextFormat());
-      return;
-    }
-
-    // Static Web UI bundle (dist/web) — chỉ file tĩnh, không traverse được.
-    if (method === "GET" && this.serveStatic(path, res)) return;
-
-    // ---- Kênh Web UI (contract surface) --------------------------------------
-
-    // Snapshot toàn bộ state (Web pre-fetch).
-    if (path === "/api/state" && method === "GET") {
-      res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ state: this.buildSnapshot() }));
-      return;
-    }
-
-    // Danh sách phiên theo phạm vi (backend lọc cwd).
-    if (path === "/api/sessions" && method === "GET") {
-      try {
-        const scopeParam = new URL(url, "http://localhost").searchParams.get("scope");
-        const scope: SessionScope = scopeParam === "all" ? "all" : "current";
-        const c = this.options.controller as InteractiveControllerLike;
-        const sessions = c.getSessions ? await c.getSessions(scope) : [];
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ sessions }));
-      } catch (err: any) {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Failed to list sessions" }));
-      }
-      return;
-    }
-
-    // Cây phiên đã xử lý sẵn (build tree, flatten, filter, sort).
-    if (path === "/api/session-tree" && method === "GET") {
-      try {
-        const params = new URL(url, "http://localhost").searchParams;
-        const scope: SessionScope = params.get("scope") === "all" ? "all" : "current";
-        const query = params.get("query") ?? "";
-        const sortMode = (params.get("sortMode") as SessionSortMode) ?? "threaded";
-        const nameFilter = (params.get("nameFilter") as SessionNameFilter) ?? "all";
-        const c = this.options.controller as InteractiveControllerLike;
-        const tree = c.getSessionTree
-          ? await c.getSessionTree(scope, query, sortMode, nameFilter)
-          : { roots: [], flatNodes: [] };
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(tree));
-      } catch (err: any) {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Failed to get session tree" }));
-      }
-      return;
-    }
-
-    // Gợi ý đường dẫn cho autocomplete.
-    if (path === "/api/path-suggestions" && method === "GET") {
-      try {
-        const params = new URL(url, "http://localhost").searchParams;
-        const prefix = params.get("prefix") ?? "";
-        const c = this.options.controller as InteractiveControllerLike;
-        const suggestions = c.getPathSuggestions
-          ? await c.getPathSuggestions(prefix)
-          : [];
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(suggestions));
-      } catch (err: any) {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Failed to get path suggestions" }));
-      }
-      return;
-    }
-
-    // Điều khiển: một endpoint cho mọi hành động ghi của contract.
-    // F-17 (AUDIT.md): hỗ trợ idempotency key — client retry cùng key nhận lại
-    // kết quả cũ thay vì double-execute mutation. Không key = hành vi cũ
-    // (backward compatible); action THẤT BẠI không bị cache (retry được).
-    if (path === "/api/action" && method === "POST") {
-      try {
-        const idemKey = this.readIdempotencyKey(req);
-        const body = JSON.parse(await this.readBody(req));
-        const outcome: IdempotencyResult<unknown> = idemKey
-          ? await withIdempotency(
-              () => this.dispatchAction(body),
-              { store: this.idempotencyStore },
-              idemKey,
-            )
-          : { executed: true, result: await this.dispatchAction(body) };
-        if (outcome.error) throw outcome.error;
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({
-          ok: true,
-          result: outcome.result ?? null,
-          idempotentReplay: !outcome.executed,
-        }));
-      } catch (err: any) {
-        // JSON hỏng / key invalid là lỗi client (400); key trùng đang chạy là
-        // 409 (request đầu chưa xong); còn lại 500.
-        const isConflict = typeof err?.message === "string" && err.message.includes("already in progress");
-        const isBadRequest = err?.statusCode === STATUS_BAD_REQUEST || err instanceof SyntaxError;
-        const status = isConflict ? STATUS_CONFLICT : isBadRequest ? STATUS_BAD_REQUEST : STATUS_SERVER_ERROR;
-        res.writeHead(status, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: err.message || "Action failed" }));
-      }
-      return;
-    }
-
-    // Web UI đẩy trạng thái ô nhập lên backend (Rào cản 3).
-    if (path === "/api/editor-state" && method === "POST") {
-      try {
-        const body = JSON.parse(await this.readBody(req)) ?? {};
-        this.editorState = {
-          text: typeof body.text === "string" ? body.text : "",
-          // Validate range: cursor phải là số nguyên không âm (X.md §14 —
-          // validate type/range của mọi external input).
-          cursor: Number.isInteger(body.cursor) && body.cursor >= 0 ? body.cursor : 0,
-        };
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true }));
-      } catch (err: any) {
-        res.writeHead(STATUS_BAD_REQUEST, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Invalid editor state" }));
-      }
-      return;
-    }
-
-    // ---- Endpoint cũ (tương thích ngược) ------------------------------------
-
-    // List sessions (entries của session manager)
-    if (path === "/sessions" && method === "GET") {
-      try {
-        const sessionMgr = (this.options.runtime.sessionManager as any) ?? {};
-        const entries = sessionMgr.getEntries?.() || [];
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ sessions: entries }));
-      } catch {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Failed to list sessions" }));
-      }
-      return;
-    }
-
-    // Send message
-    if (path === "/prompt" && method === "POST") {
-      try {
-        const body = await this.readBody(req);
-        const data = JSON.parse(body);
-        const text = data.text || data.message || "";
-
-        if (!text) {
-          res.writeHead(STATUS_BAD_REQUEST, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Missing text/message field" }));
-          return;
-        }
-
-        await this.options.controller.sendMessage(text);
-
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ status: "ok", message: "Message sent" }));
-      } catch (err: any) {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Failed to send message" }));
-      }
-      return;
-    }
-
-    // Get messages
-    if (path === "/messages" && method === "GET") {
-      try {
-        const messages = this.options.controller.getMessages();
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ messages }));
-      } catch (err: any) {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Failed to get messages" }));
-      }
-      return;
-    }
-
-    // Get status
-    if (path === "/status" && method === "GET") {
-      try {
-        const status = this.options.controller.getStatus();
-        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ status }));
-      } catch (err: any) {
-        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: err.message || "Failed to get status" }));
-      }
-      return;
-    }
+    if (await this.dispatchRoute(ctx)) return;
 
     // 404
-    res.writeHead(STATUS_NOT_FOUND, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "Not found" }));
+    this.sendJson(res, STATUS_NOT_FOUND, { error: "Not found" });
   }
+
 
   /**
    * Serve bundle Web UI từ dist/web. Chỉ cho phép đúng 2 file của bundle

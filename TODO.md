@@ -33,7 +33,6 @@ File-level `max-lines` max = 500 dòng.
 
 ### src/modes/http/http-server.ts
 - `start` (85 dòng), hàm 83 dòng — tách phase khởi tạo.
-- `handleHttpRequest` (234 dòng, 133 stmts).
 
 ### src/runtime/agent-session-runtime.ts
 - `createAgentSessionRuntime` (123 dòng, 45 stmts).
