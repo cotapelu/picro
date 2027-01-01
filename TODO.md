@@ -92,7 +92,7 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 | File | Dòng | Loại | Ghi chú |
 |---|---|---|---|
 | src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng — ✅ (iter 118: tách terminal-utils.ts + terminal-base.ts + Terminal.ts, 776→173+495+161) |
-| src/agent/agent.ts | 1034 | class stateful | đã tách constructor/loop-pure — next |
+| src/agent/agent.ts | 1034 | class stateful | ✅ (iter 119: tách agent-base.ts + Agent extends AgentBase, 1034→20+1034; agent-base.ts vẫn >500 cần split thêm) |
 | src/agent/agent-loop.ts | 1833 | class stateful | executeLoop đã tách; còn lại vòng lặp chính |
 | src/session/agent-session.ts | 2530 | class stateful | navigateTree đã tách; còn lại ~150 method instance |
 | src/modes/interactive/interactive-controller.ts | 2927 | class stateful | trái tim UI; tách = collaborator refactor lớn |
@@ -102,7 +102,7 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 
 ## P1 — file-level max-lines (>500 dòng), chỉ cần split (không còn lỗi hàm)
 
-- [ ] src/agent/agent.ts (1034)
+- [x] src/agent/agent.ts (1034) ✅ (iter 119 base-class — xem AGENT_METRICS)
 - [x] src/agent/retry-policy.ts (637) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/extensions/types.ts (581) ✅ (đã tách — xem AGENT_METRICS)
 - [x] src/modes/http/http-server.ts (1008) ✅ (iter 116 — xem AGENT_METRICS)

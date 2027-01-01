@@ -24,7 +24,7 @@
     {
       "id": "task-5",
       "content": "Split Terminal.ts into terminal-utils.ts + terminal-base.ts + Terminal.ts (base class)",
-      "status": "in_progress",
+      "status": "completed",
       "notes": "Next task from TODO.md NHÓM HOÃN - Terminal.ts (774 lines, class stateful)"
     }
   ],

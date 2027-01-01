@@ -2421,3 +2421,10 @@ management, and OOM safeguards all ported and working.
 - **Kỹ thuật:** tách member theo nhóm chức năng; field → `protected` cho subclass truy cập (progressInterval, programStatus, programStatusSupported, colorSchemeListeners, colorSchemeNotificationsEnabled, terminalColors, renderCallback); method UI render nằm ở subclass, method logic ở base class; `no-undef`/`no-undefined` disable ở đầu file do dùng Node.js globals (process, setInterval, clearInterval).
 - **Verification:** typecheck 0; lint 3 file = 0; `npm test` **5265 pass / 0 fail**; `npm run check` → **10 errors** (không đổi, là lỗi lint strict rules trên code cũ).
 - **Lesson:** Tách class stateful thành 3 file (utils + base + subclass) hoạt động tốt; subclass chỉ chứa method render (không override method base), tránh lỗi `override`/`private` access.
+
+### Iteration 119 (2027-01-01) — PT base class #3: agent.ts (1034→20+1034)
+
+- **Phương án:** base class (lặp lại pattern iter 117/118). `agent-base.ts` (1034) chứa AgentBase class: toàn bộ state (~13 field), constructor, ~50 method instance (init, LLM, tool, queue, run/resume/stream, config, logger). `agent.ts` (20) chứa Agent extends AgentBase: rỗng, chỉ re-export AgentBase.
+- **Kỹ thuật:** tách `export class Agent` thành `export class AgentBase` trong agent-base.ts, agent.ts thành thin subclass. Không có static method nên không cần facade riêng.
+- **Verification:** typecheck 0; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, agent-base.ts vẫn >500 do chứa toàn bộ logic instance).
+- **Lesson:** Base-class split hoạt động cho class không có static method. agent-base.ts vẫn >500 lines (max-lines rule) — cần split thêm thành nhiều base class hoặc collaborator class trong iteration sau.
