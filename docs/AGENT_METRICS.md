@@ -2291,3 +2291,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Hàm dựng bảng màu lớn: tách "derive values" (thuần) khỏi "apply to output" (gán) theo nhóm token — mỗi nhóm ≤50 dòng, dễ diff khi đổi giá trị.
+
+### Iteration 104 (2027-01-01) — App.tsx tách 5 file: App/AppSections/AppBindings/AppHooks/AppOverlays
+
+- **Focus:** (1) `renderOverlay` (171 dòng) → `AppOverlays.tsx`: dispatcher switch + 10 hàm renderModel/Session/Settings/Theme/Thinking/Help/Login/Tree/Fork/TrustOverlay (verbatim từng JSX). (2) Effect controller 71 dòng → `AppBindings.ts`: registerStreamBindings (throttle 10fps giữ nguyên), registerEditorBindings, registerToastAndOverlayBindings, sendInitialMessages, registerFooterBinding + useControllerBindings; `dispatchAppAction` (switch 14 case — complexity disable như file gốc vì switch vốn có sẵn trong App có disable). (3) State/handlers → `AppHooks.ts`: useControllerSyncState (2 sync effects), useAppViewState (14 useState + refresh), useTranscriptSearch (searchableLines/searchCorpus/searchCountRef — giữ nguyên ref chống stale closure), useAppHandlers + useSearchHandlers, useAppState ghép tất cả → AppStateBundle. (4) JSX → `AppSections.tsx`: AppView + 6 section component (AppSearchSection/AppStaticTranscript/AppLiveTranscript/AppStatusSlot/AppFooterSlot/AppEditorSlot) + SearchBox/PendingQueue/handleMouse/truncateLine/getSlashCommands/splitTranscript/BANNER_ITEM. App còn ~35 dòng orchestration.
+- **Hành vi giữ nguyên:** thứ tự registrations, throttle 100ms, editor callbacks qua editorRef, footer unsubscribe, initial messages sau mount, Static banner one-shot, search resultLabel `min(i+1,count)/count`, MessageInput props y nguyên (history/slashCommands/pathSuggestions getCwd đọc tại render). Dead code sẵn có (scrollLines/EDITOR_BASE_LINES/PAGE_OVERLAP) giữ nguyên theo rule không-xóa.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 5 file → 0 vi phạm (trước: 4); `npx vp test run src/tui/ink` → 35 files / 456 pass / 3 skipped (skip pre-existing); `npm run check` → **23 errors** (27→23).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~75 phút.
+- **Lesson:** Component gốc 490 dòng: tách theo 4 ranh giới (view JSX / controller bindings / state handlers / overlays) thay vì 1 hook god — mỗi file <400 dòng và test được độc lập; registration helpers nhận context setter bundle thay vì closure lồng nhau.

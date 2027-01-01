@@ -68,11 +68,11 @@
 ### Iteration 101 — src/tui/ink/components/SessionSelector.tsx ✅
 - [x] Component (213 dòng) → pure: buildDisplayNodes/buildSelectorTitles/buildTreePrefix/renderSessionRow; hooks: useSessionSelectorStates; sub-components: SessionQueryInput (ctrl bundle) + SessionSelectorHeader + SessionRowList + SessionRenameOverlay; container còn ~44 dòng. Verify: lint = 0, components tests pass.
 
-### Iteration 104 — src/tui/ink/App.tsx
-- [ ] Hàm L185 (490 dòng).
-- [ ] Hàm L336 (71 dòng).
-- [ ] `renderOverlay` (171 dòng).
-- [ ] Split file (927 > 500).
+### Iteration 104 — src/tui/ink/App.tsx ✅
+- [x] App (490 dòng) → container ~35 dòng: state/handlers/bindings/memo tách sang `AppHooks.ts` (useAppState ghép useControllerSyncState/useAppViewState/useTranscriptSearch/useAppHandlers/useSearchHandlers); JSX tách sang `AppSections.tsx` (AppView + AppSearchSection/AppStaticTranscript/AppLiveTranscript/AppStatusSlot/AppFooterSlot/AppEditorSlot/SearchBox/PendingQueue).
+- [x] Effect 71 dòng (L336) → 5 registration helpers (registerStreamBindings/registerEditorBindings/registerToastAndOverlayBindings/sendInitialMessages/registerFooterBinding) + useControllerBindings trong `AppBindings.ts`.
+- [x] `renderOverlay` (171 dòng) → `AppOverlays.tsx`: dispatcher + 10 hàm render theo kind.
+- [x] Split (927 → App 94 + AppSections 372 + AppBindings 348 + AppHooks 264 + AppOverlays 230). Verify: lint 5 file = 0, tui/ink 456/456 pass (3 skip pre-existing). Dead code giữ nguyên (scrollLines/EDITOR_BASE_LINES/PAGE_OVERLAP — báo cáo, không xóa).
 
 ### Iteration 105 — src/tui/ink/components/Editor.tsx
 - [ ] Hàm L318 (1437 dòng, 91 stmts) — LỚN nhất repo.
