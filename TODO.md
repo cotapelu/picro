@@ -43,7 +43,6 @@ File-level `max-lines` max = 500 dòng.
 
 ### src/session/agent-session.ts
 - `navigateTree` (166 dòng).
-- `_handleAgentEvent` (108 dòng).
 - max-statements: navigateTree (65).
 
 ### src/session/agent-session-services.ts
@@ -86,6 +85,6 @@ File-level `max-lines` max = 500 dòng.
 - `parseCommand` (90 dòng, 70 stmts).
 
 ## File-level max-lines (>500 dòng)
-src/agent/agent-loop.ts (1700), src/agent/agent.ts (1034), src/agent/retry-policy.ts (637), src/agent/tool-executor.ts (778), src/extensions/types.ts (581), src/main.ts (632), src/memory/engine.ts (548), src/memory/retrieval.ts (609), src/modes/http/http-server.ts (953), src/modes/interactive/interactive-controller.ts (2927), src/runtime/agent-session-runtime.ts (693), src/runtime/settings-manager.ts (1094), src/session/agent-session.ts (2415), src/session/compaction.ts (722), src/session/session-manager-helpers.ts (608), src/session/session-manager.ts (785), src/tui/ink/App.tsx (927), src/tui/ink/components/Editor.tsx (1763), src/tui/ink/components/MarkdownRenderer.tsx (533), src/tui/ink/components/TextInput.tsx (537), src/tui/ink/core/Keys.ts (816), src/tui/ink/core/Terminal.ts (773), src/tui/ink/core/TUI.ts (530), src/tui/ink/theme/theme.ts (659), src/ui-shared/color/Colors.ts (543), src/ui-shared/latex/Latex.ts (691), src/web/http-controller-bridge.ts (652).
+src/agent/agent-loop.ts (1700), src/agent/agent.ts (1034), src/agent/retry-policy.ts (637), src/agent/tool-executor.ts (778), src/extensions/types.ts (581), src/main.ts (632), src/memory/engine.ts (548), src/memory/retrieval.ts (609), src/modes/http/http-server.ts (953), src/modes/interactive/interactive-controller.ts (2927), src/runtime/agent-session-runtime.ts (693), src/runtime/settings-manager.ts (1094), src/session/agent-session.ts (2441), src/session/compaction.ts (722), src/session/session-manager-helpers.ts (608), src/session/session-manager.ts (785), src/tui/ink/App.tsx (927), src/tui/ink/components/Editor.tsx (1763), src/tui/ink/components/MarkdownRenderer.tsx (533), src/tui/ink/components/TextInput.tsx (537), src/tui/ink/core/Keys.ts (816), src/tui/ink/core/Terminal.ts (773), src/tui/ink/core/TUI.ts (530), src/tui/ink/theme/theme.ts (659), src/ui-shared/color/Colors.ts (543), src/ui-shared/latex/Latex.ts (691), src/web/http-controller-bridge.ts (652).
 ## Warnings (79) — chưa xử lý
 Xem `npx vp lint` output (warning, không phải error).

@@ -2079,3 +2079,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Mỗi phase của event processing (queue removal / persistence / agent end) là trách nhiệm riêng, giúp mỗi method ≤50 dòng/≤30 stmts.
+
+### Iteration 80 (2027-01-01) — _handleAgentEvent (108 dòng) tách forward switch
+
+- **Focus:** Tiếp task-23: tách block "Forward events to session listeners" trong `_handleAgentEvent` (arrow function, 108 dòng) — switch chuyển đổi event types được tách thành `_mapMessageAndTurnEvents`, `_mapAgentStartEndEvents`, `_mapToolExecutionEvents`, `_mapErrorEvent`, `_mapMemoryRetrieveEvent`; dispatcher `_forwardAgentEventToSessionListeners` giữ allowlist + emit.
+- **Files Changed:** `src/session/agent-session.ts` — thêm 5 method `_map*` helpers.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session.ts` → không còn vi phạm cho `_handleAgentEvent` và các method mới (chỉ còn pre-existing: navigateTree 166; file max-lines 2441>500); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Mỗi case group của event type conversion là trách nhiệm riêng; dispatcher chỉ điều kiện cho phép và emit.

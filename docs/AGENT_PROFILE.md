@@ -411,3 +411,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — `_processAgentEvent` (95 dòng) xong; các phase tách thành `_handleUserMessageQueueRemoval`, `_handleMessageEndPersistence`, `_handleAgentEndCompleted`.
 - **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+
+## Update (Iteration 80 - 2027-01-01) — _handleAgentEvent tách forward switch
+
+- **Fragile module (đã giảm):** `src/session/agent-session.ts` — block forward/switch trong `_handleAgentEvent` (108 dòng) xong; tách thành 5 method `_map*`.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.

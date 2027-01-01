@@ -1632,6 +1632,12 @@ export class AgentSession {
       }
     }
 
+    this._forwardAgentEventToSessionListeners(event);
+    // Process event internally (uses colon event types)
+    void this._processAgentEvent(event);
+  };
+
+  private _forwardAgentEventToSessionListeners(event: any): void {
     // Forward events to session listeners for UI (convert colon events to underscore)
     if (
       event.type === 'message:start' ||
@@ -1651,81 +1657,101 @@ export class AgentSession {
       const converted: any = { timestamp: event.timestamp };
       let type = event.type.replace(':', '_');
 
-      switch (event.type) {
-        case 'message:start':
-        case 'message:end':
-        case 'message:update':
-          converted.turn = event.message || event.turn;
-          converted.message = converted.turn;
-          break;
-        case 'agent:start':
-          type = 'agent_start';
-          converted.prompt = event.initialPrompt;
-          break;
-        case 'agent:end':
-          type = 'agent_end';
-          converted.result = event.result;
-          break;
-        case 'turn:start':
-        case 'turn:end':
-          converted.round = event.round;
-          if (event.type === 'turn:end') converted.toolCallsExecuted = event.toolCallsExecuted;
-          if (event.type === 'turn:start') converted.promptLength = event.promptLength;
-          break;
-        case 'tool:call:start':
-          type = 'tool_execution_start';
-          converted.toolCallId = event.toolCallId;
-          converted.toolName = event.toolName;
-          converted.args = event.arguments;
-          break;
-        case 'tool:call:end':
-          type = 'tool_execution_end';
-          converted.toolCallId = event.result?.toolCallId;
-          converted.toolName = event.result?.toolName;
-          converted.result = event.result?.result || event.result?.error;
-          converted.isError = event.result?.isError;
-          break;
-        case 'tool:progress':
-          type = 'tool_execution_update';
-          converted.toolCallId = event.toolCallId;
-          converted.partialResult = event.partialResult;
-          if (event.details) converted.details = event.details;
-          break;
-        case 'tool:error':
-          type = 'tool_execution_end';
-          converted.toolCallId = event.toolCallId;
-          converted.toolName = event.toolName;
-          converted.result = event.errorMessage;
-          converted.isError = true;
-          break;
-        case 'error': {
-          type = 'error';
-          const rawErr = event.message || event.errorMessage || event.error;
-          // Sanitize generic 'error' messages to provide more context
-          converted.error = typeof rawErr === 'string' && rawErr.toLowerCase() === 'error'
-            ? 'Unknown error (see logs for details)'
-            : rawErr;
-          // Consumers read both field names: interactive-mode reads event.message,
-          // the controller reads event.error. Emitting only one of them made the
-          // message unreachable, and the UI fell back to a generic 'Lỗi'.
-          converted.message = converted.error;
-          break;
-        }
-        case 'memory:retrieve':
-          type = 'memory_retrieve';
-          converted.query = event.query;
-          converted.memoriesRetrieved = event.memoriesRetrieved;
-          break;
-      }
+      type = this._mapMessageAndTurnEvents(event, converted, type);
+      type = this._mapAgentStartEndEvents(event, converted, type);
+      type = this._mapToolExecutionEvents(event, converted, type);
+      type = this._mapErrorEvent(event, converted, type);
+      type = this._mapMemoryRetrieveEvent(event, converted, type);
 
       converted.type = type;
       this._emit(converted);
     }
+  }
 
-    // Process event internally (uses colon event types)
-    void this._processAgentEvent(event);
-  };
+  private _mapMessageAndTurnEvents(event: any, converted: any, type: string): string {
+    switch (event.type) {
+      case 'message:start':
+      case 'message:end':
+      case 'message:update':
+        converted.turn = event.message || event.turn;
+        converted.message = converted.turn;
+        break;
+      case 'turn:start':
+      case 'turn:end':
+        converted.round = event.round;
+        if (event.type === 'turn:end') converted.toolCallsExecuted = event.toolCallsExecuted;
+        if (event.type === 'turn:start') converted.promptLength = event.promptLength;
+        break;
+    }
+    return type;
+  }
 
+  private _mapAgentStartEndEvents(event: any, converted: any, type: string): string {
+    if (event.type === 'agent:start') {
+      type = 'agent_start';
+      converted.prompt = event.initialPrompt;
+    } else if (event.type === 'agent:end') {
+      type = 'agent_end';
+      converted.result = event.result;
+    }
+    return type;
+  }
+
+  private _mapToolExecutionEvents(event: any, converted: any, type: string): string {
+    switch (event.type) {
+      case 'tool:call:start':
+        type = 'tool_execution_start';
+        converted.toolCallId = event.toolCallId;
+        converted.toolName = event.toolName;
+        converted.args = event.arguments;
+        break;
+      case 'tool:call:end':
+        type = 'tool_execution_end';
+        converted.toolCallId = event.result?.toolCallId;
+        converted.toolName = event.result?.toolName;
+        converted.result = event.result?.result || event.result?.error;
+        converted.isError = event.result?.isError;
+        break;
+      case 'tool:progress':
+        type = 'tool_execution_update';
+        converted.toolCallId = event.toolCallId;
+        converted.partialResult = event.partialResult;
+        if (event.details) converted.details = event.details;
+        break;
+      case 'tool:error':
+        type = 'tool_execution_end';
+        converted.toolCallId = event.toolCallId;
+        converted.toolName = event.toolName;
+        converted.result = event.errorMessage;
+        converted.isError = true;
+        break;
+    }
+    return type;
+  }
+
+  private _mapErrorEvent(event: any, converted: any, type: string): string {
+    if (event.type === 'error') {
+      const rawErr = event.message || event.errorMessage || event.error;
+      // Sanitize generic 'error' messages to provide more context
+      converted.error = typeof rawErr === 'string' && rawErr.toLowerCase() === 'error'
+        ? 'Unknown error (see logs for details)'
+        : rawErr;
+      // Consumers read both field names: interactive-mode reads event.message,
+      // the controller reads event.error. Emitting only one of them made the
+      // message unreachable, and the UI fell back to a generic 'Lỗi'.
+      converted.message = converted.error;
+    }
+    return type;
+  }
+
+  private _mapMemoryRetrieveEvent(event: any, converted: any, type: string): string {
+    if (event.type === 'memory:retrieve') {
+      type = 'memory_retrieve';
+      converted.query = event.query;
+      converted.memoriesRetrieved = event.memoriesRetrieved;
+    }
+    return type;
+  }
   // =========================================================================
   // Agent Connection Management
   // =========================================================================

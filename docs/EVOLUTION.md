@@ -584,3 +584,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** `_processAgentEvent` (95 dòng) tách: `_handleUserMessageQueueRemoval` (message:start user queue removal), `_handleMessageEndPersistence` (message:end persistence + assistant retry bookkeeping), `_handleAgentEndCompleted` (agent:end: retryable check, resolveRetry, flush bash, metrics, auto-compaction).
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 - **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+
+## Update (Iteration 80 - 2027-01-01) — _handleAgentEvent tách forward switch
+
+- **Done:** block "Forward events to session listeners" (switch chuyển đổi event types) tách thành `_mapMessageAndTurnEvents`, `_mapAgentStartEndEvents`, `_mapToolExecutionEvents`, `_mapErrorEvent`, `_mapMemoryRetrieveEvent`; `_handleAgentEvent` còn wiring (sync state, retry promise, extension emit, forward call, internal process).
+- **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
