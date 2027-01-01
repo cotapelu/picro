@@ -1,73 +1,103 @@
 # TODO — các việc còn lại cho `npm run check` (max-lines-per-function / max-statements / max-lines)
 
-Ghi chú: các rule `max-lines-per-function` max = 50 dòng, `max-statements` max = 30
-(hoặc 10 đối với hàm top-level trong main.ts, 50 đối với hàm/method trong class).
-File-level `max-lines` max = 500 dòng.
+> **Danh sách chính xác tại 2027-01-01 (sau Iteration 87):** 68 errors = 41 lỗi hàm-level + 27 lỗi file-level `max-lines`.
+> Quy tắc: mỗi iteration sửa → verify (typecheck + lint file + test liên quan) → tick `- [x]` → ghi `docs/AGENT_METRICS.md` → commit.
+>
+> Rules: `max-lines-per-function` = 50 dòng · `max-statements` = 30 (backend: agent/cli/events/llm/memory/modes/observability/resilience/runtime/session/tools/utils; `main` top-level = 10) / 50 (frontend: tui/web/ui-shared) · `max-lines` = 500 dòng/file.
 
-## P0 — hàm/method lớn (vượt 50 dòng)
+## P0 — hàm/method vượt giới hạn (18 hàm)
 
-### src/agent/agent-loop.ts
-- `executeLoop` (510 dòng, ~150 stmts) — tách từng vòng lặp/iter xử lý turn (còn ~250 dòng cho streaming branch).
+### Iteration 88 — src/agent/proxy-stream.ts
+- [ ] `createProxyStream` (108 dòng) + async generator bên trong (104 dòng, 36 stmts) — tách open-response / read-SSE loop / build done+error event; bỏ biến chết `lastActivity` (write-only).
 
-### src/agent/tool-executor.ts
-- `execute` (275 dòng, 83 stmts).
+### Iteration 89 — src/memory/retrieval.ts
+- [ ] `score` (109 dòng, 55 stmts) — tách sub-scorers.
+- [ ] Split file (610 > 500).
 
-### src/agent/proxy-stream.ts
-- `createProxyStream` (108 dòng).
-- async generator của `createProxyStream` (104 dòng, 36 stmts).
+### Iteration 90 — src/memory/engine.ts
+- [ ] `recall` (105 dòng, 58 stmts).
+- [ ] Split file (549 > 500).
 
-### src/llm/providers/openai-compatible.ts
-- `buildParams` (190 dòng, 74 stmts).
-- `stream` (172 dòng).
+### Iteration 91 — src/runtime/resource-loader.ts
+- [ ] `reload` (104 dòng, 44 stmts). *(file 427 dòng — không cần split)*
 
-### src/main.ts
-- `main` (372 dòng, 163 stmts) — tách thành các phase nhỏ.
+### Iteration 92 — src/runtime/settings-manager.ts
+- [ ] `withLock` (83 dòng).
+- [ ] Split file (1095 > 500).
 
-### src/memory/engine.ts
-- `recall` (105 dòng).
-- File max-lines (548>500).
+### Iteration 93 — src/runtime/agent-session-runtime.ts
+- [ ] `createAgentSessionRuntime` (123 dòng, 45 stmts).
+- [ ] Split file (693 > 500).
 
-### src/memory/retrieval.ts
-- `score` (109 dòng).
-- File max-lines (609>500).
+### Iteration 94 — src/session/agent-session-services.ts
+- [ ] `createAgentSessionServices` (117 dòng, 56 stmts).
+- [ ] `createAgentSessionFromServices` (103 dòng). *(file < 500)*
 
-### src/runtime/agent-session-runtime.ts
-- `createAgentSessionRuntime` (123 dòng, 45 stmts).
+### Iteration 95 — src/session/agent-session.ts
+- [ ] `navigateTree` (166 dòng, 65 stmts).
+- [ ] Split file (2441 > 500) — LỚN.
 
-### src/runtime/resource-loader.ts
-- `reload` (104 dòng).
+### Iteration 96 — src/agent/tool-executor.ts
+- [ ] `execute` (275 dòng, 83 stmts) + hàm lồng (213 dòng).
+- [ ] Split file (778 > 500).
 
-### src/session/agent-session.ts
-- `navigateTree` (166 dòng).
-- max-statements: navigateTree (65).
+### Iteration 97 — src/agent/agent-loop.ts
+- [ ] `executeLoop` (511 dòng, 143 stmts) — tách streaming branch.
+- [ ] Split file (1746 > 500) — LỚN.
 
-### src/session/agent-session-services.ts
-- `createAgentSessionServices` (117 dòng, 56 stmts).
-- `createAgentSessionFromServices` (103 dòng).
+### Iteration 98 — src/llm/providers/openai-compatible.ts
+- [ ] `buildParams` (190 dòng, 74 stmts).
+- [ ] `stream` (172 dòng, 92 stmts). *(file < 500)*
 
-### src/tui/ink/App.tsx
-- hàm 490 dòng.
-- hàm 71 dòng.
-- `renderOverlay` (171 dòng).
+### Iteration 99 — src/main.ts
+- [ ] `main` (372 dòng, 163 stmts, top-level limit 10) — tách phases.
+- [ ] Split file (632 > 500).
 
-### src/tui/ink/components/Editor.tsx
-- hàm 1438 dòng.
-- async function 381 dòng (và max-statements 235).
+### Iteration 100 — src/tui/ink/core/Keys.ts
+- [ ] `matchesKey` (136 dòng) — bảng rule thay vì if-chain.
+- [ ] Split file (817 > 500).
 
-### src/tui/ink/components/MultiLineInput.tsx
-- hàm 276 dòng (và max-statements 58).
-- hàm 107 dòng.
+### Iteration 101 — src/tui/ink/theme/system-theme.ts
+- [ ] `generateSystemThemeColors` (110 dòng, 73 stmts).
 
-### src/tui/ink/components/SessionSelector.tsx
-- hàm 213 dòng.
+### Iteration 102 — src/tui/ink/components/MultiLineInput.tsx
+- [ ] Hàm L39 (276 dòng).
+- [ ] Hàm L164 (107 dòng, 58 stmts). *(file 316 dòng — không cần split)*
 
-### src/tui/ink/core/Keys.ts
-- `matchesKey` (136 dòng).
+### Iteration 103 — src/tui/ink/components/SessionSelector.tsx
+- [ ] Hàm L75 (213 dòng). *(file 299 dòng — không cần split)*
 
-### src/tui/ink/theme/system-theme.ts
-- `generateSystemThemeColors` (110 dòng, 73 stmts).
+### Iteration 104 — src/tui/ink/App.tsx
+- [ ] Hàm L185 (490 dòng).
+- [ ] Hàm L336 (71 dòng).
+- [ ] `renderOverlay` (171 dòng).
+- [ ] Split file (927 > 500).
 
-## File-level max-lines (>500 dòng)
-src/agent/agent-loop.ts (1700), src/agent/agent.ts (1034), src/agent/retry-policy.ts (637), src/agent/tool-executor.ts (778), src/extensions/types.ts (581), src/main.ts (632), src/memory/engine.ts (548), src/memory/retrieval.ts (609), src/modes/http/http-server.ts (953), src/modes/interactive/interactive-controller.ts (2927), src/runtime/agent-session-runtime.ts (693), src/runtime/settings-manager.ts (1094), src/session/agent-session.ts (2441), src/session/compaction.ts (722), src/session/session-manager-helpers.ts (608), src/session/session-manager.ts (785), src/tui/ink/App.tsx (927), src/tui/ink/components/Editor.tsx (1763), src/tui/ink/components/MarkdownRenderer.tsx (533), src/tui/ink/components/TextInput.tsx (537), src/tui/ink/core/Keys.ts (816), src/tui/ink/core/Terminal.ts (773), src/tui/ink/core/TUI.ts (530), src/tui/ink/theme/theme.ts (659), src/ui-shared/color/Colors.ts (543), src/ui-shared/latex/Latex.ts (727), src/web/http-controller-bridge.ts (652).
+### Iteration 105 — src/tui/ink/components/Editor.tsx
+- [ ] Hàm L318 (1437 dòng, 91 stmts) — LỚN nhất repo.
+- [ ] Async function L1288 (381 dòng, 235 stmts).
+- [ ] Split file (1762 > 500) — LỚN.
+
+## P1 — file-level max-lines (>500 dòng), chỉ cần split (không còn lỗi hàm)
+
+- [ ] src/agent/agent.ts (1034)
+- [ ] src/agent/retry-policy.ts (637)
+- [ ] src/extensions/types.ts (581)
+- [ ] src/modes/http/http-server.ts (1008)
+- [ ] src/modes/interactive/interactive-controller.ts (2927) — LỚN
+- [ ] src/session/compaction.ts (722)
+- [ ] src/session/session-manager-helpers.ts (608)
+- [ ] src/session/session-manager.ts (785)
+- [ ] src/tui/ink/components/MarkdownRenderer.tsx (534)
+- [ ] src/tui/ink/components/TextInput.tsx (537)
+- [ ] src/tui/ink/core/TUI.ts (531)
+- [ ] src/tui/ink/core/Terminal.ts (774)
+- [ ] src/tui/ink/theme/theme.ts (660)
+- [ ] src/ui-shared/color/Colors.ts (543)
+- [ ] src/ui-shared/latex/Latex.ts (727)
+- [ ] src/web/http-controller-bridge.ts (652)
+
+*Ghi chú: split file của agent-loop / tool-executor / memory engine+retrieval / agent-session-runtime / settings-manager / agent-session / main / Keys / App / Editor nằm trong các iteration P0 tương ứng ở trên.*
+
 ## Warnings (79) — chưa xử lý
 Xem `npx vp lint` output (warning, không phải error).
