@@ -29,7 +29,7 @@ import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "./model-registry.js";
 
 // Backward compatible alias
-import type { SessionManager, BranchSummaryEntry, SessionTreeNode } from "../session/session-manager.js";
+import type { SessionManager, BranchSummaryEntry, SessionTreeNode, SessionEntry } from "../session/session-manager.js";
 import type { SettingsManager } from "../runtime/settings-manager.js";
 import type { ResourceLoader } from "../runtime/resource-loader.js";
 import {
@@ -41,7 +41,7 @@ import {
 } from "../session/compaction.js";
 import { isContextOverflow } from "../agent/pi-ai-shim.js";
 import { buildSystemPrompt } from "../runtime/system-prompt.js";
-import { collectEntriesForBranchSummary, generateBranchSummary } from "../session/branch-summarization.js";
+import { collectEntriesForBranchSummary, generateBranchSummary, type CollectEntriesResult } from "../session/branch-summarization.js";
 import { executeBash as executeBashCommand } from "../tools/bash-tool.js";
 
 // Re-export types
@@ -122,6 +122,15 @@ type AutoCompactionInput =
       model: Model;
       auth: { apiKey: string; headers?: Record<string, string> };
     };
+
+/** Outcome của extension hook session_before_tree trong navigateTree. */
+interface TreeNavigationHookOutcome {
+  cancelled?: boolean;
+  summaryEntry?: BranchSummaryEntry;
+  customInstructions?: string;
+  replaceInstructions?: boolean;
+  label?: string;
+}
 
 export class AgentSession {
   // Core dependencies
@@ -1203,14 +1212,7 @@ export class AgentSession {
       return { cancelled: false };
     }
 
-    const targetEntry = this.sessionManager.getEntry(targetId);
-    if (!targetEntry) {
-      throw new Error(`Entry ${targetId} not found`);
-    }
-
-    if (options.summarize && !this._model) {
-      throw new Error('No model available for summarization');
-    }
+    const targetEntry = this._getValidatedTreeTarget(targetId, options);
 
     const { entries: entriesToSummarize, commonAncestorId } = collectEntriesForBranchSummary(
       this.sessionManager,
@@ -1218,126 +1220,213 @@ export class AgentSession {
       targetId
     );
 
-    let customInstructions = options.customInstructions;
-    let replaceInstructions = options.replaceInstructions;
-    let label = options.label;
+    // Phase 1: extension hook session_before_tree
+    const hook = await this._runTreeNavigationHook(
+      targetId, oldLeafId, commonAncestorId, entriesToSummarize, options,
+    );
+    if (hook?.cancelled) {
+      return { cancelled: true };
+    }
+    if (hook?.summaryEntry) {
+      return { cancelled: false, summaryEntry: hook.summaryEntry };
+    }
+    const customInstructions = hook && hook.customInstructions !== undefined ? hook.customInstructions : options.customInstructions;
+    const replaceInstructions = hook && hook.replaceInstructions !== undefined ? hook.replaceInstructions : options.replaceInstructions;
+    const label = hook && hook.label !== undefined ? hook.label : options.label;
 
-    // Extension hook: session_before_tree
-    if (this._extensionRunner?.hasHandlers('session_before_tree')) {
-      const preparation = {
-        targetId,
-        oldLeafId,
-        commonAncestorId,
-        entriesToSummarize,
-        userWantsSummary: options.summarize ?? false,
-        customInstructions,
-        replaceInstructions,
-        label,
-      };
-
-      try {
-        const result = await this._extensionRunner.emit({
-          type: 'session_before_tree',
-          preparation,
-        });
-
-        if (result?.cancel) {
-          return { cancelled: true };
-        }
-        if (result?.summary && options.summarize) {
-          const summaryEntryId = this.sessionManager.branchWithSummary(
-            commonAncestorId,
-            result.summary,
-            result.details,
-            true
-          );
-          if (label) {
-            this.sessionManager.appendLabelChange(summaryEntryId, label);
-          }
-          const summaryEntry = this.sessionManager.getEntry(summaryEntryId) as BranchSummaryEntry;
-          return { cancelled: false, summaryEntry };
-        }
-        if (result?.customInstructions !== undefined) customInstructions = result.customInstructions;
-        if (result?.replaceInstructions !== undefined) replaceInstructions = result.replaceInstructions;
-        if (result?.label !== undefined) label = result.label;
-      } catch (err) {
-        // Extension error - continue with default
-      }
+    // Phase 2: LLM summary (nếu được yêu cầu)
+    const summary = await this._generateNavigationSummary(
+      options.summarize, entriesToSummarize, { customInstructions, replaceInstructions },
+    );
+    if (summary.aborted) {
+      return { cancelled: true, aborted: true };
     }
 
-    let summaryText: string | undefined;
-    let summaryDetails: any;
+    // Phase 3: resolve target + apply branch + emit
+    const target = this._resolveTreeNavigationTarget(targetEntry, targetId);
+    return this._applyTreeNavigation(target, label, summary, oldLeafId);
+  }
 
-    if (options.summarize && entriesToSummarize.length > 0 && this._model !== undefined) {
-      const model = this._model;
-      const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
-      if (!auth.ok || !auth.apiKey) {
-        throw new Error(`No API key for ${model.provider}/${model.id}`);
-      }
+  /** Validate target entry tồn tại + model có sẵn cho summarize; trả targetEntry. */
+  private _getValidatedTreeTarget(
+    targetId: string,
+    options: { summarize?: boolean },
+  ): SessionEntry {
+    const targetEntry = this.sessionManager.getEntry(targetId);
+    if (!targetEntry) {
+      throw new Error(`Entry ${targetId} not found`);
+    }
+    if (options.summarize && !this._model) {
+      throw new Error('No model available for summarization');
+    }
+    return targetEntry;
+  }
 
-      const result = await generateBranchSummary(entriesToSummarize, {
-        model,
-        apiKey: auth.apiKey,
-        headers: auth.headers,
-        signal: new AbortController().signal,
-        customInstructions,
-        replaceInstructions,
-        reserveTokens: 16384,
+  /**
+   * Extension hook session_before_tree: có thể cancel, trả summary-entry sẵn
+   * (kèm branchWithSummary + label), hoặc cập nhật instructions/label.
+   * Lỗi extension → bỏ qua, đi tiếp với mặc định (hành vi cũ).
+   */
+  private async _runTreeNavigationHook(
+    targetId: string,
+    oldLeafId: string | null,
+    commonAncestorId: string | null,
+    entriesToSummarize: CollectEntriesResult["entries"],
+    options: {
+      summarize?: boolean;
+      customInstructions?: string;
+      replaceInstructions?: boolean;
+      label?: string;
+    },
+  ): Promise<TreeNavigationHookOutcome | undefined> {
+    if (!this._extensionRunner?.hasHandlers('session_before_tree')) {
+      return undefined;
+    }
+
+    const preparation = {
+      targetId,
+      oldLeafId,
+      commonAncestorId,
+      entriesToSummarize,
+      userWantsSummary: options.summarize ?? false,
+      customInstructions: options.customInstructions,
+      replaceInstructions: options.replaceInstructions,
+      label: options.label,
+    };
+
+    try {
+      const result = await this._extensionRunner.emit({
+        type: 'session_before_tree',
+        preparation,
       });
 
-      if (result.aborted) {
-        return { cancelled: true, aborted: true };
+      if (result?.cancel) {
+        return { cancelled: true };
       }
-      if (result.error) {
-        throw new Error(result.error);
+      if (result?.summary && options.summarize) {
+        const summaryEntry = this._createHookSummaryEntry(commonAncestorId, result, options.label);
+        return { cancelled: false, summaryEntry };
       }
-      summaryText = result.summary;
-      summaryDetails = result.details;
+      return {
+        customInstructions: result?.customInstructions,
+        replaceInstructions: result?.replaceInstructions,
+        label: result?.label,
+      };
+    } catch (err) {
+      // Extension error - continue with default
+      return undefined;
+    }
+  }
+
+  /** Hook trả summary sẵn: branchWithSummary + label + đọc entry vừa tạo. */
+  private _createHookSummaryEntry(
+    commonAncestorId: string | null,
+    result: { summary: string; details?: any },
+    label: string | undefined,
+  ): BranchSummaryEntry {
+    const summaryEntryId = this.sessionManager.branchWithSummary(
+      commonAncestorId,
+      result.summary,
+      result.details,
+      true
+    );
+    if (label) {
+      this.sessionManager.appendLabelChange(summaryEntryId, label);
+    }
+    return this.sessionManager.getEntry(summaryEntryId) as BranchSummaryEntry;
+  }
+
+  /**
+   * Sinh branch summary qua LLM khi được yêu cầu. Trả {} khi không sinh;
+   * { aborted: true } khi bị abort; throw khi thiếu API key / LLM lỗi.
+   */
+  private async _generateNavigationSummary(
+    shouldSummarize: boolean | undefined,
+    entriesToSummarize: CollectEntriesResult["entries"],
+    instructions: { customInstructions?: string; replaceInstructions?: boolean },
+  ): Promise<{ aborted?: boolean; summaryText?: string; summaryDetails?: any }> {
+    if (!shouldSummarize || entriesToSummarize.length === 0 || this._model === undefined) {
+      return {};
+    }
+    const model = this._model;
+    const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
+    if (!auth.ok || !auth.apiKey) {
+      throw new Error(`No API key for ${model.provider}/${model.id}`);
     }
 
-    let newLeafId: string | null;
-    let editorText: string | undefined;
+    const result = await generateBranchSummary(entriesToSummarize, {
+      model,
+      apiKey: auth.apiKey,
+      headers: auth.headers,
+      signal: new AbortController().signal,
+      customInstructions: instructions.customInstructions,
+      replaceInstructions: instructions.replaceInstructions,
+      reserveTokens: 16384,
+    });
 
+    if (result.aborted) {
+      return { aborted: true };
+    }
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    return { summaryText: result.summary, summaryDetails: result.details };
+  }
+
+  /** Xác định newLeafId + editorText theo loại target entry (message user / custom_message / khác). */
+  private _resolveTreeNavigationTarget(
+    targetEntry: SessionEntry,
+    targetId: string,
+  ): { newLeafId: string | null; editorText?: string } {
     if (targetEntry.type === 'message' && targetEntry.message.role === 'user') {
-      newLeafId = targetEntry.parentId;
       // Extract text from message content
       const msg = targetEntry.message;
+      let editorText: string | undefined;
       if (typeof msg.content === 'string') {
         editorText = msg.content;
       } else if (Array.isArray(msg.content)) {
         const textBlocks = msg.content.filter((c: any) => c.type === 'text');
         editorText = textBlocks.map((c: any) => c.text).join('');
       }
-    } else if (targetEntry.type === 'custom_message') {
-      newLeafId = targetEntry.parentId;
-      editorText =
+      return { newLeafId: targetEntry.parentId, editorText };
+    }
+    if (targetEntry.type === 'custom_message') {
+      const editorText =
         typeof targetEntry.content === 'string'
           ? targetEntry.content
           : (targetEntry.content)
               .filter(c => c.type === 'text')
               .map(c => c.text)
               .join('');
-    } else {
-      newLeafId = targetId;
+      return { newLeafId: targetEntry.parentId, editorText };
     }
+    return { newLeafId: targetId };
+  }
 
+  /** Apply branch (summary/resetLeaf/branch) + cập nhật agent history + emit session_tree. */
+  private _applyTreeNavigation(
+    target: { newLeafId: string | null; editorText?: string },
+    label: string | undefined,
+    summary: { summaryText?: string; summaryDetails?: any },
+    oldLeafId: string | null,
+  ): { editorText?: string; cancelled: boolean; summaryEntry?: BranchSummaryEntry } {
     let summaryEntry: BranchSummaryEntry | undefined;
 
-    if (summaryText) {
+    if (summary.summaryText) {
       const summaryEntryId = this.sessionManager.branchWithSummary(
-        newLeafId,
-        summaryText,
-        summaryDetails,
+        target.newLeafId,
+        summary.summaryText,
+        summary.summaryDetails,
         false
       );
       if (label) {
         this.sessionManager.appendLabelChange(summaryEntryId, label);
       }
       summaryEntry = this.sessionManager.getEntry(summaryEntryId) as BranchSummaryEntry;
-    } else if (newLeafId === null) {
+    } else if (target.newLeafId === null) {
       this.sessionManager.resetLeaf();
     } else {
-      this.sessionManager.branch(newLeafId);
+      this.sessionManager.branch(target.newLeafId);
     }
 
     const sessionContext = this.sessionManager.buildSessionContext();
@@ -1348,11 +1437,11 @@ export class AgentSession {
       newLeafId: this.sessionManager.getLeafId(),
       oldLeafId,
       // Emit the created branch-summary entry so listeners can highlight it.
-      summaryEntry: summaryText ? summaryEntry : undefined,
+      summaryEntry: summary.summaryText ? summaryEntry : undefined,
       fromExtension: false,
     });
 
-    return { cancelled: false, editorText, summaryEntry };
+    return { cancelled: false, editorText: target.editorText, summaryEntry };
   }
 
   /**

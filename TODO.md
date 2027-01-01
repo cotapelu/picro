@@ -33,9 +33,9 @@
 - [x] `createAgentSessionServices` (117 dòng, 56 stmts) → tách `patchSettingsCompatMethods`/`ensureSessionDir`/`setupExtensionRunner` (+`registerExtensionProviders`/`applyExtensionFlagValues`)/`ensureDirectory`/`createResourceLoader`; còn ~45 dòng.
 - [x] `createAgentSessionFromServices` (103 dòng) → tách `resolveDefaultModel`/`buildBuiltinToolDefinitions`/`createConfiguredAgent`/`restoreSessionHistory`/`applyInitialModel`; còn ~45 dòng. Verify: lint = 0, session 1044/1044 pass.
 
-### Iteration 95 — src/session/agent-session.ts
-- [ ] `navigateTree` (166 dòng, 65 stmts).
-- [ ] Split file (2441 > 500) — LỚN.
+### Iteration 95 — src/session/agent-session.ts (một phần) ⚠️
+- [x] `navigateTree` (166 dòng, 65 stmts) → tách `_getValidatedTreeTarget`/`_runTreeNavigationHook` (+`_createHookSummaryEntry`)/`_generateNavigationSummary`/`_resolveTreeNavigationTarget`/`_applyTreeNavigation`; navigateTree còn ~48 dòng. Verify: lint sạch phần hàm, session 1044/1044 pass.
+- [ ] Split file (2530 > 500) — **CẦN QUYẾT ĐỊNH KIẾN TRÚC**: class ~150 method instance state, tách ≤500 bắt buộc collaborator-class/mixin refactor (rủi ro cao) — xem ghi chú cuối TODO.md.
 
 ### Iteration 96 — src/agent/tool-executor.ts
 - [ ] `execute` (275 dòng, 83 stmts) + hàm lồng (213 dòng).

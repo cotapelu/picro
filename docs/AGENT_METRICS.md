@@ -2214,3 +2214,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** Composition root 2 tầng (services → session): mỗi service construction là 1 helper nhỏ; giữ nguyên thứ tự side-effect (mkdir → auth → settings → patch → sessionDir → registry → loader → extensions) để không đổi hành vi khởi tạo.
+
+### Iteration 95 (2027-01-01) — AgentSession.navigateTree (166 dòng, 65 stmts) tách 5 phase
+
+- **Focus:** Tách `navigateTree` thành orchestration ~48 dòng + 5 phase method: `_getValidatedTreeTarget` (validate entry + model), `_runTreeNavigationHook` (extension hook session_before_tree: cancel / summary-entry sẵn / cập nhật instructions — giữ nguyên semantics `!== undefined` cho null-safety), `_createHookSummaryEntry`, `_generateNavigationSummary` (LLM summary + auth check + abort/error), `_resolveTreeNavigationTarget` (message user / custom_message / khác → newLeafId + editorText), `_applyTreeNavigation` (branchWithSummary/resetLeaf/branch + agent history + emit session_tree). Interface `TreeNavigationHookOutcome`; import type `SessionEntry` + `CollectEntriesResult`.
+- **Files Changed:** `src/session/agent-session.ts`.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session.ts` → không còn vi phạm navigateTree (chỉ còn file max-lines 2530 — tách file cần quyết định kiến trúc, ghi vào TODO); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~30 phút.
+- **Lesson:** Method 166 dòng nhiều nhánh return sớm: tách theo phase (validate/hook/summary/resolve/apply), outcome của hook là interface tường minh thay vì sentinel; giữ nguyên `!== undefined` (không dùng `??`) để semantics null từ extension không đổi.
