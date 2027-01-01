@@ -2034,3 +2034,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
 - **Lesson:** Các hàm chỉ "vượt 50 dòng" một chút nên tách thành các helper nhỏ theo từng phase logic; các hàm cực lớn (`executeLoop` 569) cần thiết kế generator delegation cho streaming events.
+
+### Iteration 75 (2027-01-01) — executeLoop: tách _prepareRound + _processRoundTurns (task-28 tiếp nối)
+
+- **Focus:** Tiếp `executeLoop` (569→510 dòng): tách khối prepare round (steering + context build + llm request start) thành `_prepareRound`, và khối determine toolCalls + process turn thành `_extractToolCalls` + `_processRoundTurns`.
+- **Files Changed:** `src/agent/agent-loop.ts` — thêm `_prepareRound`, `_extractToolCalls`, `_processRoundTurns`; điều chỉnh executeLoop.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp test run src/agent` → 39 files / 618 tests PASS; `npx vp lint src/agent/agent-loop.ts` → executeLoop còn 510 dòng (>50), file-level max-lines (1746>500) — các hàm mới (_prepareRound, _extractToolCalls, _processRoundTurns, _processTurnWithTools, _processTurnWithoutTools, _extractTurnOutcome, _resolveTurnTruncation, _injectTruncationHint) đều ≤50 dòng/≤30 stmts.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** executeLoop cần tách tuần tự: prepareRound → request/response (streaming branch design generator) → processRoundTurns; mỗi bước verify bằng test agent (618 tests) trước khi tiếp bước tiếp theo.

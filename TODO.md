@@ -7,7 +7,7 @@ File-level `max-lines` max = 500 dòng.
 ## P0 — hàm/method lớn (vượt 50 dòng)
 
 ### src/agent/agent-loop.ts
-- `executeLoop` (569 dòng, 162 stmts) — tách từng vòng lặp/iter xử lý turn.
+- `executeLoop` (510 dòng, ~150 stmts) — tách từng vòng lặp/iter xử lý turn (còn ~250 dòng cho streaming branch).
 
 ### src/agent/tool-executor.ts
 - `execute` (275 dòng, 83 stmts).

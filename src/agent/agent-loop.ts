@@ -500,6 +500,49 @@ export class AgentLoop {
     return combinedSignal;
   }
 
+  private async _prepareRound(
+    steeringQueue: MessageQueue,
+    combinedSignal: AbortSignal,
+  ): Promise<{ llmContext: Context; llmStartTime: number }> {
+    // Get steering turns via hook (if provided) or drain queue and push directly to history
+    const steeringTurns = await this._collectSteeringTurns(steeringQueue);
+    if (steeringTurns.length > 0) {
+      this.state.history.push(...steeringTurns);
+      // Fire-and-forget user message events
+      for (const turn of steeringTurns) {
+        if (turn.role === 'user') {
+          this.emitter.emit({
+            type: 'user_message',
+            message: turn,
+            timestamp: Date.now(),
+            round: this.state.round,
+          } as any).catch(() => {});
+        }
+      }
+    }
+
+    // Declare tool changes before building LLM context
+    const messagesWithToolChanges = this.declareToolChanges(
+      { messages: this.state.history, tools: this.tools },
+      this.state.history
+    );
+
+    // Build LLM context from current history (includes steering if any)
+    const llmContext = await this.buildLlmContext(
+      messagesWithToolChanges,
+      combinedSignal,
+    );
+    // Record token count for this request
+    if (llmContext.tokenCount !== undefined) {
+      this.state.lastTokenCount = llmContext.tokenCount;
+    }
+
+    // LLM request timing
+    const llmStartTime = await this._emitLlmRequest(llmContext);
+
+    return { llmContext, llmStartTime };
+  }
+
   private async *executeLoop(
     initialPrompt: string,
     steeringQueue: MessageQueue,
@@ -538,41 +581,10 @@ export class AgentLoop {
         // Note: Streaming mode uses message:* events from LLM stream processing.
         // Non-streaming mode emits message:start/message:end below.
 
-        // Get steering turns via hook (if provided) or drain queue and push directly to history
-        const steeringTurns = await this._collectSteeringTurns(steeringQueue);
-        if (steeringTurns.length > 0) {
-          this.state.history.push(...steeringTurns);
-          // Fire-and-forget user message events
-          for (const turn of steeringTurns) {
-            if (turn.role === 'user') {
-              this.emitter.emit({
-                type: 'user_message',
-                message: turn,
-                timestamp: Date.now(),
-                round: this.state.round,
-              } as any).catch(() => {});
-            }
-          }
-        }
-
-        // Declare tool changes before building LLM context
-        const messagesWithToolChanges = this.declareToolChanges(
-          { messages: this.state.history, tools: this.tools },
-          this.state.history
-        );
-
-        // Build LLM context from current history (includes steering if any)
-        const llmContext = await this.buildLlmContext(
-          messagesWithToolChanges,
+        const { llmContext, llmStartTime } = await this._prepareRound(
+          steeringQueue,
           combinedSignal,
         );
-        // Record token count for this request
-        if (llmContext.tokenCount !== undefined) {
-          this.state.lastTokenCount = llmContext.tokenCount;
-        }
-
-        // LLM request timing
-        const llmStartTime = await this._emitLlmRequest(llmContext);
 
         let llmRequestTime = 0;
         let response: LLMResponse | null = null;
@@ -905,46 +917,19 @@ export class AgentLoop {
           } as any);
         }
 
-        // Clear streaming flag after response
         // Determine tool calls and response for strategy
-        let toolCalls: ToolCallData[] = [];
-
-        if (isStreaming) {
-          // finalMessage is guaranteed to be set at this point (errors handled above)
-          toolCalls = (finalMessage.content || []).filter(
-            (c: any) => c.type === "toolCall",
-          ) as ToolCallData[];
-        } else {
-          // Non-streaming: toolCalls are extracted by _llmComplete
-          toolCalls = response?.toolCalls || [];
-        }
-
-        if (toolCalls.length > 0) {
-          const result = await this._processTurnWithTools(
-            toolCalls,
-            isStreaming,
-            finalMessage,
-            response,
-            combinedSignal,
-            followUpQueue,
-            roundStartTime,
-          );
-          totalToolExecutionTime += result.toolExecutionTime || 0;
-          if (result.finalResult) {
-            turnEnded = true;
-            finalResultCandidate = result.finalResult;
-          }
-        } else {
-          const result = await this._processTurnWithoutTools(
-            isStreaming,
-            finalMessage,
-            response,
-            followUpQueue,
-          );
-          if (result.finalResult) {
-            turnEnded = true;
-            finalResultCandidate = result.finalResult;
-          }
+        const turnResult = await this._processRoundTurns(
+          isStreaming,
+          finalMessage,
+          response,
+          combinedSignal,
+          followUpQueue,
+          roundStartTime,
+        );
+        totalToolExecutionTime += turnResult.toolExecutionTime;
+        if (turnResult.turnEnded && turnResult.finalResult) {
+          turnEnded = true;
+          finalResultCandidate = turnResult.finalResult;
         }
 
         if (turnEnded) {
@@ -1510,6 +1495,66 @@ export class AgentLoop {
     await this._emitDebugRoundTiming(roundStartTime, toolExecutionTime, isStreaming);
 
     return { toolResults, toolExecutionTime };
+  }
+
+  private _extractToolCalls(
+    isStreaming: boolean,
+    finalMessage: any,
+    response: LLMResponse | null,
+  ): ToolCallData[] {
+    if (isStreaming) {
+      // finalMessage is guaranteed to be set at this point (errors handled above)
+      return (finalMessage.content || []).filter(
+        (c: any) => c.type === "toolCall",
+      ) as ToolCallData[];
+    }
+    // Non-streaming: toolCalls are extracted by _llmComplete
+    return response?.toolCalls || [];
+  }
+
+  private async _processRoundTurns(
+    isStreaming: boolean,
+    finalMessage: any,
+    response: LLMResponse | null,
+    combinedSignal: AbortSignal,
+    followUpQueue: MessageQueue,
+    roundStartTime: number,
+  ): Promise<{ turnEnded: boolean; finalResult?: AgentRunResult; toolExecutionTime: number }> {
+    const toolCalls = this._extractToolCalls(isStreaming, finalMessage, response);
+
+    let turnEnded = false;
+    let finalResult: AgentRunResult | undefined;
+    let toolExecutionTime = 0;
+
+    if (toolCalls.length > 0) {
+      const result = await this._processTurnWithTools(
+        toolCalls,
+        isStreaming,
+        finalMessage,
+        response,
+        combinedSignal,
+        followUpQueue,
+        roundStartTime,
+      );
+      toolExecutionTime += result.toolExecutionTime || 0;
+      if (result.finalResult) {
+        turnEnded = true;
+        finalResult = result.finalResult;
+      }
+    } else {
+      const result = await this._processTurnWithoutTools(
+        isStreaming,
+        finalMessage,
+        response,
+        followUpQueue,
+      );
+      if (result.finalResult) {
+        turnEnded = true;
+        finalResult = result.finalResult;
+      }
+    }
+
+    return { turnEnded, finalResult, toolExecutionTime };
   }
 
   private async _processTurnWithTools(

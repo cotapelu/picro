@@ -165,7 +165,7 @@
       "id": "task-28",
       "content": "Refactor src/agent/agent-loop.ts: executeLoop (569 dòng, 162 stmts), _processTurnWithTools (76 dòng), _processTurnWithou",
       "status": "in_progress",
-      "notes": "Đã xong: _processTurnWithTools (76 dòng) tách thành _failTruncatedToolCallsIfAny + _executeTools + thân chính; _processTurnWithoutTools (118 dòng) tách thành _extractTurnOutcome + _resolveTurnTruncation + _injectTruncationHint. executeLoop (569 dòng, 162 stmts) vẫn còn — cần tách streaming branch (async generator) + per-round prepare. Xác minh: typecheck PASS; src/agent 39 files/618 tests PASS."
+      "notes": "Đã xong: _processTurnWithTools (76 dòng) → _failTruncatedToolCallsIfAny + _executeTools + thân chính; _processTurnWithoutTools (118 dòng) → _extractTurnOutcome + _resolveTurnTruncation + _injectTruncationHint; executeLoop (569→510 dòng) tách _prepareRound (steering+context+llm request start) + _extractToolCalls + _processRoundTurns. Còn lại: streaming branch (~279 dòng) và turnEnded/after-loop/catch blocks của executeLoop — cần thiết kế async generator delegation cho streaming events. Xác minh: typecheck PASS; src/agent 39 files/618 tests PASS."
     },
     {
       "id": "task-29",

@@ -553,3 +553,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Verify:** typecheck 0 lỗi; src/agent 618/618, src/session 1044/1044, Latex.test 156/156 tests PASS; full suite 282/283 files (2 fail pre-existing logger-roles).
 - **Remaining hotspots:** executeLoop (569 dòng, 162 stmts) trong src/agent/agent-loop.ts; các file-level max-lines (~25 file >500 dòng); parseCommand (90 dòng, 70 stmts) trong ui-shared/latex; compact (68), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong src/session/agent-session.ts.
 - **Planned:** Tiếp executeLoop theo thiết kế: extract streaming branch thành async generator (yield event) + extract per-round prepare; rồi các hotspot còn lại theo thứ tự TODO.md.
+
+## Update (Iteration 75 - 2027-01-01) — executeLoop giảm 569→510 dòng
+
+- **Done:** Tách `_prepareRound` (steering + context + llm request start) và `_processRoundTurns` (extract toolCalls + process turn với/without tools) khỏi executeLoop.
+- **Verify:** typecheck 0 lỗi; src/agent 618/618 tests PASS.
+- **Remaining hotspots:** executeLoop (510 dòng) — streaming branch (~279 dòng) chưa tách; các file-level max-lines (~25 file >500 dòng).
+- **Planned:** Thiết kế executeLoop theo 3 phase: (1) `_prepareRound`, (2) streaming branch qua async generator delegation (yield event + per-type event handlers), (3) `_processRoundTurns` + turnEnded handling; rồi tách hotspot còn lại theo TODO.md.

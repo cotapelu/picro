@@ -383,3 +383,8 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fragile module (đã giảm):** `src/agent/agent-loop.ts` — `_processTurnWithTools` (76→đã xong), `_processTurnWithoutTools` (118→đã xong); `src/session/session-manager-helpers.ts` — `buildSessionInfo`, `buildSessionContext` (đã xong); `src/ui-shared/latex/Latex.ts` — `renderLayout` (đã xong); `src/agent/agent.ts` — constructor (đã xong). Còn lại trong file: `executeLoop` (569 dòng, 162 stmts) — hotspot lớn nhất, cần design generator delegation cho streaming branch trước khi tách.
 - **Weak spot confirmed (executeLoop):** `executeLoop` (569 dòng, 162 stmts) là trụ cột còn vi phạm; các extraction nhỏ (turn helpers) không đủ vì vòng lặp while + streaming retry loop nằm trong cùng function và yield event tới consumer.
 - **Verification:** typecheck 0 lỗi; src/agent 618/618 tests, src/session 1044/1044 tests, Latex.test 156/156 tests PASS.
+
+## Update (Iteration 75 - 2027-01-01) — executeLoop giảm 569→510 dòng
+
+- **Fragile module:** `src/agent/agent-loop.ts` — executeLoop (569→510 dòng, 162→~150 stmts) vẫn vi phạm (max-lines-per-function 50, max-statements 30). Streaming branch (~279 dòng: retry loop + event switch) là hotspot lớn nhất; cần thiết kế async generator delegation (open stream → consume events với per-type handler) trước khi tách.
+- **Verification:** typecheck 0 lỗi; src/agent 618/618 tests PASS.
