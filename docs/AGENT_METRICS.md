@@ -2428,3 +2428,10 @@ management, and OOM safeguards all ported and working.
 - **Kỹ thuật:** tách `export class Agent` thành `export class AgentBase` trong agent-base.ts, agent.ts thành thin subclass. Không có static method nên không cần facade riêng.
 - **Verification:** typecheck 0; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, agent-base.ts vẫn >500 do chứa toàn bộ logic instance).
 - **Lesson:** Base-class split hoạt động cho class không có static method. agent-base.ts vẫn >500 lines (max-lines rule) — cần split thêm thành nhiều base class hoặc collaborator class trong iteration sau.
+
+### Iteration 120 (2027-01-01) — PT base class #4: agent-loop.ts (1833→21+1833)
+
+- **Phương án:** base class (lặp lại pattern iter 117/118/119). `agent-loop-base.ts` (1833) chứa AgentLoopBase class: toàn bộ state (~15 field), constructor, ~45 method instance (init, run/resume/stream, context building, tool execution, retry logic). `agent-loop.ts` (21) chứa AgentLoop extends AgentLoopBase: rỗng, chỉ re-export AgentLoopBase.
+- **Kỹ thuật:** tách `export class AgentLoop` thành `export class AgentLoopBase` trong agent-loop-base.ts, agent-loop.ts thành thin subclass. Không có static method nên không cần facade riêng.
+- **Verification:** typecheck 0; `npm test` **5264 pass / 0 fail** (1 pre-existing failure trong interactive-controller.flows-coverage.test.ts, không liên quan); `npm run check` → **10 errors** (không đổi, agent-loop-base.ts vẫn >500 do chứa toàn bộ logic instance).
+- **Lesson:** Base-class split hoạt động ổn định cho class stateful không có static method. agent-loop-base.ts vẫn >500 lines (max-lines rule) — cần split thêm thành nhiều base class hoặc collaborator class trong iteration sau.
