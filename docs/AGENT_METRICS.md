@@ -2332,3 +2332,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
 - **Lesson:** "Parse vs render" không phải lúc nào cũng sạch: flushTable gọi renderTableBlock gọi styleInline — cluster phụ thuộc chéo phải move theo cụm, không theo nhãn tên hàm.
+
+### Iteration 109 (2027-01-01) — theme.ts split: theme-core.ts
+
+- **Focus:** Tách `tui/ink/theme/theme.ts` (659): `theme-core.ts` (345) = types (TerminalTheme/ThemeAppearance/ThemeJson/ThemeStyle) + helpers (resolveVarRefs/resolveColors/averageLightness/detectAppearance/guessDefaultColors/GUESSED_DEFAULTS/DEFAULT_INDEX_COUNT/LIGHTNESS_THRESHOLD) + class Theme + load (loadThemeFromFile/loadBuiltinTheme/loadThemeJson) + global state (setTheme/setThemeInstance/getTheme). theme.ts giữ derived themes (getMarkdownTheme/getSelectListTheme/getEditorTheme/getSettingsListTheme/getResolvedThemeColors/isLightTheme/getThemeExportColors) + highlightCode + re-export public API. Bẫy: `Theme` là class phải re-export dạng VALUE (theme-controller dùng như value); imports giữa-file (hljs/isSupportedLanguage — original đặt giữa file) thuộc vùng kept; DEFAULT_INDEX_COUNT/LIGHTNESS_THRESHOLD dùng ở CẢ 2 vùng → move về core.
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); theme 30/30 + tui/ink 456/456 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
+- **Lesson:** Split class lớn: imports giữa-file (mid-file ESM imports) của bản gốc phải được phân vùng đúng; class export phải re-export dạng value (TS1362 nếu export type); constants dùng chung 2 vùng → đặt về file chứa phần logic dùng trước.
