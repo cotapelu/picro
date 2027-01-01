@@ -2356,3 +2356,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Cluster tự trị (chỉ依赖 1 import + types) tách an toàn nhất; re-export tại file cũ = contract bất biến.
+
+### Iteration 112 (2027-01-01) — compaction.ts split: compaction-analysis.ts + compaction-prepare.ts
+
+- **Focus:** Tách `session/compaction.ts` (722 → 148): `compaction-analysis.ts` (289) = FileOperations cluster + token/usage estimation (countUserChars/countAssistantChars/estimateTokens/estimateContextTokens/calculateContextTokens/getAssistantUsage/estimateContextUsage) + Usage type + CutPointResult/findCutPoint + COMPACTION_CHUNK/MAX_CHARS constants; `compaction-prepare.ts` (367) = CompactionPreparation/getMessageFromEntry/findValidCutPoints/collectMessagesWithIndices/buildTurnPrefixMessages/findPreviousSummary/collectFileOps/prepareCompaction/compact/buildNoSummarizeResult/buildCompactionPrompts/extractSummaryFromLLM/stubSummaryForLLMFailure + SUMMARIZATION_SYSTEM_PROMPT. compaction.ts giữ settings/DEFAULT/shouldCompact/compactSession + re-export đầy đủ public API. Bẫy: cleanup imports xóa nhầm tên trong khối re-export cùng format 2-space (71 test fail — phát hiện ngay, khôi phục bằng import + `export { ... }` local-binding thay vì `export ... from` để tránh duplicate-import).
+- **Verification:** typecheck 0; lint 3 file = 0 (trước: 1); session 1044/1044 pass; `npm run check` → **15 errors** (16→15).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 1 (71 test fail giữa chừng — khôi phục re-export trong cùng phiên) — **Regressions:** None — **MTTR:** ~50 phút.
+- **Lesson:** Regex cleanup imports trên file có CẢ import lẫn re-export block cùng format = nguy hiểm; pattern an toàn: `import { x } + export { x }` (local binding) thay vì `export { x } from` khi cần vừa dùng nội bộ vừa re-export; chạy test ngay sau mỗi bước tách để bắt regression sớm.
