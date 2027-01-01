@@ -40,7 +40,21 @@ import { LoginPanel } from "./components/LoginPanel.js";
 import { AltScreenSearch, searchCorpus, buildCorpus } from "./components/AltScreenSearch.js";
 import { MouseHandler, type MouseHandlerEvent } from "./components/MouseHandler.js";
 import type { MarkdownTransformer } from "../../modes/interactive/renderers/markdown-transform.js";
+import { stripAnsiCodes } from '../../utils/ansi.js';
 
+/** Mở/tắt trạng thái tìm kiếm transcript (Ctrl+Shift+F). */
+function toggleTranscriptSearch(
+  setSearch: React.Dispatch<React.SetStateAction<{ query: string; active: boolean }>>,
+  setSearchIndex: React.Dispatch<React.SetStateAction<number>>,
+) {
+  setSearch((prev) =>
+    prev.active ? { query: "", active: false } : { query: "", active: true },
+  );
+  setSearchIndex(-1);
+}
+
+const DEFAULT_COLUMNS = 80;
+const DEFAULT_ROWS = 24;
 export interface AppProps {
   runtime: AgentSessionRuntimeInterface;
   /** Cầu nối duy nhất tới logic app (xem controller-bridge.ts). */
@@ -229,10 +243,10 @@ export const App: React.FC<AppProps> = ({
   } | null>(null);
 
   const { columns, rows } = useWindowSize();
-  const width = columns || 80;
+  const width = columns || DEFAULT_COLUMNS;
   /** Số dòng terminal dành cho transcript (trừ chrome header/dock/footer). */
   const viewportHeight = useMemo(
-    () => Math.max(MIN_TRANSCRIPT_LINES, (rows || 24) - CHROME_LINES),
+    () => Math.max(MIN_TRANSCRIPT_LINES, (rows || DEFAULT_ROWS) - CHROME_LINES),
     [rows],
   );
 
@@ -463,10 +477,7 @@ export const App: React.FC<AppProps> = ({
           break;
         case "transcriptSearch":
           // Ctrl+Shift+F: mở/tắt tìm kiếm transcript.
-          setSearch((prev) =>
-            prev.active ? { query: "", active: false } : { query: "", active: true },
-          );
-          setSearchIndex(-1);
+          toggleTranscriptSearch(setSearch, setSearchIndex);
           break;
         default:
           break;
@@ -513,7 +524,7 @@ export const App: React.FC<AppProps> = ({
       {search.active ? (
         <Box flexDirection="column" width={width}>
           <AltScreenSearch
-            lines={searchableLines.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""))}
+            lines={searchableLines.map((line) => stripAnsiCodes(line))}
             query={search.query}
             resultLabel={
               search.query.trim()
@@ -712,7 +723,7 @@ const PendingQueue: React.FC<{
 
 /** Cắt một dòng theo chiều rộng khung nhìn (bỏ qua escape). */
 function truncateLine(text: string, width: number): string {
-  const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const plain = stripAnsiCodes(text);
   if (plain.length <= width) return text;
   return text.slice(0, Math.max(0, width - 1)) + "…";
 }

@@ -16,6 +16,17 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getLogger } from '../../observability/logger.js';
+const STATUS_OK = 200;
+const STATUS_BAD_REQUEST = 400;
+const STATUS_UNAUTHORIZED = 401;
+const STATUS_FORBIDDEN = 403;
+const STATUS_NOT_FOUND = 404;
+const STATUS_CONFLICT = 409;
+const STATUS_SERVER_ERROR = 500;
+const WS_TERMINATE = 1001;
+const WS_POLICY_VIOLATION = 1008;
+const logger = getLogger('picro');
 
 // Named constants replacing magic numbers
 const KILOBYTE = 1024;
@@ -120,7 +131,7 @@ export class HttpServer {
 
   /** Gửi phản hồi 401 Unauthorized */
   private sendUnauthorized(res: http.ServerResponse): void {
-    res.writeHead(401, {
+    res.writeHead(STATUS_UNAUTHORIZED, {
       "Content-Type": "application/json",
       "WWW-Authenticate": 'Bearer realm="picro"',
     });
@@ -221,7 +232,7 @@ export class HttpServer {
         // handleWebSocketMessage). Nếu không auth trong WsAuthTimeoutMS thì close.
         const timer = setTimeout(() => {
           if (!this.clients.has(ws)) {
-            try { ws.close(1008, "Unauthorized: no auth message"); } catch { }
+            try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: no auth message"); } catch { }
           }
         }, WS_AUTH_TIMEOUT_MS);
         this.unauthClients.set(ws, timer);
@@ -242,13 +253,13 @@ export class HttpServer {
         const addr = this.server?.address();
         const port = typeof addr === "object" && addr ? addr.port : this.options.port;
         const bindHost = this.options.host || "0.0.0.0";
-        console.log(`Picro HTTP API server listening on ${bindHost}:${port}`);
+        logger.info(`Picro HTTP API server listening on ${bindHost}:${port}`);
         if (!this.options.quiet) {
-          console.log(`Auth token: ${this.authToken}`);
+          logger.info(`Auth token: ${this.authToken}`);
         }
         // Cảnh báo nếu bind ra ngoài loopback
         if (!isLoopbackHost(bindHost)) {
-          console.warn(
+          logger.warn(
             `[security] HTTP API is bound to ${bindHost} (not loopback). ` +
             `Requests still require the auth token, but the token — and any ?token= URLs — ` +
             `can leak over the network (browser history, proxies, logs), and a leaked token ` +
@@ -298,7 +309,7 @@ export class HttpServer {
     // Hủy tất cả timer chờ auth của WS client chưa auth.
     this.unauthClients.forEach((timer, ws) => {
       clearTimeout(timer);
-      try { ws.close(1001, "Server stopping"); } catch { }
+      try { ws.close(WS_TERMINATE, "Server stopping"); } catch { }
     });
     this.unauthClients.clear();
 
@@ -416,7 +427,7 @@ export class HttpServer {
 
     // Health check
     if (path === "/health" && method === "GET") {
-      res.writeHead(200, { "Content-Type": "application/json" });
+      res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: "ok", timestamp: Date.now() }));
       return;
     }
@@ -427,16 +438,16 @@ export class HttpServer {
       try {
         const body = JSON.parse(await this.readBody(req)) as { ticket?: unknown };
         if (!this.consumeWebTicket(body.ticket)) {
-          res.writeHead(403, { "Content-Type": "application/json" });
+          res.writeHead(STATUS_FORBIDDEN, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "Invalid, expired, or already-used ticket" }));
           return;
         }
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ token: this.authToken }));
       } catch (err: any) {
         // JSON hỏng là lỗi client (400), không phải lỗi server (500).
-        const isBadRequest = err?.statusCode === 400 || err instanceof SyntaxError;
-        res.writeHead(isBadRequest ? 400 : 500, { "Content-Type": "application/json" });
+        const isBadRequest = err?.statusCode === STATUS_BAD_REQUEST || err instanceof SyntaxError;
+        res.writeHead(isBadRequest ? STATUS_BAD_REQUEST : STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Ticket exchange failed" }));
       }
       return;
@@ -448,7 +459,7 @@ export class HttpServer {
         this.sendUnauthorized(res);
         return;
       }
-      res.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+      res.writeHead(STATUS_OK, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
       res.end(globalRetryMetrics.toTextFormat());
       return;
     }
@@ -460,7 +471,7 @@ export class HttpServer {
 
     // Snapshot toàn bộ state (Web pre-fetch).
     if (path === "/api/state" && method === "GET") {
-      res.writeHead(200, { "Content-Type": "application/json" });
+      res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ state: this.buildSnapshot() }));
       return;
     }
@@ -472,10 +483,10 @@ export class HttpServer {
         const scope: SessionScope = scopeParam === "all" ? "all" : "current";
         const c = this.options.controller as InteractiveControllerLike;
         const sessions = c.getSessions ? await c.getSessions(scope) : [];
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ sessions }));
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to list sessions" }));
       }
       return;
@@ -493,10 +504,10 @@ export class HttpServer {
         const tree = c.getSessionTree
           ? await c.getSessionTree(scope, query, sortMode, nameFilter)
           : { roots: [], flatNodes: [] };
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify(tree));
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to get session tree" }));
       }
       return;
@@ -511,10 +522,10 @@ export class HttpServer {
         const suggestions = c.getPathSuggestions
           ? await c.getPathSuggestions(prefix)
           : [];
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify(suggestions));
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to get path suggestions" }));
       }
       return;
@@ -536,7 +547,7 @@ export class HttpServer {
             )
           : { executed: true, result: await this.dispatchAction(body) };
         if (outcome.error) throw outcome.error;
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
           ok: true,
           result: outcome.result ?? null,
@@ -546,8 +557,8 @@ export class HttpServer {
         // JSON hỏng / key invalid là lỗi client (400); key trùng đang chạy là
         // 409 (request đầu chưa xong); còn lại 500.
         const isConflict = typeof err?.message === "string" && err.message.includes("already in progress");
-        const isBadRequest = err?.statusCode === 400 || err instanceof SyntaxError;
-        const status = isConflict ? 409 : isBadRequest ? 400 : 500;
+        const isBadRequest = err?.statusCode === STATUS_BAD_REQUEST || err instanceof SyntaxError;
+        const status = isConflict ? STATUS_CONFLICT : isBadRequest ? STATUS_BAD_REQUEST : STATUS_SERVER_ERROR;
         res.writeHead(status, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, error: err.message || "Action failed" }));
       }
@@ -564,10 +575,10 @@ export class HttpServer {
           // validate type/range của mọi external input).
           cursor: Number.isInteger(body.cursor) && body.cursor >= 0 ? body.cursor : 0,
         };
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
       } catch (err: any) {
-        res.writeHead(400, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_BAD_REQUEST, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Invalid editor state" }));
       }
       return;
@@ -580,10 +591,10 @@ export class HttpServer {
       try {
         const sessionMgr = (this.options.runtime.sessionManager as any) ?? {};
         const entries = sessionMgr.getEntries?.() || [];
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ sessions: entries }));
       } catch {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Failed to list sessions" }));
       }
       return;
@@ -597,17 +608,17 @@ export class HttpServer {
         const text = data.text || data.message || "";
 
         if (!text) {
-          res.writeHead(400, { "Content-Type": "application/json" });
+          res.writeHead(STATUS_BAD_REQUEST, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "Missing text/message field" }));
           return;
         }
 
         await this.options.controller.sendMessage(text);
 
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ status: "ok", message: "Message sent" }));
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to send message" }));
       }
       return;
@@ -617,10 +628,10 @@ export class HttpServer {
     if (path === "/messages" && method === "GET") {
       try {
         const messages = this.options.controller.getMessages();
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ messages }));
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to get messages" }));
       }
       return;
@@ -630,17 +641,17 @@ export class HttpServer {
     if (path === "/status" && method === "GET") {
       try {
         const status = this.options.controller.getStatus();
-        res.writeHead(200, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_OK, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ status }));
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
+        res.writeHead(STATUS_SERVER_ERROR, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message || "Failed to get status" }));
       }
       return;
     }
 
     // 404
-    res.writeHead(404, { "Content-Type": "application/json" });
+    res.writeHead(STATUS_NOT_FOUND, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Not found" }));
   }
 
@@ -660,12 +671,12 @@ export class HttpServer {
     const base = resolve(this.webDir);
     if (!full.startsWith(base)) return false;
     if (!existsSync(full)) {
-      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.writeHead(STATUS_NOT_FOUND, { "Content-Type": "text/plain" });
       res.end("Web bundle not found — chạy: npm run build:web");
       return true;
     }
     const contentType = file.endsWith(".html") ? "text/html; charset=utf-8" : "text/javascript";
-    res.writeHead(200, { "Content-Type": contentType });
+    res.writeHead(STATUS_OK, { "Content-Type": contentType });
     res.end(readFileSync(full));
     return true;
   }
@@ -810,11 +821,11 @@ export class HttpServer {
         send({ type: "auth", ok: true });
       } else {
         send({ type: "auth", ok: false, error: "Invalid token" });
-        try { ws.close(1008, "Unauthorized: invalid token"); } catch { }
+        try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: invalid token"); } catch { }
       }
     } else {
       send({ type: "auth", ok: false, error: "Authentication required" });
-      try { ws.close(1008, "Unauthorized: authentication required"); } catch { }
+      try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: authentication required"); } catch { }
     }
     return true;
   }

@@ -23,6 +23,13 @@ import { EventEmitter } from '../events/event-emitter.js';
 import { retryDelayMs } from './retry-policy.js';
 import { validateToolArguments } from '../llm/validation.js';
 import { truncateHeadTail } from '../utils/text-truncate.js';
+import { getLogger } from '../observability/logger.js';
+const DEFAULT_TIMEOUT_MS = 30000;
+const DEFAULT_RETRY_DELAY_MS = 500;
+const STATUS_5XX_MIN = 500;
+const STATUS_5XX_MAX = 600;
+const RATE_LIMIT_STATUS = 429;
+const logger = getLogger('picro');
 
 /**
  * Hard cap on a single text block produced by a tool.
@@ -67,7 +74,7 @@ export class ToolExecutor {
 
    constructor(config?: Partial<ToolExecutorConfig>) {
      this.config = {
-       timeout: config?.timeout ?? 30000,
+       timeout: config?.timeout ?? DEFAULT_TIMEOUT_MS,
        cacheEnabled: config?.cacheEnabled ?? false,
       cacheSize: config?.cacheSize ?? 1000,
        cacheTtlMs: config?.cacheTtlMs,
@@ -77,7 +84,7 @@ export class ToolExecutor {
        afterToolCall: config?.afterToolCall,
        emitProgressUpdates: config?.emitProgressUpdates ?? false,
        toolMaxRetries: config?.toolMaxRetries ?? 1,
-       toolRetryDelayMs: config?.toolRetryDelayMs ?? 500,
+       toolRetryDelayMs: config?.toolRetryDelayMs ?? DEFAULT_RETRY_DELAY_MS,
      };
      this.emitter = config?.emitter;
    }
@@ -93,8 +100,8 @@ export class ToolExecutor {
     if (error.name === 'AbortError' || error.message?.includes('aborted')) return false;
     // HTTP status codes
     if (error.status !== undefined) {
-      if (error.status >= 500 && error.status < 600) return true; // 5xx // eslint-disable-line no-magic-numbers
-      if (error.status === 429) return true; // rate limit // eslint-disable-line no-magic-numbers
+      if (error.status >= STATUS_5XX_MIN && error.status < STATUS_5XX_MAX) return true; // 5xx
+      if (error.status === RATE_LIMIT_STATUS) return true; // rate limit
       return false; // 4xx (except 429)
     }
     // Network error codes (Node.js)
@@ -130,7 +137,7 @@ export class ToolExecutor {
         const maxRetry = maxRetries ?? this.config.toolMaxRetries ?? 1;
         if (n >= maxRetry) throw error;
         // Delay with jitter (shared policy with LLM retries)
-        const base = (baseDelayMs ?? this.config.toolRetryDelayMs ?? 500);
+        const base = (baseDelayMs ?? this.config.toolRetryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
         const delay = retryDelayMs(n, { baseDelayMs: base });
         await new Promise(resolve => setTimeout(resolve, delay));
         return attempt(n + 1);
@@ -144,7 +151,7 @@ export class ToolExecutor {
    */
   register(tool: ToolDefinition): void {
     if (this.tools.has(tool.name)) {
-      console.warn(`Tool '${tool.name}' is already registered, overwriting.`);
+      logger.warn(`Tool '${tool.name}' is already registered, overwriting.`);
     }
     this.tools.set(tool.name, tool);
   }
@@ -397,7 +404,7 @@ export class ToolExecutor {
                  // đã hiển thị (dòng ✗ trong transcript); console.error vô điều
                  // kiện làm bẩn timeline TUI giữa các frame (user report).
                  if (process.env.PICRO_DEBUG_TOOLS) {
-                   console.error('ToolExecutor executeInner caught error:', { tool: toolCall.name, error: e, args: actualArgs });
+                   logger.error('ToolExecutor executeInner caught error:', { tool: toolCall.name, error: e, args: actualArgs });
                  }
                  throw e;
                }
@@ -412,7 +419,7 @@ export class ToolExecutor {
        ).catch((err: any) => {
          // Xem ghi chú ở executeInner: chỉ log khi PICRO_DEBUG_TOOLS.
          if (process.env.PICRO_DEBUG_TOOLS) {
-           console.error('ToolExecutor executeAfter retry caught error:', { tool: toolCall.name, error: err, args: actualArgs });
+           logger.error('ToolExecutor executeAfter retry caught error:', { tool: toolCall.name, error: err, args: actualArgs });
          }
          throw err;
        });

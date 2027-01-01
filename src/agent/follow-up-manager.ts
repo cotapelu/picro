@@ -7,6 +7,8 @@
 
 import type { ConversationTurn } from './types.js';
 import { MessageQueue } from './message-queue.js';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Manages collection of follow-up turns from queue and hook.
@@ -58,7 +60,7 @@ export class FollowUpManager {
 
   private logError(error: unknown, debug?: boolean): void {
     if (debug) {
-      console.error('getFollowUpMessages hook failed:', error);
+      logger.error('getFollowUpMessages hook failed:', { error: error });
     } else {
       // Silently ignore in non-debug mode (maintains existing behavior)
     }

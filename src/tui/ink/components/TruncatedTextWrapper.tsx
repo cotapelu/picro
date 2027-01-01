@@ -9,6 +9,7 @@ import React, { useMemo } from "react";
 import { Text } from "ink";
 import { fg } from "../theme/index.js";
 import { DEFAULT_TERMINAL_WIDTH, MIN_TRUNCATE_WIDTH } from "../../../ui-shared/constants.js";
+import { stripAnsiCodes } from '../../../utils/ansi.js';
 
 export interface TruncatedTextWrapperProps {
   text: string;
@@ -23,7 +24,7 @@ export interface TruncatedTextWrapperProps {
 function truncate(text: string, maxWidth: number, ellipsis: string): string {
   if (maxWidth <= 0) return "";
 
-  const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const plain = stripAnsiCodes(text);
   if (plain.length <= maxWidth) return text;
   if (maxWidth === 1) return text.slice(0, 1);
   return text.slice(0, maxWidth - ellipsis.length) + fg("dim", ellipsis);

@@ -6,6 +6,7 @@
 // Port sang TSX riêng, không copy code trực tiếp.
 
 import { Component, FlexProps, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
+import { stripAnsiCodes } from '../../../utils/ansi.js';
 
 interface ChildWithProps {
   component: Component;
@@ -190,11 +191,11 @@ export class Container implements Component {
 
   private visibleWidth(text: string): number {
     // Simple width calculation ignoring ANSI
-    return text.replace(/\x1b\[[0-9;]*m/g, "").length;
+    return stripAnsiCodes(text).length;
   }
 
   private truncateToWidth(text: string, width: number): string {
-    const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+    const plain = stripAnsiCodes(text);
     if (plain.length <= width) return text;
     return plain.slice(0, width) + "\x1b[0m";
   }
@@ -276,7 +277,7 @@ export class HStack implements Component {
       for (let i = 0; i < this.children.length; i++) {
         const w = childWidths[i];
         const childLine = childLines[i][row] ?? "";
-        const plainWidth = childLine.replace(/\x1b\[[0-9;]*m/g, "").length;
+        const plainWidth = stripAnsiCodes(childLine).length;
         line += childLine + " ".repeat(Math.max(0, w - plainWidth));
       }
       result.push(line);

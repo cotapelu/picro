@@ -28,6 +28,8 @@ import { ProgramStatusReporter } from "../../tui/ink/core/ProgramStatusReporter.
 import { ProcessTerminal } from "../../tui/ink/core/Terminal.js";
 import { refreshModelCatalogs } from "../../tui/ink/core/ModelCatalogRefresh.js";
 import { requestRenderBus } from "../../tui/ink/core/RenderBus.js";
+import { getLogger } from '../../observability/logger.js';
+const logger = getLogger('picro');
 
 export interface InteractiveModeOptions {
   cwd?: string;
@@ -335,7 +337,7 @@ export class InteractiveMode {
       } catch {
         // Bỏ qua lỗi khôi phục.
       }
-      console.error("picro thoát do lỗi không bắt được:", error);
+      logger.error("picro thoát do lỗi không bắt được:", { error: error });
       process.exit(1);
     };
     process.prependListener("uncaughtException", onUncaught);

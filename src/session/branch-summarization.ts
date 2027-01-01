@@ -10,6 +10,8 @@ import type { SessionEntry, SessionManager } from "../session/session-manager.js
 import { complete } from "../llm/index.js";
 import { estimateTokens as estimateTokensFromCompaction } from "./compaction.js";
 
+const TOKEN_BUDGET_FRACTION = 0.9;
+const RESERVE_TOKENS = 16384;
 // ============================================================================
 // Types
 // ============================================================================
@@ -213,7 +215,7 @@ export function prepareBranchEntries(entries: SessionEntry[], tokenBudget: numbe
     const tokens = estimateTokens(message);
     if (tokenBudget > 0 && totalTokens + tokens > tokenBudget) {
       if (entries[i].type === "compaction" || entries[i].type === "branch_summary") {
-        if (totalTokens < tokenBudget * 0.9) {
+        if (totalTokens < tokenBudget * TOKEN_BUDGET_FRACTION) {
           messages.unshift(message);
           totalTokens += tokens;
         }
@@ -270,7 +272,7 @@ export async function generateBranchSummary(
   entries: SessionEntry[],
   options: GenerateBranchSummaryOptions
 ): Promise<BranchSummaryResult> {
-  const { signal, customInstructions, replaceInstructions, reserveTokens = 16384 } = options;
+  const { signal, customInstructions, replaceInstructions, reserveTokens = RESERVE_TOKENS } = options;
 
   if (signal.aborted) {
     return { aborted: true };

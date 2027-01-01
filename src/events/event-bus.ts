@@ -8,6 +8,9 @@
  * - Error handling trong handlers
  */
 
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
+
 export interface EventBus {
   emit(channel: string, data: unknown): void;
   on(channel: string, handler: (data: unknown) => void): () => void;
@@ -29,7 +32,7 @@ export function createEventBus(): EventBusController {
         try {
           handler(data);
         } catch (err) {
-          console.error(`Event handler error (${channel}):`, err);
+          logger.error(`Event handler error (${channel}):`, { error: err });
         }
       }
     },

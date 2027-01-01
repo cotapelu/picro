@@ -83,7 +83,7 @@ function resolveColors<T extends Record<string, ThemeColorValue>>(
 }
 
 function averageLightness(colors: Color[]): number | undefined {
-  const fixed = colors.filter((c) => c.kind !== "indexed" || c.index >= 16);
+  const fixed = colors.filter((c) => c.kind !== "indexed" || c.index >= DEFAULT_INDEX_COUNT);
   if (fixed.length === 0) return undefined;
   return fixed.reduce((sum, c) => sum + colorToOklch(c).l, 0) / fixed.length;
 }
@@ -93,8 +93,8 @@ function detectAppearance(foregrounds: Color[], backgrounds: Color[]): ThemeAppe
   const fg = averageLightness(foregrounds);
   const bg = averageLightness(backgrounds);
   if (fg !== undefined && bg !== undefined) return bg < fg ? "dark" : "light";
-  if (bg !== undefined) return bg < 0.5 ? "dark" : "light";
-  if (fg !== undefined) return fg > 0.5 ? "dark" : "light";
+  if (bg !== undefined) return bg < LIGHTNESS_THRESHOLD ? "dark" : "light";
+  if (fg !== undefined) return fg > LIGHTNESS_THRESHOLD ? "dark" : "light";
   return undefined;
 }
 
@@ -355,6 +355,8 @@ export function getTheme(): Theme {
 import hljs from "highlight.js";
 import { isSupportedLanguage, getHighlightLanguageCount } from "../core/syntax-highlight.js";
 
+const DEFAULT_INDEX_COUNT = 16;
+const LIGHTNESS_THRESHOLD = 0.5;
 /** Theme mapping cho Markdown renderer. */
 export function getMarkdownTheme(): MarkdownTheme {
   const t = getTheme();

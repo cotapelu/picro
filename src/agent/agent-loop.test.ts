@@ -14,6 +14,14 @@ import { MessageQueue } from "./message-queue.js";
 import type { AgentConfig, LLMResponse } from "./types.js";
 import type { Context } from "../llm/index.js";
 
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 // Mock LLM provider
 // Helper to create mock LLM complete function (new signature)
 const createMockLLMComplete = (response: LLMResponse) => {
@@ -1812,9 +1820,6 @@ describe("AgentLoop", () => {
         }
       };
 
-      const consoleSpy = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
       loop = new AgentLoop(
         config,
         emitter,
@@ -1834,11 +1839,10 @@ describe("AgentLoop", () => {
       }
       expect(result.success).toBe(true);
       expect(hook).toHaveBeenCalledTimes(2);
-      expect(consoleSpy).toHaveBeenCalledWith(
+      expect(loggerMock.error).toHaveBeenCalledWith(
         "prepareNextTurn hook error:",
-        expect.any(Error),
+        { error: expect.any(Error) },
       );
-      consoleSpy.mockRestore();
     });
 
     it("not called before first round", async () => {
@@ -2305,9 +2309,6 @@ describe("AgentLoop", () => {
         },
         toolCalls: [],
       });
-      const consoleSpy = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
       loop = new AgentLoop(
         config,
         emitter,
@@ -2323,11 +2324,10 @@ describe("AgentLoop", () => {
       }
       expect(result.success).toBe(true);
       expect(hook).toHaveBeenCalledTimes(1);
-      expect(consoleSpy).toHaveBeenCalledWith(
+      expect(loggerMock.error).toHaveBeenCalledWith(
         "getSteeringMessages hook error:",
-        expect.any(Error),
+        { error: expect.any(Error) },
       );
-      consoleSpy.mockRestore();
     });
   });
 

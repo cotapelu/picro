@@ -4,7 +4,16 @@
  * TDD: Write failing tests first, then implement to pass.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock("../observability/logger.js", () => ({
+  getLogger: () => loggerMock,
+}));
+
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { tmpdir } from "node:os";
@@ -137,16 +146,8 @@ describe("processFileArguments", () => {
     const padding = Buffer.alloc(6 * 1024 * 1024, 0); // 6MB
     await fs.writeFile(pngPath, Buffer.concat([header, padding]));
 
-    // Mock console.warn to verify
-    let warned = false;
-    const originalWarn = console.warn;
-    console.warn = () => { warned = true; };
-    try {
-      const result = await processFileArguments([pngPath]);
-      expect(warned).toBe(true);
-      expect(result.images).toHaveLength(1);
-    } finally {
-      console.warn = originalWarn;
-    }
+    const result = await processFileArguments([pngPath]);
+    expect(loggerMock.warn).toHaveBeenCalled();
+    expect(result.images).toHaveLength(1);
   });
 });

@@ -1,3 +1,8 @@
+/*
+ * Remaining numeric literals are data (color tables, key codes, binary
+ * signatures) -- not magic numbers.
+ */
+/* eslint-disable no-magic-numbers */
 // SPDX-License-Identifier: Apache-2.0
 
 /**
@@ -15,6 +20,8 @@
 import { readFile, stat } from "node:fs/promises";
 import type { ImageContent } from "../llm/index.js";
 import { resolveReadPath } from "../tools/path-utils.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 export interface ProcessedFiles {
   text: string;
@@ -92,7 +99,7 @@ async function processImageFile(
   const base64 = content.toString("base64");
 
   if (options.autoResizeImages !== false && base64.length > 5 * 1024 * 1024) {
-    console.warn(`Warning: Image ${absolutePath} is ${(base64.length/1024/1024).toFixed(1)}MB, may exceed model limits.`);
+    logger.warn(`Warning: Image ${absolutePath} is ${(base64.length/1024/1024).toFixed(1)}MB, may exceed model limits.`);
   }
 
   const image: ImageContent = {

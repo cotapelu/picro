@@ -1,3 +1,8 @@
+/*
+ * Remaining numeric literals are data (color tables, key codes, binary
+ * signatures) -- not magic numbers.
+ */
+/* eslint-disable no-magic-numbers */
 // Keys - nhận diện phím bấm từ terminal
 
 // Bắt chước nguyên tắc pi-tui keys.ts:
@@ -170,6 +175,30 @@ interface ParsedKittySequence {
   eventType: KeyEventType;
 }
 
+function parseFunctionalKittySequence(func: RegExpExecArray | null): ParsedKittySequence | null {
+  // Functional keys: \x1b[<num>~ or \x1b[<num>;<mod>~ or \x1b[<num>;<mod>:<event>~
+  if (!func) return null;
+  {
+    const keyNum = Number.parseInt(func[1], 10);
+    const mod = func[2] ? Number.parseInt(func[2], 10) : 1;
+    const table: Record<number, number> = {
+      2: FUNCTIONAL_CODEPOINTS.insert, 3: FUNCTIONAL_CODEPOINTS.delete,
+      5: FUNCTIONAL_CODEPOINTS.pageUp, 6: FUNCTIONAL_CODEPOINTS.pageDown,
+      7: FUNCTIONAL_CODEPOINTS.home, 8: FUNCTIONAL_CODEPOINTS.end,
+      11: FUNCTIONAL_CODEPOINTS.f1, 12: FUNCTIONAL_CODEPOINTS.f2, 13: FUNCTIONAL_CODEPOINTS.f3,
+      14: FUNCTIONAL_CODEPOINTS.f4, 15: FUNCTIONAL_CODEPOINTS.f5, 17: FUNCTIONAL_CODEPOINTS.f6,
+      18: FUNCTIONAL_CODEPOINTS.f7, 19: FUNCTIONAL_CODEPOINTS.f8, 20: FUNCTIONAL_CODEPOINTS.f9,
+      21: FUNCTIONAL_CODEPOINTS.f10, 23: FUNCTIONAL_CODEPOINTS.f11, 24: FUNCTIONAL_CODEPOINTS.f12,
+    };
+    const cp = table[keyNum];
+    if (cp !== undefined) {
+      return { codepoint: cp, modifier: mod - 1, eventType: parseEventType(func[3]) };
+    }
+  }
+
+  return null;
+}
+
 function parseKittySequence(data: string): ParsedKittySequence | null {
   // CSI u format with alternate keys (flag 4):
   // \x1b[<codepoint>u
@@ -196,25 +225,9 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
     return { codepoint: codes[arrow[3]], modifier: mod - 1, eventType: parseEventType(arrow[2]) };
   }
 
-  // Functional keys: \x1b[<num>~ or \x1b[<num>;<mod>~ or \x1b[<num>;<mod>:<event>~
   const func = /^\x1b\[(\d+)(?:;(\d+))?(?::(\d+))?~$/.exec(data);
-  if (func) {
-    const keyNum = Number.parseInt(func[1], 10);
-    const mod = func[2] ? Number.parseInt(func[2], 10) : 1;
-    const table: Record<number, number> = {
-      2: FUNCTIONAL_CODEPOINTS.insert, 3: FUNCTIONAL_CODEPOINTS.delete,
-      5: FUNCTIONAL_CODEPOINTS.pageUp, 6: FUNCTIONAL_CODEPOINTS.pageDown,
-      7: FUNCTIONAL_CODEPOINTS.home, 8: FUNCTIONAL_CODEPOINTS.end,
-      11: FUNCTIONAL_CODEPOINTS.f1, 12: FUNCTIONAL_CODEPOINTS.f2, 13: FUNCTIONAL_CODEPOINTS.f3,
-      14: FUNCTIONAL_CODEPOINTS.f4, 15: FUNCTIONAL_CODEPOINTS.f5, 17: FUNCTIONAL_CODEPOINTS.f6,
-      18: FUNCTIONAL_CODEPOINTS.f7, 19: FUNCTIONAL_CODEPOINTS.f8, 20: FUNCTIONAL_CODEPOINTS.f9,
-      21: FUNCTIONAL_CODEPOINTS.f10, 23: FUNCTIONAL_CODEPOINTS.f11, 24: FUNCTIONAL_CODEPOINTS.f12,
-    };
-    const cp = table[keyNum];
-    if (cp !== undefined) {
-      return { codepoint: cp, modifier: mod - 1, eventType: parseEventType(func[3]) };
-    }
-  }
+  const funcResult = parseFunctionalKittySequence(func);
+  if (funcResult) return funcResult;
 
   // Home/End with modifier: \x1b[1;<mod>H/F or \x1b[1;<mod>:<event>H/F
   const homeEnd = /^\x1b\[1;(\d+)(?::(\d+))?([HF])$/.exec(data);
@@ -323,18 +336,12 @@ function logicalShiftedSymbol(
   return { codepoint: normalized, modifier: modifier & ~MODIFIERS.shift };
 }
 
-function matchesKitty(data: string, expectedCode: number, expectedMod: number): boolean {
-  const parsed = parseKittySequence(data);
-  if (!parsed) return false;
-  const actualMod = parsed.modifier & ~LOCK_MASK;
-  const wantedMod = expectedMod & ~LOCK_MASK;
-
-  const normCode = normalizeShiftedLetter(normalizeKittyCodepoint(parsed.codepoint), parsed.modifier);
-  const normWanted = normalizeShiftedLetter(normalizeKittyCodepoint(expectedCode), expectedMod);
-
-  // Physical match: primary codepoint and every reported modifier match.
-  if (actualMod === wantedMod && normCode === normWanted) return true;
-
+function matchesLogicalShiftMatches(
+  parsed: ParsedKittySequence,
+  actualMod: number,
+  wantedMod: number,
+  expectedCode: number,
+): boolean {
   // Logical match for shifted symbols: terminal sends shifted codepoint (e.g., 43 for '+')
   // with shift modifier, but binding is for physical key (e.g., 61 for '=') with shift.
   // Check if the primary codepoint is a shifted symbol and shift is in modifier.
@@ -373,6 +380,23 @@ function matchesKitty(data: string, expectedCode: number, expectedMod: number): 
       }
     }
   }
+
+  return false;
+}
+
+function matchesKitty(data: string, expectedCode: number, expectedMod: number): boolean {
+  const parsed = parseKittySequence(data);
+  if (!parsed) return false;
+  const actualMod = parsed.modifier & ~LOCK_MASK;
+  const wantedMod = expectedMod & ~LOCK_MASK;
+
+  const normCode = normalizeShiftedLetter(normalizeKittyCodepoint(parsed.codepoint), parsed.modifier);
+  const normWanted = normalizeShiftedLetter(normalizeKittyCodepoint(expectedCode), expectedMod);
+
+  // Physical match: primary codepoint and every reported modifier match.
+  if (actualMod === wantedMod && normCode === normWanted) return true;
+
+  if (matchesLogicalShiftMatches(parsed, actualMod, wantedMod, expectedCode)) return true;
 
   if (actualMod !== wantedMod) return false;
 
@@ -633,6 +657,28 @@ export function formatParsedKey(codepoint: number, modifier: number, baseLayoutK
   return formatWithModifiers(name, modifier);
 }
 
+function matchSimpleKeySequence(data: string, kittyProtocolActive: boolean): string | undefined {
+  if (data === "\t") return "tab";
+  if (data === "\r" || (!kittyProtocolActive && data === "\n") || data === "\x1bOM") return "enter";
+  if (data === "\x00") return "ctrl+space";
+  if (data === " ") return "space";
+  if (data === "\x7f") return "backspace";
+  if (data === "\x08") return isWindowsTerminal() ? "ctrl+backspace" : "backspace";
+  if (data === "\x1b[Z") return "shift+tab";
+  if (!kittyProtocolActive && data === "\x1b\r") return "alt+enter";
+  if (!kittyProtocolActive && data === "\x1b ") return "alt+space";
+  if (data === "\x1b\x7f" || data === "\x1b\b") return "alt+backspace";
+  if (!kittyProtocolActive && data === "\x1bB") return "alt+left";
+  if (!kittyProtocolActive && data === "\x1bF") return "alt+right";
+  if (!kittyProtocolActive && data.length === 2 && data[0] === "\x1b") {
+    const code = data.charCodeAt(1);
+    if (code >= 1 && code <= 26) return `ctrl+alt+${String.fromCharCode(code + 96)}`;
+    const k = String.fromCharCode(code);
+    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57) || SYMBOL_KEYS.has(k)) return `alt+${k}`;
+  }
+  return undefined;
+}
+
 export function parseKey(data: string): string | undefined {
   const kitty = parseKittySequence(data);
   if (kitty) {
@@ -658,24 +704,8 @@ export function parseKey(data: string): string | undefined {
   if (data === "\x1b\x1c") return "ctrl+alt+\\";
   if (data === "\x1b\x1d") return "ctrl+alt+]";
   if (data === "\x1b\x1f") return "ctrl+alt+-";
-  if (data === "\t") return "tab";
-  if (data === "\r" || (!kittyProtocolActive && data === "\n") || data === "\x1bOM") return "enter";
-  if (data === "\x00") return "ctrl+space";
-  if (data === " ") return "space";
-  if (data === "\x7f") return "backspace";
-  if (data === "\x08") return isWindowsTerminal() ? "ctrl+backspace" : "backspace";
-  if (data === "\x1b[Z") return "shift+tab";
-  if (!kittyProtocolActive && data === "\x1b\r") return "alt+enter";
-  if (!kittyProtocolActive && data === "\x1b ") return "alt+space";
-  if (data === "\x1b\x7f" || data === "\x1b\b") return "alt+backspace";
-  if (!kittyProtocolActive && data === "\x1bB") return "alt+left";
-  if (!kittyProtocolActive && data === "\x1bF") return "alt+right";
-  if (!kittyProtocolActive && data.length === 2 && data[0] === "\x1b") {
-    const code = data.charCodeAt(1);
-    if (code >= 1 && code <= 26) return `ctrl+alt+${String.fromCharCode(code + 96)}`;
-    const k = String.fromCharCode(code);
-    if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57) || SYMBOL_KEYS.has(k)) return `alt+${k}`;
-  }
+  const simpleKey = matchSimpleKeySequence(data, kittyProtocolActive);
+  if (simpleKey !== undefined) return simpleKey;
   if (data === "\x1b[A") return "up";
   if (data === "\x1b[B") return "down";
   if (data === "\x1b[C") return "right";

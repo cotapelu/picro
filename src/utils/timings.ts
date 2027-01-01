@@ -6,6 +6,8 @@
  */
 
 import { performance } from 'node:perf_hooks';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 function isEnabled(): boolean {
   return process.env.PI_TIMING === "1";
@@ -38,13 +40,13 @@ export function time(label: string): void {
  */
 export function printTimings(): void {
   if (!isEnabled() || timings.length === 0) return;
-  console.error("\n--- Startup Timings ---");
+  logger.error("\n--- Startup Timings ---");
   for (const t of timings) {
-    console.error(`  ${t.label}: ${Math.round(t.ms)}ms`);
+    logger.error(`  ${t.label}: ${Math.round(t.ms)}ms`);
   }
   const total = timings.reduce((sum, t) => sum + t.ms, 0);
-  console.error(`  TOTAL: ${Math.round(total)}ms`);
-  console.error("------------------------\n");
+  logger.error(`  TOTAL: ${Math.round(total)}ms`);
+  logger.error("------------------------\n");
 }
 
 /**

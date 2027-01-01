@@ -4,6 +4,15 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { parseArgs, isValidThinkingLevel, printHelp } from './cli-args.js';
 
 describe('cli-args - parseArgs branch coverage', () => {
@@ -465,16 +474,11 @@ describe('cli-args - isValidThinkingLevel', () => {
 
 describe('cli-args - printHelp', () => {
   it('prints the usage text to stdout', () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    try {
-      printHelp();
-      expect(logSpy).toHaveBeenCalledTimes(1);
-      const output = String(logSpy.mock.calls[0][0]);
-      expect(output).toContain('pi - AI coding assistant');
-      expect(output).toContain('--list-models');
-      expect(output).toContain('--mode <mode>');
-    } finally {
-      logSpy.mockRestore();
-    }
+    printHelp();
+    expect(loggerMock.info).toHaveBeenCalledTimes(1);
+    const output = String(loggerMock.info.mock.calls[0][0]);
+    expect(output).toContain('pi - AI coding assistant');
+    expect(output).toContain('--list-models');
+    expect(output).toContain('--mode <mode>');
   });
 });

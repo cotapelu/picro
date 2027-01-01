@@ -9,6 +9,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Extension, ExtensionFactory, ExtensionContext, ExtensionRuntime, LoadExtensionsResult } from "./types.js";
 import { createExtensionRuntime } from "./runner.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Load extensions from paths
@@ -21,52 +23,94 @@ export async function loadExtensions(
   const extensions: Extension[] = [];
   const errors: Array<{ path: string; error: string }> = [];
   const runtime = createExtensionRuntime();
-  
-  for (const path of paths) {
-    try {
-      const extension = await loadExtension(path, cwd, eventBus, runtime);
-      if (extension) {
-        extensions.push(extension);
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      errors.push({ path, error: message });
-    }
-  }
+  await collectLoadOutcomes(paths, cwd, eventBus, runtime, extensions, errors);
 
   // Detect collisions across loaded extensions
+  errors.push(...detectDuplicateNames(extensions));
+
+  return { extensions, errors, runtime };
+}
+
+async function collectLoadOutcomes(
+  paths: string[],
+  cwd: string,
+  eventBus: any,
+  runtime: ExtensionRuntime,
+  extensions: Extension[],
+  errors: Array<{ path: string; error: string }>,
+): Promise<void> {
+  for (const path of paths) {
+    const outcome = await tryLoadExtension(path, cwd, eventBus, runtime);
+    if (outcome.extension !== null) {
+      extensions.push(outcome.extension);
+    }
+    if (outcome.error !== null) {
+      errors.push({ path, error: outcome.error });
+    }
+  }
+}
+
+interface LoadOutcome {
+  extension: Extension | null;
+  error: string | null;
+}
+
+async function tryLoadExtension(
+  path: string,
+  cwd: string,
+  eventBus: any,
+  runtime: ExtensionRuntime,
+): Promise<LoadOutcome> {
+  try {
+    const extension = await loadExtension(path, cwd, eventBus, runtime);
+    return { extension: extension ?? null, error: null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { extension: null, error: message };
+  }
+}
+
+/** Thu phát báo trùng tên extension/tool/command giữa các extension đã load. */
+function detectDuplicateNames(extensions: Extension[]): Array<{ path: string; error: string }> {
+  const errors: Array<{ path: string; error: string }> = [];
   const extensionNames = new Set<string>();
   const toolNames = new Set<string>();
   const commandNames = new Set<string>();
+  collectDuplicateNames(extensions, extensionNames, toolNames, commandNames, errors);
+  return errors;
+}
 
+function collectDuplicateNames(
+  extensions: Extension[],
+  extensionNames: Set<string>,
+  toolNames: Set<string>,
+  commandNames: Set<string>,
+  errors: Array<{ path: string; error: string }>,
+): void {
   for (const ext of extensions) {
-    // Extension name collision
-    if (extensionNames.has(ext.name)) {
-      errors.push({ path: ext.path, error: `Duplicate extension name: ${ext.name}` });
-    } else {
-      extensionNames.add(ext.name);
-    }
-
-    // Tool name collisions
+    detectDuplicateName(extensionNames, ext.name, ext.path, 'extension', errors);
     for (const [toolName] of ext.tools) {
-      if (toolNames.has(toolName)) {
-        errors.push({ path: ext.path, error: `Duplicate tool name: ${toolName}` });
-      } else {
-        toolNames.add(toolName);
-      }
+      detectDuplicateName(toolNames, toolName, ext.path, 'tool', errors);
     }
-
-    // Command name collisions
     for (const [cmdName] of ext.commands) {
-      if (commandNames.has(cmdName)) {
-        errors.push({ path: ext.path, error: `Duplicate command name: ${cmdName}` });
-      } else {
-        commandNames.add(cmdName);
-      }
+      detectDuplicateName(commandNames, cmdName, ext.path, 'command', errors);
     }
   }
+}
 
-  return { extensions, errors, runtime };
+function detectDuplicateName(
+  names: Set<string>,
+  name: string,
+  path: string,
+  kind: 'extension' | 'tool' | 'command',
+  errors: Array<{ path: string; error: string }>,
+): void {
+  if (names.has(name)) {
+    const what = `${kind} name`;
+    errors.push({ path, error: `Duplicate ${what}: ${name}` });
+  } else {
+    names.add(name);
+  }
 }
 
 /**
@@ -79,74 +123,83 @@ export async function loadExtension(
   runtime: ExtensionRuntime
 ): Promise<Extension | null> {
   const resolvedPath = resolve(cwd, path);
-  
   if (!existsSync(resolvedPath)) {
     throw new Error(`Extension path does not exist: ${resolvedPath}`);
   }
-  
-  // Check if it's a directory or file
-  const stats = await import("node:fs").then(fs => fs.statSync(resolvedPath));
-  
-  let extensionPath = resolvedPath;
-  let extensionDir = resolvedPath;
-  
-  if (stats.isDirectory()) {
-    // Resolve the real entry point (package.json "pi.extensions", index.ts,
-    // index.js). Without this, a directory was imported verbatim, which either
-    // failed with "Cannot find module '<dir>'" or - for the documented dev
-    // layout that ships only index.ts - silently could not be loaded at all.
-    const entries = resolveExtensionEntries(resolvedPath);
-    if (!entries || entries.length === 0) {
-      throw new Error(
-        `No extension entry point found in ${resolvedPath} ` +
-        `(expected index.ts, index.js or package.json "pi.extensions")`
-      );
-    }
-    extensionPath = entries[0];
-  } else if (resolvedPath.endsWith(".js")) {
-    extensionDir = resolve(resolvedPath, "..");
+  const location = await resolveExtensionLocation(resolvedPath);
+  const module = await loadExtensionModule(location.extensionPath);
+  const factory = getExtensionFactory(module);
+  const context = createExtensionContext(location.extensionDir, cwd, path, runtime);
+  return instantiateExtension(factory, context);
+}
+
+function getExtensionFactory(module: any): any {
+  const factory = module.default || module.extension || module;
+  if (!factory) {
+    throw new Error("Extension must export a default factory function");
   }
-  
-  // Load the extension module
-  let module: any;
+  return factory;
+}
+
+async function instantiateExtension(factory: any, context: ExtensionContext): Promise<Extension> {
+  if (typeof factory === "function") {
+    return await factory(context);
+  }
+  return factory;
+}
+
+interface ResolvedExtensionLocation {
+  extensionPath: string;
+  extensionDir: string;
+}
+
+async function resolveExtensionLocation(resolvedPath: string): Promise<ResolvedExtensionLocation> {
+  const stats = await import("node:fs").then(fs => fs.statSync(resolvedPath));
+
+  if (!stats.isDirectory()) {
+    return {
+      extensionPath: resolvedPath,
+      extensionDir: resolvedPath.endsWith(".js") ? resolve(resolvedPath, "..") : resolvedPath,
+    };
+  }
+
+  // Resolve the real entry point (package.json "pi.extensions", index.ts,
+  // index.js). Without this, a directory was imported verbatim, which either
+  // failed with "Cannot find module '<dir>'" or - for the documented dev
+  // layout that ships only index.ts - silently could not be loaded at all.
+  const entries = resolveExtensionEntries(resolvedPath);
+  if (!entries || entries.length === 0) {
+    throw new Error(
+      `No extension entry point found in ${resolvedPath} ` +
+      `(expected index.ts, index.js or package.json "pi.extensions")`
+    );
+  }
+  return { extensionPath: entries[0], extensionDir: resolvedPath };
+}
+
+async function loadExtensionModule(extensionPath: string): Promise<any> {
   try {
     // Try dynamic import
-    module = await import(extensionPath);
+    return await import(extensionPath);
   } catch (error) {
     throw new Error(
       `Failed to load extension: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
-  
-  // Get extension factory or handler
-  const factory = module.default || module.extension || module;
-  
-  if (!factory) {
-    throw new Error("Extension must export a default factory function");
-  }
-  
-  // Create extension context
-  const context: ExtensionContext = {
+}
+
+function createExtensionContext(extensionDir: string, cwd: string, path: string, runtime: ExtensionRuntime): ExtensionContext {
+  return {
     extensionDir,
     cwd,
     api: createExtensionAPI(runtime),
     log: {
-      info: (msg: string) => console.log(`[${path}] ${msg}`),
-      warn: (msg: string) => console.warn(`[${path}] ${msg}`),
-      error: (msg: string) => console.error(`[${path}] ${msg}`),
+      info: (msg: string) => logger.info(`[${path}] ${msg}`),
+      warn: (msg: string) => logger.warn(`[${path}] ${msg}`),
+      error: (msg: string) => logger.error(`[${path}] ${msg}`),
     },
   };
-  
-  // Create extension
-  let extension: Extension;
-  if (typeof factory === "function") {
-    extension = await factory(context);
-  } else {
-    extension = factory;
-  }
-  
-  return extension;
 }
 
 /**
@@ -164,9 +217,9 @@ export async function loadExtensionFromFactory(
     cwd,
     api: createExtensionAPI(runtime),
     log: {
-      info: (msg: string) => console.log(`[${path}] ${msg}`),
-      warn: (msg: string) => console.warn(`[${path}] ${msg}`),
-      error: (msg: string) => console.error(`[${path}] ${msg}`),
+      info: (msg: string) => logger.info(`[${path}] ${msg}`),
+      warn: (msg: string) => logger.warn(`[${path}] ${msg}`),
+      error: (msg: string) => logger.error(`[${path}] ${msg}`),
     },
   };
   
@@ -194,24 +247,8 @@ function createExtensionAPI(_runtime: ExtensionRuntime): any {
  * agree on what a directory extension's entry point is.
  */
 export function resolveExtensionEntries(dir: string): string[] | null {
-  // Check for package.json with pi field first
-  const packageJsonPath = join(dir, "package.json");
-  if (existsSync(packageJsonPath)) {
-    try {
-      const content = readFileSync(packageJsonPath, "utf-8");
-      const pkg = JSON.parse(content);
-      if (pkg.pi?.extensions?.length) {
-        const entries: string[] = [];
-        for (const extPath of pkg.pi.extensions) {
-          const resolved = resolve(dir, extPath);
-          if (existsSync(resolved)) entries.push(resolved);
-        }
-        if (entries.length) return entries;
-      }
-    } catch {
-      // ignore parse errors
-    }
-  }
+  const packageEntries = readPackageJsonEntries(dir);
+  if (packageEntries) return packageEntries;
 
   // Check for index.ts or index.js (prefer .ts for development)
   const indexTs = join(dir, "index.ts");
@@ -219,6 +256,28 @@ export function resolveExtensionEntries(dir: string): string[] | null {
   if (existsSync(indexTs)) return [indexTs];
   if (existsSync(indexJs)) return [indexJs];
   return null;
+}
+
+function readPackageJsonEntries(dir: string): string[] | null {
+  const packageJsonPath = join(dir, "package.json");
+  if (!existsSync(packageJsonPath)) return null;
+  try {
+    const content = readFileSync(packageJsonPath, "utf-8");
+    const pkg = JSON.parse(content);
+    if (!pkg.pi?.extensions?.length) return null;
+    return filterExistingEntries(dir, pkg.pi.extensions);
+  } catch {
+    return null;
+  }
+}
+
+function filterExistingEntries(dir: string, extPaths: readonly string[]): string[] | null {
+  const entries: string[] = [];
+  for (const extPath of extPaths) {
+    const resolved = resolve(dir, extPath);
+    if (existsSync(resolved)) entries.push(resolved);
+  }
+  return entries.length > 0 ? entries : null;
 }
 
 /**
@@ -231,70 +290,79 @@ export async function discoverAndLoadExtensions(options: {
   eventBus?: any;
 }): Promise<LoadExtensionsResult> {
   const paths: string[] = [];
-  
-  // Add default extension paths
-  const defaultPaths = [
-    join(options.agentDir, "extensions"),
-    join(options.cwd, ".pi", "extensions"),
-  ];
-  
-  for (const basePath of defaultPaths) {
+
+  for (const basePath of defaultExtensionPaths(options)) {
     if (!existsSync(basePath)) continue;
     try {
-      const entries = readdirSync(basePath, { withFileTypes: true });
-      for (const entry of entries) {
-        const fullPath = join(basePath, entry.name);
-        if (entry.isDirectory()) {
-          // Resolve extension entry points from directory
-          const extEntries = resolveExtensionEntries(fullPath);
-          if (extEntries) {
-            paths.push(...extEntries);
-          } else {
-            // Fall back: treat directory as extension directly
-            paths.push(fullPath);
-          }
-        } else if ((entry.isFile() || entry.isSymbolicLink()) && 
-                   (entry.name.endsWith('.js') || entry.name.endsWith('.ts'))) {
-          // Direct JS/TS file in extensions directory
-          paths.push(fullPath);
-        }
-      }
+      paths.push(...collectDirPaths(basePath));
     } catch {
       // Ignore errors
     }
   }
-  
-  // Add additional paths
+
   if (options.additionalPaths) {
     for (const additionalPath of options.additionalPaths) {
-      const resolvedPath = resolve(options.cwd, additionalPath);
-      if (existsSync(resolvedPath)) {
-        const stats = statSync(resolvedPath);
-        if (stats.isDirectory()) {
-          const extEntries = resolveExtensionEntries(resolvedPath);
-          if (extEntries) {
-            paths.push(...extEntries);
-          } else {
-            // Discover individual .js/.ts files in directory
-            try {
-              const files = readdirSync(resolvedPath, { withFileTypes: true });
-              for (const file of files) {
-                if ((file.isFile() || file.isSymbolicLink()) && 
-                    (file.name.endsWith('.js') || file.name.endsWith('.ts'))) {
-                  paths.push(join(resolvedPath, file.name));
-                }
-              }
-            } catch {
-              // ignore
-            }
-          }
-        } else if (stats.isFile() && 
-                   (resolvedPath.endsWith('.js') || resolvedPath.endsWith('.ts'))) {
-          paths.push(resolvedPath);
-        }
-      }
+      paths.push(...collectAdditionalPathPaths(additionalPath, options.cwd));
     }
   }
-  
+
   return loadExtensions(paths, options.cwd, options.eventBus);
+}
+
+function defaultExtensionPaths(options: { cwd: string; agentDir: string }): string[] {
+  return [
+    join(options.agentDir, "extensions"),
+    join(options.cwd, ".pi", "extensions"),
+  ];
+}
+
+function collectDirPaths(dir: string): string[] {
+  const paths: string[] = [];
+  const entries = readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      // Resolve extension entry points from directory
+      const extEntries = resolveExtensionEntries(join(dir, entry.name));
+      if (extEntries) {
+        paths.push(...extEntries);
+      } else {
+        // Fall back: treat directory as extension directly
+        paths.push(join(dir, entry.name));
+      }
+    } else if ((entry.isFile() || entry.isSymbolicLink()) && (entry.name.endsWith('.js') || entry.name.endsWith('.ts'))) {
+      // Direct JS/TS file in extensions directory
+      paths.push(join(dir, entry.name));
+    }
+  }
+  return paths;
+}
+
+function collectAdditionalPathPaths(additionalPath: string, cwd: string): string[] {
+  const resolvedPath = resolve(cwd, additionalPath);
+  if (!existsSync(resolvedPath)) return [];
+  const stats = statSync(resolvedPath);
+  if (stats.isDirectory()) {
+    const extEntries = resolveExtensionEntries(resolvedPath);
+    if (extEntries) return extEntries;
+    return collectDirFiles(resolvedPath);
+  }
+  if (stats.isFile() && (resolvedPath.endsWith('.js') || resolvedPath.endsWith('.ts'))) {
+    return [resolvedPath];
+  }
+  return [];
+}
+
+function collectDirFiles(dir: string): string[] {
+  const files: string[] = [];
+  try {
+    const entries = readdirSync(dir, { withFileTypes: true });
+    for (const file of entries) {
+      if ((file.isFile() || file.isSymbolicLink()) && (file.name.endsWith('.js') || file.name.endsWith('.ts'))) {
+        files.push(join(dir, file.name));
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return files;
 }

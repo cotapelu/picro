@@ -7,6 +7,18 @@
 //   - styleText / styleTextWithAnsi: gói escape theo thứ tự đóng ngược
 // Port sang TSX riêng, khong copy code truc iep.
 /* eslint-disable complexity */
+// Standard sRGB <-> linear conversion constants (IEC 61966-2-1 / CSS Color 4).
+const SRGB_LINEAR_THRESHOLD = 0.04045;
+const SRGB_LINEAR_THRESHOLD2 = 0.0031308;
+const SRGB_LINEAR_GAMMA = 2.4;
+const SRGB_LINEAR_TO_SRGB_FACTOR = 1.055;
+const SRGB_LINEAR_TO_SRGB_OFFSET = 0.055;
+const SRGB_LINEAR_TO_SRGB_GAMMA = 12.92;
+const LINEAR_WEIGHT_RED = 0.299;
+const LINEAR_WEIGHT_GREEN = 0.587;
+const LINEAR_WEIGHT_BLUE = 0.114;
+// The remaining literals are color data (OKLCH matrices, chroma stops).
+/* eslint-disable no-magic-numbers */
 
 export type TerminalColorMode = "256color" | "truecolor";
 export type ColorMixSpace = "oklch" | "srgb";
@@ -235,7 +247,7 @@ function colorDistance(a: RgbColorValue, b: RgbColorValue): number {
   const dr = a.r - b.r;
   const dg = a.g - b.g;
   const db = a.b - b.b;
-  return dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114;
+  return dr * dr * LINEAR_WEIGHT_RED + dg * dg * LINEAR_WEIGHT_GREEN + db * db * LINEAR_WEIGHT_BLUE;
 }
 
 function rgbToAnsi256(color: RgbColorValue): number {
@@ -244,7 +256,7 @@ function rgbToAnsi256(color: RgbColorValue): number {
   const bIndex = findClosest(CUBE_VALUES, color.b);
   const cube = { r: CUBE_VALUES[rIndex], g: CUBE_VALUES[gIndex], b: CUBE_VALUES[bIndex] };
   const cubeIndex = 16 + 36 * rIndex + 6 * gIndex + bIndex;
-  const gray = Math.round(0.299 * color.r + 0.587 * color.g + 0.114 * color.b);
+  const gray = Math.round(LINEAR_WEIGHT_RED * color.r + LINEAR_WEIGHT_GREEN * color.g + LINEAR_WEIGHT_BLUE * color.b);
   const grayIndex = findClosest(GRAY_VALUES, gray);
   const grayValue = GRAY_VALUES[grayIndex];
   const spread = Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b);
@@ -355,9 +367,9 @@ const LMS_TO_LINEAR_SRGB: Vec3[] = [
 ];
 
 const linearToSrgb = (v: number): number =>
-  v > 0.0031308 ? 1.055 * v ** (1 / 2.4) - 0.055 : 12.92 * v;
+  v > SRGB_LINEAR_THRESHOLD2 ? SRGB_LINEAR_TO_SRGB_FACTOR * v ** (1 / SRGB_LINEAR_GAMMA) - SRGB_LINEAR_TO_SRGB_OFFSET : SRGB_LINEAR_TO_SRGB_GAMMA * v;
 const srgbToLinear = (v: number): number =>
-  v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  v <= SRGB_LINEAR_THRESHOLD ? v / SRGB_LINEAR_TO_SRGB_GAMMA : ((v + SRGB_LINEAR_TO_SRGB_OFFSET) / SRGB_LINEAR_TO_SRGB_FACTOR) ** SRGB_LINEAR_GAMMA;
 
 function linearSrgbToRgbValue(linear: Vec3): RgbColorValue {
   const [r, g, b] = linear.map((v) => Math.round(Math.min(1, Math.max(0, linearToSrgb(v))) * 255)) as Vec3;

@@ -6,6 +6,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type { Extension, ExtensionRuntime, ExtensionCommand, LoadExtensionsResult, BeforeAgentStartEventResult, InputEventResult } from "./types.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Create extension runtime
@@ -83,7 +85,7 @@ export class ExtensionRunner {
       try {
         result = await handler(event);
       } catch (error) {
-        console.error(`Error in handler for ${event.type}:`, error);
+        logger.error(`Error in handler for ${event.type}:`, { error: error });
       }
     }
 

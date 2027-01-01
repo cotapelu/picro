@@ -11,6 +11,8 @@
 
 import OpenAI from 'openai';
 import type { Model } from './types.js';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 
 /**
@@ -70,7 +72,7 @@ class ApiRegistry {
         // OpenAI client doesn't need explicit cleanup
         // Just delete reference
       } catch (e) {
-        console.warn(`Error closing client for ${key}:`, e);
+        logger.warn(`Error closing client for ${key}:`, { error: e });
       }
     }
     this.clients.clear();

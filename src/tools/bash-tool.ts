@@ -16,6 +16,10 @@ import { truncateHead } from '../utils/truncate.js';
 import { filterDangerousEnv } from '../utils/dangerous-env.js';
 import type { ToolDefinition, ToolHandler, ToolContext } from '../agent/index.js';
 
+const RANDOM_STRING_RADIX = 36;
+const RANDOM_ID_START = 2;
+const RANDOM_ID_END = 10;
+const SIGNAL_EXIT_BASE = 128;
 /** Extra bytes retained past the display limit so multi-byte boundaries stay intact. */
 const OUTPUT_SLACK_BYTES = 4096;
 
@@ -199,7 +203,7 @@ export async function executeBash(
     // of a long command) even when the in-memory output is truncated to head.
     function ensureTempFile(): string | undefined {
       if (tempFilePath) return tempFilePath;
-      const id = Math.random().toString(36).slice(2, 10);
+      const id = Math.random().toString(RANDOM_STRING_RADIX).slice(RANDOM_ID_START, RANDOM_ID_END);
       tempFilePath = join(tmpdir(), `pi-bash-${id}-${Date.now()}.log`);
       return tempFilePath;
     }
@@ -258,7 +262,7 @@ export async function executeBash(
       // convention an aborted/timed-out command looked like a success with no
       // exit code at all, so the agent could not tell it had been killed.
       const signalName = signal;
-      const resolvedExitCode = code ?? (signalName ? 128 + (osConstants.signals[signalName] ?? 0) : 1);
+      const resolvedExitCode = code ?? (signalName ? SIGNAL_EXIT_BASE + (osConstants.signals[signalName] ?? 0) : 1);
 
       resolve({
         output: truncateResult.content,

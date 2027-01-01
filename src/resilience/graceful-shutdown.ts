@@ -5,6 +5,8 @@
  */
 
 import { withTimeout } from './timeout.js';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 export interface ShutdownHandler {
   name: string;
@@ -31,7 +33,7 @@ export async function gracefulShutdown(signal: string): Promise<void> {
   if (isShuttingDown) return;
   isShuttingDown = true;
 
-  console.error(`[SHUTDOWN] Received ${signal}, starting graceful shutdown...`);
+  logger.error(`[SHUTDOWN] Received ${signal}, starting graceful shutdown...`);
 
   const results = await Promise.allSettled(
     shutdownHandlers.map(async (h) => {
@@ -41,9 +43,9 @@ export async function gracefulShutdown(signal: string): Promise<void> {
           timeoutMs: timeout,
           message: `Shutdown handler ${h.name} timeout`,
         });
-        console.error(`[SHUTDOWN] Handler "${h.name}" completed`);
+        logger.error(`[SHUTDOWN] Handler "${h.name}" completed`);
       } catch (error) {
-        console.error(`[SHUTDOWN] Handler "${h.name}" failed:`, error);
+        logger.error(`[SHUTDOWN] Handler "${h.name}" failed:`, { error: error });
         throw error;
       }
     })
@@ -51,11 +53,11 @@ export async function gracefulShutdown(signal: string): Promise<void> {
 
   const failed = results.filter((r) => r.status === 'rejected').length;
   if (failed > 0) {
-    console.error(`[SHUTDOWN] ${failed} handler(s) failed`);
+    logger.error(`[SHUTDOWN] ${failed} handler(s) failed`);
     process.exit(1);
   }
 
-  console.error('[SHUTDOWN] Graceful shutdown complete');
+  logger.error('[SHUTDOWN] Graceful shutdown complete');
   process.exit(0);
 }
 

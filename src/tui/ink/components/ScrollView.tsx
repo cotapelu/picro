@@ -145,24 +145,61 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
 
   return (
     <ScrollViewContext.Provider value={contextValue}>
-      <Box flexDirection="column" width={width}>
-        <Box flexDirection="column" width={contentWidth}>
-          {children}
-        </Box>
-        {showScrollbar ? (
-          <ScrollBarMemo
-            trackStyle={scrollbarTrackStyle}
-            thumbStyle={scrollbarThumbStyle}
-            scrollTop={state.scrollTop}
-            viewportHeight={state.viewportHeight}
-            contentHeight={state.contentHeight}
-            width={1}
-          />
-        ) : null}
-      </Box>
+      <ScrollViewContent
+        children={children}
+        showScrollbar={showScrollbar}
+        scrollbarTrackStyle={scrollbarTrackStyle}
+        scrollbarThumbStyle={scrollbarThumbStyle}
+        scrollTop={state.scrollTop}
+        viewportHeight={state.viewportHeight}
+        contentHeight={state.contentHeight}
+        width={width}
+        contentWidth={contentWidth}
+      />
     </ScrollViewContext.Provider>
   );
 });
+
+function ScrollViewContent(props: {
+  children: React.ReactNode;
+  showScrollbar: boolean;
+  scrollbarTrackStyle: (t: string) => string;
+  scrollbarThumbStyle: (t: string) => string;
+  scrollTop: number;
+  viewportHeight: number;
+  contentHeight: number;
+  width: number;
+  contentWidth: number;
+}) {
+  const {
+    children,
+    showScrollbar,
+    scrollbarTrackStyle,
+    scrollbarThumbStyle,
+    scrollTop,
+    viewportHeight,
+    contentHeight,
+    width,
+    contentWidth,
+  } = props;
+  return (
+    <Box flexDirection="column" width={width}>
+      <Box flexDirection="column" width={contentWidth}>
+        {children}
+      </Box>
+      {showScrollbar ? (
+        <ScrollBarMemo
+          trackStyle={scrollbarTrackStyle}
+          thumbStyle={scrollbarThumbStyle}
+          scrollTop={scrollTop}
+          viewportHeight={viewportHeight}
+          contentHeight={contentHeight}
+          width={1}
+        />
+      ) : null}
+    </Box>
+  );
+}
 
 /** Giải quyết scrollbar mode và contentWidth từ options và width. */
 function resolveScrollViewLayout(

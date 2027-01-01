@@ -4,6 +4,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
 import { EventEmitter, createConsoleLogger } from './event-emitter.js';
 import type { AgentEvent } from './events.js';
 
@@ -252,80 +260,72 @@ describe('EventEmitter branch coverage', () => {
 
 describe('createConsoleLogger', () => {
   it('does not log when verbose is false', () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const emitter = createConsoleLogger(false);
     emitter.onAny(vi.fn());
     emitter.emit(createEvent('agent:start'));
-    expect(logSpy).not.toHaveBeenCalled();
-    expect(errorSpy).not.toHaveBeenCalled();
-    logSpy.mockRestore();
-    errorSpy.mockRestore();
+    expect(loggerMock.info).not.toHaveBeenCalled();
+    expect(loggerMock.error).not.toHaveBeenCalled();
   });
 
   it('logs various event types with correct format when verbose true', () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const emitter = createConsoleLogger(true);
     emitter.onAny(vi.fn());
 
     const startEvent = createEvent('agent:start', 1);
     (startEvent as any).initialPrompt = 'test prompt';
     emitter.emit(startEvent);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('🚀 Agent started'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('🚀 Agent started'));
 
     const endEvent = createEvent('agent:end', 2);
     emitter.emit(endEvent);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('✅ Agent completed'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('✅ Agent completed'));
 
     const turnStart = createEvent('turn:start', 3);
     (turnStart as any).promptLength = 123;
     emitter.emit(turnStart);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('🔄 New turn'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('🔄 New turn'));
 
     const turnEnd = createEvent('turn:end', 4);
     (turnEnd as any).toolCallsExecuted = 5;
     emitter.emit(turnEnd);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('⏹️ Turn finished'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('⏹️ Turn finished'));
 
     const toolStart = createEvent('tool:call:start', 5);
     (toolStart as any).toolName = 'bash';
     emitter.emit(toolStart);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('🔧 Tool call: bash'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('🔧 Tool call: bash'));
 
     const toolEnd = createEvent('tool:call:end', 6);
     (toolEnd as any).toolName = 'read';
     (toolEnd as any).result = { isError: false };
     emitter.emit(toolEnd);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('✅ Tool result: read'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('✅ Tool result: read'));
 
     const toolError = createEvent('tool:error', 7);
     (toolError as any).toolName = 'edit';
     (toolError as any).errorMessage = 'fail';
     emitter.emit(toolError);
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('💥 Tool error'));
+    expect(loggerMock.error).toHaveBeenCalledWith(expect.stringContaining('💥 Tool error'));
 
     const errorEvent = createEvent('error', 8);
     (errorEvent as any).message = 'something broke';
     emitter.emit(errorEvent);
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('💥 Error'));
+    expect(loggerMock.error).toHaveBeenCalledWith(expect.stringContaining('💥 Error'));
 
     const memoryEvent = createEvent('memory:retrieve', 9);
     (memoryEvent as any).memoriesRetrieved = 10;
     emitter.emit(memoryEvent);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('🧠 Retrieved'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('🧠 Retrieved'));
 
     const messageStart = createEvent('message:start', 10);
     (messageStart as any).turn = { role: 'user' };
     emitter.emit(messageStart);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('📝 Message start: user'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('📝 Message start: user'));
 
     const messageEnd = createEvent('message:end', 11);
     (messageEnd as any).turn = { role: 'assistant' };
     emitter.emit(messageEnd);
-    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('✅ Message end: assistant'));
+    expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('✅ Message end: assistant'));
 
-    logSpy.mockRestore();
-    errorSpy.mockRestore();
   });
 });

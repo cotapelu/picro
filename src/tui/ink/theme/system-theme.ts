@@ -1,3 +1,8 @@
+/*
+ * Remaining numeric literals are data (color tables, key codes, binary
+ * signatures) -- not magic numbers.
+ */
+/* eslint-disable no-magic-numbers */
 // SystemTheme - chủ đề sinh từ màu terminal báo cáo
 // Bắt chước nguyên tắc pi-mono theme/system-theme.ts:
 //   - SYSTEM_THEME_NAME: chủ đề theo dõi màu thật của terminal

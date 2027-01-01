@@ -9,6 +9,9 @@
  * - Extension flags support
  */
 
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
+
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
 const MAX_PORT_NUMBER = 65535;
@@ -375,5 +378,5 @@ const HELP_LINES = [
   ];
 
 export function printHelp(): void {
-  console.log(HELP_LINES.join('\n'));
+  logger.info(HELP_LINES.join('\n'));
 }

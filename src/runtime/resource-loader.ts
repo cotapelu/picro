@@ -14,6 +14,8 @@ import { dirname, join, resolve } from "node:path";
 import { discoverAndLoadExtensions } from "../extensions/loader.js";
 import { stripBom } from "./frontmatter.js";
 import { createExtensionRuntime, ExtensionRunner } from "../extensions/runner.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Resource loader interface for loading external resources
@@ -334,7 +336,7 @@ export class DefaultResourceLoader implements ResourceLoader {
     if (paths.skillPaths.length > 0 || paths.promptPaths.length > 0 || paths.themePaths.length > 0) {
       // Mark need reload; next get* calls will use updated cache after reload
       // For simplicity, just call reload() to pick up new files
-      this.reload().catch(console.error);
+      this.reload().catch((err: unknown) => logger.error(String(err)));
     }
   }
 }
@@ -355,7 +357,7 @@ function loadContextFileFromDir(dir: string): { path: string; content: string } 
       if (!statSync(filePath).isFile()) continue;
       return { path: filePath, content: stripBom(readFileSync(filePath, "utf8")) };
     } catch (error) {
-      console.warn(`Warning: Could not read context file ${filePath}:`, error);
+      logger.warn(`Warning: Could not read context file ${filePath}:`, { error: error });
     }
   }
   return null;

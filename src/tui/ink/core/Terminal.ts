@@ -484,7 +484,7 @@ export class ProcessTerminal implements Terminal {
     }
   }
 
-  async drainInput(maxMs = 1000, idleMs = 50): Promise<void> {
+  async drainInput(maxMs = DRAIN_MAX_MS, idleMs = IDLE_TIMEOUT_MS): Promise<void> {
     const shouldDisableKittyProtocol = this.keyboardProtocolPushed || this._kittyProtocolActive;
     this.clearKeyboardProtocolNegotiationBuffer();
 
@@ -615,11 +615,11 @@ export class ProcessTerminal implements Terminal {
   }
 
   get columns(): number {
-    return process.stdout.columns || Number(process.env.COLUMNS) || 80;
+    return process.stdout.columns || Number(process.env.COLUMNS) || DEFAULT_COLUMNS;
   }
 
   get rows(): number {
-    return process.stdout.rows || Number(process.env.LINES) || 24;
+    return process.stdout.rows || Number(process.env.LINES) || DEFAULT_ROWS;
   }
 
   moveBy(lines: number): void {
@@ -715,7 +715,7 @@ export class ProcessTerminal implements Terminal {
 
       // Query foreground (OSC 10), background (OSC 11), and palette (OSC 4;0-15)
       this.write("\x1b]10;?\x07\x1b]11;?\x07");
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < LOOP_LIMIT; i++) {
         this.write(`\x1b]4;${i};?\x07`);
       }
 
@@ -767,3 +767,8 @@ export class ProcessTerminal implements Terminal {
 
 // For compatibility with existing code
 import * as path from "node:path";
+const DRAIN_MAX_MS = 1000;
+const IDLE_TIMEOUT_MS = 50;
+const DEFAULT_COLUMNS = 80;
+const DEFAULT_ROWS = 24;
+const LOOP_LIMIT = 16;

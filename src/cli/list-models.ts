@@ -7,6 +7,8 @@
 
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "../session/model-registry.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 const ONE_THOUSAND = 1_000;
 const ONE_MILLION = 1_000_000;
@@ -88,14 +90,14 @@ export async function listModels(modelRegistry: ModelRegistry, searchPattern?: s
   const models = modelRegistry.getAll();
 
   if (models.length === 0) {
-    console.log("No models available.");
+    logger.info("No models available.");
     return;
   }
 
   const filtered = filterModels(models, searchPattern);
 
   if (filtered.length === 0) {
-    console.log(`No models matching "${searchPattern}"`);
+    logger.info(`No models matching "${searchPattern}"`);
     return;
   }
 
@@ -113,8 +115,8 @@ export async function listModels(modelRegistry: ModelRegistry, searchPattern?: s
 
   const widths = computeColumnWidths(headers, rows);
 
-  console.log(formatTableRow(headers, widths, Object.keys(headers)));
+  logger.info(formatTableRow(headers, widths, Object.keys(headers)));
   for (const row of rows) {
-    console.log(formatTableRow(row, widths, Object.keys(headers)));
+    logger.info(formatTableRow(row, widths, Object.keys(headers)));
   }
 }

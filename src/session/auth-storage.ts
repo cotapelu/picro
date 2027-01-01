@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "n
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 
+const AUTH_FILE_MODE = 0o600;
 // ============================================================================
 // Types
 // ============================================================================
@@ -60,7 +61,7 @@ class FileAuthStorageBackend implements AuthStorageBackend {
   private ensureFileExists(): void {
     if (!existsSync(this.authPath)) {
       writeFileSync(this.authPath, "{}", "utf-8");
-      chmodSync(this.authPath, 0o600);
+      chmodSync(this.authPath, AUTH_FILE_MODE);
     }
   }
 
@@ -81,7 +82,7 @@ class FileAuthStorageBackend implements AuthStorageBackend {
     const { result, next } = fn(current);
     if (next !== undefined) {
       writeFileSync(this.authPath, next, "utf-8");
-      chmodSync(this.authPath, 0o600);
+      chmodSync(this.authPath, AUTH_FILE_MODE);
     }
     return result;
   }

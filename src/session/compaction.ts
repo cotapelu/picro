@@ -14,6 +14,10 @@
 import type { AgentMessage, AssistantMessage } from "./agent-types.js";
 import type { SessionEntry } from "../session/session-manager.js";
 import { complete, type Model } from "../llm/index.js";
+import { getLogger } from '../observability/logger.js';
+const COMPACTION_CHUNK = 4800;
+const COMPACTION_MAX_CHARS = 30000;
+const logger = getLogger('picro');
 
 type Usage = AssistantMessage['usage'];
 
@@ -127,35 +131,48 @@ export function formatFileOperations(readFiles: string[], modifiedFiles: string[
 // Token Estimation
 // ============================================================================
 
+/** Đếm số ký tự trong nội dung của user message. */
+function countUserChars(message: any): number {
+  const content = message.content;
+  if (typeof content === 'string') {
+    return content.length;
+  }
+  let chars = 0;
+  if (Array.isArray(content)) {
+    for (const block of content) {
+      if (block.type === 'text' && block.text) {
+        chars += block.text.length;
+      }
+    }
+  }
+  return chars;
+}
+
+/** Đếm số ký tự trong nội dung của assistant message. */
+function countAssistantChars(message: any): number {
+  let chars = 0;
+  for (const block of message.content) {
+    if (block.type === 'text') {
+      chars += block.text.length;
+    } else if (block.type === 'thinking') {
+      chars += block.thinking.length;
+    } else if (block.type === 'toolCall') {
+      chars += block.name.length + JSON.stringify(block.arguments).length;
+    }
+  }
+  return chars;
+}
+
 export function estimateTokens(message: any): number {
   let chars = 0;
   const role = message.role as string;
 
   if (role === 'user') {
-    const content = message.content;
-    if (typeof content === 'string') {
-      chars = content.length;
-    } else if (Array.isArray(content)) {
-      for (const block of content) {
-        if (block.type === 'text' && block.text) {
-          chars += block.text.length;
-        }
-      }
-    }
-    return Math.ceil(chars / 4);
+    return Math.ceil(countUserChars(message) / 4);
   }
 
   if (role === 'assistant') {
-    for (const block of message.content) {
-      if (block.type === 'text') {
-        chars += block.text.length;
-      } else if (block.type === 'thinking') {
-        chars += block.thinking.length;
-      } else if (block.type === 'toolCall') {
-        chars += block.name.length + JSON.stringify(block.arguments).length;
-      }
-    }
-    return Math.ceil(chars / 4);
+    return Math.ceil(countAssistantChars(message) / 4);
   }
 
   if (role === 'tool' || role === 'toolResult' || role === 'custom') {
@@ -167,7 +184,7 @@ export function estimateTokens(message: any): number {
           chars += block.text.length;
         }
         if (block.type === 'image') {
-          chars += 4800;
+          chars += COMPACTION_CHUNK;
         }
       }
     }
@@ -176,7 +193,7 @@ export function estimateTokens(message: any): number {
     // the raw, uncapped tool output stored in history.
     // Same constant as context-manager.ts MAX_TOOL_TURN_CHARS and
     // openai-compatible.ts MAX_TOOL_RESULT_CHARS — keep all three aligned.
-    chars = Math.min(chars, 30000);
+    chars = Math.min(chars, COMPACTION_MAX_CHARS);
     return Math.ceil(chars / 4);
   }
 
@@ -417,11 +434,10 @@ export function findValidCutPoints(entries: SessionEntry[]): number[] {
  * Prepare compaction: determine what to summarize, token counts, file ops.
  * This is the core logic before LLM summarization.
  */
-export function prepareCompaction(
-  entries: SessionEntry[],
-  settings: CompactionSettings
-): CompactionPreparation | null {
-  // Convert entries to messages for token estimation
+function collectMessagesWithIndices(entries: SessionEntry[]): {
+  messages: AgentMessage[];
+  entryIndices: number[];
+} {
   const messages: AgentMessage[] = [];
   const entryIndices: number[] = []; // track which entries correspond to which message
 
@@ -432,27 +448,16 @@ export function prepareCompaction(
       entryIndices.push(i);
     }
   }
+  return { messages, entryIndices };
+}
 
-  if (messages.length === 0) return null;
-
-  // Estimate total tokens
-  const estimate = estimateContextUsage(messages);
-  // Don't check shouldCompact here; caller decides
-
-  // Find cut point based on keepRecentTokens
-  const cutPoint = findCutPoint(messages, settings.keepRecentTokens);
-  const firstKeptMessageIndex = cutPoint.firstKeptIndex;
-  const firstKeptEntryIndex = entryIndices[firstKeptMessageIndex];
-  const firstKeptEntry = entries[firstKeptEntryIndex];
-  const firstKeptEntryId = firstKeptEntry.id;
-
-  // Messages to summarize = all before first kept
-  const messagesToSummarize = messages.slice(0, firstKeptMessageIndex);
-
-  // Turn prefix: if cut splits a turn, include the first kept message's earlier parts
-  // in the summary so the LLM has full context of the turn being split.
+function buildTurnPrefixMessages(
+  messages: AgentMessage[],
+  isSplitTurn: boolean,
+  firstKeptMessageIndex: number,
+): AgentMessage[] {
   const turnPrefixMessages: AgentMessage[] = [];
-  if (cutPoint.isSplitTurn && firstKeptMessageIndex > 0) {
+  if (isSplitTurn && firstKeptMessageIndex > 0) {
     // The first kept message is an assistant (or tool) reply that belongs to a turn
     // whose user request is already in messagesToSummarize. Include the first kept
     // message itself in the summary so the summarized context stays coherent.
@@ -461,20 +466,25 @@ export function prepareCompaction(
       turnPrefixMessages.push(firstKeptMessage);
     }
   }
+  return turnPrefixMessages;
+}
 
-  // Previous summary: find last compaction before firstKeptEntry
-  let previousSummary: string | undefined;
-  for (let i = firstKeptEntryIndex - 1; i >= 0; i--) {
+function findPreviousSummary(entries: SessionEntry[], fromIndex: number): string | undefined {
+  for (let i = fromIndex - 1; i >= 0; i--) {
     const entry = entries[i];
     if (entry.type === "compaction") {
-      previousSummary = entry.summary;
-      break;
+      return entry.summary;
     }
   }
+  return undefined;
+}
 
-  // File operations extraction
-  const fileOps = createFileOps();
-
+function collectFileOps(
+  entries: SessionEntry[],
+  messages: AgentMessage[],
+  firstKeptEntryIndex: number,
+  fileOps: ReturnType<typeof createFileOps>,
+): void {
   // From previous compaction entries before the cut point
   for (let i = 0; i < firstKeptEntryIndex; i++) {
     const entry = entries[i];
@@ -496,6 +506,40 @@ export function prepareCompaction(
   for (const msg of messages) {
     extractFileOpsFromMessage(msg, fileOps);
   }
+}
+
+export function prepareCompaction(
+  entries: SessionEntry[],
+  settings: CompactionSettings
+): CompactionPreparation | null {
+  // Convert entries to messages for token estimation
+  const { messages, entryIndices } = collectMessagesWithIndices(entries);
+  if (messages.length === 0) return null;
+
+  // Estimate total tokens
+  const estimate = estimateContextUsage(messages);
+  // Don't check shouldCompact here; caller decides
+
+  // Find cut point based on keepRecentTokens
+  const cutPoint = findCutPoint(messages, settings.keepRecentTokens);
+  const firstKeptMessageIndex = cutPoint.firstKeptIndex;
+  const firstKeptEntryIndex = entryIndices[firstKeptMessageIndex];
+  const firstKeptEntry = entries[firstKeptEntryIndex];
+  const firstKeptEntryId = firstKeptEntry.id;
+
+  // Messages to summarize = all before first kept
+  const messagesToSummarize = messages.slice(0, firstKeptMessageIndex);
+
+  // Turn prefix: if cut splits a turn, include the first kept message's earlier parts
+  // in the summary so the LLM has full context of the turn being split.
+  const turnPrefixMessages = buildTurnPrefixMessages(messages, cutPoint.isSplitTurn, firstKeptMessageIndex);
+
+  // Previous summary: find last compaction before firstKeptEntry
+  const previousSummary = findPreviousSummary(entries, firstKeptEntryIndex);
+
+  // File operations extraction
+  const fileOps = createFileOps();
+  collectFileOps(entries, messages, firstKeptEntryIndex, fileOps);
 
   return {
     firstKeptEntryId,
@@ -529,39 +573,76 @@ export async function compact(
   tokensAfter: number;
   details?: { readFiles: string[]; modifiedFiles: string[] };
 }> {
-  const { messagesToSummarize, previousSummary, fileOps, firstKeptEntryId, tokensBefore } = preparation;
+  const { messagesToSummarize, firstKeptEntryId, tokensBefore } = preparation;
 
   // Compute file lists for details and prompt
-  const { readFiles, modifiedFiles } = computeFileLists(fileOps);
+  const { readFiles, modifiedFiles } = computeFileLists(preparation.fileOps);
   const details = { readFiles, modifiedFiles };
 
   // If summarization disabled, return simple stub summary
   if (!preparation.settings.summarize) {
-    const msgCount = messagesToSummarize.length;
-    const summary = msgCount > 0 ? `[Compacted ${msgCount} messages]` : '[No messages to summarize]';
-    const summaryTokens = Math.ceil(summary.length / 4);
-    return {
-      summary,
-      firstKeptEntryId,
-      tokensBefore,
-      tokensAfter: summaryTokens,
-      details,
-    };
+    return buildNoSummarizeResult(messagesToSummarize, firstKeptEntryId, tokensBefore, details);
   }
 
-  // Build LLM prompt
-  let systemPrompt = previousSummary
-    ? `${SUMMARIZATION_SYSTEM_PROMPT}\n\nPrevious summary (for continuity):\n${previousSummary}`
-    : SUMMARIZATION_SYSTEM_PROMPT;
-  if (_customInstructions) {
-    systemPrompt += `\n\nAdditional instructions:\n${_customInstructions}`;
-  }
-  const fileOpsText = formatFileOperations(readFiles, modifiedFiles);
-  const fullSystemPrompt = fileOpsText
-    ? `${systemPrompt}\n\nFiles accessed during this branch:${fileOpsText}`
-    : systemPrompt;
+  const summary = await requestCompactionSummary(
+    preparation,
+    model,
+    _apiKey,
+    _headers,
+    _customInstructions,
+    _signal,
+    _thinkingLevel,
+  );
 
-  const userPrompt = `Please summarize the following conversation:\n\n${serializeConversation(messagesToSummarize)}`;
+  const summaryTokens = Math.ceil(summary.length / 4);
+  return {
+    summary,
+    firstKeptEntryId,
+    tokensBefore,
+    tokensAfter: summaryTokens,
+    details,
+  };
+}
+
+function buildNoSummarizeResult(
+  messagesToSummarize: AgentMessage[],
+  firstKeptEntryId: string,
+  tokensBefore: number,
+  details: { readFiles: string[]; modifiedFiles: string[] },
+): {
+  summary: string;
+  firstKeptEntryId: string;
+  tokensBefore: number;
+  tokensAfter: number;
+  details: { readFiles: string[]; modifiedFiles: string[] };
+} {
+  const msgCount = messagesToSummarize.length;
+  const summary = msgCount > 0 ? `[Compacted ${msgCount} messages]` : '[No messages to summarize]';
+  const summaryTokens = Math.ceil(summary.length / 4);
+  return {
+    summary,
+    firstKeptEntryId,
+    tokensBefore,
+    tokensAfter: summaryTokens,
+    details,
+  };
+}
+
+/**
+ * Calls the compaction LLM (or falls back to a stub summary when the LLM
+ * call fails, unless aborted).
+ */
+async function requestCompactionSummary(
+  preparation: CompactionPreparation,
+  model: any,
+  _apiKey: string,
+  _headers?: Record<string, string>,
+  _customInstructions?: string,
+  _signal?: AbortSignal,
+  _thinkingLevel?: string
+): Promise<string> {
+  const { messagesToSummarize } = preparation;
+  const { fullSystemPrompt, userPrompt } = buildCompactionPrompts(preparation, _customInstructions);
 
   let summary: string;
 
@@ -582,15 +663,7 @@ export async function compact(
       reasoningEffort: _thinkingLevel as any,
     });
 
-    const content = llmResult.content;
-    if (Array.isArray(content)) {
-      summary = content.map((c: any) => c.text || '').join('').trim();
-    } else if (typeof content === 'string') {
-      summary = content.trim();
-    } else {
-      summary = '';
-    }
-
+    summary = extractSummaryFromLLM(llmResult);
     if (!summary) {
       throw new Error('LLM returned empty summary');
     }
@@ -600,23 +673,50 @@ export async function compact(
     if (_signal?.aborted) {
       throw err;
     }
-    // Lỗi thật (mạng, 5xx, hết quota): giữ stub nhưng kèm lý do để người dùng
-    // biết vì sao transcript bị thay bằng bản tóm tắt nghèo nàn.
-    const reason = err instanceof Error ? err.message : String(err);
-    console.warn('Compaction LLM call failed, using stub summary:', err);
-    if (messagesToSummarize.length > 0) {
-      summary = `[Stub] Summarized ${messagesToSummarize.length} messages (LLM failed: ${reason})`;
-    } else {
-      summary = '[No messages to summarize]';
-    }
+    summary = stubSummaryForLLMFailure(messagesToSummarize, err);
   }
 
-  const summaryTokens = Math.ceil(summary.length / 4);
-  return {
-    summary,
-    firstKeptEntryId,
-    tokensBefore,
-    tokensAfter: summaryTokens,
-    details,
-  };
+  return summary;
+}
+
+function buildCompactionPrompts(
+  preparation: CompactionPreparation,
+  customInstructions?: string,
+): { fullSystemPrompt: string; userPrompt: string } {
+  const { messagesToSummarize, previousSummary } = preparation;
+
+  let systemPrompt = previousSummary
+    ? `${SUMMARIZATION_SYSTEM_PROMPT}\n\nPrevious summary (for continuity):\n${previousSummary}`
+    : SUMMARIZATION_SYSTEM_PROMPT;
+  if (customInstructions) {
+    systemPrompt += `\n\nAdditional instructions:\n${customInstructions}`;
+  }
+  const { readFiles, modifiedFiles } = computeFileLists(preparation.fileOps);
+  const fileOpsText = formatFileOperations(readFiles, modifiedFiles);
+  const fullSystemPrompt = fileOpsText
+    ? `${systemPrompt}\n\nFiles accessed during this branch:${fileOpsText}`
+    : systemPrompt;
+
+  const userPrompt = `Please summarize the following conversation:\n\n${serializeConversation(messagesToSummarize)}`;
+  return { fullSystemPrompt, userPrompt };
+}
+
+function extractSummaryFromLLM(llmResult: { content: unknown }): string {
+  const content = llmResult.content;
+  if (Array.isArray(content)) {
+    return content.map((c) => c.text || '').join('').trim();
+  }
+  if (typeof content === 'string') {
+    return content.trim();
+  }
+  return '';
+}
+
+function stubSummaryForLLMFailure(messagesToSummarize: AgentMessage[], err: unknown): string {
+  const reason = err instanceof Error ? err.message : String(err);
+  logger.warn('Compaction LLM call failed, using stub summary:', { error: err });
+  if (messagesToSummarize.length > 0) {
+    return `[Stub] Summarized ${messagesToSummarize.length} messages (LLM failed: ${reason})`;
+  }
+  return '[No messages to summarize]';
 }

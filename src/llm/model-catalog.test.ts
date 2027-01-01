@@ -3,6 +3,15 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { createModelCatalog, ModelCatalog } from './model-catalog.js';
 
 describe('ModelCatalog', () => {
@@ -382,14 +391,13 @@ describe('ModelCatalog - remote fetch', () => {
   });
 
   it('logs to console.warn by default when onError is not configured', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const bare = createModelCatalog({ concurrency: 1 });
     (bare as any).getCatalogUrl = () => 'https://catalog.test/models.json';
     fetchMock.mockResolvedValue(jsonResponse({}, { status: 503, ok: false, statusText: 'Service Unavailable' }));
 
     await bare.refreshProviders([provider]);
 
-    expect(warn).toHaveBeenCalledWith(`[model-catalog] ${provider}: HTTP 503: Service Unavailable`);
+    expect(loggerMock.warn).toHaveBeenCalledWith(`[model-catalog] ${provider}: HTTP 503: Service Unavailable`);
     bare.stop();
   });
 
@@ -543,13 +551,12 @@ describe('ModelCatalog - refresh scheduling', () => {
   });
 
   it('logs scheduled refresh failures instead of leaving them unhandled', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     await catalog.initialize();
     refreshAllSpy.mockRejectedValueOnce(new Error('scheduled refresh exploded'));
     vi.advanceTimersByTime(60_000);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(error).toHaveBeenCalledWith('[model-catalog] Scheduled refresh failed:', expect.any(Error));
+    expect(loggerMock.error).toHaveBeenCalledWith('[model-catalog] Scheduled refresh failed:', { error: expect.any(Error) });
   });
 });
 

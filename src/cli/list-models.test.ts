@@ -4,6 +4,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock("../observability/logger.js", () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { listModels } from "./list-models.js";
 import type { ModelRegistry } from "../session/model-registry.js";
 import type { Model } from "../llm/index.js";
@@ -38,20 +47,16 @@ function createModelRegistry(models: Model[]): ModelRegistry {
 }
 
 describe("listModels", () => {
-  let consoleLogSpy: ReturnType<typeof vi.spyOn>;
-
   beforeEach(() => {
-    consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    consoleLogSpy.mockRestore();
+    loggerMock.info.mockClear();
+    loggerMock.error.mockClear();
+    loggerMock.warn.mockClear();
   });
 
   it("should print 'No models available.' when registry empty", async () => {
     const registry = createModelRegistry([]);
     await listModels(registry);
-    expect(consoleLogSpy).toHaveBeenCalledWith("No models available.");
+    expect(loggerMock.info).toHaveBeenCalledWith("No models available.");
   });
 
   it("should list models in a table with headers", async () => {
@@ -62,7 +67,7 @@ describe("listModels", () => {
     const registry = createModelRegistry(models);
     await listModels(registry);
 
-    const output = consoleLogSpy.mock.calls.map((c: any[]) => c[0]).join('\n');
+    const output = loggerMock.info.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(output).toContain('provider');
     expect(output).toContain('model');
     expect(output).toContain('context');
@@ -86,7 +91,7 @@ describe("listModels", () => {
     ];
     const registry = createModelRegistry(models);
     await listModels(registry, "gpt");
-    const output = consoleLogSpy.mock.calls.map((c: any[]) => c[0]).join('\n');
+    const output = loggerMock.info.mock.calls.map((c: any[]) => c[0]).join('\n');
     expect(output).toContain('gpt-4');
     expect(output).not.toContain('claude-3');
   });
@@ -99,7 +104,7 @@ describe("listModels", () => {
     ];
     const registry = createModelRegistry(models);
     await listModels(registry);
-    const calls = consoleLogSpy.mock.calls.map((c: any[]) => c[0]).join('\n');
+    const calls = loggerMock.info.mock.calls.map((c: any[]) => c[0]).join('\n');
     // Check order: anthropic, meta, zai (alphabetical)
     const lines = calls.split('\n');
     const modelLines = lines.filter((l: string) => l.trim() && !l.includes('provider') && !l.includes('---'));
@@ -113,6 +118,6 @@ describe("listModels", () => {
     const models = [createModel({ id: "gpt-4", provider: "openai" })];
     const registry = createModelRegistry(models);
     await listModels(registry, "nonexistent");
-    expect(consoleLogSpy).toHaveBeenCalledWith('No models matching "nonexistent"');
+    expect(loggerMock.info).toHaveBeenCalledWith('No models matching "nonexistent"');
   });
 });

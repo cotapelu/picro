@@ -73,32 +73,70 @@ export function findVisibleParent(
 
 /** Gộp cây thành danh sách phẳng, ưu tiên nhánh chứa lá hoạt động lên trước. */
 /* eslint-disable complexity */
+/** Gộp cây thành danh sách phẳng, ưu tiên nhánh chứa lá hoạt động lên trước. */
+/* eslint-disable complexity */
+type StackItem = [SessionTreeNode, number, boolean, boolean, boolean, Array<{ position: number; show: boolean }>, boolean];
+
+function computeContainsActive(roots: SessionTreeNode[], leafId: string | null): Map<SessionTreeNode, boolean> {
+  const containsActive = new Map<SessionTreeNode, boolean>();
+  const all: SessionTreeNode[] = [];
+  const pre = [...roots];
+  while (pre.length > 0) {
+    const node = pre.pop();
+    if (!node) continue;
+    all.push(node);
+    for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]);
+  }
+  for (let i = all.length - 1; i >= 0; i--) {
+    const node = all[i];
+    let has = leafId !== null && node.entry.id === leafId;
+    for (const child of node.children) if (containsActive.get(child) === true) has = true;
+    containsActive.set(node, has);
+  }
+  return containsActive;
+}
+
+function recordToolCallBlocks(entry: SessionEntry, toolCalls: Map<string, ToolCallInfo>): void {
+  if (entry.type === "message" && entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
+    for (const block of entry.message.content as unknown[]) {
+      if (block !== undefined && block !== null && typeof block === "object" && (block as { type?: string }).type === "toolCall") {
+        const tc = block as { id?: string; name?: string; arguments?: Record<string, unknown> };
+        if (tc.id) toolCalls.set(tc.id, { name: tc.name ?? "tool", arguments: tc.arguments ?? {} });
+      }
+    }
+  }
+}
+
+function pushChildFrames(
+  orderedChildren: SessionTreeNode[],
+  childIndent: number,
+  multipleChildren: boolean,
+  childGutters: Array<{ position: number; show: boolean }>,
+  stack: StackItem[],
+): void {
+  for (let i = orderedChildren.length - 1; i >= 0; i--) {
+    const childIsLast = i === orderedChildren.length - 1;
+    stack.push([
+      orderedChildren[i],
+      childIndent,
+      multipleChildren,
+      multipleChildren,
+      childIsLast,
+      childGutters,
+      false,
+    ]);
+  }
+}
+
 export function flattenTree(roots: SessionTreeNode[], leafId: string | null): FlatNode[] {
   const result: FlatNode[] = [];
   const toolCalls = new Map<string, ToolCallInfo>();
   const multipleRoots = roots.length > 1;
+  const containsActive = computeContainsActive(roots, leafId);
 
-  type StackItem = [SessionTreeNode, number, boolean, boolean, boolean, Array<{ position: number; show: boolean }>, boolean];
   const stack: StackItem[] = [];
 
   // Root chứa lá hoạt động lên trước.
-  const containsActive = new Map<SessionTreeNode, boolean>();
-  {
-    const all: SessionTreeNode[] = [];
-    const pre = [...roots];
-    while (pre.length > 0) {
-      const node = pre.pop();
-      if (!node) continue;
-      all.push(node);
-      for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]);
-    }
-    for (let i = all.length - 1; i >= 0; i--) {
-      const node = all[i];
-      let has = leafId !== null && node.entry.id === leafId;
-      for (const child of node.children) if (containsActive.get(child) === true) has = true;
-      containsActive.set(node, has);
-    }
-  }
   const orderedRoots = [...roots].sort((a, b) => Number(containsActive.get(b)) - Number(containsActive.get(a)));
   for (let i = orderedRoots.length - 1; i >= 0; i--) {
     const isLast = i === orderedRoots.length - 1;
@@ -111,14 +149,7 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
     const [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild] = frame;
     const entry = node.entry;
 
-    if (entry.type === "message" && entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
-      for (const block of entry.message.content as unknown[]) {
-        if (block !== undefined && block !== null && typeof block === "object" && (block as { type?: string }).type === "toolCall") {
-          const tc = block as { id?: string; name?: string; arguments?: Record<string, unknown> };
-          if (tc.id) toolCalls.set(tc.id, { name: tc.name ?? "tool", arguments: tc.arguments ?? {} });
-        }
-      }
-    }
+    recordToolCallBlocks(entry, toolCalls);
 
     result.push({ node, indent, showConnector, isLast, gutters, isVirtualRootChild });
 
@@ -140,18 +171,7 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
       ? [...gutters, { position: connectorPosition, show: !isLast }]
       : gutters;
 
-    for (let i = orderedChildren.length - 1; i >= 0; i--) {
-      const childIsLast = i === orderedChildren.length - 1;
-      stack.push([
-        orderedChildren[i],
-        childIndent,
-        multipleChildren,
-        multipleChildren,
-        childIsLast,
-        childGutters,
-        false,
-      ]);
-    }
+    pushChildFrames(orderedChildren, childIndent, multipleChildren, childGutters, stack);
   }
   return result;
 }

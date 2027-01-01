@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 // Mock node:fs, preserve actual fs and override existsSync
 vi.mock('node:fs', async () => {
   const actual = await vi.importActual('node:fs');
@@ -144,11 +152,9 @@ describe('AgentSessionRuntime branches', () => {
       const originalCI = process.env.CI;
       process.env.CI = 'true';
 
-      const consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-
       await runtime.copyToClipboard('ci text');
 
-      expect(consoleLogSpy).toHaveBeenCalledWith('[clipboard] ', 'ci text');
+      expect(loggerMock.info).toHaveBeenCalledWith('[clipboard] ci text');
 
       if (originalCI !== undefined) process.env.CI = originalCI;
       else delete process.env.CI;

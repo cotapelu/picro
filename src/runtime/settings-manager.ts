@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { ProjectTrustStore } from "./trust-manager.js";
 
+const DEFAULT_IMAGE_WIDTH_CELLS = 60;
 // Named constants replacing magic numbers
 const LOCK_RETRY_DELAY_MS = 50;
 const DEFAULT_COMPACTION_RESERVE_TOKENS = 16384;
@@ -1038,7 +1039,7 @@ export class SettingsManager {
   getImageWidthCells(): number {
     const width = this.settings.terminal?.imageWidthCells;
     if (typeof width !== "number" || !Number.isFinite(width)) {
-      return 60;
+      return DEFAULT_IMAGE_WIDTH_CELLS;
     }
     return Math.max(1, Math.floor(width));
   }

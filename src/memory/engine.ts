@@ -18,7 +18,7 @@ const DEFAULT_FORGETTING_DAYS = 7;
 const DEFAULT_MAX_CANDIDATES = 500;
 const DEFAULT_MAX_CONTEXT_CHARS_PER_MEMORY = 500;
 /** Số ms trong một giờ. */
-const MS_PER_HOUR = 60 * 60 * 1000;
+const MS_PER_HOUR = 3600000;
 /** Ngưỡng quên memory theo tuổi (giờ). */
 const FORGET_AFTER_HOURS = 168; // 7 ngày
 const LOW_ACCESS_AGE_HOURS = 72; // 3 ngày

@@ -1,3 +1,8 @@
+/*
+ * Remaining numeric literals are data (color tables, key codes, binary
+ * signatures) -- not magic numbers.
+ */
+/* eslint-disable no-magic-numbers */
 // Armin bitmap data (XBM format)
 // 31x36 pixels, LSB first, 1=background, 0=foreground
 // This is raw image data - not magic numbers, but actual bitmap bytes

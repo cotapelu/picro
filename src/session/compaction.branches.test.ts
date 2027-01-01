@@ -27,6 +27,14 @@ import {
 import type { AgentMessage, AssistantMessage } from './agent-types.js';
 import type { SessionEntry } from './session-manager.js';
 
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 // Mock LLM complete so compact() can be exercised without a live provider
 vi.mock('../llm/index.js', async () => {
   const actual = await vi.importActual('../llm/index.js');
@@ -588,20 +596,18 @@ describe('compact', () => {
   it('falls back to a stub summary when the LLM returns empty content', async () => {
     const { complete } = await import('../llm/index.js');
     (complete as any).mockResolvedValue({ content: [{ type: 'text', text: '   ' }] });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = await compact(buildPreparation(), {} as any, 'key');
     expect(result.summary).toContain('[Stub] Summarized 1 messages');
     expect(result.summary).toContain('LLM returned empty summary');
-    expect(warn).toHaveBeenCalled();
+    expect(loggerMock.warn).toHaveBeenCalled();
   });
 
   it('falls back to a stub summary when the LLM call throws', async () => {
     const { complete } = await import('../llm/index.js');
     (complete as any).mockRejectedValueOnce(new Error('LLM down'));
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = await compact(buildPreparation(), {} as any, 'key');
     expect(result.summary).toBe('[Stub] Summarized 1 messages (LLM failed: LLM down)');
-    expect(warn).toHaveBeenCalled();
+    expect(loggerMock.warn).toHaveBeenCalled();
   });
 
   it('propagates the abort when summarization is cancelled', async () => {

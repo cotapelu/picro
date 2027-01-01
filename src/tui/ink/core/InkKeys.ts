@@ -1,3 +1,5 @@
+const MIN_CTRL_KEY = 32;
+const DEL_KEY_CODE = 127;
 // InkKeys - chuyển sự kiện phím của Ink thành DANH TÍNH phím chuẩn.
 //
 // Vấn đề: Ink không giao byte thô cho useInput:
@@ -41,7 +43,7 @@ function printable(data: string): string | undefined {
   if (data.length === 0) return undefined;
   const code = data.codePointAt(0);
   if (code === undefined) return undefined;
-  return code >= 32 && code !== 127 ? data : undefined;
+  return code >= MIN_CTRL_KEY && code !== DEL_KEY_CODE ? data : undefined;
 }
 
 /**

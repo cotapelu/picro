@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
 import {
   mkdirSync,
   rmSync,
@@ -167,20 +175,16 @@ describe('loadCustomKeybindings', () => {
     const invalidJson = '{ invalid json }';
     writeFileSync(configPath, invalidJson, 'utf-8');
 
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
     const manager = createKeybindingsManager();
     expect(() => loadCustomKeybindings(agentDir, manager)).not.toThrow();
 
-    expect(consoleWarn).toHaveBeenCalledWith(
+    expect(loggerMock.warn).toHaveBeenCalledWith(
       expect.stringContaining('Failed to load keybindings'),
-      expect.any(Error)
+      { error: expect.any(Error) }
     );
 
     // Ensure no custom binding was applied
     expect(manager.get('app.interrupt').defaultKeys).toBe(KEYBINDINGS['app.interrupt'].defaultKeys);
-
-    consoleWarn.mockRestore();
   });
 
   it('handles partial custom file (only some keys)', () => {

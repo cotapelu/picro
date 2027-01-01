@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { createEventBus, EventBusController } from './event-bus.js';
 
 describe('EventBus', () => {
@@ -40,7 +49,6 @@ describe('EventBus', () => {
         throw new Error('handler error');
       });
       const good2 = vi.fn() as any;
-      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       bus.on('ch', good1);
       bus.on('ch', bad);
@@ -49,11 +57,10 @@ describe('EventBus', () => {
 
       expect(good1).toHaveBeenCalled();
       expect(good2).toHaveBeenCalled(); // Continue despite bad throwing
-      expect(consoleSpy).toHaveBeenCalledWith(
+      expect(loggerMock.error).toHaveBeenCalledWith(
         expect.stringContaining('Event handler error'),
-        expect.any(Error)
+        { error: expect.any(Error) }
       );
-      consoleSpy.mockRestore();
     });
 
     it('returns unsubscribe function', () => {

@@ -8,6 +8,8 @@ import type { AgentEvent } from './events.js';
 // Default import (not destructured) so tests can spy on fs.writeFileSync/readFileSync
 // via `import fs from 'fs'` + vi.spyOn(fs, ...), which patches this same object.
 import fs from 'fs';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 export const DEFAULT_MAX_EVENTS = 10000;
 
@@ -102,7 +104,7 @@ export class EventRecorder {
     try {
       fs.writeFileSync(filePath, JSON.stringify(this.events, null, 2));
     } catch (err) {
-      console.error('Failed to save event recording:', err);
+      logger.error('Failed to save event recording:', { error: err });
     }
   }
 
@@ -117,7 +119,7 @@ export class EventRecorder {
       recorder.events = events;
       return recorder;
     } catch (err) {
-      console.error('Failed to load event recording:', err);
+      logger.error('Failed to load event recording:', { error: err });
       return new EventRecorder();
     }
   }

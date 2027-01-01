@@ -1,3 +1,8 @@
+/*
+ * Remaining numeric literals are data (color tables, key codes, binary
+ * signatures) -- not magic numbers.
+ */
+/* eslint-disable no-magic-numbers */
 // TerminalImage - phát hiện khả năng ảnh và mã hóa đồ họa
 // Bắt chước nguyên tắc pi-tui terminal-image.ts (phần dùng cho layout):
 //   - Phát hiện giao thức ảnh (kitty/iterm2) qua biến môi trường

@@ -36,10 +36,53 @@ import { MessageQueue } from "./message-queue.js";
 
 // Import from llm
 import { complete, stream, type Model, type Context, type Tool } from "../llm/index.js";
+import { getLogger } from '../observability/logger.js';
+const DEFAULT_TOOL_TIMEOUT_MS = 30000;
+const logger = getLogger('picro');
 
 /**
  * Agent orchestrates AI interactions with tools.
  */
+/**
+ * The provider's complete() returns content already joined into a string
+ * plus a separate toolCalls array. Tolerate the raw block-array shape too
+ * (some providers/tests return content as blocks): concatenate text +
+ * thinking and extract toolCall blocks.
+ */
+function normalizeLLMResult(result: any) {
+  let textContent: string;
+  let toolCalls: any[];
+  if (typeof result.content === 'string') {
+    textContent = result.content;
+    toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+  } else if (Array.isArray(result.content)) {
+    textContent = result.content
+      .filter((c: any) => c.type === 'text' || c.type === 'thinking')
+      .map((c: any) => c.text ?? c.thinking)
+      .join('');
+    // Prefer the explicit array, but only when it actually carries calls:
+    // `toolCalls: []` is an ambiguous "no separate array supplied" signal
+    // (legacy setLLMProvider providers return blocks + an empty array), so it
+    // must not shadow the inline toolCall blocks — that would silently stop
+    // the agent from calling tools without any error.
+    const inlineToolCalls = result.content
+      .filter((c: any) => c.type === 'toolCall')
+      .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
+    const explicitToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+    toolCalls = explicitToolCalls.length > 0 ? explicitToolCalls : inlineToolCalls;
+  } else {
+    textContent = String(result.content ?? '');
+    toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
+  }
+  return {
+    content: textContent,
+    stopReason: result.stopReason ?? "stop",
+    usage: result.usage,
+    toolCalls,
+    errorMessage: result.errorMessage,
+  };
+}
+
 export class Agent {
   // ============================================================================
   // Properties (all declared before methods)
@@ -91,7 +134,7 @@ export class Agent {
 
     // Tool executor with config and registry
     this.toolExecutor = new ToolExecutor({
-      timeout: this.config.toolTimeout ?? 30000,
+      timeout: this.config.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
       cacheEnabled: this.config.cacheResults ?? false,
       cacheSize: 1000,
       toolExecutionStrategy: this.config.toolExecutionStrategy ?? 'parallel',
@@ -248,41 +291,7 @@ export class Agent {
         if (apiKey) llmOptions.apiKey = apiKey;
       }
       const result = await complete(model, context, llmOptions);
-      // The provider's complete() returns content already joined into a string
-      // plus a separate toolCalls array. Tolerate the raw block-array shape too
-      // (some providers/tests return content as blocks): concatenate text +
-      // thinking and extract toolCall blocks.
-      let textContent: string;
-      let toolCalls: any[];
-      if (typeof result.content === 'string') {
-        textContent = result.content;
-        toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-      } else if (Array.isArray(result.content)) {
-        textContent = result.content
-          .filter((c: any) => c.type === 'text' || c.type === 'thinking')
-          .map((c: any) => c.text ?? c.thinking)
-          .join('');
-        // Prefer the explicit array, but only when it actually carries calls:
-        // `toolCalls: []` is an ambiguous "no separate array supplied" signal
-        // (legacy setLLMProvider providers return blocks + an empty array), so it
-        // must not shadow the inline toolCall blocks — that would silently stop
-        // the agent from calling tools without any error.
-        const inlineToolCalls = result.content
-          .filter((c: any) => c.type === 'toolCall')
-          .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
-        const explicitToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-        toolCalls = explicitToolCalls.length > 0 ? explicitToolCalls : inlineToolCalls;
-      } else {
-        textContent = String(result.content ?? '');
-        toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-      }
-      return {
-        content: textContent,
-        stopReason: result.stopReason ?? "stop",
-        usage: result.usage,
-        toolCalls,
-        errorMessage: result.errorMessage,
-      };
+      return normalizeLLMResult(result);
     }, signal);
   };
 
@@ -306,7 +315,7 @@ export class Agent {
   private _resolveConfig(input: Partial<AgentConfig>): AgentConfig {
     return {
       maxRounds: input.maxRounds ?? 10,
-      toolTimeout: input.toolTimeout ?? 30000,
+      toolTimeout: input.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
       cacheResults: input.cacheResults ?? true,
       enableLogging: input.enableLogging ?? false,
       verbose: input.verbose ?? false,
@@ -534,6 +543,23 @@ export class Agent {
    * @param signal - Optional AbortSignal to cancel execution.
    * @returns A promise that resolves with the final result.
    */
+  private resolveResumeInitialTurns(lastTurn: ConversationTurn): ConversationTurn[] {
+    if (lastTurn.role !== "assistant") {
+      // Continue with empty initial turns (uses existing history)
+      return [];
+    }
+    // Check steering queue first, then follow-up queue.
+    if (this.steeringQueue.hasPending) {
+      return this.steeringQueue.drainAll();
+    }
+    if (this.followUpQueue.hasPending) {
+      return this.followUpQueue.drainAll();
+    }
+    throw new Error(
+      "Cannot resume: last message is assistant and no queued messages",
+    );
+  }
+
   async resume(signal?: AbortSignal): Promise<AgentRunResult> {
     if (this.runner.getState().isRunning) {
       throw new Error("Agent is already running");
@@ -552,23 +578,7 @@ export class Agent {
       throw new Error("No conversation history to resume from");
     }
 
-    let initialTurns: ConversationTurn[];
-    if (lastTurn.role === "assistant") {
-      // Check steering queue first
-      if (this.steeringQueue.hasPending) {
-        initialTurns = this.steeringQueue.drainAll();
-      } else if (this.followUpQueue.hasPending) {
-        // Then check follow-up queue
-        initialTurns = this.followUpQueue.drainAll();
-      } else {
-        throw new Error(
-          "Cannot resume: last message is assistant and no queued messages",
-        );
-      }
-    } else {
-      // Continue with empty initial turns (uses existing history)
-      initialTurns = [];
-    }
+    const initialTurns = this.resolveResumeInitialTurns(lastTurn);
 
     // Track completion for waitForIdle()
     const p = this.runner.resume(
@@ -924,7 +934,7 @@ export class Agent {
     return {
       maxRounds: config?.maxRounds ?? 10,
       verbose: config?.verbose ?? false,
-      toolTimeout: config?.toolTimeout ?? 30000,
+      toolTimeout: config?.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
       cacheResults: config?.cacheResults ?? false,
       toolExecutionStrategy: config?.toolExecutionStrategy ?? "parallel",
       loopStrategy: config?.loopStrategy,
@@ -934,7 +944,7 @@ export class Agent {
         minMessages: config?.contextBuilder?.minMessages ?? 5,
       },
       executor: {
-        timeout: config?.executor?.timeout ?? 30000,
+        timeout: config?.executor?.timeout ?? DEFAULT_TOOL_TIMEOUT_MS,
         cacheEnabled: config?.executor?.cacheEnabled ?? false,
         cacheSize: config?.executor?.cacheSize ?? 1000,
         toolExecutionStrategy:
@@ -963,23 +973,23 @@ export class Agent {
         const round = `[R${event.round}]`;
         switch (event.type) {
           case "agent:start":
-            console.log(`${time} ${round} 🚀 Agent started`);
+            logger.info(`${time} ${round} 🚀 Agent started`);
             break;
           case "agent:end":
-            console.log(`${time} ${round} ✅ Agent finished`);
+            logger.info(`${time} ${round} ✅ Agent finished`);
             break;
           case "turn:end": {
             const tc = (event as any).toolCallsExecuted;
-            console.log(`${time} ${round} ⏹️ Turn (${tc} tools)`);
+            logger.info(`${time} ${round} ⏹️ Turn (${tc} tools)`);
             break;
           }
           case "tool:error":
-            console.error(
+            logger.error(
               `${time} ${round} 💥 Tool error: ${(event as any).toolName}`,
             );
             break;
           case "error":
-            console.error(
+            logger.error(
               `${time} ${round} 💥 Error: ${(event as any).message}`,
             );
             break;

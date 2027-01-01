@@ -7,6 +7,9 @@
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import type { LLMStreamEvent, AssistantTurn } from './types.js';
+import { getLogger } from '../observability/logger.js';
+const SSE_DATA_PREFIX_LEN = 6;
+const logger = getLogger('picro');
 
 export interface ProxyOptions {
   authToken: string;
@@ -43,14 +46,14 @@ function* processStreamLine(
   signal?: AbortSignal
 ): Generator<LLMStreamEvent, void, unknown> {
   if (!line.startsWith("data: ")) return;
-  const data = line.slice(6).trim();
+  const data = line.slice(SSE_DATA_PREFIX_LEN).trim();
   if (!data) return;
   try {
     const event = JSON.parse(data) as ProxyStreamEvent;
     const result = processProxyEvent(event, partial);
     if (result) yield result;
   } catch (e) {
-    console.warn("Failed to parse proxy event:", e);
+    logger.warn("Failed to parse proxy event:", { error: e });
   }
 }
 
@@ -202,6 +205,50 @@ type ProxyStreamEvent =
   | { type: 'done'; usage: any }
   | { type: 'error'; message: string };
 
+function ensureTextContent(partial: AssistantTurn): void {
+  if (partial.content.length === 0 || partial.content[0].type !== 'text') {
+    partial.content.unshift({ type: 'text', text: '' });
+  }
+}
+
+function ensureThinkingContent(partial: AssistantTurn): void {
+  if (partial.content.length === 0 || partial.content[0].type !== 'thinking') {
+    partial.content.unshift({ type: 'thinking', thinking: '' });
+  }
+}
+
+function applyToolcallDelta(
+  partial: AssistantTurn,
+  event: Extract<ProxyStreamEvent, { type: 'toolcall_delta' }>,
+): LLMStreamEvent {
+  const existingIdx = partial.content.findIndex(
+    (c: any) => c.type === 'toolCall' && c.id === event.id
+  );
+  if (existingIdx >= 0) {
+    const tc = partial.content[existingIdx] as any;
+    tc.partialJson = (tc.partialJson || '') + event.delta;
+    try {
+      tc.arguments = JSON.parse(tc.partialJson);
+    } catch {
+      // incomplete JSON, keep parsing
+    }
+  } else {
+    partial.content.push({
+      type: 'toolCall',
+      id: event.id,
+      name: event.name,
+      arguments: {},
+      partialJson: event.delta,
+    } as any);
+  }
+  return {
+    type: 'toolcall_delta',
+    contentIndex: partial.content.length - 1,
+    delta: event.delta,
+    partial,
+  };
+}
+
 export function processProxyEvent(
   event: ProxyStreamEvent,
   partial: AssistantTurn
@@ -211,48 +258,18 @@ export function processProxyEvent(
       return { type: 'start', partial };
 
     case 'text_delta':
-      if (partial.content.length === 0 || partial.content[0].type !== 'text') {
-        partial.content.unshift({ type: 'text', text: '' });
-      }
+      ensureTextContent(partial);
       (partial.content[0] as any).text += event.delta;
       // Trả về cùng ref partial (không shallow copy) để consumer không tạo object mới mỗi delta.
       return { type: 'text_delta', contentIndex: 0, delta: event.delta, partial };
 
     case 'thinking_delta':
-      if (partial.content.length === 0 || partial.content[0].type !== 'thinking') {
-        partial.content.unshift({ type: 'thinking', thinking: '' });
-      }
+      ensureThinkingContent(partial);
       (partial.content[0] as any).thinking += event.delta;
       return { type: 'thinking_delta', contentIndex: 0, delta: event.delta, partial };
 
-    case 'toolcall_delta': {
-      const existingIdx = partial.content.findIndex(
-        (c: any) => c.type === 'toolCall' && c.id === event.id
-      );
-      if (existingIdx >= 0) {
-        const tc = partial.content[existingIdx] as any;
-        tc.partialJson = (tc.partialJson || '') + event.delta;
-        try {
-          tc.arguments = JSON.parse(tc.partialJson);
-        } catch {
-          // incomplete JSON, keep parsing
-        }
-      } else {
-        partial.content.push({
-          type: 'toolCall',
-          id: event.id,
-          name: event.name,
-          arguments: {},
-          partialJson: event.delta,
-        } as any);
-      }
-      return {
-        type: 'toolcall_delta',
-        contentIndex: partial.content.length - 1,
-        delta: event.delta,
-        partial,
-      };
-    }
+    case 'toolcall_delta':
+      return applyToolcallDelta(partial, event);
 
     case 'done':
       partial.stopReason = 'stop';

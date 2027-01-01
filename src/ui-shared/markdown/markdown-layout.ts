@@ -14,9 +14,8 @@
  */
 
 import { visibleWidth } from "../text/TerminalText.js";
+import { stripAnsiCodes } from "../../utils/ansi.js";
 
-
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
 /** Loại dòng markdown. */
 export type MarkdownLineKind = "heading" | "bullet" | "ordered" | "quote" | "hr" | "paragraph";
@@ -123,5 +122,5 @@ export function padMarkdownLine(line: string, width: number): string {
 
 /** Cắt bỏ escape khỏi chuỗi, để đo hoặc so sánh văn bản thuần. */
 export function stripAnsiSequences(text: string): string {
-  return text.replace(ANSI_RE, "");
+  return stripAnsiCodes(text);
 }

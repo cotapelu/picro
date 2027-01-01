@@ -33,6 +33,14 @@ import { isDangerousEnvKey } from "./utils/dangerous-env.js";
  * bao giờ xuất hiện trong URL/browser history/ps. Token KHÔNG log; nếu không
  * mở được Chrome thì in URL (ticket) để người dùng tự mở trong 60s.
  */
+function resolveBoundPort(
+  server: import("./modes/http/http-server.js").HttpServer,
+  fallbackPort: number,
+): number {
+  const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
+  return typeof bound === "object" && bound ? bound.port ?? fallbackPort : fallbackPort;
+}
+
 async function startWebMode(
   runtime: import("./runtime/index.js").AgentSessionRuntimeInterface,
   controller: InteractiveController,
@@ -40,18 +48,21 @@ async function startWebMode(
 ): Promise<void> {
   const host = "127.0.0.1"; // chỉ loopback — kênh này cho phép chạy bash trên máy
   const port = requestedPort ?? 0; // 0 = cổng tự do
-  const authToken = randomBytes(32).toString("hex");
+  const authToken = randomBytes(AUTH_TOKEN_BYTES).toString("hex");
 
   const server = new HttpServer({ port, host, runtime, controller, authToken, quiet: true });
   await server.start();
-  const bound = (server as unknown as { server: { address(): { port?: number } | string | null } }).server.address();
-  const actualPort = typeof bound === "object" && bound ? bound.port ?? port : port;
+  const actualPort = resolveBoundPort(server, port);
   // F-11: URL mở Chrome chỉ chứa ticket one-time (TTL 60s, dùng một lần) —
   // KHÔNG chứa token. Trang web đổi ticket lấy token qua /api/auth/exchange.
   const ticket = server.createWebTicket();
   const url = `http://${host}:${actualPort}/?ticket=${ticket}`;
 
-  console.log(`Web UI đang chạy: ${url}`);
+  logger.info(`Web UI đang chạy: ${url}`);
+  openChromeWithApp(url);
+}
+
+function openChromeWithApp(url: string): void {
   try {
     const child = spawn("google-chrome", ["--app", url], {
       detached: true,
@@ -59,7 +70,7 @@ async function startWebMode(
     });
     child.unref();
   } catch {
-    console.log("Không mở được Chrome tự động — hãy mở URL trên bằng tay.");
+    logger.info("Không mở được Chrome tự động — hãy mở URL trên bằng tay.");
   }
 }
 import { handleConfigCommand } from "./package-manager-cli.js";
@@ -71,6 +82,10 @@ import { InteractiveController } from "./modes/interactive/interactive-controlle
 import { nodePlatform } from "./modes/interactive/utils/platform.js";import { startHttpServer } from "./modes/http/index.js";
 import { HttpServer, isLoopbackHost } from "./modes/http/http-server.js";
 import { spawn } from "node:child_process";
+import { getLogger } from './observability/logger.js';
+const AUTH_TOKEN_BYTES = 32;
+const DEFAULT_PORT = 3000;
+const logger = getLogger('picro');
 
 /**
  * Đăng ký nhận sự kiện phiên (chỉ dùng khi bật VERBOSE).
@@ -84,7 +99,7 @@ function subscribeToSessionEvents(runtime: AgentSessionRuntime): void {
   runtime.subscribe((event: any) => {
     if (!process.env.VERBOSE) return;
      
-    console.error(`[picro] ${event.type}`);
+    logger.error(`[picro] ${event.type}`);
     if (event.type === 'message_end') {
       const msgs = (runtime.messages as any[]) || [];
       const lastAssistant = [...msgs].reverse().find((m: any) => m?.role === 'assistant');
@@ -93,43 +108,48 @@ function subscribeToSessionEvents(runtime: AgentSessionRuntime): void {
             ? lastAssistant.content.filter((c: any) => c?.type === 'text').map((c: any) => c?.text ?? '').join('\n')
             : String(lastAssistant.content ?? ''))
         : '';
-      if (text) console.error('');
+      if (text) logger.error('');
     }
   });
 }
 
 function loadEnvFile(): void {
   const envPath = join(process.cwd(), ".env");
-  if (existsSync(envPath)) {
-    const content = readFileSync(envPath, "utf-8");
-    const warnedKeys = new Set<string>();
-    for (const line of content.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed && !trimmed.startsWith("#")) {
-        const [key, ...valueParts] = trimmed.split("=");
-        if (key && valueParts.length > 0) {
-          // Không ghi đè env var đã có sẵn từ bên ngoài (đối tượng ưu tiên cao hơn)
-          if (process.env[key] !== undefined) continue;
-          // F-18: từ chối key nguy hiểm — NODE_OPTIONS/LD_*/BASH_ENV... cho phép
-          // code injection vào mọi tiến trình con (kể cả bash tool). Warn 1 lần/key.
-          if (isDangerousEnvKey(key)) {
-            if (!warnedKeys.has(key)) {
-              warnedKeys.add(key);
-              console.warn(`[security] .env: bỏ qua key nguy hiểm "${key}" (vector code injection)`);
-            }
-            continue;
-          }
-          const value = valueParts.join("=").trim();
-          const cleaned = value.replace(/^["']|["']$/g, "");
-          process.env[key] = cleaned;
-        }
-      }
+  if (!existsSync(envPath)) return;
+  const content = readFileSync(envPath, "utf-8");
+  const warnedKeys = new Set<string>();
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed && !trimmed.startsWith("#")) {
+      applyEnvLine(trimmed, warnedKeys);
     }
   }
 }
 
+function handleDangerousEnvKey(key: string, warnedKeys: Set<string>): boolean {
+  if (!isDangerousEnvKey(key)) return false;
+  if (!warnedKeys.has(key)) {
+    warnedKeys.add(key);
+    logger.warn(`[security] .env: bỏ qua key nguy hiểm "${key}" (vector code injection)`);
+  }
+  return true;
+}
+
+function applyEnvLine(line: string, warnedKeys: Set<string>): void {
+  const [key, ...valueParts] = line.split("=");
+  if (!key || valueParts.length === 0) return;
+  // Không ghi đè env var đã có sẵn từ bên ngoài (đối tượng ưu tiên cao hơn)
+  if (process.env[key] !== undefined) return;
+  // F-18: từ chối key nguy hiểm — NODE_OPTIONS/LD_*/BASH_ENV... cho phép
+  // code injection vào mọi tiến trình con (kể cả bash tool). Warn 1 lần/key.
+  if (handleDangerousEnvKey(key, warnedKeys)) return;
+  const value = valueParts.join("=").trim();
+  const cleaned = value.replace(/^["']|["']$/g, "");
+  process.env[key] = cleaned;
+}
+
 function printHelp(): void {
-  console.log(`picro - AI coding assistant
+  logger.info(`picro - AI coding assistant
 
 Usage:
   picro [options] [@files...] [messages...]
@@ -186,6 +206,11 @@ async function promptConfirm(message: string): Promise<boolean> {
   return ans === "y" || ans === "yes";
 }
 
+async function findGlobalSessionMatch(arg: string): Promise<{ path: string; cwd: string } | undefined> {
+  const all = await SessionManager.listAll();
+  return all.find((s) => s.id.startsWith(arg));
+}
+
 async function resolveSessionPath(
   arg: string,
   cwd: string,
@@ -199,8 +224,7 @@ async function resolveSessionPath(
   if (localMatch) {
     return { type: "local", path: localMatch.path, arg };
   }
-  const all = await SessionManager.listAll();
-  const globalMatch = all.find((s) => s.id.startsWith(arg));
+  const globalMatch = await findGlobalSessionMatch(arg);
   if (globalMatch) {
     return { type: "global", path: globalMatch.path, cwd: globalMatch.cwd, arg };
   }
@@ -250,7 +274,7 @@ async function main(): Promise<void> {
   if (parsed.diagnostics.some((d) => d.type === "error")) {
     for (const d of parsed.diagnostics) {
       const prefix = d.type === "error" ? "Error: " : "Warning: ";
-      console.error(prefix + d.message);
+      logger.error(prefix + d.message);
     }
     process.exit(1);
   }
@@ -260,7 +284,7 @@ async function main(): Promise<void> {
     return;
   }
   if (parsed.version) {
-    console.log(VERSION);
+    logger.info(VERSION);
     return;
   }
 
@@ -269,7 +293,7 @@ async function main(): Promise<void> {
 
   const { migratedAuthProviders, deprecationWarnings } = runMigrations(cwd);
   if (migratedAuthProviders.length > 0) {
-    console.log(`Migrated auth config for providers: ${migratedAuthProviders.join(", ")}`);
+    logger.info(`Migrated auth config for providers: ${migratedAuthProviders.join(", ")}`);
   }
   if (deprecationWarnings.length > 0) {
     await showDeprecationWarnings(deprecationWarnings);
@@ -295,7 +319,7 @@ async function main(): Promise<void> {
   if (parsed.apiKey) {
     const provider = parsed.provider || services.settingsManager.getDefaultProvider();
     if (!provider) {
-      console.error('No provider specified for API key. Use --provider <name> or set defaultProvider in settings.');
+      logger.error('No provider specified for API key. Use --provider <name> or set defaultProvider in settings.');
       process.exit(1);
     }
     services.authStorage.setApiKey(provider, parsed.apiKey);
@@ -307,7 +331,7 @@ async function main(): Promise<void> {
   if (services.diagnostics?.length > 0) {
     for (const diag of services.diagnostics) {
       const prefix = diag.type === 'error' ? 'Error' : diag.type === 'warning' ? 'Warning' : 'Info';
-      console.error(`[${prefix}] ${diag.message}`);
+      logger.error(`[${prefix}] ${diag.message}`);
     }
   }
 
@@ -328,12 +352,12 @@ async function main(): Promise<void> {
     const resolved = await resolveSessionPath(parsed.fork, cwd, services.sessionDir);
     if (resolved.type === "path" || resolved.type === "local") {
       if (resolved.path === undefined) {
-        console.error(`No session found matching '${resolved.arg}'`);
+        logger.error(`No session found matching '${resolved.arg}'`);
         process.exit(1);
       }
       sessionManager = SessionManager.open(resolved.path, services.sessionDir);
     } else {
-      console.error(`No session found matching '${resolved.arg}'`);
+      logger.error(`No session found matching '${resolved.arg}'`);
       process.exit(1);
     }
     sessionStartEvent.reason = "fork";
@@ -342,23 +366,23 @@ async function main(): Promise<void> {
     const resolved = await resolveSessionPath(parsed.session, cwd, services.sessionDir);
     if (resolved.type === "path" || resolved.type === "local") {
       if (resolved.path === undefined) {
-        console.error(`No session found matching '${resolved.arg}'`);
+        logger.error(`No session found matching '${resolved.arg}'`);
         process.exit(1);
       }
       sessionManager = SessionManager.open(resolved.path, services.sessionDir);
     } else if (resolved.type === "global") {
-      console.log(`Session found in different project: ${resolved.cwd}`);
+      logger.info(`Session found in different project: ${resolved.cwd}`);
       const shouldFork = await promptConfirm(`Fork this session into current project? (y/N): `);
       if (!shouldFork) {
         process.exit(0);
       }
       if (resolved.path === undefined) {
-        console.error(`No session found matching '${resolved.arg}'`);
+        logger.error(`No session found matching '${resolved.arg}'`);
         process.exit(1);
       }
       sessionManager = SessionManager.open(resolved.path, services.sessionDir);
     } else {
-      console.error(`No session found matching '${resolved.arg}'`);
+      logger.error(`No session found matching '${resolved.arg}'`);
       process.exit(1);
     }
     sessionStartEvent.reason = "resume";
@@ -393,7 +417,7 @@ async function main(): Promise<void> {
       registry: services.modelRegistry,
     });
     if (resolved.error || !resolved.model) {
-      console.error(resolved.error || `Model not found: ${parsed.model}`);
+      logger.error(resolved.error || `Model not found: ${parsed.model}`);
       process.exit(1);
     }
     resolvedModel = resolved.model;
@@ -401,7 +425,7 @@ async function main(): Promise<void> {
       resolvedThinkingLevel = resolved.thinkingLevel as typeof resolvedThinkingLevel;
     }
     if (resolved.warning) {
-      console.error(`Warning: ${resolved.warning}`);
+      logger.error(`Warning: ${resolved.warning}`);
     }
   }
 
@@ -433,7 +457,7 @@ async function main(): Promise<void> {
     try { await runtime.dispose(); } catch { /* dispose is best-effort */ }
   };
   const shutdown = async (signal: string) => {
-    console.log(`\nReceived ${signal}, shutting down gracefully...`);
+    logger.info(`\nReceived ${signal}, shutting down gracefully...`);
     await disposeRuntime();
     process.exit(0);
   };
@@ -526,9 +550,9 @@ async function main(): Promise<void> {
     const result = await runtime.cycleModel("forward");
     if (result) {
       const perf = runtime.getPerformanceStats?.();
-      console.log(formatPrintResult(result, perf));
+      logger.info(formatPrintResult(result, perf));
     } else {
-      console.log("Không có model khả dụng để cycle.");
+      logger.info("Không có model khả dụng để cycle.");
       process.exit(1);
     }
     await disposeRuntime();
@@ -537,21 +561,21 @@ async function main(): Promise<void> {
   if (parsed.mode === "http" || parsed.mode === "rpc") {
     // `--port 0` phải giữ nguyên 0 (cổng tự do) — `|| 3000` từng biến 0 thành
     // 3000 và ghi đè cả port hợp lệ.
-    const port = Number.isFinite(parsed.port) ? parsed.port : 3000;
+    const port = Number.isFinite(parsed.port) ? parsed.port : DEFAULT_PORT;
     // Mặc định bind chỉ loopback để tránh RCE qua mạng
     const host = parsed.host || "127.0.0.1";
     // Binding beyond loopback exposes the agent API (which can drive the bash
     // tool) to the network. Require an explicit opt-in flag; a warning alone
     // was easy to miss and the help text even claimed 0.0.0.0 was the default.
     if (!isLoopbackHost(host) && !parsed.allowRemote) {
-      console.error(
+      logger.error(
         `Refusing to bind to "${host}": non-loopback binds expose the agent API to the network. ` +
         `Re-run with --allow-remote if you really intend this (token still required).`,
       );
       process.exit(1);
     }
     // Sinh auth token ngẫu nhiên cho mỗi lần khởi động HTTP server
-    const authToken = randomBytes(32).toString("hex");
+    const authToken = randomBytes(AUTH_TOKEN_BYTES).toString("hex");
     (globalThis as any).__PICRO_HTTP_AUTH_TOKEN__ = authToken;
 
     startHttpServer({
@@ -562,14 +586,14 @@ async function main(): Promise<void> {
       authToken,
     }).then((actualPort) => {
       // In cổng THỰC (với --port 0 đây là cổng OS chọn, không phải 0).
-      console.log(`HTTP API server running on ${host}:${actualPort}`);
+      logger.info(`HTTP API server running on ${host}:${actualPort}`);
       // Mode http/rpc: stdout là KÊNH DUY NHẤT giao token cho client của chính
       // người dùng (script ngoài) — bỏ dòng này sẽ chặt workflows đang dùng.
       // Web mode KHÔNG in token (URL chỉ chứa ticket one-time). Rủi ro còn
       // nhận: stdout pipe vào log file thì token lộ — xem AUDIT.md F-11.
-      console.log(`HTTP API auth token: ${authToken}`);
+      logger.info(`HTTP API auth token: ${authToken}`);
     }).catch((err) => {
-      console.error("Failed to start HTTP server:", err);
+      logger.error("Failed to start HTTP server:", { error: err });
       process.exit(1);
     });
   } else if (parsed.mode === "web") {
@@ -603,6 +627,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error("Fatal error:", err);
+  logger.error("Fatal error:", { error: err });
   process.exit(1);
 });

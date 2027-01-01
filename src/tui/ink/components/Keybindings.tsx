@@ -10,6 +10,7 @@ const DEFAULT_KEYBINDINGS_WIDTH = 80;
 import React from "react";
 import { Box, Text, useWindowSize } from "ink";
 import { fg } from "../theme/index.js";
+import { stripAnsiCodes } from '../../../utils/ansi.js';
 
 interface KeybindingsProps {
   show?: boolean;
@@ -22,7 +23,7 @@ interface KeyHint {
 
 /** Cắt theo cột hiển thị, bỏ qua chuỗi escape ANSI. */
 function clipToWidth(text: string, width: number): string {
-  const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const plain = stripAnsiCodes(text);
   if (width <= 0) return "";
   if (plain.length <= width) return text;
   return text.slice(0, Math.max(0, width - 1)) + fg("dim", "…");

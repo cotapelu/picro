@@ -9,6 +9,14 @@ import { MessageQueue } from "./message-queue.js";
 import type { AgentConfig } from "./types.js";
 import type { Context } from "../llm/index.js";
 
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 // Simple strategy that stops after first assistant turn
 const stopAfterOne: LoopStrategy = {
   shouldContinue: () => false,
@@ -548,7 +556,6 @@ describe("AgentLoop Coverage", () => {
     });
 
     it("swallows a hook error silently when debug is off", async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       const prepareNextTurn = vi.fn(async () => {
         throw new Error("hook boom");
       });
@@ -567,8 +574,7 @@ describe("AgentLoop Coverage", () => {
 
       expect(result.success).toBe(true);
       expect(prepareNextTurn).toHaveBeenCalled();
-      expect(consoleError).not.toHaveBeenCalled();
-      consoleError.mockRestore();
+      expect(loggerMock.error).not.toHaveBeenCalled();
     });
   });
 
@@ -1200,7 +1206,6 @@ describe("AgentLoop Coverage", () => {
           executionTime: 0,
         })),
       ) as any;
-      const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
       let calls = 0;
 
       const loop = new AgentLoop(
@@ -1234,8 +1239,7 @@ describe("AgentLoop Coverage", () => {
       const metrics = await loop.getMetrics();
       expect(metrics.toolResultsEvictions).toBe(1);
       expect(metrics.historyEvictions).toBe(1);
-      expect(consoleWarn).toHaveBeenCalledTimes(2);
-      consoleWarn.mockRestore();
+      expect(loggerMock.warn).toHaveBeenCalledTimes(2);
     });
   });
 });

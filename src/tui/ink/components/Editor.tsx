@@ -31,6 +31,12 @@ import type {
 import { getKeybindings } from "../core/Keybindings.js";
 import { editInExternalEditor } from "../core/ExternalEditor.js";
 import { readClipboardText, readClipboardImage } from "../../../utils/clipboard.js";
+import { getLogger } from '../../../observability/logger.js';
+const DEFAULT_ROWS = 24;
+const DEFAULT_WIDTH = 80;
+const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 50;
+const SCALE_FACTOR = 0.3;
+const logger = getLogger('picro');
 
 export interface EditorProps {
   /** Báo chiều cao THỰC TẾ của editor lên cha để cha trừ vào khung nhìn transcript. */
@@ -163,9 +169,9 @@ function segmentsOf(text: string): string[] {
 
 /** Chiều cao terminal hiện tại (theo dõi resize), dùng cho vùng xem editor. */
 function useTerminalRows(): number {
-  const [rows, setRows] = useState(() => process.stdout.rows || 24);
+  const [rows, setRows] = useState(() => process.stdout.rows || DEFAULT_ROWS);
   useEffect(() => {
-    const onResize = () => setRows(process.stdout.rows || 24);
+    const onResize = () => setRows(process.stdout.rows || DEFAULT_ROWS);
     process.stdout.on("resize", onResize);
     return () => {
       process.stdout.off("resize", onResize);
@@ -315,13 +321,13 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
       onSubmit,
       onChange,
       disableSubmit = false,
-      width = 80,
+      width = DEFAULT_WIDTH,
       onKey,
       onQueue,
       onToggleExpand,
       onAppAction,
       autocompleteProvider,
-      autocompleteMaxVisible = 50,
+      autocompleteMaxVisible = DEFAULT_AUTOCOMPLETE_MAX_VISIBLE,
       searchActive = false,
       onHeightChange,
       onSearchChange,
@@ -945,7 +951,7 @@ const layoutText = useCallback(
     lastAction.current = null;
     const visual = buildVisualLineMap(lastWidth.current);
     const currentVisual = findVisualLineAt(visual, stateRef.current.cursorLine, stateRef.current.cursorCol);
-    const pageSize = Math.max(5, Math.floor((process.stdout.rows || 24) * 0.3));
+    const pageSize = Math.max(5, Math.floor((process.stdout.rows || DEFAULT_ROWS) * SCALE_FACTOR));
     const target = Math.max(0, Math.min(visual.length - 1, currentVisual + direction * pageSize));
     if (target === currentVisual) return;
     // Tái dùng logic di chuyển dọc (đã khai báo phía dưới) để giữ đúng "cột dính".
@@ -976,6 +982,36 @@ const layoutText = useCallback(
    * "cột dính" (preferredVisualCol) để di chuyển lên/xuống qua nhiều dòng wrap
    * không nhảy cột. Dùng chung cho mũi tên dọc và cuộn trang.
    */
+  function resolveVisualMoveTo(
+    currentVisualCol: number,
+    sourceMax: number,
+    targetMax: number,
+    hasPreferred: boolean,
+    targetTooShort: boolean,
+    preferredVisualCol: { current: number | null },
+  ): number {
+    const cursorInMiddle = currentVisualCol < sourceMax;
+    let moveTo: number;
+    if (!hasPreferred || cursorInMiddle) {
+      if (targetTooShort) {
+        preferredVisualCol.current = currentVisualCol;
+        moveTo = targetMax;
+      } else {
+        preferredVisualCol.current = null;
+        moveTo = currentVisualCol;
+      }
+    } else {
+      const preferredCol = preferredVisualCol.current;
+      if (preferredCol === null || targetTooShort || targetMax < preferredCol) {
+        moveTo = targetMax;
+      } else {
+        moveTo = preferredCol;
+        preferredVisualCol.current = null;
+      }
+    }
+    return moveTo;
+  }
+
   const moveToVisualLine = useCallback(
     (visual: VisualLine[], currentVisual: number, targetVisual: number) => {
       const current = stateRef.current;
@@ -994,25 +1030,14 @@ const layoutText = useCallback(
       const hasPreferred = preferredVisualCol.current !== null;
       const cursorInMiddle = currentVisualCol < sourceMax;
       const targetTooShort = targetMax < currentVisualCol;
-
-      let moveTo: number;
-      if (!hasPreferred || cursorInMiddle) {
-        if (targetTooShort) {
-          preferredVisualCol.current = currentVisualCol;
-          moveTo = targetMax;
-        } else {
-          preferredVisualCol.current = null;
-          moveTo = currentVisualCol;
-        }
-      } else {
-        const preferredCol = preferredVisualCol.current;
-        if (preferredCol === null || targetTooShort || targetMax < preferredCol) {
-          moveTo = targetMax;
-        } else {
-          moveTo = preferredCol;
-          preferredVisualCol.current = null;
-        }
-      }
+      const moveTo = resolveVisualMoveTo(
+        currentVisualCol,
+        sourceMax,
+        targetMax,
+        hasPreferred,
+        targetTooShort,
+        preferredVisualCol,
+      );
 
       const logicalLine = current.lines[tgtVL.logicalLine] ?? "";
       let col = Math.min(tgtVL.startCol + moveTo, logicalLine.length);
@@ -1380,7 +1405,7 @@ const layoutText = useCallback(
           const lines = result.content.split("\n");
           setLines({ lines, cursorLine: lines.length - 1, cursorCol: lines.at(-1)?.length ?? 0 });
         } else if (result.status === "failed") {
-          console.error(result.message);
+          logger.error(result.message);
         }
       }
       return;
@@ -1647,7 +1672,7 @@ const layoutText = useCallback(
   // Số dòng hiển thị của editor = 30% chiều cao terminal, tối thiểu 5 — đúng như
   // pi-mono. Bản cũ hardcode 24 rows nên terminal cao cũng chỉ hiện 7 dòng.
   const terminalRows = useTerminalRows();
-  const MAX_VISIBLE = Math.max(5, Math.floor(terminalRows * 0.3));
+  const MAX_VISIBLE = Math.max(5, Math.floor(terminalRows * SCALE_FACTOR));
   const layout = layoutText(Math.max(1, lastWidth.current));
   let cursorLineIndex = layout.findIndex((l) => l.hasCursor);
   if (cursorLineIndex === -1) cursorLineIndex = 0;

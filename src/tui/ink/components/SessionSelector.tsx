@@ -31,6 +31,7 @@ import {
   SESSION_SELECTOR_AGE_WEEKS,
   SESSION_SELECTOR_AGE_YEARS,
 } from "../../../ui-shared/constants.js";
+import { stripAnsiCodes } from '../../../utils/ansi.js';
 
 export type { SessionInfo, SessionScope };
 
@@ -287,13 +288,13 @@ export const SessionSelector: React.FC<SessionSelectorProps> = ({
 
 // Helper truncateToWidth (nếu chưa có)
 function truncateToWidth(text: string, width: number, ellipsis = "…"): string {
-  const plain = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const plain = stripAnsiCodes(text);
   if (plain.length <= width) return text;
   return text.slice(0, Math.max(0, width - ellipsis.length)) + ellipsis;
 }
 
 function visibleWidth(text: string): number {
-  return text.replace(/\x1b\[[0-9;]*m/g, "").length;
+  return stripAnsiCodes(text).length;
 }
 
 export default SessionSelector;

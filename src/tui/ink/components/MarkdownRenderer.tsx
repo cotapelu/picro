@@ -19,6 +19,7 @@ import {
   MARKDOWN_BLOCKQUOTE_INDENT,
 } from "../../../ui-shared/constants.js";
 
+const MIN_CONTENT_WIDTH = 20;
 export interface MarkdownRendererProps {
   content: string;
   width?: number;
@@ -425,7 +426,7 @@ export function markdownToLines(
   const cached = markdownLinesCache.get(key);
   if (cached !== undefined) return cached;
 
-  const contentWidth = Math.max(20, width - paddingX * 2);
+  const contentWidth = Math.max(MIN_CONTENT_WIDTH, width - paddingX * 2);
   const blocks = parseBlocks(content);
   const out: string[] = [];
 
@@ -505,7 +506,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   );
 
   const left = " ".repeat(paddingX);
-  const contentWidth = Math.max(20, width - paddingX * 2);
+  const contentWidth = Math.max(MIN_CONTENT_WIDTH, width - paddingX * 2);
 
   return (
     <Box flexDirection="column">

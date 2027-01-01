@@ -7,6 +7,8 @@
 import { readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { resolveToCwd, validatePathWithinBase } from './path-utils.js';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Ls tool input
@@ -94,7 +96,7 @@ function statFileOrNull(fullPath: string): import('fs').Stats | null {
     return statSync(fullPath);
   } catch (e) {
     // Skip file that can't be stat'ed
-    console.warn(`ls: cannot stat ${fullPath}:`, e instanceof Error ? e.message : String(e));
+    logger.warn(`ls: cannot stat ${fullPath}:`, { error: e instanceof Error ? e.message : String(e) });
     return null;
   }
 }

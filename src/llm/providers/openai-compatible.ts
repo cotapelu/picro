@@ -12,6 +12,7 @@ import { calculateCost } from '../models.js';
 import { getThinkingBudgetField, mapEffortToTokens, getSessionAffinityFormat, getOpenRouterRouting } from '../compat-schema.js';
 import { truncateHeadTail } from '../../utils/text-truncate.js';
 
+const CLEAN_ID_MAX_LEN = 64;
 interface OpenAICompatOptions extends StreamOptions {
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
   reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
@@ -97,7 +98,7 @@ export function buildParams(
         return { type: 'text', text: block.thinking };
       }
       if (block.type === 'toolCall' && block.id.includes('|')) {
-        const cleanId = block.id.split('|')[0].replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+        const cleanId = block.id.split('|')[0].replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, CLEAN_ID_MAX_LEN);
         return { ...block, id: cleanId };
       }
       return block;

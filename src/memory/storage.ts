@@ -6,6 +6,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import * as fs from 'fs/promises';import * as crypto from 'crypto';import * as zlib from 'zlib';import type { AgentAction, AgentMemoryMetadata } from './types.js';
+import { getLogger } from '../observability/logger.js';
+const GZIP_MAGIC_0 = 0x1f;
+const GZIP_MAGIC_1 = 0x8b;
+const HASH_HEX_LEN = 12;
+const logger = getLogger('picro');
 
 // ---------------------------------------------------------------------------
 // MemoryStore - Base storage (from prepare.ts)
@@ -39,7 +44,7 @@ export class MemoryStore {
   private async load(): Promise<void> {
     try {
       const fileBuffer = await fs.readFile(this.dbPath);
-      const isGzipped = fileBuffer.length >= 2 && fileBuffer[0] === 0x1f && fileBuffer[1] === 0x8b;
+      const isGzipped = fileBuffer.length >= 2 && fileBuffer[0] === GZIP_MAGIC_0 && fileBuffer[1] === GZIP_MAGIC_1;
       let jsonStr: string;
       if (isGzipped) {
         jsonStr = zlib.gunzipSync(fileBuffer).toString('utf-8');
@@ -58,7 +63,7 @@ export class MemoryStore {
       }
     } catch (e: any) {
       if (e.code !== 'ENOENT') {
-        console.warn('Failed to load memory store:', e.message);
+        logger.warn('Failed to load memory store:', { error: e.message });
       }
       this.data = [];
     }
@@ -135,7 +140,7 @@ export class MemoryStore {
 export function memoryHash(content: string, metadata: Record<string, any> = {}): string {
   return crypto.createHash('sha256')
     .update(content + JSON.stringify(metadata))
-    .digest('hex').slice(0, 12);
+    .digest('hex').slice(0, HASH_HEX_LEN);
 }
 
 export function generateId(): string {

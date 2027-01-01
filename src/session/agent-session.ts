@@ -1945,26 +1945,7 @@ export class AgentSession {
 
     // Case 1: Overflow - LLM returned context overflow error
     if (sameModel && isContextOverflow(assistantMessage, contextWindow)) {
-      if (this._overflowRecoveryAttempted) {
-        this._emit({
-          type: 'compaction_end',
-          reason: 'overflow',
-          result: undefined,
-          aborted: false,
-          willRetry: false,
-          errorMessage: 'Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.',
-        });
-        return;
-      }
-
-      this._overflowRecoveryAttempted = true;
-      // Remove error message from agent state (it remains in session history)
-      const messages = this._agentState.history;
-      if (messages.length > 0 && messages[messages.length - 1].role === 'assistant') {
-        this._agentState.history = messages.slice(0, -1);
-      }
-
-      await this._runAutoCompaction('overflow', true);
+      await this.handleOverflowRecovery(assistantMessage);
       return;
     }
 
@@ -1989,6 +1970,29 @@ export class AgentSession {
     if (shouldCompact(contextTokens, contextWindow, settings)) {
       await this._runAutoCompaction('threshold', false);
     }
+  }
+
+  private async handleOverflowRecovery(assistantMessage: any): Promise<void> {
+    if (this._overflowRecoveryAttempted) {
+      this._emit({
+        type: 'compaction_end',
+        reason: 'overflow',
+        result: undefined,
+        aborted: false,
+        willRetry: false,
+        errorMessage: 'Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.',
+      });
+      return;
+    }
+
+    this._overflowRecoveryAttempted = true;
+    // Remove error message from agent state (it remains in session history)
+    const messages = this._agentState.history;
+    if (messages.length > 0 && messages[messages.length - 1].role === 'assistant') {
+      this._agentState.history = messages.slice(0, -1);
+    }
+
+    await this._runAutoCompaction('overflow', true);
   }
 
   /**

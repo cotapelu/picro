@@ -14,6 +14,14 @@ import { MessageQueue } from "./message-queue.js";
 import type { AgentConfig, LLMResponse } from "./types.js";
 import type { Context } from "../llm/index.js";
 
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 // Helper to create mock LLM complete with abort signal detection
 
 // Helper to create mock LLM stream that errors before finalMessage
@@ -399,9 +407,6 @@ describe("AgentLoop Branch Coverage", () => {
         defaultLLMComplete,
       );;
 
-      const consoleSpy = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
       const result = await loop.run(
         "test",
         new MessageQueue(),
@@ -410,11 +415,10 @@ describe("AgentLoop Branch Coverage", () => {
       expect(result.success).toBe(true);
       // Hook should be called at least once after first assistant turn
       expect(failingHook).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
+      expect(loggerMock.error).toHaveBeenCalledWith(
         "prepareNextTurn hook error:",
-        expect.any(Error),
+        { error: expect.any(Error) },
       );
-      consoleSpy.mockRestore();
     });
 
     it("getSteeringMessages hook error falls back to empty array", async () => {

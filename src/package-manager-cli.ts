@@ -7,6 +7,8 @@
 
 import { getAgentDir } from "./config.js";
 import { SettingsManager } from "./runtime/settings-manager.js";
+import { getLogger } from './observability/logger.js';
+const logger = getLogger('picro');
 
 export type PackageCommand = "install" | "remove" | "uninstall" | "update" | "list";
 
@@ -90,7 +92,7 @@ export async function handleConfigCommand(args: string[]): Promise<boolean> {
     case "list":
       return handleConfigList(settingsManager);
     default:
-      console.error(`Unknown config command: ${sub}`);
+      logger.error(`Unknown config command: ${sub}`);
       printConfigHelp();
       return true;
   }
@@ -99,7 +101,7 @@ export async function handleConfigCommand(args: string[]): Promise<boolean> {
 function handleConfigInstall(args: string[], settingsManager: SettingsManager): boolean {
   const source = args[2];
   if (!source) {
-    console.error("Error: missing source");
+    logger.error("Error: missing source");
     printConfigHelp();
     return true;
   }
@@ -109,26 +111,26 @@ function handleConfigInstall(args: string[], settingsManager: SettingsManager): 
     settingsManager.setPackages(current);
     void settingsManager.flush();
   }
-  console.log(`Installed: ${source}`);
+  logger.info(`Installed: ${source}`);
   return true;
 }
 
 function handleConfigRemove(args: string[], settingsManager: SettingsManager): boolean {
   const source = args[2];
   if (!source) {
-    console.error("Error: missing source");
+    logger.error("Error: missing source");
     printConfigHelp();
     return true;
   }
   const current = settingsManager.getPackages();
   const filtered = current.filter(s => s !== source);
   if (filtered.length === current.length) {
-    console.error(`Error: Source not found: ${source}`);
+    logger.error(`Error: Source not found: ${source}`);
     return true;
   }
   settingsManager.setPackages(filtered);
   void settingsManager.flush();
-  console.log(`Removed: ${source}`);
+  logger.info(`Removed: ${source}`);
   return true;
 }
 
@@ -137,14 +139,14 @@ async function handleConfigUpdate(args: string[], settingsManager: SettingsManag
   if (source) {
     const current = settingsManager.getPackages();
     if (!current.includes(source)) {
-      console.error(`Error: Source not found: ${source}`);
+      logger.error(`Error: Source not found: ${source}`);
     } else {
       await settingsManager.flush();
-      console.log(`Updated: ${source}`);
+      logger.info(`Updated: ${source}`);
     }
   } else {
     await settingsManager.flush();
-    console.log("All packages up to date.");
+    logger.info("All packages up to date.");
   }
   return true;
 }
@@ -152,17 +154,17 @@ async function handleConfigUpdate(args: string[], settingsManager: SettingsManag
 function handleConfigList(settingsManager: SettingsManager): boolean {
   const packages = settingsManager.getPackages();
   if (packages.length === 0) {
-    console.log("No packages installed.");
+    logger.info("No packages installed.");
   } else {
     for (const p of packages) {
-      console.log(p);
+      logger.info(String(p));
     }
   }
   return true;
 }
 
 function printConfigHelp(): void {
-  console.log(`picro config commands:
+  logger.info(`picro config commands:
 
   picro config install <source>   Add a package source to settings
   picro config remove <source>   Remove a package source

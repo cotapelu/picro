@@ -9,6 +9,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { getAgentDir } from "./config.js";
+import { getLogger } from './observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Migrate legacy oauth.json and settings.json apiKeys to auth.json.
@@ -25,76 +27,87 @@ export function migrateAuthToAuthJson(): string[] {
   const migrated: Record<string, unknown> = {};
   const providers: string[] = [];
 
-  /** Atomic write: temp file + rename, so a crash never leaves a half-written auth.json. */
-  const writeAuthAtomic = (data: Record<string, unknown>): void => {
-    mkdirSync(dirname(authPath), { recursive: true });
-    const tmp = `${authPath}.${process.pid}.tmp`;
-    try {
-      writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
-      renameSync(tmp, authPath);
-    } catch (err) {
-      try { if (existsSync(tmp)) unlinkSync(tmp); } catch { /* best effort */ }
-      throw err;
-    }
-  };
-
-  // Migrate oauth.json
-  if (existsSync(oauthPath)) {
-    try {
-      const oauth = JSON.parse(readFileSync(oauthPath, "utf-8"));
-      for (const [provider, cred] of Object.entries(oauth)) {
-        migrated[provider] = { type: "oauth", ...(cred as object) };
-        providers.push(provider);
-      }
-      renameSync(oauthPath, `${oauthPath}.migrated`);
-    } catch {
-      // ignore errors
-    }
-  }
-
-  // Migrate settings.json apiKeys.
-  // ORDER MATTERS: auth.json must be written BEFORE apiKeys are removed from
-  // settings.json. The old order (delete → write auth.json) left a crash window
-  // where the keys existed in neither file.
-  const pendingSettingsKeys: Record<string, string> = {};
-  if (existsSync(settingsPath)) {
-    try {
-      const content = readFileSync(settingsPath, "utf-8");
-      const settings = JSON.parse(content);
-      if (settings.apiKeys && typeof settings.apiKeys === "object") {
-        for (const [provider, key] of Object.entries(settings.apiKeys)) {
-          if (!migrated[provider] && typeof key === "string") {
-            migrated[provider] = { type: "api_key", key };
-            pendingSettingsKeys[provider] = key;
-            providers.push(provider);
-          }
-        }
-      }
-    } catch {
-      // ignore errors
-    }
-  }
+  migrateOAuthEntries(oauthPath, migrated, providers);
+  const pendingSettingsKeys = migrateSettingsEntries(settingsPath, migrated, providers);
 
   if (Object.keys(migrated).length > 0) {
-    writeAuthAtomic(migrated);
-
+    writeAuthAtomicFile(authPath, migrated);
     // auth.json is safely on disk — now it is safe to strip apiKeys from settings.json.
-    if (Object.keys(pendingSettingsKeys).length > 0 && existsSync(settingsPath)) {
-      try {
-        const content = readFileSync(settingsPath, "utf-8");
-        const settings = JSON.parse(content);
-        delete settings.apiKeys;
-        writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-      } catch {
-        // Leaving apiKeys in settings.json is harmless: auth.json now wins and
-        // the next startup re-runs the migration (auth.json exists → skip only
-        // if it already contains them; keep keys as a fallback copy).
-      }
-    }
+    stripSettingsApiKeys(settingsPath, pendingSettingsKeys);
   }
 
   return providers;
 }
+
+/** Atomic write: temp file + rename, so a crash never leaves a half-written auth.json. */
+function writeAuthAtomicFile(authPath: string, data: Record<string, unknown>): void {
+  mkdirSync(dirname(authPath), { recursive: true });
+  const tmp = `${authPath}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+    renameSync(tmp, authPath);
+  } catch (err) {
+    try { if (existsSync(tmp)) unlinkSync(tmp); } catch { /* best effort */ }
+    throw err;
+  }
+}
+
+function migrateOAuthEntries(
+  oauthPath: string,
+  migrated: Record<string, unknown>,
+  providers: string[],
+): void {
+  if (!existsSync(oauthPath)) return;
+  try {
+    const oauth = JSON.parse(readFileSync(oauthPath, "utf-8"));
+    for (const [provider, cred] of Object.entries(oauth)) {
+      migrated[provider] = { type: "oauth", ...(cred as object) };
+      providers.push(provider);
+    }
+    renameSync(oauthPath, `${oauthPath}.migrated`);
+  } catch {
+    // ignore errors
+  }
+}
+
+function migrateSettingsEntries(
+  settingsPath: string,
+  migrated: Record<string, unknown>,
+  providers: string[],
+): Record<string, string> {
+  const pendingSettingsKeys: Record<string, string> = {};
+  if (!existsSync(settingsPath)) return pendingSettingsKeys;
+  try {
+    const content = readFileSync(settingsPath, "utf-8");
+    const settings = JSON.parse(content);
+    if (settings.apiKeys && typeof settings.apiKeys === "object") {
+      for (const [provider, key] of Object.entries(settings.apiKeys)) {
+        if (!migrated[provider] && typeof key === "string") {
+          migrated[provider] = { type: "api_key", key };
+          pendingSettingsKeys[provider] = key;
+          providers.push(provider);
+        }
+      }
+    }
+  } catch {
+    // ignore errors
+  }
+  return pendingSettingsKeys;
+}
+
+function stripSettingsApiKeys(settingsPath: string, pendingSettingsKeys: Record<string, string>): void {
+  if (Object.keys(pendingSettingsKeys).length === 0 || !existsSync(settingsPath)) return;
+  try {
+    const content = readFileSync(settingsPath, "utf-8");
+    const settings = JSON.parse(content);
+    delete settings.apiKeys;
+    writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+  } catch {
+    // Leaving apiKeys in settings.json is harmless: auth.json now wins and
+    // the next startup re-runs the migration.
+  }
+}
+
 
 /**
  * Migrate sessions from ~/.pi/agent/*.jsonl to proper session directories.
@@ -209,6 +222,6 @@ export function runMigrations(_cwd: string): { migratedAuthProviders: string[]; 
 export async function showDeprecationWarnings(warnings: string[]): Promise<void> {
   if (warnings.length === 0) return;
   for (const w of warnings) {
-    console.warn(`⚠️  ${w}`);
+    logger.warn(`⚠️  ${w}`);
   }
 }

@@ -234,22 +234,24 @@ export class StdinBuffer extends EventEmitter {
     }
     this.buffer += str;
 
+    if (this.consumePasteMarkers()) return;
+
+    const result = extractCompleteSequences(this.buffer);
+    this.buffer = result.remainder;
+    for (const seq of result.sequences) this.emitData(seq);
+
+    if (this.buffer.length > 0) {
+      this.scheduleFlush(this.buffer);
+    }
+  }
+
+  private consumePasteMarkers(): boolean {
     if (this.pasteMode) {
       this.pasteBuffer += this.buffer;
       this.buffer = "";
-      const end = this.pasteBuffer.indexOf(BRACKETED_PASTE_END);
-      if (end !== -1) {
-        const content = this.pasteBuffer.slice(0, end);
-        const rest = this.pasteBuffer.slice(end + BRACKETED_PASTE_END.length);
-        this.pasteMode = false;
-        this.pasteBuffer = "";
-        this.pendingKittyPrintable = undefined;
-        this.emit("paste", content);
-        if (rest.length > 0) this.process(rest);
-      }
-      return;
+      this.drainPasteMode();
+      return true;
     }
-
     const start = this.buffer.indexOf(BRACKETED_PASTE_START);
     if (start !== -1) {
       if (start > 0) {
@@ -261,38 +263,38 @@ export class StdinBuffer extends EventEmitter {
       this.pasteMode = true;
       this.pasteBuffer = this.buffer;
       this.buffer = "";
-      const end = this.pasteBuffer.indexOf(BRACKETED_PASTE_END);
-      if (end !== -1) {
-        const content = this.pasteBuffer.slice(0, end);
-        const rest = this.pasteBuffer.slice(end + BRACKETED_PASTE_END.length);
-        this.pasteMode = false;
-        this.pasteBuffer = "";
-        this.pendingKittyPrintable = undefined;
-        this.emit("paste", content);
-        if (rest.length > 0) this.process(rest);
-      }
-      return;
+      this.drainPasteMode();
+      return true;
     }
+    return false;
+  }
 
-    const result = extractCompleteSequences(this.buffer);
-    this.buffer = result.remainder;
-    for (const seq of result.sequences) this.emitData(seq);
+  private drainPasteMode(): void {
+    const end = this.pasteBuffer.indexOf(BRACKETED_PASTE_END);
+    if (end === -1) return;
+    const content = this.pasteBuffer.slice(0, end);
+    const rest = this.pasteBuffer.slice(end + BRACKETED_PASTE_END.length);
+    this.pasteMode = false;
+    this.pasteBuffer = "";
+    this.pendingKittyPrintable = undefined;
+    this.emit("paste", content);
+    if (rest.length > 0) this.process(rest);
+  }
 
-    if (this.buffer.length > 0) {
-      if (TERMINAL_REPLY_HEADER_PATTERN.test(this.buffer)) return;
-      const wait = this.buffer === ESC ? this.escapeTimeoutMs : this.timeoutMs;
-      this.timeout = setTimeout(() => {
-        const flushed = this.flush();
-        for (const seq of flushed) {
-          if (seq.length > 2 && isControlString(seq)) {
-            this.emitData(seq.slice(0, 2));
-            this.process(seq.slice(2));
-          } else {
-            this.emitData(seq);
-          }
+  private scheduleFlush(buffer: string): void {
+    if (TERMINAL_REPLY_HEADER_PATTERN.test(buffer)) return;
+    const wait = buffer === ESC ? this.escapeTimeoutMs : this.timeoutMs;
+    this.timeout = setTimeout(() => {
+      const flushed = this.flush();
+      for (const seq of flushed) {
+        if (seq.length > 2 && isControlString(seq)) {
+          this.emitData(seq.slice(0, 2));
+          this.process(seq.slice(2));
+        } else {
+          this.emitData(seq);
         }
-      }, wait);
-    }
+      }
+    }, wait);
   }
 
   private emitData(sequence: string): void {

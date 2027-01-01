@@ -1,3 +1,4 @@
+const RANDOM_STRING_RADIX = 36;
 // Retry policy for LLM calls (inspired by pi-mono's retry design, rewritten).
 //
 // Goals (from production incident: agent stopped silently on a provider 429):
@@ -354,7 +355,7 @@ export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
  * Format: req_<timestamp>_<random>
  */
 export function generateRequestId(): string {
-  return `req_${Date.now()}_${Math.random().toString(36).slice(RADIX_36_PREFIX_LEN, RANDOM_ID_LEN)}`;
+  return `req_${Date.now()}_${Math.random().toString(RANDOM_STRING_RADIX).slice(RADIX_36_PREFIX_LEN, RANDOM_ID_LEN)}`;
 }
 
 /**

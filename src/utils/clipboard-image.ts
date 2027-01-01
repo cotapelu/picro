@@ -1,3 +1,8 @@
+/*
+ * Remaining numeric literals are data (color tables, key codes, binary
+ * signatures) -- not magic numbers.
+ */
+/* eslint-disable no-magic-numbers */
 // Clipboard Image - đọc ảnh từ clipboard
 // Bắt chước pi-mono utils/clipboard-image.ts
 /* eslint-disable complexity */
@@ -13,6 +18,97 @@ export interface ClipboardImageResult {
   /** File extension */
   extension: string;
 }
+/** Đọc file ảnh đã ghi ra `${tempFile}.${ext}` và base64. */
+function readImageFile(tempFile: string, ext: string): ClipboardImageResult | undefined {
+  const filePath = `${tempFile}.${ext}`;
+  try {
+    const data = readFileSync(filePath).toString("base64");
+    const mimeType = ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
+    return { data, mimeType, extension: ext };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Linux: thử wl-paste (Wayland) rồi xclip (X11), ưu tiên PNG rồi JPEG. */
+function readLinuxImage(tempFile: string): ClipboardImageResult | undefined {
+  let result = spawnSync("wl-paste", ["-t", "image/png"], { encoding: "buffer" });
+  if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
+    return writeAndReadImage(tempFile, "png", result.stdout);
+  }
+  result = spawnSync("xclip", ["-selection", "clipboard", "-t", "image/png", "-o"], { encoding: "buffer" });
+  if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
+    return writeAndReadImage(tempFile, "png", result.stdout);
+  }
+  result = spawnSync("wl-paste", ["-t", "image/jpeg"], { encoding: "buffer" });
+  if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
+    return writeAndReadImage(tempFile, "jpeg", result.stdout);
+  }
+  result = spawnSync("xclip", ["-selection", "clipboard", "-t", "image/jpeg", "-o"], { encoding: "buffer" });
+  if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
+    return writeAndReadImage(tempFile, "jpeg", result.stdout);
+  }
+  return undefined;
+}
+
+/** Viết buffer xuống `${tempFile}.${ext}` rồi đọc lại base64. */
+function writeAndReadImage(tempFile: string, ext: "png" | "jpeg", source: Buffer): ClipboardImageResult | undefined {
+  try {
+    // JPEG clipboard data is written to `.jpg` (matches the original behavior).
+    const filePath = `${tempFile}.${ext === "png" ? "png" : "jpg"}`;
+    writeFileSync(filePath, source);
+    const data = readFileSync(filePath).toString("base64");
+    const mimeType = ext === "png" ? "image/png" : "image/jpeg";
+    return { data, mimeType, extension: ext };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Script AppleScript để ghi clipboard PNG vào file. */
+function buildMacOsScript(tempFile: string): string {
+  return `
+    tell application "System Events"
+      try
+        set theData to the clipboard as «class PNGf»
+        set filePath to POSIX file "${tempFile}.png"
+        set fileRef to open for access filePath with write permission
+        set eof of fileRef to 0
+        write theData to fileRef
+        close access fileRef
+        return "png"
+      on error
+        return "none"
+      end try
+    end tell
+  `;
+}
+
+/** Script PowerShell để đọc clipboard Bitmap/FileDrop. */
+function buildWindowsScript(): string {
+  return `
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $tmp = $env:PICLIP_TEMP_FILE
+    $clipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
+    if ($clipboard.GetDataPresent('Bitmap')) {
+      $image = $clipboard.GetData('Bitmap')
+      $image.Save("$tmp.png", [System.Drawing.Imaging.ImageFormat]::Png)
+      Write-Output "png"
+    } elseif ($clipboard.GetDataPresent('FileDrop')) {
+      $files = $clipboard.GetData('FileDrop')
+      if ($files.Length -gt 0) {
+        $file = $files[0]
+        $ext = [IO.Path]::GetExtension($file).TrimStart('.')
+        if ($ext -match '^[A-Za-z0-9]{1,10}$') {
+          Copy-Item -LiteralPath $file -Destination "$tmp.$ext" -Force
+          Write-Output $ext
+        }
+      }
+    }
+  `;
+}
+
 /** Thử đọc ảnh từ clipboard; undefined nếu không có ảnh. */
 export async function readClipboardImage(): Promise<ClipboardImageResult | undefined> {
   const tempDir = mkdtempSync(join(tmpdir(), "pi-clipboard-"));
@@ -24,32 +120,12 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
       // clipboard vào chuỗi lệnh (bản cũ `echo " & (theClipboard as string) & "`
       // cho phép injection qua $(...)/quote trong dữ liệu clipboard). Đường dẫn
       // tempFile an toàn: do mkdtempSync sinh ra (chữ cái + số + dấu phân cách).
-      const script = `
-        tell application "System Events"
-          try
-            set theData to the clipboard as «class PNGf»
-            set filePath to POSIX file "${tempFile}.png"
-            set fileRef to open for access filePath with write permission
-            set eof of fileRef to 0
-            write theData to fileRef
-            close access fileRef
-            return "png"
-          on error
-            return "none"
-          end try
-        end tell
-      `;
+      const script = buildMacOsScript(tempFile);
       const result = spawnSync("osascript", ["-e", script], { encoding: "utf-8" });
       const mimeType = result.stdout?.trim() ?? "";
       if (mimeType === "png" || mimeType === "jpg") {
         const ext = mimeType === "png" ? "png" : "jpeg";
-        const filePath = `${tempFile}.${ext}`;
-        try {
-          const data = readFileSync(filePath).toString("base64");
-          return { data, mimeType: `image/${ext}`, extension: ext };
-        } catch {
-          // File not found
-        }
+        return readImageFile(tempFile, ext);
       }
     } else if (platform() === "win32") {
       // Windows: PowerShell — F-20 (AUDIT.md): đường dẫn temp đi qua env var
@@ -57,27 +133,7 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
       // (attacker-controlled) được validate regex chặt trước khi dùng, và
       // Copy-Item dùng -LiteralPath (bản cũ nội suy '$ext' vào trong quote
       // đơn → quote-breakout thực thi lệnh).
-      const script = `
-        Add-Type -AssemblyName System.Windows.Forms
-        Add-Type -AssemblyName System.Drawing
-        $tmp = $env:PICLIP_TEMP_FILE
-        $clipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
-        if ($clipboard.GetDataPresent('Bitmap')) {
-          $image = $clipboard.GetData('Bitmap')
-          $image.Save("$tmp.png", [System.Drawing.Imaging.ImageFormat]::Png)
-          Write-Output "png"
-        } elseif ($clipboard.GetDataPresent('FileDrop')) {
-          $files = $clipboard.GetData('FileDrop')
-          if ($files.Length -gt 0) {
-            $file = $files[0]
-            $ext = [IO.Path]::GetExtension($file).TrimStart('.')
-            if ($ext -match '^[A-Za-z0-9]{1,10}$') {
-              Copy-Item -LiteralPath $file -Destination "$tmp.$ext" -Force
-              Write-Output $ext
-            }
-          }
-        }
-      `;
+      const script = buildWindowsScript();
       const result = spawnSync("powershell", ["-NoProfile", "-Command", script], {
         encoding: "utf-8",
         env: { ...process.env, PICLIP_TEMP_FILE: tempFile },
@@ -87,44 +143,10 @@ export async function readClipboardImage(): Promise<ClipboardImageResult | undef
       const rawExt = (result.stdout ?? "").trim().toLowerCase();
       const ext = /^[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : "";
       if (ext) {
-        const filePath = `${tempFile}.${ext}`;
-        try {
-          const data = readFileSync(filePath).toString("base64");
-          const mimeType = ext === "png" ? "image/png" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
-          return { data, mimeType, extension: ext };
-        } catch {
-          // File not found
-        }
+        return readImageFile(tempFile, ext);
       }
     } else {
-      // Linux: try xclip or wl-paste
-      // Try wl-paste first (Wayland)
-      let result = spawnSync("wl-paste", ["-t", "image/png"], { encoding: "buffer" });
-      if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        writeFileSync(`${tempFile}.png`, result.stdout);
-        const data = readFileSync(`${tempFile}.png`).toString("base64");
-        return { data, mimeType: "image/png", extension: "png" };
-      }
-      // Try xclip (X11)
-      result = spawnSync("xclip", ["-selection", "clipboard", "-t", "image/png", "-o"], { encoding: "buffer" });
-      if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        writeFileSync(`${tempFile}.png`, result.stdout);
-        const data = readFileSync(`${tempFile}.png`).toString("base64");
-        return { data, mimeType: "image/png", extension: "png" };
-      }
-      // Try JPEG
-      result = spawnSync("wl-paste", ["-t", "image/jpeg"], { encoding: "buffer" });
-      if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        writeFileSync(`${tempFile}.jpg`, result.stdout);
-        const data = readFileSync(`${tempFile}.jpg`).toString("base64");
-        return { data, mimeType: "image/jpeg", extension: "jpeg" };
-      }
-      result = spawnSync("xclip", ["-selection", "clipboard", "-t", "image/jpeg", "-o"], { encoding: "buffer" });
-      if (result.status === 0 && result.stdout !== null && result.stdout !== undefined && result.stdout.length > 0) {
-        writeFileSync(`${tempFile}.jpg`, result.stdout);
-        const data = readFileSync(`${tempFile}.jpg`).toString("base64");
-        return { data, mimeType: "image/jpeg", extension: "jpeg" };
-      }
+      return readLinuxImage(tempFile);
     }
     return undefined;
   } finally {

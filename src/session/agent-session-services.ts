@@ -33,6 +33,9 @@ import { createGrepToolDefinition } from "../tools/grep-tool.js";
 import { createFindToolDefinition } from "../tools/find-tool.js";
 
 import type { Model } from "../llm/index.js";
+import { getLogger } from '../observability/logger.js';
+const DEFAULT_HTTP_IDLE_TIMEOUT_MS = 30000;
+const logger = getLogger('picro');
 
 /**
  * Session start event metadata
@@ -144,7 +147,7 @@ export async function createAgentSessionServices(
   smAny.setAutocompleteProvider = smAny.setAutocompleteProvider ?? (() => {});
   smAny.getAutocompleteSource = smAny.getAutocompleteSource ?? (() => ['builtin']);
   smAny.setAutocompleteSource = smAny.setAutocompleteSource ?? (() => {});
-  smAny.getHttpIdleTimeoutMs = smAny.getHttpIdleTimeoutMs ?? (() => 30000);
+  smAny.getHttpIdleTimeoutMs = smAny.getHttpIdleTimeoutMs ?? (() => DEFAULT_HTTP_IDLE_TIMEOUT_MS);
   smAny.setHttpIdleTimeoutMs = smAny.setHttpIdleTimeoutMs ?? (() => {})
   
 
@@ -361,7 +364,7 @@ export async function createAgentSessionFromServices(
     } catch (error) {
       // If model auth not configured, that's ok for interactive mode
       // The user can set model later after logging in
-      console.warn(`Warning: Could not set initial model ${resolvedModel.provider}/${resolvedModel.id}:`, error instanceof Error ? error.message : error);
+      logger.warn(`Warning: Could not set initial model ${resolvedModel.provider}/${resolvedModel.id}:`, { error: error instanceof Error ? error.message : error });
     }
   }
 

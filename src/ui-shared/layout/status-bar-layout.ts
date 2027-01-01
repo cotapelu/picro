@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { stripAnsiCodes } from "../../utils/ansi.js";
 /**
  * Status bar layout.
  *
@@ -9,13 +10,12 @@
  * nine columns too early on every render.
  */
 
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
 const STATUS_BAR_PADDING = 3;
 const DEFAULT_TERMINAL_WIDTH_80 = 80;
 
 /** Chiều rộng hiển thị (bỏ qua escape màu). */
 export function visibleTextWidth(text: string): number {
-  return text.replace(ANSI_RE, "").length;
+  return stripAnsiCodes(text).length;
 }
 
 /**

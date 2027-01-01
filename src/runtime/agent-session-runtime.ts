@@ -15,6 +15,8 @@ import { createAgentSessionServices, createAgentSessionFromServices, type AgentS
 import { SessionManager } from "../session/session-manager.js";
 import { computeContextUsage, type ContextUsage } from "../utils/context-usage.js";
 import type { Model } from "../llm/index.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * AgentSessionRuntimeDiagnostic - Non-fatal issues collected during runtime creation
@@ -164,7 +166,7 @@ export class AgentSessionRuntime {
         const { execSync } = await import("node:child_process");
         if (process.env.CI) {
           // In CI, clipboard may not work; just log
-          console.log("[clipboard] ", text);
+          logger.info(`[clipboard] ${text}`);
         } else {
           try {
             execSync("pbcopy", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
@@ -172,7 +174,7 @@ export class AgentSessionRuntime {
             try {
               execSync("xclip -selection clipboard", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
             } catch {
-              console.warn("Clipboard not available");
+              logger.warn("Clipboard not available");
             }
           }
         }
@@ -350,7 +352,7 @@ export class AgentSessionRuntime {
     }
 
     if (!fs.existsSync(sessionPath)) {
-      console.error(`Session file not found: ${sessionPath}`);
+      logger.error(`Session file not found: ${sessionPath}`);
       return { cancelled: true };
     }
 
@@ -374,7 +376,7 @@ export class AgentSessionRuntime {
 
       return { cancelled: false };
     } catch (error) {
-      console.error("Failed to switch session:", error);
+      logger.error("Failed to switch session:", { error: error });
       return { cancelled: true };
     }
   }
@@ -412,7 +414,7 @@ export class AgentSessionRuntime {
 
       return { cancelled: false };
     } catch (error) {
-      console.error("Failed to create new session:", error);
+      logger.error("Failed to create new session:", { error: error });
       return { cancelled: true };
     }
   }
@@ -453,7 +455,7 @@ export class AgentSessionRuntime {
         selectedText: branchSummaryEntryId
       };
     } catch (error) {
-      console.error("Failed to fork session:", error);
+      logger.error("Failed to fork session:", { error: error });
       return { cancelled: true };
     }
   }
@@ -492,7 +494,7 @@ export class AgentSessionRuntime {
 
     try {
       if (!fs.existsSync(inputPath)) {
-        console.error(`Session file not found: ${inputPath}`);
+        logger.error(`Session file not found: ${inputPath}`);
         return { cancelled: true };
       }
 
@@ -515,7 +517,7 @@ export class AgentSessionRuntime {
 
       return { cancelled: false };
     } catch (error) {
-      console.error("Failed to import session:", error);
+      logger.error("Failed to import session:", { error: error });
       return { cancelled: true };
     }
   }

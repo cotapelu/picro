@@ -30,6 +30,7 @@ import {
   TRANSCRIPT_MAX_LINE_LENGTH,
 } from "../../../ui-shared/constants.js";
 
+const MIN_CONTENT_WIDTH = 20;
 export type { TranscriptItem };
 
 export interface TranscriptProps {
@@ -66,7 +67,7 @@ const MARKDOWN_PAD = 1;
  * trừ thêm paddingX*2 → hai bước max/trừ phải lặp lại y hệt ở đây.
  */
 function markdownContentWidth(width: number): number {
-  return Math.max(20, Math.max(20, width - MARKDOWN_PAD * 2) - MARKDOWN_PAD * 2);
+  return Math.max(MIN_CONTENT_WIDTH, Math.max(MIN_CONTENT_WIDTH, width - MARKDOWN_PAD * 2) - MARKDOWN_PAD * 2);
 }
 
 /** Ghi chú kết thúc bất thường — PHẢI khớp AssistantMessage.stopNote(). */

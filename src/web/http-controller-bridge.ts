@@ -536,69 +536,117 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     } catch {
       return;
     }
+    this.applyServerMessage(msg);
+  }
+
+  private applyServerMessage(msg: any): void {
     switch (msg.type) {
       case "state":
         this.applySnapshot(msg.state ?? {});
         break;
       case "messages":
-        this.messages = msg.messages ?? [];
-        // Server gửi kèm transcript — cập nhật cache để getTranscript() không
-        // bị stale (trước đây chỉ snapshot 'state' mới refresh transcript).
-        if (Array.isArray(msg.transcript)) this.transcript = msg.transcript;
-        this.messageListeners.forEach((fn) => fn(this.messages));
+        this.applyMessages(msg);
         break;
       case "status":
-        this.status = msg.status ?? this.status;
-        this.statusListeners.forEach((fn) => fn(this.status));
+        this.applyStatus(msg);
         break;
       case "toast":
-        // Keep the getToasts() cache in sync with add/remove events, otherwise
-        // WebApp's periodic resync overwrites a correctly-appended list with a
-        // stale snapshot (toasts flicker/duplicate/never disappear).
-        if (msg.removed) {
-          this.toasts = this.toasts.filter((t) => t.id !== msg.toast?.id);
-        } else if (msg.toast && !this.toasts.some((t) => t.id === msg.toast.id)) {
-          this.toasts = [...this.toasts, msg.toast];
-        }
-        this.toastListeners.forEach((fn) => fn(msg.toast, msg.removed));
+        this.applyToast(msg);
         break;
       case "indicator":
-        this.indicatorListeners.forEach((fn) => fn(msg.indicator));
+        this.applyIndicator(msg);
         break;
       case "overlay":
-        if (msg.overlay?.kind === "none") {
-          this.overlayCloseListeners.forEach((fn) => fn());
-        } else {
-          this.overlayRequestListeners.forEach((fn) => fn(msg.overlay));
-        }
+        this.applyOverlay(msg);
         break;
       case "queue":
-        this.queue = msg.queue ?? this.queue;
-        this.onQueueChange?.(this.queue);
+        this.applyQueue(msg);
         break;
       case "toolsExpanded":
-        this.toolsExpanded = !!msg.expanded;
-        this.onToolsExpandedChange?.(this.toolsExpanded);
+        this.applyToolsExpanded(msg);
         break;
       case "thinkingHidden":
-        this.thinkingHidden = !!msg.hidden;
-        this.onThinkingBlockChange?.(this.thinkingHidden);
+        this.applyThinkingHidden(msg);
         break;
       case "footer":
-        this.footer = msg.footer ?? EMPTY_FOOTER;
-        this.footerListeners.forEach((fn) => fn(this.footer));
+        this.applyFooter(msg);
         break;
       case "cmd":
-        // Backend gọi ngược view (Rào cản 3): thực thi hook local.
-        if (msg.cmd === "editor.clear") this.editorHooks?.clear();
-        if (msg.cmd === "editor.setText") this.editorHooks?.setText?.(msg.text ?? "");
-        if (msg.cmd === "editor.insert") this.editorHooks?.insert?.(msg.text ?? "");
+        this.applyCmd(msg);
         break;
       case "event":
-        this.eventListeners.forEach((fn) => fn(msg.event));
+        this.applyEvent(msg);
         break;
       default:
         break;
     }
+  }
+
+  private applyMessages(msg: any): void {
+    this.messages = msg.messages ?? [];
+    // Server gửi kèm transcript — cập nhật cache để getTranscript() không
+    // bị stale (trước đây chỉ snapshot 'state' mới refresh transcript).
+    if (Array.isArray(msg.transcript)) this.transcript = msg.transcript;
+    this.messageListeners.forEach((fn) => fn(this.messages));
+  }
+
+  private applyStatus(msg: any): void {
+    this.status = msg.status ?? this.status;
+    this.statusListeners.forEach((fn) => fn(this.status));
+  }
+
+  private applyToast(msg: any): void {
+    // Keep the getToasts() cache in sync with add/remove events, otherwise
+    // WebApp's periodic resync overwrites a correctly-appended list with a
+    // stale snapshot (toasts flicker/duplicate/never disappear).
+    if (msg.removed) {
+      this.toasts = this.toasts.filter((t) => t.id !== msg.toast?.id);
+    } else if (msg.toast && !this.toasts.some((t) => t.id === msg.toast.id)) {
+      this.toasts = [...this.toasts, msg.toast];
+    }
+    this.toastListeners.forEach((fn) => fn(msg.toast, msg.removed));
+  }
+
+  private applyIndicator(msg: any): void {
+    this.indicatorListeners.forEach((fn) => fn(msg.indicator));
+  }
+
+  private applyOverlay(msg: any): void {
+    if (msg.overlay?.kind === "none") {
+      this.overlayCloseListeners.forEach((fn) => fn());
+    } else {
+      this.overlayRequestListeners.forEach((fn) => fn(msg.overlay));
+    }
+  }
+
+  private applyQueue(msg: any): void {
+    this.queue = msg.queue ?? this.queue;
+    this.onQueueChange?.(this.queue);
+  }
+
+  private applyToolsExpanded(msg: any): void {
+    this.toolsExpanded = !!msg.expanded;
+    this.onToolsExpandedChange?.(this.toolsExpanded);
+  }
+
+  private applyThinkingHidden(msg: any): void {
+    this.thinkingHidden = !!msg.hidden;
+    this.onThinkingBlockChange?.(this.thinkingHidden);
+  }
+
+  private applyFooter(msg: any): void {
+    this.footer = msg.footer ?? EMPTY_FOOTER;
+    this.footerListeners.forEach((fn) => fn(this.footer));
+  }
+
+  private applyCmd(msg: any): void {
+    // Backend gọi ngược view (Rào cản 3): thực thi hook local.
+    if (msg.cmd === "editor.clear") this.editorHooks?.clear();
+    if (msg.cmd === "editor.setText") this.editorHooks?.setText?.(msg.text ?? "");
+    if (msg.cmd === "editor.insert") this.editorHooks?.insert?.(msg.text ?? "");
+  }
+
+  private applyEvent(msg: any): void {
+    this.eventListeners.forEach((fn) => fn(msg.event));
   }
 }

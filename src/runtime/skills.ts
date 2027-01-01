@@ -14,6 +14,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { parseFrontmatter } from "./frontmatter.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 export interface Skill {
   name: string;
@@ -43,18 +45,18 @@ export function loadSkillFromFile(filePath: string): Skill | null {
     const disableModelInvocation = rawFlag === true || String(rawFlag).toLowerCase() === 'true';
 
     if (!validateSkillName(name)) {
-      console.warn(`Invalid skill name: ${name}`);
+      logger.warn(`Invalid skill name: ${name}`);
       return null;
     }
 
     // Require description (and honour the documented length limit, which was
     // declared but never enforced).
     if (!description || description.trim() === "") {
-      console.warn(`Skill missing description: ${filePath}`);
+      logger.warn(`Skill missing description: ${filePath}`);
       return null;
     }
     if (description.length > MAX_DESCRIPTION_LENGTH) {
-      console.warn(
+      logger.warn(
         `Skill description exceeds ${MAX_DESCRIPTION_LENGTH} characters (${description.length}): ${filePath}`
       );
       return null;
@@ -67,7 +69,7 @@ export function loadSkillFromFile(filePath: string): Skill | null {
       disableModelInvocation,
     };
   } catch (error) {
-    console.warn(`Failed to load skill from ${filePath}:`, error);
+    logger.warn(`Failed to load skill from ${filePath}:`, { error: error });
     return null;
   }
 }

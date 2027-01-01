@@ -1968,7 +1968,6 @@ export class InteractiveController {
    * transcript và (trừ khi excludeFromContext) vào ngữ cảnh mô hình.
    */
   private async runBashCommand(command: string, excludeFromContext: boolean): Promise<void> {
-    const session = this.runtime.session as any;
     const toolId = `bash-${Date.now()}`;
     this.pushBashToolMessage(toolId, command);
     this.emitMessages();

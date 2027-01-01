@@ -1,8 +1,15 @@
 /** @jsxImportSource react */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { resetTimings, time, printTimings } from './timings.js';
 
-let consoleErrorSpy: any;
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
+import { resetTimings, time, printTimings } from './timings.js';
 
 describe('timings', () => {
   let originalEnv: string | undefined;
@@ -15,16 +22,14 @@ describe('timings', () => {
     } else {
       delete process.env.PI_TIMING;
     }
-    // Setup console.error spy
-    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Reset logger mock calls between tests
+    loggerMock.error.mockClear();
+    loggerMock.warn.mockClear();
+    loggerMock.info.mockClear();
+    loggerMock.debug.mockClear();
   });
 
   afterEach(() => {
-    // Restore console error spy
-    if (consoleErrorSpy) {
-      consoleErrorSpy.mockRestore();
-      consoleErrorSpy = null;
-    }
     // Clean up module state between tests: reset timings to avoid bleed
     try {
       resetTimings();
@@ -50,12 +55,12 @@ describe('timings', () => {
       expect(() => time('test')).not.toThrow();
       // Should not have recorded any timings; printTimings should not output
       printTimings();
-      expect(consoleErrorSpy).not.toHaveBeenCalled();
+      expect(loggerMock.error).not.toHaveBeenCalled();
     });
 
     it('printTimings should be a no-op', () => {
       expect(() => printTimings()).not.toThrow();
-      expect(consoleErrorSpy).not.toHaveBeenCalled();
+      expect(loggerMock.error).not.toHaveBeenCalled();
     });
   });
 
@@ -88,7 +93,7 @@ describe('timings', () => {
       printTimings();
 
       // Collect all messages
-      const calls = consoleErrorSpy.mock.calls.map(call => call[0].trim());
+      const calls = loggerMock.error.mock.calls.map(call => call[0].trim());
       // We expect at least 7 lines: header, 4 entries, total, footer
       expect(calls.length).toBeGreaterThanOrEqual(7);
       // Header
@@ -111,7 +116,7 @@ describe('timings', () => {
       // Ensure no timings: reset
       resetTimings();
       printTimings();
-      expect(consoleErrorSpy).not.toHaveBeenCalled();
+      expect(loggerMock.error).not.toHaveBeenCalled();
     });
 
     it('resetTimings clears previously recorded timings', () => {
@@ -120,7 +125,7 @@ describe('timings', () => {
       // After reset, these should be gone
       resetTimings();
       printTimings();
-      const calls = consoleErrorSpy.mock.calls.map(call => call[0].trim());
+      const calls = loggerMock.error.mock.calls.map(call => call[0].trim());
       // Should not contain 'a' or 'b' in any line
       const allText = calls.join(' ');
       expect(allText).not.toContain('a');

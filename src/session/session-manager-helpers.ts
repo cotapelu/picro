@@ -55,7 +55,7 @@ export function createSessionId(): string {
 
 export function generateId(byId: { has(id: string): boolean }): string {
   for (let i = 0; i < MAX_GENERATE_ID_ATTEMPTS; i++) {
-    const id = randomUUID().slice(0, 8);
+    const id = randomUUID().slice(0, ID_SLICE_LEN);
     if (!byId.has(id)) return id;
   }
   return randomUUID();
@@ -249,6 +249,7 @@ export function getDefaultSessionDir(cwd: string, agentDir: string): string {
 
 import { convertSessionMessagesToLlm } from "./convert-to-llm.js";
 
+const ID_SLICE_LEN = 8;
 /**
  * Build SessionInfo from a session file.
  * Extracts metadata, name, first message, message count.

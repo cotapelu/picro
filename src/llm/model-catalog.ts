@@ -11,6 +11,8 @@ const HTTP_STATUS_NOT_MODIFIED = 304;
 
 import { MODELS as GENERATED_MODELS } from './models.generated.js';
 import type { Model } from './types.js';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 export interface ModelCatalogEntry {
   provider: string;
@@ -96,7 +98,7 @@ export class ModelCatalog {
       concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
       onUpdate: options.onUpdate ?? (() => {}),
       onError: options.onError ?? ((provider, error) => {
-        console.warn(`[model-catalog] ${provider}: ${error.message}`);
+        logger.warn(`[model-catalog] ${provider}: ${error.message}`);
       }),
     };
 
@@ -124,7 +126,7 @@ export class ModelCatalog {
     }
     this.state.refreshTimer = setInterval(() => {
       this.refreshAll().catch(err => {
-        console.error('[model-catalog] Scheduled refresh failed:', err);
+        logger.error('[model-catalog] Scheduled refresh failed:', { error: err });
       });
     }, this.options.refreshIntervalMs);
   }

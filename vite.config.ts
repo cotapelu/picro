@@ -175,7 +175,10 @@ export default defineConfig({
       'no-fallthrough': 'error',
       'no-new-array': 'error',
       'no-console': 'error',
-      'no-control-regex': 'error',
+      // TUI xử lý ANSI escape codes (\x1b) và control chars có chủ đích
+      // (sanitize output, strip ANSI, parse chuỗi terminal) — tắt theo intent
+      // ghi chú trong eslint.config.mjs.
+      'no-control-regex': 'off',
       'eqeqeq': 'error',
       'no-duplicate-imports': 'error',
       'no-duplicates': 'error',

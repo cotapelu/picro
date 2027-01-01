@@ -12,6 +12,8 @@ import { App } from "./App.js";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveControllerLike } from "./controller-bridge.js";
 import { formatProgramStatus } from "./core/ProgramStatus.js";
+import { getLogger } from '../../observability/logger.js';
+const logger = getLogger('picro');
 
 export interface InteractiveAppProps {
   runtime: AgentSessionRuntimeInterface;
@@ -91,7 +93,7 @@ function handleFallbackMessage(
     printedCountRef.current = msgs.length;
     for (const message of fresh) {
       if (message.role === "assistant" && message.content.trim()) {
-        console.log(`\nAssistant: ${message.content}\n`);
+        logger.info(`\nAssistant: ${message.content}\n`);
       }
     }
   });
@@ -104,7 +106,7 @@ async function sendInitialMessages(
   if (initialMessages?.length) {
     for (const msg of initialMessages) {
       await controller.sendMessage(msg).catch((error: unknown) => {
-        console.error(`\nLỗi: ${error instanceof Error ? error.message : String(error)}\n`);
+        logger.error(`\nLỗi: ${error instanceof Error ? error.message : String(error)}\n`);
       });
     }
   }
@@ -125,13 +127,13 @@ function handleFallbackLine(
     return;
   }
   void controller.sendMessage(text).catch((error: unknown) => {
-    console.error(`\nLỗi: ${error instanceof Error ? error.message : String(error)}\n`);
+    logger.error(`\nLỗi: ${error instanceof Error ? error.message : String(error)}\n`);
   });
   rl.prompt();
 }
 
 function handleFallbackClose(controller: InteractiveControllerLike): void {
-  console.log("\nTạm biệt!");
+  logger.info("\nTạm biệt!");
   controller.dispose?.();
   process.exit(0);
 }
@@ -228,8 +230,8 @@ export function startInteractiveApp(props: InteractiveAppProps): void {
     };
     setupProcessExitHandlers(stop);
   } catch (err: any) {
-    console.error(`\nKhông khởi động được Ink UI: ${err?.message || err}\n`);
-    console.error("Chuyển sang chế độ nhập liệu đơn giản (readline)...\n");
+    logger.error(`\nKhông khởi động được Ink UI: ${err?.message || err}\n`);
+    logger.error("Chuyển sang chế độ nhập liệu đơn giản (readline)...\n");
     startFallbackRepl(props);
   }
 }

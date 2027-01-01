@@ -8,6 +8,7 @@ import { join } from "path";
 import { spawn, spawnSync } from "child_process";
 import type { AgentSessionInterface } from "../runtime/agent-session-interfaces.js";
 
+const MIN_OAUTH_VALIDITY_MS = 60000;
 const RADIUS_GATEWAY = "https://radius.earendil.net";
 
 /**
@@ -154,7 +155,7 @@ async function tryShareViaRadius(
   if (!provider) return false;
 
   // Get auth token
-  const auth = await (session as any).modelRuntime?.getAuth?.("radius", { minOAuthValidityMs: 5 * 60_000 });
+  const auth = await (session as any).modelRuntime?.getAuth?.("radius", { minOAuthValidityMs: 5 * MIN_OAUTH_VALIDITY_MS });
   const token = auth?.apiKey;
   if (!token) return false;
 

@@ -1,4 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { Agent } from './agent.js';
 import type { Model, AgentConfig, ToolDefinition } from './types.js';
 
@@ -92,19 +101,15 @@ describe('Agent branches', () => {
         verbose: true,
       });
       const emitter = agent.getEmitter();
-      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       await emitter.emit({ type: 'agent:start', timestamp: Date.now() } as any);
-      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('🚀 Agent started'));
-      logSpy.mockRestore();
+      expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('🚀 Agent started'));
     });
 
     it('does not log when enableLogging false', async () => {
       const agent = new Agent(undefined as any, [], defaultConfig());
       const emitter = agent.getEmitter();
-      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       await emitter.emit({ type: 'agent:start', timestamp: Date.now() } as any);
-      expect(logSpy).not.toHaveBeenCalled();
-      logSpy.mockRestore();
+      expect(loggerMock.info).not.toHaveBeenCalled();
     });
 
     it('assigns llm providers when model provided in constructor', () => {
@@ -306,20 +311,16 @@ describe('Agent branches', () => {
       const agent = new Agent(undefined as any, [], defaultConfig());
       // @ts-expect-error
       const emitter = agent.createLogger(true);
-      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       await emitter.emit({ type: 'agent:start', timestamp: Date.now() } as any);
-      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('🚀 Agent started'));
-      logSpy.mockRestore();
+      expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('🚀 Agent started'));
     });
 
     it('emitter has no listeners when verbose false', async () => {
       const agent = new Agent(undefined as any, [], defaultConfig());
       // @ts-expect-error
       const emitter = agent.createLogger(false);
-      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       await emitter.emit({ type: 'agent:start', timestamp: Date.now() } as any);
-      expect(logSpy).not.toHaveBeenCalled();
-      logSpy.mockRestore();
+      expect(loggerMock.info).not.toHaveBeenCalled();
     });
   });
 

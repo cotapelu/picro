@@ -7,6 +7,8 @@
 
 import * as readline from 'node:readline';
 import type { SessionInfo } from "../session/session-manager.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /** Sessions loader function type */
 export type SessionsLoader = (onProgress?: (info: SessionInfo) => void) => Promise<SessionInfo[]>;
@@ -21,17 +23,17 @@ export async function selectSession(
   const sessions = await sessionsLoader();
 
   if (sessions.length === 0) {
-    console.log("No sessions found.");
+    logger.info("No sessions found.");
     return null;
   }
 
   // Display sessions as a numbered list
-  console.log("\nAvailable sessions:");
+  logger.info("\nAvailable sessions:");
   sessions.forEach((session, index) => {
     const displayName = session.name || session.firstMessage?.substring(0, MAX_DISPLAY_NAME_LENGTH) || session.id;
-    console.log(`  ${index + 1}) ${displayName} (${session.cwd})`);
+    logger.info(`  ${index + 1}) ${displayName} (${session.cwd})`);
   });
-  console.log("  0) Cancel\n");
+  logger.info("  0) Cancel\n");
 
   const rl = readline.createInterface({
     input: process.stdin,
@@ -47,7 +49,7 @@ export async function selectSession(
       } else if (num >= 1 && num <= sessions.length) {
         resolve(sessions[num - 1].path);
       } else {
-        console.log("Invalid selection.");
+        logger.info("Invalid selection.");
         resolve(null);
       }
     });

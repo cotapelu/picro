@@ -1,5 +1,14 @@
 /** @jsxImportSource react */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { createProxyStream } from './proxy-stream.js';
 
 async function collectAsync<T>(iterable: AsyncIterable<T>): Promise<T[]> {
@@ -300,15 +309,13 @@ describe('createProxyStream', () => {
       };
       fetchMock.mockResolvedValueOnce(response);
 
-      const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const stream = createProxyStream({ authToken: 't', proxyUrl: 'https://p' })({ model: 'm' }, { messages: [] });
       const events = await collectAsync(stream);
       const types = events.map(e => e.type);
       expect(types).toContain('start');
       expect(types).toContain('text_delta');
       expect(types).toContain('done');
-      expect(consoleWarnSpy).toHaveBeenCalledWith('Failed to parse proxy event:', expect.any(Error));
-      consoleWarnSpy.mockRestore();
+      expect(loggerMock.warn).toHaveBeenCalledWith('Failed to parse proxy event:', { error: expect.any(Error) });
     });
 
     it('handles reader read error', async () => {

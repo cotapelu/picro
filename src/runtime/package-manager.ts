@@ -13,6 +13,9 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { getLogger } from '../observability/logger.js';
+const DEFAULT_SEARCH_LIMIT = 20;
+const logger = getLogger('picro');
  // if needed
 
 export async function fetchJson(url: string): Promise<any> {
@@ -146,7 +149,7 @@ export class DefaultPackageManager {
     });
 
     if (result.status !== 0) {
-      console.error('Failed to install package:', result.stderr);
+      logger.error('Failed to install package:', { error: result.stderr });
       return null;
     }
 
@@ -181,7 +184,7 @@ export class DefaultPackageManager {
       timeout: 120000,
     });
     if (result.status !== 0) {
-      console.error('Failed to update package:', result.stderr);
+      logger.error('Failed to update package:', { error: result.stderr });
       return null;
     }
     return this.getInstalledPackage(packageName);
@@ -256,7 +259,7 @@ export class DefaultPackageManager {
   /**
    * Search npm registry for packages
    */
-  async searchPackages(query: string, limit: number = 20): Promise<Array<{ name: string; version: string; description: string }>> {
+  async searchPackages(query: string, limit: number = DEFAULT_SEARCH_LIMIT): Promise<Array<{ name: string; version: string; description: string }>> {
     const url = `https://registry.npmjs.org/-/v1/search?text=${encodeURIComponent(query)}&size=${limit}`;
     const data = await fetchJson(url);
     if (!data || !data.objects) return [];

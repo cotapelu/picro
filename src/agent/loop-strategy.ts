@@ -7,6 +7,7 @@
 
 import type { LLMResponse, AgentRuntimeState, ToolResult } from './types.js';
 
+const RESULT_PREVIEW_LEN = 80;
 /**
  * Base strategy interface.
  */
@@ -63,7 +64,7 @@ export class PlanSolveLoopStrategy implements LoopStrategy {
 
     let text = `Plan progress (${success.length} done, ${errors.length} errors):\n`;
     success.forEach((r) => {
-      text += `✓ ${(r as any).toolName}: ${(r as any).result.substring(0, 80)}\n`;
+      text += `✓ ${(r as any).toolName}: ${(r as any).result.substring(0, RESULT_PREVIEW_LEN)}\n`;
     });
     if (errors.length > 0) {
       text += '\nErrors:\n';

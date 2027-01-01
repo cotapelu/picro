@@ -1,6 +1,14 @@
 // http-server branch tests — router, dispatch, auth, static, WS forwarding.
 // Server THẬT (loopback) + controller mock tối thiểu (đủ bề mặt contract).
 import { describe, it, expect, afterEach, vi as _vi } from 'vitest';
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
 import { WebSocket as NodeWebSocket } from 'ws';
 import net from 'node:net';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -1723,28 +1731,24 @@ describe('HttpServer — lifecycle: token, bind, stop', () => {
   });
 
   it('không truyền host → bind wildcard + cảnh báo bảo mật, quiet → không in token', async () => {
-    const warn = _vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const log = _vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const { controller } = richController();
       const srv = await startWith(controller, { host: null, quiet: true });
       const addr = (srv as any).server.address();
       expect(typeof addr).toBe('object');
       expect(addr.port).toBeGreaterThan(0);
-      const warned = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      const warned = loggerMock.warn.mock.calls.map((c) => String(c[0])).join('\n');
       expect(warned).toContain('[security] HTTP API is bound to');
       expect(warned).toContain('reverse proxy');
-      const logged = log.mock.calls.map((c) => String(c[0])).join('\n');
+      const logged = loggerMock.info.mock.calls.map((c) => String(c[0])).join('\n');
       expect(logged).toContain('Picro HTTP API server listening on');
       expect(logged).not.toContain('Auth token:');
 
       const srv2 = await startWith(controller, { host: null });
-      const logged2 = log.mock.calls.map((c) => String(c[0])).join('\n');
+      const logged2 = loggerMock.info.mock.calls.map((c) => String(c[0])).join('\n');
       expect(logged2).toContain(`Auth token: ${TOKEN}`);
       void srv2;
     } finally {
-      warn.mockRestore();
-      log.mockRestore();
     }
   });
 

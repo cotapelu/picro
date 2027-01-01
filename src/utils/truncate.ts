@@ -154,18 +154,7 @@ export function truncateHead(content: string, options: TruncationOptions = {}): 
 
 	// Check if no truncation needed
 	if (totalLines <= maxLines && totalBytes <= maxBytes) {
-		return buildResult({
-			content,
-			truncated: false,
-			truncatedBy: null,
-			totalLines,
-			totalBytes,
-			outputLines: totalLines,
-			outputBytes: totalBytes,
-			firstLineExceedsLimit: false,
-			maxLines,
-			maxBytes,
-		});
+		return buildUnchangedResult({ content, totalLines, totalBytes, maxLines, maxBytes });
 	}
 
 	// Check if first line alone exceeds byte limit
@@ -198,6 +187,28 @@ export function truncateHead(content: string, options: TruncationOptions = {}): 
 		firstLineExceedsLimit: false,
 		maxLines,
 		maxBytes,
+	});
+}
+
+/** Kết quả không cắt (đủ lines/bytes) cho truncateHead. */
+function buildUnchangedResult(input: {
+	content: string;
+	totalLines: number;
+	totalBytes: number;
+	maxLines: number;
+	maxBytes: number;
+}): TruncationResult {
+	return buildResult({
+		content: input.content,
+		truncated: false,
+		truncatedBy: null,
+		totalLines: input.totalLines,
+		totalBytes: input.totalBytes,
+		outputLines: input.totalLines,
+		outputBytes: input.totalBytes,
+		firstLineExceedsLimit: false,
+		maxLines: input.maxLines,
+		maxBytes: input.maxBytes,
 	});
 }
 

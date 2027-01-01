@@ -11,6 +11,8 @@ import { getModel, getProviders, getModels, type Model } from "../llm/index.js";
 
 
 import { AuthStorage } from "./auth-storage.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /** Model config from JSON */
 
@@ -111,7 +113,7 @@ export class DefaultModelRegistry implements ModelRegistry {
       const existing = this.customHeaders.get(key) ?? {};
       this.customHeaders.set(key, { ...existing, ...config.extraHeaders });
     }
-    console.log(`Registered provider: ${name}`);
+    logger.info(`Registered provider: ${name}`);
   }
 
   setApiKey(provider: string, apiKey: string, headers?: Record<string, string>): void {

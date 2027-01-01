@@ -39,6 +39,8 @@ import {
   buildAssistantContent as pureBuildAssistantContent,
   buildToolContent as pureBuildToolContent,
 } from "./agent-loop-pure.js";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 /**
  * Stop reasons that mean "the response did NOT finish normally": tool calls
@@ -260,7 +262,7 @@ export class AgentLoop {
         this.state.history = overrides.context;
       }
     } catch (e) {
-      if (this.config.debug) console.error("prepareNextTurn hook error:", e);
+      if (this.config.debug) logger.error("prepareNextTurn hook error:", { error: e });
     } finally {
       this.lastTurnAssistant = null;
       this.lastTurnToolResults = [];
@@ -962,7 +964,7 @@ export class AgentLoop {
             }
             // Debug: log termination reason
             if (this.config.debug) {
-              console.info(`[AgentLoop] Terminated after ${this.state.round} rounds. stopReason=${finalResultCandidate.stopReason} success=${finalResultCandidate.success} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
+              logger.info(`[AgentLoop] Terminated after ${this.state.round} rounds. stopReason=${finalResultCandidate.stopReason} success=${finalResultCandidate.success} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
             }
             await this.emitter.emit({
               type: "agent:end",
@@ -1051,7 +1053,7 @@ export class AgentLoop {
       }
       // Debug: log termination reason (error)
       if (this.config.debug) {
-        console.info(`[AgentLoop] Terminated with error after ${this.state.round} rounds. error=${errorResult.error} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
+        logger.info(`[AgentLoop] Terminated with error after ${this.state.round} rounds. error=${errorResult.error} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
       }
       await this.emitter.emit({
         type: "agent:end",
@@ -1080,7 +1082,7 @@ export class AgentLoop {
         return await this.config.getSteeringMessages();
       } catch (e) {
         if (this.config.debug)
-          console.error("getSteeringMessages hook error:", e);
+          logger.error("getSteeringMessages hook error:", { error: e });
         return [];
       }
     } else if (steeringQueue.hasPending) {
@@ -1421,7 +1423,7 @@ export class AgentLoop {
       this.state.history = this.state.history.filter((_, idx) => !toRemove.has(idx));
       this.metrics.historyEvictions += removed;
       if (this.config.debug) {
-        console.warn(`[AgentLoop] History limit: removed ${removed} old tool turns (kept ${this.MAX_TOOL_TURNS})`);
+        logger.warn(`[AgentLoop] History limit: removed ${removed} old tool turns (kept ${this.MAX_TOOL_TURNS})`);
       }
     }
   }
@@ -1432,7 +1434,7 @@ export class AgentLoop {
       this.state.toolResults = this.state.toolResults.slice(excess);
       this.metrics.toolResultsEvictions += excess;
       if (this.config.debug) {
-        console.warn(`[AgentLoop] toolResults limit: removed ${excess} old results (kept ${this.MAX_TOOL_RESULTS})`);
+        logger.warn(`[AgentLoop] toolResults limit: removed ${excess} old results (kept ${this.MAX_TOOL_RESULTS})`);
       }
     }
   }

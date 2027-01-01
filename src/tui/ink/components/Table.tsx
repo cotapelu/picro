@@ -12,6 +12,7 @@ import React, { useMemo } from "react";
 import { Box, Text, useWindowSize } from "ink";
 import { fg } from "../theme/index.js";
 
+const DEFAULT_TERM_COLS = 80;
 export interface TableColumn {
   key: string;
   name: string;
@@ -78,7 +79,7 @@ export const TableComponent: React.FC<TableProps> = ({
   headerRenderer,
 }) => {
   const { columns: termCols } = useWindowSize();
-  const totalWidth = propWidth ?? Math.min(DEFAULT_TABLE_WIDTH, termCols ?? 80);
+  const totalWidth = propWidth ?? Math.min(DEFAULT_TABLE_WIDTH, termCols ?? DEFAULT_TERM_COLS);
   const colWidths = useMemo(() => computeColumnWidths(columns, data, totalWidth), [
     columns,
     data,

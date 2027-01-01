@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, it, expect, vi } from "vitest";
+
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
+
+vi.mock('../observability/logger.js', () => ({
+  getLogger: () => loggerMock,
+}));
+
 import { Agent } from "./agent.js";
 import type { AgentConfig, AgentTool } from "./types.js";
 import type { Model } from "../llm/index.js";
@@ -62,7 +71,6 @@ describe("Agent config and internal methods", () => {
     });
 
     it("creates verbose logger when enableLogging and verbose are true", () => {
-      const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
       const agent = new Agent(
         undefined as any,
         [],
@@ -74,15 +82,10 @@ describe("Agent config and internal methods", () => {
         timestamp: Date.now(),
         round: 1,
       });
-      expect(consoleSpy).toHaveBeenCalled();
-      consoleSpy.mockRestore();
+      expect(loggerMock.info).toHaveBeenCalled();
     });
 
     it("creates verbose logger with different event types", () => {
-      const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-      const consoleErrorSpy = vi
-        .spyOn(console, "error")
-        .mockImplementation(() => {});
       const agent = new Agent(
         undefined as any,
         [],
@@ -114,10 +117,8 @@ describe("Agent config and internal methods", () => {
         message: "test error",
       });
 
-      expect(consoleSpy).toHaveBeenCalled();
-      expect(consoleErrorSpy).toHaveBeenCalled();
-      consoleSpy.mockRestore();
-      consoleErrorSpy.mockRestore();
+      expect(loggerMock.info).toHaveBeenCalled();
+      expect(loggerMock.error).toHaveBeenCalled();
     });
   });
 

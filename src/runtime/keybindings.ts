@@ -6,6 +6,8 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 // ============================================================================
 // Types
@@ -173,6 +175,6 @@ export function loadCustomKeybindings(
       keybindingsManager.setCustom(key, value as Keybinding);
     }
   } catch (error) {
-    console.warn(`Failed to load keybindings from ${configPath}:`, error);
+    logger.warn(`Failed to load keybindings from ${configPath}:`, { error: error });
   }
 }

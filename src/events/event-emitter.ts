@@ -7,6 +7,10 @@
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
 import type { AgentEvent } from './events.js';
+import { getLogger } from '../observability/logger.js';
+const NS_PER_US = 1e6;
+const INITIAL_PROMPT_PREVIEW_LEN = 50;
+const logger = getLogger('picro');
 
 type EventHandler = (event: AgentEvent, signal: AbortSignal) => Promise<void> | void;
 
@@ -161,7 +165,7 @@ export class EventEmitter {
   getEventMetrics(): Map<string, { count: number; avgDurationMs: number }> {
     const result = new Map<string, { count: number; avgDurationMs: number }>();
     for (const [type, data] of this.eventMetrics) {
-      const avgMs = data.count > 0 ? Number(data.totalDurationNs) / data.count / 1e6 : 0;
+      const avgMs = data.count > 0 ? Number(data.totalDurationNs) / data.count / NS_PER_US : 0;
       result.set(type, { count: data.count, avgDurationMs: avgMs });
     }
     return result;
@@ -218,7 +222,7 @@ function logEventByType(
       logAgentStarted(time, roundPrefix, anyEvent);
       break;
     case 'agent:end':
-      console.log(`${time} ${roundPrefix} ✅ Agent completed`);
+      logger.info(`${time} ${roundPrefix} ✅ Agent completed`);
       break;
     case 'turn:start':
       logTurnStarted(time, roundPrefix, anyEvent);
@@ -252,18 +256,18 @@ function logEventByType(
 
 /** Log sự kiện agent bắt đầu. */
 function logAgentStarted(time: string, roundPrefix: string, anyEvent: any): void {
-  console.log(`${time} ${roundPrefix} 🚀 Agent started: ${(anyEvent.initialPrompt ?? "").substring(0, 50)}...`);
+  logger.info(`${time} ${roundPrefix} 🚀 Agent started: ${(anyEvent.initialPrompt ?? "").substring(0, INITIAL_PROMPT_PREVIEW_LEN)}...`);
 }
 
 /** Log sự kiện turn bắt đầu. */
 function logTurnStarted(time: string, roundPrefix: string, anyEvent: any): void {
-  console.log(`${time} ${roundPrefix} 🔄 New turn (prompt: ${(anyEvent.promptLength ?? 0)} chars)`);
+  logger.info(`${time} ${roundPrefix} 🔄 New turn (prompt: ${(anyEvent.promptLength ?? 0)} chars)`);
 }
 
 /** Log sự kiện turn kết thúc. */
 function logTurnEnded(time: string, roundPrefix: string, anyEvent: any): void {
   const toolCount = anyEvent.toolCallsExecuted;
-  console.log(`${time} ${roundPrefix} ⏹️ Turn finished (${toolCount} tools)`);
+  logger.info(`${time} ${roundPrefix} ⏹️ Turn finished (${toolCount} tools)`);
 }
 
 /** Log sự kiện message bắt đầu. */
@@ -273,7 +277,7 @@ function logMessageStart(
   anyEvent: any,
   messageRole: (payload: any) => string,
 ): void {
-  console.log(
+  logger.info(
     `${time} ${roundPrefix} 📝 Message start: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
   );
 }
@@ -285,34 +289,34 @@ function logMessageEnd(
   anyEvent: any,
   messageRole: (payload: any) => string,
 ): void {
-  console.log(
+  logger.info(
     `${time} ${roundPrefix} ✅ Message end: ${messageRole(anyEvent.turn ?? anyEvent.message)}`,
   );
 }
 
 /** Log sự kiện tool call bắt đầu. */
 function logToolCallStart(time: string, roundPrefix: string, anyEvent: any): void {
-  console.log(`${time} ${roundPrefix} 🔧 Tool call: ${anyEvent.toolName}`);
+  logger.info(`${time} ${roundPrefix} 🔧 Tool call: ${anyEvent.toolName}`);
 }
 
 /** Log sự kiện tool call kết thúc. */
 function logToolCallEnd(time: string, roundPrefix: string, anyEvent: any): void {
   const result = anyEvent.result;
   const status = result?.isError ? '❌' : '✅';
-  console.log(`${time} ${roundPrefix} ${status} Tool result: ${anyEvent.toolName}`);
+  logger.info(`${time} ${roundPrefix} ${status} Tool result: ${anyEvent.toolName}`);
 }
 
 /** Log lỗi tool. */
 function logToolError(time: string, roundPrefix: string, anyEvent: any): void {
-  console.error(`${time} ${roundPrefix} 💥 Tool error: ${anyEvent.toolName} - ${anyEvent.errorMessage}`);
+  logger.error(`${time} ${roundPrefix} 💥 Tool error: ${anyEvent.toolName} - ${anyEvent.errorMessage}`);
 }
 
 /** Log lỗi chung. */
 function logError(time: string, roundPrefix: string, anyEvent: any): void {
-  console.error(`${time} ${roundPrefix} 💥 Error: ${anyEvent.message}`);
+  logger.error(`${time} ${roundPrefix} 💥 Error: ${anyEvent.message}`);
 }
 
 /** Log sự kiện truy xuất memory. */
 function logMemoryRetrieve(time: string, roundPrefix: string, anyEvent: any): void {
-  console.log(`${time} ${roundPrefix} 🧠 Retrieved ${anyEvent.memoriesRetrieved} memories`);
+  logger.info(`${time} ${roundPrefix} 🧠 Retrieved ${anyEvent.memoriesRetrieved} memories`);
 }

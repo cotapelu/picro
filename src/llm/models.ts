@@ -9,21 +9,23 @@
 import { MODELS as GENERATED_MODELS } from './models.generated.js';
 import type { Model, Usage, ModelCostTier, ModelPromptCache } from './types.js';
 import { validateAllModels } from './model-schema.js';
+import { getLogger } from '../observability/logger.js';
+const logger = getLogger('picro');
 
 const MICRO = 1_000_000;
 
 // Run validation on module load
 const validationResult = validateAllModels(GENERATED_MODELS);
 if (!validationResult.valid) {
-  console.warn('[llm/models] Model validation errors:');
+  logger.warn('[llm/models] Model validation errors:');
   for (const err of validationResult.errors) {
-    console.warn(`  ${err.field}: ${err.message}`);
+    logger.warn(`  ${err.field}: ${err.message}`);
   }
 }
 if (validationResult.warnings.length > 0) {
-  console.warn('[llm/models] Model validation warnings:');
+  logger.warn('[llm/models] Model validation warnings:');
   for (const warn of validationResult.warnings) {
-    console.warn(`  ${warn.field}: ${warn.message}`);
+    logger.warn(`  ${warn.field}: ${warn.message}`);
   }
 }
 
