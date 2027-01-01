@@ -1749,6 +1749,7 @@ describe('HttpServer — lifecycle: token, bind, stop', () => {
       expect(logged2).toContain(`Auth token: ${TOKEN}`);
       void srv2;
     } finally {
+      // no-op: giữ cấu trúc try/finally sẵn có (empty block pre-existing).
     }
   });
 
@@ -1951,7 +1952,7 @@ describe('HttpServer — one-time Web ticket exchange (F-11)', () => {
     const port = await startServer();
     const ticket = server!.createWebTicket();
     // Đẩy expiry về quá khứ (tránh fake timers quanh fetch thật).
-    (server as any).webTickets.set(ticket, Date.now() - 1);
+    (server as any).auth.webTickets.set(ticket, Date.now() - 1);
     expect((await exchange(port, { ticket })).status).toBe(403);
   });
 
