@@ -417,3 +417,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — block forward/switch trong `_handleAgentEvent` (108 dòng) xong; tách thành 5 method `_map*`.
 - **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+
+## Update (Iteration 81 - 2027-01-01) — generateBranchSummary tách
+
+- **Fragile module (đã giảm):** `src/session/branch-summarization.ts` — `generateBranchSummary` (97 dòng, 38 stmts) xong; các phase tách thành `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.

@@ -590,3 +590,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** block "Forward events to session listeners" (switch chuyển đổi event types) tách thành `_mapMessageAndTurnEvents`, `_mapAgentStartEndEvents`, `_mapToolExecutionEvents`, `_mapErrorEvent`, `_mapMemoryRetrieveEvent`; `_handleAgentEvent` còn wiring (sync state, retry promise, extension emit, forward call, internal process).
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 - **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+
+## Update (Iteration 81 - 2027-01-01) — generateBranchSummary tách
+
+- **Done:** `generateBranchSummary` (97 dòng, 38 stmts) tách: `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`.
+- **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).

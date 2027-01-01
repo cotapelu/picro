@@ -268,23 +268,23 @@ Use this EXACT format:
 
 Keep each section concise. Preserve exact file paths, function names, error messages.`;
 
-export async function generateBranchSummary(
+interface SummaryPromptContext {
+  systemPrompt: string;
+  userPrompt: string;
+  readFiles: string[];
+  modifiedFiles: string[];
+}
+
+function buildSummaryPromptContext(
+  options: GenerateBranchSummaryOptions,
   entries: SessionEntry[],
-  options: GenerateBranchSummaryOptions
-): Promise<BranchSummaryResult> {
-  const { signal, customInstructions, replaceInstructions, reserveTokens = RESERVE_TOKENS } = options;
-
-  if (signal.aborted) {
-    return { aborted: true };
-  }
-
-  // Prepare entries (file ops + messages)
+  reserveTokens: number
+): SummaryPromptContext {
   const { fileOps, messages } = prepareBranchEntries(entries, reserveTokens);
 
-  // Build system prompt for the LLM summarization
   let systemPrompt = BRANCH_SUMMARY_PROMPT;
-  if (customInstructions && !replaceInstructions) {
-    systemPrompt += `\n\nAdditional focus: ${customInstructions}`;
+  if (options.customInstructions && !options.replaceInstructions) {
+    systemPrompt += `\n\nAdditional focus: ${options.customInstructions}`;
   }
 
   const readFiles = [...fileOps.read].sort();
@@ -295,71 +295,118 @@ export async function generateBranchSummary(
   }
 
   const userPrompt = `Summarize this abandoned conversation branch:\n\n${serializeBranchMessages(messages)}`;
+  return { systemPrompt, userPrompt, readFiles, modifiedFiles };
+}
+
+function extractSummaryFromLLMContent(content: unknown): string {
+  if (Array.isArray(content)) {
+    return content.map((c: any) => c.text || '').join('').trim();
+  }
+  if (typeof content === "string") {
+    return content.trim();
+  }
+  return "";
+}
+
+function buildFullSummary(
+  summary: string,
+  readFiles: string[],
+  modifiedFiles: string[]
+): string {
+  // Prepend preamble so readers know this is a branch exploration summary
+  const fullSummary = `${BRANCH_SUMMARY_PREAMBLE.trim()}\n\n${summary}`;
+
+  // Append file operations list (matches stub format used by tests)
+  const finalFileOpsText = formatFileOperations(readFiles, modifiedFiles);
+  return finalFileOpsText ? `${fullSummary}${finalFileOpsText}` : fullSummary;
+}
+
+function buildFallbackSummary(
+  options: GenerateBranchSummaryOptions,
+  entries: SessionEntry[],
+  readFiles: string[],
+  modifiedFiles: string[]
+): string {
+  const msgCount = entries.filter(
+    (e) => e.type === "message" || e.type === "custom_message"
+  ).length;
+  const summaryParts: string[] = [
+    BRANCH_SUMMARY_PREAMBLE.trim(),
+    `\n## Goal\nUser explored ${msgCount} messages in this branch.`,
+    `\n## Constraints & Preferences\n(none)`,
+    `\n## Progress\n### In Progress\n- [ ] Branch exploration (incomplete)`,
+    `\n## Key Decisions\n- [None recorded]`,
+  ];
+  if (options.customInstructions && !options.replaceInstructions) {
+    summaryParts.push(`\n\nAdditional focus: ${options.customInstructions}`);
+  }
+  const summary = summaryParts.join("");
+  const finalFileOpsText = formatFileOperations(readFiles, modifiedFiles);
+  return finalFileOpsText ? `${summary}${finalFileOpsText}` : summary;
+}
+
+interface SummaryRequestContext {
+  systemPrompt: string;
+  messages: Array<{ role: 'user'; content: string; timestamp: number }>;
+}
+
+async function summarizeWithLLM(
+  options: GenerateBranchSummaryOptions,
+  context: SummaryRequestContext,
+  readFiles: string[],
+  modifiedFiles: string[]
+): Promise<BranchSummaryResult> {
+  const llmResult = await complete(options.model, context, {
+    maxTokens: 2000,
+    temperature: 0.3,
+    signal: options.signal,
+    apiKey: options.apiKey,
+    headers: options.headers,
+  });
+
+  const summary = extractSummaryFromLLMContent(llmResult.content);
+  if (!summary) {
+    throw new Error('LLM returned empty summary');
+  }
+
+  return {
+    summary: buildFullSummary(summary, readFiles, modifiedFiles),
+    details: { readFiles, modifiedFiles },
+  };
+}
+
+export async function generateBranchSummary(
+  entries: SessionEntry[],
+  options: GenerateBranchSummaryOptions
+): Promise<BranchSummaryResult> {
+  const { signal, reserveTokens = RESERVE_TOKENS } = options;
+
+  if (signal.aborted) {
+    return { aborted: true };
+  }
+
+  const { systemPrompt, userPrompt, readFiles, modifiedFiles } = buildSummaryPromptContext(
+    options,
+    entries,
+    reserveTokens
+  );
 
   try {
-    const context = {
+    const context: SummaryRequestContext = {
       systemPrompt,
       messages: [
-        { role: 'user' as const, content: userPrompt, timestamp: Date.now() },
+        { role: 'user', content: userPrompt, timestamp: Date.now() },
       ],
     };
 
-    const llmResult = await complete(options.model, context, {
-      maxTokens: 2000,
-      temperature: 0.3,
-      signal: options.signal,
-      apiKey: options.apiKey,
-      headers: options.headers,
-    });
-
-    const content = llmResult.content;
-    let summary: string;
-    if (Array.isArray(content)) {
-      summary = content.map((c: any) => c.text || '').join('').trim();
-    } else if (typeof content === 'string') {
-      summary = content.trim();
-    } else {
-      summary = '';
-    }
-
-    if (!summary) {
-      throw new Error('LLM returned empty summary');
-    }
-
-    // Prepend preamble so readers know this is a branch exploration summary
-    const fullSummary = `${BRANCH_SUMMARY_PREAMBLE.trim()}\n\n${summary}`;
-
-    // Append file operations list (matches stub format used by tests)
-    const finalFileOpsText = formatFileOperations(readFiles, modifiedFiles);
-    const finalSummary = finalFileOpsText ? `${fullSummary}${finalFileOpsText}` : fullSummary;
-
-    return {
-      summary: finalSummary,
-      details: { readFiles, modifiedFiles },
-    };
+    return await summarizeWithLLM(options, context, readFiles, modifiedFiles);
   } catch (err) {
     if (options.signal.aborted) {
       return { aborted: true };
     }
-    // Fallback to structured stub summary on failure
-    const msgCount = entries.filter(
-      (e) => e.type === "message" || e.type === "custom_message"
-    ).length;
-    const summaryParts: string[] = [
-      BRANCH_SUMMARY_PREAMBLE.trim(),
-      `\n## Goal\nUser explored ${msgCount} messages in this branch.`,
-      `\n## Constraints & Preferences\n(none)`,
-      `\n## Progress\n### In Progress\n- [ ] Branch exploration (incomplete)`,
-      `\n## Key Decisions\n- [None recorded]`,
-    ];
-    if (customInstructions && !replaceInstructions) {
-      summaryParts.push(`\n\nAdditional focus: ${customInstructions}`);
-    }
-    const summary = summaryParts.join("");
-    const finalFileOpsText = formatFileOperations(readFiles, modifiedFiles);
-    const finalSummary = finalFileOpsText ? `${summary}${finalFileOpsText}` : summary;
+    const summary = buildFallbackSummary(options, entries, readFiles, modifiedFiles);
     return {
-      summary: finalSummary,
+      summary,
       details: { readFiles, modifiedFiles },
       error: err instanceof Error ? err.message : String(err),
     };

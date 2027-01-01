@@ -2088,3 +2088,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Mỗi case group của event type conversion là trách nhiệm riêng; dispatcher chỉ điều kiện cho phép và emit.
+
+### Iteration 81 (2027-01-01) — generateBranchSummary (97 dòng, 38 stmts) tách phase
+
+- **Focus:** Tiếp task-23: tách `generateBranchSummary` (97 dòng, 38 stmts) trong `src/session/branch-summarization.ts` — phase build prompt context → `buildSummaryPromptContext`; phase extract summary from LLM content → `extractSummaryFromLLMContent`; phase full summary assembly → `buildFullSummary`; phase LLM call + empty check → `summarizeWithLLM`; phase fallback stub → `buildFallbackSummary`.
+- **Files Changed:** `src/session/branch-summarization.ts` — thêm `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`; `generateBranchSummary` còn orchestration (~45 dòng).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/branch-summarization.ts` → không có vi phạm max-lines/max-statements; `npx vp test run src/session` → 47 files / 1044 tests PASS (bao gồm 3 file branch-summarization / 37 tests).
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Mỗi phase (prompt context / LLM call / result assembly / fallback) là trách nhiệm riêng; hành vi stub fallback giữ nguyên.

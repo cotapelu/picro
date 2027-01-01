@@ -49,9 +49,6 @@ File-level `max-lines` max = 500 dòng.
 - `createAgentSessionServices` (117 dòng, 56 stmts).
 - `createAgentSessionFromServices` (103 dòng).
 
-### src/session/branch-summarization.ts
-- `generateBranchSummary` (97 dòng, 38 stmts).
-
 ### src/tools/bash-tool.ts
 - `executeBash` (149 dòng).
 - hàm 127 dòng.
