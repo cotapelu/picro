@@ -2187,3 +2187,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Loader nhiều nguồn tài nguyên = 1 phase method riêng mỗi nguồn; flag `noX` thành guard clause đầu phase thay vì if/else lồng trong một hàm lớn.
+
+### Iteration 92 (2027-01-01) — settings-manager.ts: withLock tách phase + split 1095→482 (4 file mới)
+
+- **Focus:** (1) `FileSettingsStorage.withLock` (83 dòng) tách `acquireLockWithRetry` (vòng retry + Atomics.wait) / `acquireLock` (openSync wx + ghi PID) / `recoverStaleLock` (stale-lock recovery, đệ quy tương đương closure cũ). (2) Split file 1095→482: `settings-types.ts` (11 interface/type + 8 DEFAULT_* constants), `settings-merge.ts` (deepMergeSettings + migrateSettings + mergeScopedSettingsContent pure — body của persistScopedSettings), `settings-storage.ts` (SettingsStorage + FileSettingsStorage + InMemorySettingsStorage + loadSettingsFromStorage/tryLoadSettingsFromStorage chuyển từ private static), `settings-tracker.ts` (ModifiedFieldsTracker: mark/markProject/clearScope/clearAll/snapshot eager). (3) DRY trong class: 25 setter chuẩn → helper `setGlobalField<K>`; 39 getter + 18 setter single-line; fromStorage nén; bỏ blank line giữa accessor. Contract bất biến: `export * from settings-types` + `export type { SettingsStorage }` — consumers (SettingsManager/Settings/SettingsStorage) không đổi; save/saveProjectSettings vẫn snapshot EAGER trước enqueueWrite (không đổi hành vi race).
+- **Files Changed:** `src/runtime/settings-manager.ts` (rewrite), `settings-types.ts`/`settings-merge.ts`/`settings-storage.ts`/`settings-tracker.ts` (NEW).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 5 file → 0 error (2 warning pre-existing: markProjectModified/saveProjectSettings "unused" vì test gọi qua `(mgr as any)` — có từ baseline); `npx vp test run src/runtime` → 42 files / 842 tests PASS (gồm settings-manager.branches/lock/methods tests); `npm run check` → **55 errors** (68→55 qua iteration 88-92).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
+- **Lesson:** God class 800 dòng chủ yếu là accessor lặp lại: helper generic `setGlobalField` + single-line accessor giảm ~300 dòng không đổi ngữ nghĩa; tracking state tách thành collaborator class (snapshot eager giữ semantics write-queue); re-export `export *` giữ contract trong khi file chính gọn lại.
