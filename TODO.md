@@ -65,8 +65,8 @@
 - [x] Component (276 dòng) → 6 pure functions (insertGraphemeAt/computeBackwardEdit/computeForwardEdit/computeMovedCursor/computeNewlineInsert/computePasteEdit/renderDisplayLines) + 5 hooks (state/cursorEdits/deletions/keyHandlers/keyHandler); component còn ~20 dòng.
 - [x] handleInput (107 dòng, 58 stmts) → dispatchKeyAction (module, giữ nguyên trình tự check + nhánh return dead) + handlePasteChunk. Giữ nguyên quirk: setCursor trong updater, `Math.min(x, 0)`. Verify: lint = 0, components 84/84 pass.
 
-### Iteration 103 — src/tui/ink/components/SessionSelector.tsx
-- [ ] Hàm L75 (213 dòng). *(file 299 dòng — không cần split)*
+### Iteration 101 — src/tui/ink/components/SessionSelector.tsx ✅
+- [x] Component (213 dòng) → pure: buildDisplayNodes/buildSelectorTitles/buildTreePrefix/renderSessionRow; hooks: useSessionSelectorStates; sub-components: SessionQueryInput (ctrl bundle) + SessionSelectorHeader + SessionRowList + SessionRenameOverlay; container còn ~44 dòng. Verify: lint = 0, components tests pass.
 
 ### Iteration 104 — src/tui/ink/App.tsx
 - [ ] Hàm L185 (490 dòng).
