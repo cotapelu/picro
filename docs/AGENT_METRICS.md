@@ -2308,3 +2308,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~30 phút.
 - **Lesson:** Split module toán học: cắt theo dependency direction (bottom-up), kiểm kê export TRƯỚC khi cắt (test fail ngay nhờ rgbToOkhsl); eslint-disable directives nằm giữa file cũng là "code" phải mang theo.
+
+### Iteration 106 (2027-01-01) — Latex.ts split: latex-data.ts + latex-parser.ts
+
+- **Focus:** Tách `ui-shared/latex/Latex.ts` (727) theo dependency direction: `latex-data.ts` (218) = bảng ký hiệu (SYMBOLS/BLACKBOARD/NEGATED...) + formatter (replaceChars/formatScript/formatFraction/formatRoot/normalizeOutput) + interface LayoutNode/Layout + MARKER constants; `latex-parser.ts` (392) = class LatexParser (export); `Latex.ts` (154) = layout primitives (padLayoutLine/joinLayouts/nodeToLayout/renderLayout) + RenderLatexOptions/renderLatex (public API giữ nguyên). eslint-disable complexity của parser mang theo từ header file gốc.
+- **Verification:** `npm run typecheck` → 0; lint 3 file → 0 (trước: 1 + complexity pre-existing được disable đúng như gốc); latex tests 156/156 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** Pattern split lặp lại: data/types (bottom) ← parser ← orchestration+public API; kiểm tra export công khai TRƯỚC (renderLatex/RenderLatexOptions ở lại file gốc nên consumers không đổi).
