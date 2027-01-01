@@ -2151,3 +2151,21 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Refactor hạ tầng log (console→logger) phải cập nhật test cùng commit — lần này để sót 1 file; quy tắc: sau khi đổi cơ chế log, `grep -rl "spyOn(console" src --include="*.test.ts"` đối chiếu với các file dùng logger.
+
+### Iteration 88 (2027-01-01) — createProxyStream (108+104 dòng) tách phase
+
+- **Focus:** Tiếp task-23 (TODO.md mới ghi chính xác 68 lỗi): tách `createProxyStream` + async generator trong `src/agent/proxy-stream.ts` — phase POST/verify/extract reader → `openProxyResponse` + `buildProxyRequestBody`; phase vòng đọc SSE → `readProxySSE` (state `ProxyStreamRunState.sawTerminalEvent` chia sẻ qua generator boundary); phase build event → `buildProxyDoneEvent` / `buildProxyErrorEvent`. Bỏ biến chết `lastActivity` (write-only, bị eslint-disable no-unused-vars che). Generator còn ~35 dòng orchestration.
+- **Files Changed:** `src/agent/proxy-stream.ts` — thêm 5 helper + 1 interface; TODO.md ghi lại danh sách 68 lỗi theo iteration 88-105 + P1 (commit 64c73a8).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/agent/proxy-stream.ts` → 0 vi phạm (trước: 3); `npx vp test run src/agent` → 39 files / 618 tests PASS.
+- **Commit:** `64c73a8` (TODO plan), `a2e1e11` (code).
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Async generator lồng nhau: state cross-boundary cho vào object state tường minh; biến write-only bị eslint-disable che nên phải soát tay khi refactor.
+
+### Iteration 89 (2027-01-01) — MemoryScorer.score (109 dòng) tách sub-scorers + split retrieval.ts
+
+- **Focus:** (1) Tách `score` trong MemoryScorer thành 7 sub-method thuần: `scoreKeywordMatches`, `scoreMatchBonuses`, `scorePhraseMatch`, `scoreFilePathMatch`, `scoreActionAndMetadata`, `applyActionMismatchPenalty`, `recencyFactor`; `score` còn orchestration ~35 dòng. Thứ tự cộng số hạng giữ nguyên (số nguyên → không phụ thuộc thứ tự float). (2) Split file 610→~330: `retrieval-scorer.ts` (MemoryScorer + scoring constants), `retrieval-bm25.ts` (SearchDoc/normalizeQueryWords/computeBM25/computeBm25DocScore + BM25 constants); `retrieval.ts` giữ MemoryRetriever + re-export `MemoryScorer` (contract bất biến cho tests + index.ts `export *`).
+- **Files Changed:** `src/memory/retrieval.ts` (rewrite gọn), `src/memory/retrieval-scorer.ts` (NEW), `src/memory/retrieval-bm25.ts` (NEW).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 3 file → 0 vi phạm (trước: score 2 lỗi + file max-lines); `npx vp test run src/memory` → 10 files / 179 tests PASS.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** Tách class god-object: đưa cả class + constants của nó sang file mới thay vì chỉ tách method — vừa hết lỗi hàm vừa hết lỗi file, contract giữ bằng re-export.

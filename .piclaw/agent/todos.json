@@ -172,7 +172,58 @@
       "content": "Refactor src/session/session-manager-helpers.ts buildSessionContext (122 dòng, 47 stmts)",
       "status": "completed",
       "notes": "buildSessionContext (122 dòng) tách thành buildByIdMap + resolveLeaf + collectPath + deriveSessionState + appendMessageToList/appendKeptEntriesBeforeCompaction/appendPathEntries/appendPathMessages. typecheck PASS; 47 file test src/session (1044 tests) PASS."
+    },
+    {
+      "id": "task-30",
+      "content": "Fix no-unused-vars cursorInMiddle tại Editor.tsx:1031",
+      "status": "completed"
+    },
+    {
+      "id": "task-31",
+      "content": "Iteration 85: refactor handleHttpRequest (234 dòng) + start (85 dòng) trong http-server.ts",
+      "status": "completed",
+      "notes": "Iteration 85 (0fbdf0e) + 86 (269669c): handleHttpRequest + start đã tách xong; check 72→68 errors"
+    },
+    {
+      "id": "task-32",
+      "content": "Nhóm A — backend functions: proxy-stream createProxyStream+gen",
+      "status": "in_progress"
+    },
+    {
+      "id": "task-33",
+      "content": "Nhóm A — memory: retrieval score + engine recall + split 2 file >500",
+      "status": "pending"
+    },
+    {
+      "id": "task-34",
+      "content": "Nhóm A — runtime: resource-loader reload, settings-manager withLock, agent-session-runtime createAgentSessionRuntime + s",
+      "status": "pending"
+    },
+    {
+      "id": "task-35",
+      "content": "Nhóm A — session: agent-session-services 2 funcs, agent-session navigateTree + split agent-session/compaction/session-ma",
+      "status": "pending"
+    },
+    {
+      "id": "task-36",
+      "content": "Nhóm A — agent: tool-executor execute, agent-loop executeLoop, split agent/agent.ts retry-policy/tool-executor/agent-loo",
+      "status": "pending"
+    },
+    {
+      "id": "task-37",
+      "content": "Nhóm A — llm/main/http: openai-compatible buildParams+stream; main.ts main + split; http-server split; interactive-contr",
+      "status": "pending"
+    },
+    {
+      "id": "task-38",
+      "content": "Nhóm B — TUI: App.tsx (3 funcs+split), Editor.tsx (1437/381+split), MultiLineInput, SessionSelector, TextInput, Keys mat",
+      "status": "pending"
+    },
+    {
+      "id": "task-39",
+      "content": "Nhóm B — ui-shared: Colors.ts, Latex.ts split; web/http-controller-bridge split",
+      "status": "pending"
     }
   ],
-  "nextId": 30
+  "nextId": 40
 }
