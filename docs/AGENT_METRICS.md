@@ -2300,3 +2300,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~75 phút.
 - **Lesson:** Component gốc 490 dòng: tách theo 4 ranh giới (view JSX / controller bindings / state handlers / overlays) thay vì 1 hook god — mỗi file <400 dòng và test được độc lập; registration helpers nhận context setter bundle thay vì closure lồng nhau.
+
+### Iteration 105 (2027-01-01) — Colors.ts split: colors-parse.ts (types + parse + color math)
+
+- **Focus:** Tách `ui-shared/color/Colors.ts` (543): `colors-parse.ts` (320) = types + requireFinite + constructors + regex patterns + parseColor + SRGB constants + toàn bộ color math cluster (Vec3, matrices LMS/OKLAB, srgbToLinear/linearToSrgb, oklabToLinearSrgb, rgbToOklab, okhsl family, rgbToOkhsl, okhslColor, oklabToOkhslLightness). Colors.ts giữ conversions (BASIC_COLORS/colorToRgb/colorToHex/colorToOklch/mixColors) + ansi/style (foregroundAnsi/backgroundAnsi/styleText/styleTextWithAnsi) + LINEAR_WEIGHT constants; import + re-export giữ nguyên public API (8 value + 8 type). Dependency direction một chiều: parse/math ← conversions ← ansi/style — không circular. Bẫy: `rgbToOkhsl` export thiếu re-export (test okhsl round-trip bắt được ngay) + eslint-disable no-magic-numbers bản gốc nằm giữa file (dòng 21) phải mang theo.
+- **Verification:** `npm run typecheck` → 0; lint 2 file → 0 (trước: 1); Colors tests 25/25 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~30 phút.
+- **Lesson:** Split module toán học: cắt theo dependency direction (bottom-up), kiểm kê export TRƯỚC khi cắt (test fail ngay nhờ rgbToOkhsl); eslint-disable directives nằm giữa file cũng là "code" phải mang theo.
