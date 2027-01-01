@@ -2070,3 +2070,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Validate inputs (model/auth/preparation) và apply result là hai phase độc lập; mỗi method ≤50 dòng/≤30 stmts.
+
+### Iteration 79 (2027-01-01) — _processAgentEvent (95 dòng) tách
+
+- **Focus:** Tiếp task-23: tách `_processAgentEvent` (95 dòng) trong `src/session/agent-session.ts` — phần xử lý message:start user queue removal → `_handleUserMessageQueueRemoval`; phần message:end persistence + assistant retry bookkeeping → `_handleMessageEndPersistence`; phần agent:end (retryable check, resolveRetry, flush bash, metrics, auto-compaction) → `_handleAgentEndCompleted`.
+- **Files Changed:** `src/session/agent-session.ts` — thêm `_handleUserMessageQueueRemoval`, `_handleMessageEndPersistence`, `_handleAgentEndCompleted`.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session.ts` → không còn vi phạm cho `_processAgentEvent` và các method mới (chỉ còn pre-existing: navigateTree 166, _handleAgentEvent 108; file max-lines 2415>500); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Mỗi phase của event processing (queue removal / persistence / agent end) là trách nhiệm riêng, giúp mỗi method ≤50 dòng/≤30 stmts.

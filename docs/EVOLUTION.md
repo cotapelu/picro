@@ -578,3 +578,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** `_runAutoCompaction` (93 dòng) tách: `_resolveAutoCompactionInput` (model/auth/preparation check + emit unavailable end), `_callAutoCompactionModel` (performCompaction call với signal param), `_applyAutoCompactionResult` (append + metrics + rebuild history + emit end), `_scheduleAutoCompactionRecovery` + `_resumeAgentAfterCompaction` (retry scheduling).
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 - **Remaining hotspots:** constructor xong; còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95); executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+
+## Update (Iteration 79 - 2027-01-01) — _processAgentEvent tách
+
+- **Done:** `_processAgentEvent` (95 dòng) tách: `_handleUserMessageQueueRemoval` (message:start user queue removal), `_handleMessageEndPersistence` (message:end persistence + assistant retry bookkeeping), `_handleAgentEndCompleted` (agent:end: retryable check, resolveRetry, flush bash, metrics, auto-compaction).
+- **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).

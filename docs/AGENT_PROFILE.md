@@ -405,3 +405,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — `_runAutoCompaction` (93 dòng) xong; các phase tách thành `_resolveAutoCompactionInput`, `_callAutoCompactionModel`, `_applyAutoCompactionResult`, `_scheduleAutoCompactionRecovery`, `_resumeAgentAfterCompaction`, `_emitAutoCompactionUnavailableEnd`.
 - **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+
+## Update (Iteration 79 - 2027-01-01) — _processAgentEvent tách
+
+- **Fragile module (đã giảm):** `src/session/agent-session.ts` — `_processAgentEvent` (95 dòng) xong; các phase tách thành `_handleUserMessageQueueRemoval`, `_handleMessageEndPersistence`, `_handleAgentEndCompleted`.
+- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.

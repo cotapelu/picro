@@ -135,7 +135,7 @@
       "id": "task-23",
       "content": "Refactor hàm/file vượt max-lines-per-function/max-statements/max-lines",
       "status": "in_progress",
-      "notes": "Đã xong: Agent constructor, buildSessionInfo/buildSessionContext, renderLayout, _processTurnWithTools/_processTurnWithoutTools, compact, constructor (agent-session.ts: _createEmitterAndSubscribeAgent/_maybeCreatePerformanceTracker/_populateToolDefinitionsFromAgent), _runAutoCompaction (93 dòng: _resolveAutoCompactionInput/_callAutoCompactionModel/_applyAutoCompactionResult/_scheduleAutoCompactionRecovery/_resumeAgentAfterCompaction/_emitAutoCompactionUnavailableEnd). Còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), executeLoop streaming branch (510 dòng), file-level max-lines (~25 file >500 dòng)."
+      "notes": "Đã xong: Agent constructor, buildSessionInfo/buildSessionContext, renderLayout, _processTurnWithTools/_processTurnWithoutTools, compact, constructor (agent-session.ts: _createEmitterAndSubscribeAgent/_maybeCreatePerformanceTracker/_populateToolDefinitionsFromAgent), _runAutoCompaction (93 dòng: _resolveAutoCompactionInput/_callAutoCompactionModel/_applyAutoCompactionResult/_scheduleAutoCompactionRecovery/_resumeAgentAfterCompaction/_emitAutoCompactionUnavailableEnd), _processAgentEvent (95 dòng: _handleUserMessageQueueRemoval/_handleMessageEndPersistence/_handleAgentEndCompleted). Còn: navigateTree (166), _handleAgentEvent (108), executeLoop streaming branch (510 dòng), file-level max-lines (~25 file >500 dòng)."
     },
     {
       "id": "task-24",

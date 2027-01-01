@@ -1760,21 +1760,7 @@ export class AgentSession {
 
     // When a user message starts, check queue and remove it
     if (event.type === "message:start" && speaker?.role === "user") {
-      this._overflowRecoveryAttempted = false;
-      const messageText = this._getUserMessageText(speaker);
-      if (messageText) {
-        const steeringIndex = this._steeringMessages.indexOf(messageText);
-        if (steeringIndex !== -1) {
-          this._steeringMessages.splice(steeringIndex, 1);
-          this._emitQueueUpdate();
-        } else {
-          const followUpIndex = this._followUpMessages.indexOf(messageText);
-          if (followUpIndex !== -1) {
-            this._followUpMessages.splice(followUpIndex, 1);
-            this._emitQueueUpdate();
-          }
-        }
-      }
+      this._handleUserMessageQueueRemoval(speaker);
     }
 
     // Emit to listeners (skip colon events and raw error—already converted)
@@ -1784,34 +1770,7 @@ export class AgentSession {
 
     // Handle session persistence
     if (event.type === "message:end" && speaker) {
-      if (
-        speaker.role === "user" ||
-        speaker.role === "assistant" ||
-        speaker.role === "tool"
-      ) {
-        this.sessionManager.appendMessage(speaker);
-      }
-
-      if (speaker.role === "assistant") {
-        this._lastAssistantMessage = speaker;
-        const assistantMsg = speaker;
-        if (assistantMsg.stopReason !== "error") {
-          this._overflowRecoveryAttempted = false;
-        }
-
-        if (assistantMsg.stopReason !== "error" && this._retryAttempt > 0) {
-          this._emit({
-            type: "auto_retry_end",
-            success: true,
-            attempt: this._retryAttempt,
-            requestId: this._currentRetryRequestId,
-            circuitBreakerKey: this._currentRetryCircuitBreakerKey,
-          });
-          this._retryAttempt = 0;
-          this._currentRetryRequestId = undefined;
-          this._currentRetryCircuitBreakerKey = undefined;
-        }
-      }
+      this._handleMessageEndPersistence(speaker);
     }
 
     // Check auto-retry and auto-compaction after agent completes
@@ -1819,27 +1778,76 @@ export class AgentSession {
       const msg = this._lastAssistantMessage;
       this._lastAssistantMessage = undefined;
 
-      if (this._isRetryableError(msg)) {
-        const didRetry = await this._handleRetryableError(msg);
-        if (didRetry) return;
+      await this._handleAgentEndCompleted(msg);
+    }
+  }
+
+  private _handleUserMessageQueueRemoval(speaker: any): void {
+    this._overflowRecoveryAttempted = false;
+    const messageText = this._getUserMessageText(speaker);
+    if (messageText) {
+      const steeringIndex = this._steeringMessages.indexOf(messageText);
+      if (steeringIndex !== -1) {
+        this._steeringMessages.splice(steeringIndex, 1);
+        this._emitQueueUpdate();
+      } else {
+        const followUpIndex = this._followUpMessages.indexOf(messageText);
+        if (followUpIndex !== -1) {
+          this._followUpMessages.splice(followUpIndex, 1);
+          this._emitQueueUpdate();
+        }
+      }
+    }
+  }
+
+  private _handleMessageEndPersistence(speaker: any): void {
+    if (speaker.role === "user" || speaker.role === "assistant" || speaker.role === "tool") {
+      this.sessionManager.appendMessage(speaker);
+    }
+
+    if (speaker.role === "assistant") {
+      this._lastAssistantMessage = speaker;
+      const assistantMsg = speaker;
+      if (assistantMsg.stopReason !== "error") {
+        this._overflowRecoveryAttempted = false;
       }
 
-      this._resolveRetry();
-
-      // Flush any pending bash messages from streaming
-      this._flushPendingBashMessages();
-
-      // Record performance metrics if tracking enabled
-      if (this._enablePerformanceTracking && this._performanceTracker) {
-        this._performanceTracker.record();
+      if (assistantMsg.stopReason !== "error" && this._retryAttempt > 0) {
+        this._emit({
+          type: "auto_retry_end",
+          success: true,
+          attempt: this._retryAttempt,
+          requestId: this._currentRetryRequestId,
+          circuitBreakerKey: this._currentRetryCircuitBreakerKey,
+        });
+        this._retryAttempt = 0;
+        this._currentRetryRequestId = undefined;
+        this._currentRetryCircuitBreakerKey = undefined;
       }
+    }
+  }
 
-      // Auto-compaction if enabled (handles both overflow and threshold)
-      const compactionConfig = this._config.compaction ?? {};
-      const autoCompact = compactionConfig.autoCompact !== false; // default true
-      if (autoCompact && msg) {
-        await this._checkCompaction(msg, false);
-      }
+  private async _handleAgentEndCompleted(message: any): Promise<void> {
+    if (this._isRetryableError(message)) {
+      const didRetry = await this._handleRetryableError(message);
+      if (didRetry) return;
+    }
+
+    this._resolveRetry();
+
+    // Flush any pending bash messages from streaming
+    this._flushPendingBashMessages();
+
+    // Record performance metrics if tracking enabled
+    if (this._enablePerformanceTracking && this._performanceTracker) {
+      this._performanceTracker.record();
+    }
+
+    // Auto-compaction if enabled (handles both overflow and threshold)
+    const compactionConfig = this._config.compaction ?? {};
+    const autoCompact = compactionConfig.autoCompact !== false; // default true
+    if (autoCompact && message) {
+      await this._checkCompaction(message, false);
     }
   }
 
