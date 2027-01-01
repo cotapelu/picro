@@ -37,7 +37,8 @@ export interface HttpRouteDeps {
   auth: HttpAuthManager;
   buildSnapshot: () => Record<string, unknown>;
   controller: InteractiveControllerLike;
-  sessionManager: any;
+  /** Chỉ /sessions cần — lấy entries. Tối thiểu, không phụ thuộc runtime type. */
+  sessionManager: { getEntries?(): unknown[] };
   idempotencyStore: InMemoryIdempotencyStore;
   getEditorState: () => { text: string; cursor: number };
   setEditorState: (state: { text: string; cursor: number }) => void;

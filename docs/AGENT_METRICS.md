@@ -2400,3 +2400,10 @@ management, and OOM safeguards all ported and working.
 - **Bẫy đã xử lý:** (1) `routeDeps.webDir` capture-by-value làm test override `webDir` sau start fail → đổi thành **getter live** (`get webDir() { return self.webDir; }`); (2) test chạm private `webTickets` → trỏ sang `auth.webTickets` (test đã `(server as any)` sẵn — behavior giữ nguyên); (3) complexity dispatchSimpleAction 26 + routes routeHealth unused deps → eslint-disable complexity (như file gốc) + `_deps`.
 - **Verification:** typecheck 0; lint 4 file = 0; `vp test run src/modes/http` → 97/97; `npm test` → **5265 pass / 0 fail**; `npm run check` → **11 errors** (12→11). Commit sẽ kèm docs.
 - **Lesson:** deps capture-by-value phá test-hook mutability → dùng getter live cho field test override; test reach-into-private khi refactor phải cập nhật đường dẫn truy cập (giữ nguyên intent).
+
+### Iteration 116b (2027-01-01) — Dọn smell http-server (theo yêu cầu review, không giảm error)
+
+- **Bỏ `as any`:** `routeDeps.sessionManager` — `AgentSessionRuntimeInterface` vốn có sẵn `sessionManager` được type, nên `(options.runtime as any).sessionManager` là thừa → đổi thành `options.runtime.sessionManager`. Trong routes, `HttpRouteDeps.sessionManager: any` → `{ getEntries?(): unknown[] }` (tối thiểu, giữ `?? {}` + `getEntries?.()` phòng thủ).
+- **DRY:** cast `this.options.controller as InteractiveControllerLike` lặp 4 chỗ (routeDeps/registerWebClient/buildSnapshot/WS action) → gom về 1 getter `controllerLike`. Cast còn 1 (trong getter).
+- **Verification:** typecheck 0; lint 2 file = 0; `vp test run src/modes/http` 97/97; `npm test` **5265 pass / 0 fail**; `npm run check` vẫn **11 errors** (cleanup type-safety/DRY, không phải tách file).
+- **Ghi chú:** KHÔNG đụng bridge (smell của bridge là hệ quả tất yếu của composition — ~40 delegate mỏng phải giữ contract; `applyCmd(msg:any)` nằm trong file đã eslint-disable). KHÔNG đổi design by-value/live của routeDeps (mutable-field đều immutable, không bug).

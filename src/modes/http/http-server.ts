@@ -75,14 +75,19 @@ export class HttpServer {
     this.routeDeps = {
       auth: this.auth,
       buildSnapshot: () => this.buildSnapshot(),
-      controller: options.controller as InteractiveControllerLike,
-      sessionManager: (options.runtime as any).sessionManager,
+      controller: this.controllerLike,
+      sessionManager: options.runtime.sessionManager,
       idempotencyStore: this.idempotencyStore,
       getEditorState: () => this.editorState,
       setEditorState: (state) => { this.editorState = state; },
       // arrow capture `this` lexical — đọc webDir live (test có thể override sau start).
       getWebDir: () => this.webDir,
     };
+  }
+
+  /** Cast tập trung 1 lần: controller cụ thể → contract Web dùng chung. */
+  private get controllerLike(): InteractiveControllerLike {
+    return this.options.controller as InteractiveControllerLike;
   }
 
   /** Token để nhúng vào URL khi mở Chrome --app (không log). */
@@ -258,7 +263,7 @@ export class HttpServer {
    */
   private registerWebClient(ws: WebSocket): void {
     this.clients.add(ws);
-    const c = this.options.controller as InteractiveControllerLike;
+    const c = this.controllerLike;
     const send = (obj: unknown): void => {
       if (ws.readyState === 1) ws.send(JSON.stringify(obj));
     };
@@ -322,7 +327,7 @@ export class HttpServer {
 
   /** Snapshot đồng bộ toàn bộ state contract cho Web pre-fetch (Rào cản 1). */
   buildSnapshot(): Record<string, unknown> {
-    const c = this.options.controller as InteractiveControllerLike;
+    const c = this.controllerLike;
     return {
       messages: c.getMessages(),
       status: c.getStatus(),
@@ -405,7 +410,7 @@ export class HttpServer {
 
     // Hành động contract qua WS (song song POST /api/action).
     if (msg.type === "action") {
-      const result = await dispatchAction(this.options.controller as InteractiveControllerLike, msg);
+      const result = await dispatchAction(this.controllerLike, msg);
       send({ type: "ack", action: msg.action, ok: true, result: result ?? null });
       return;
     }
