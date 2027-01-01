@@ -21,9 +21,9 @@
 ### Iteration 91 — src/runtime/resource-loader.ts ✅
 - [x] `reload` (104 dòng, 44 stmts) → tách 6 phase `_loadExtensions/_loadSkills/_loadPrompts/_loadThemes/_loadContextFiles/_loadSystemPrompts`; reload còn 8 dòng. Verify: lint = 0, runtime 842/842 pass.
 
-### Iteration 92 — src/runtime/settings-manager.ts
-- [ ] `withLock` (83 dòng).
-- [ ] Split file (1095 > 500).
+### Iteration 92 — src/runtime/settings-manager.ts ✅
+- [x] `withLock` (83 dòng) → tách `acquireLockWithRetry`/`acquireLock`/`recoverStaleLock` trong FileSettingsStorage.
+- [x] Split file (1095 → 482): `settings-types.ts` (interfaces+constants) + `settings-merge.ts` (deepMerge/migrate/mergeScopedSettingsContent) + `settings-storage.ts` (2 backend + load helpers) + `settings-tracker.ts` (ModifiedFieldsTracker); 25 setter → `setGlobalField`; 39 getter + 18 setter single-line; re-export giữ contract. Verify: lint 5 file = 0 error (2 warning pre-existing — test gọi qua `as any`), runtime 842/842 pass.
 
 ### Iteration 93 — src/runtime/agent-session-runtime.ts
 - [ ] `createAgentSessionRuntime` (123 dòng, 45 stmts).

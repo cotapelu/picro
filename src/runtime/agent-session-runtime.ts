@@ -14,49 +14,23 @@ import { AgentSession } from "../session/agent-session.js";
 import { createAgentSessionServices, createAgentSessionFromServices, type AgentSessionServices } from "../session/agent-session-services.js";
 import { SessionManager } from "../session/session-manager.js";
 import { computeContextUsage, type ContextUsage } from "../utils/context-usage.js";
-import type { Model } from "../llm/index.js";
+import { resolveRuntimeModel } from "./agent-session-runtime-model.js";
+import { copyTextToClipboard } from "./agent-session-runtime-clipboard.js";
 import { getLogger } from '../observability/logger.js';
 const logger = getLogger('picro');
 
-/**
- * AgentSessionRuntimeDiagnostic - Non-fatal issues collected during runtime creation
- */
-export interface AgentSessionRuntimeDiagnostic {
-  type: "info" | "warning" | "error";
-  message: string;
-}
-
-/**
- * CreateAgentSessionRuntimeFactory - Factory for creating runtime
- */
-export type CreateAgentSessionRuntimeFactory = (options: {
-  cwd: string;
-  agentDir: string;
-  sessionManager: SessionManager;
-  sessionStartEvent?: SessionStartEvent;
-}) => Promise<CreateAgentSessionRuntimeResult>;
-
-/**
- * Result returned by runtime creation
- */
-export interface CreateAgentSessionRuntimeResult {
-  session: AgentSession;
-  services: AgentSessionServices;
-  diagnostics: AgentSessionRuntimeDiagnostic[];
-  modelFallbackMessage?: string;
-}
-
-/**
- * Session start event metadata
- */
-export interface SessionStartEvent {
-  type: "session_start";
-  reason: "startup" | "new" | "resume" | "fork";
-  previousSessionFile?: string;
-}
-
-/** Timeout lệnh clipboard native (ms) — cùng giá trị với utils/clipboard.ts. */
-const CLIPBOARD_EXEC_TIMEOUT_MS = 2000;
+import type {
+  AgentSessionRuntimeDiagnostic,
+  CreateAgentSessionRuntimeFactory,
+  CreateAgentSessionRuntimeOptions,
+  SessionStartEvent,
+} from "./agent-session-runtime-types.js";
+export type {
+  AgentSessionRuntimeDiagnostic,
+  CreateAgentSessionRuntimeFactory,
+  CreateAgentSessionRuntimeResult,
+  SessionStartEvent,
+} from "./agent-session-runtime-types.js";
 
 /**
  * AgentSessionRuntime - The top-level runtime that owns everything
@@ -84,175 +58,69 @@ export class AgentSessionRuntime {
   /**
    * Get the current session (for internal use only)
    */
-  get session(): AgentSession {
-    return this._session;
-  }
-
+  get session(): AgentSession { return this._session; }
   /**
    * Get the current services
    */
-  get services(): AgentSessionServices {
-    return this._services;
-  }
-
+  get services(): AgentSessionServices { return this._services; }
   /**
    * Get the current working directory
    */
-  get cwd(): string {
-    return this._cwd;
-  }
-
+  get cwd(): string { return this._cwd; }
   /**
    * Get current thinking level
    */
-  get thinkingLevel(): "off" | "minimal" | "low" | "medium" | "high" | "xhigh" {
-    return this._session.thinkingLevel;
-  }
-
+  get thinkingLevel(): "off" | "minimal" | "low" | "medium" | "high" | "xhigh" { return this._session.thinkingLevel; }
   /**
    * Set thinking level
    */
-  setThinkingLevel(level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"): void {
-    this._session.setThinkingLevel(level);
-  }
-
+  setThinkingLevel(level: "off" | "minimal" | "low" | "medium" | "high" | "xhigh"): void { this._session.setThinkingLevel(level);}
   /**
    * Get current model (may be undefined if not configured)
    */
-  get model(): any {
-    return this._session.model;
-  }
-
+  get model(): any { return this._session.model; }
   /**
    * Get auth storage
    */
-  get authStorage(): any {
-    return this._services.authStorage;
-  }
-
+  get authStorage(): any { return this._services.authStorage; }
   /**
    * Get settings manager
    */
-  get settings(): any {
-    return this._services.settingsManager;
-  }
-
+  get settings(): any { return this._services.settingsManager; }
   /**
    * Prompt the agent (high-level API)
    */
-  async prompt(text: string, options?: { images?: unknown[] }): Promise<void> {
-    return this._session.prompt(text, options);
-  }
-
+  async prompt(text: string, options?: { images?: unknown[] }): Promise<void> { return this._session.prompt(text, options); }
   /**
    * Copy text to clipboard
    */
-  async copyToClipboard(text: string): Promise<void> {
-    // Try using clipboardy if available, fallback to pbcopy/paste/xclip
-    try {
-      // Dynamic import to avoid adding dependency if not used
-      const clipboardy = await import("clipboardy");
-      await clipboardy.default.write(text);
-    } catch {
-      // Fallback to native commands — F-20 (AUDIT.md): nội dung đi qua STDIN,
-      // KHÔNG nội suy vào chuỗi lệnh. Bản cũ `echo ${JSON.stringify(text)} | clip`
-      // cho phép injection: JSON.stringify không escape $(...) / backtick, nên
-      // text chứa chúng sẽ thực thi lệnh khi shell chạy.
-      const isWin = process.platform === "win32";
-      if (isWin) {
-        const { execSync } = await import("node:child_process");
-        execSync("clip", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
-      } else {
-        const { execSync } = await import("node:child_process");
-        if (process.env.CI) {
-          // In CI, clipboard may not work; just log
-          logger.info(`[clipboard] ${text}`);
-        } else {
-          try {
-            execSync("pbcopy", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
-          } catch {
-            try {
-              execSync("xclip -selection clipboard", { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: CLIPBOARD_EXEC_TIMEOUT_MS });
-            } catch {
-              logger.warn("Clipboard not available");
-            }
-          }
-        }
-      }
-    }
-  }
-
+  async copyToClipboard(text: string): Promise<void> { await copyTextToClipboard(text);}
   /**
    * Get diagnostics collected during setup
    */
-  get diagnostics(): readonly AgentSessionRuntimeDiagnostic[] {
-    return this._services.diagnostics;
-  }
-
+  get diagnostics(): readonly AgentSessionRuntimeDiagnostic[] { return this._services.diagnostics; }
   /**
    * Get model fallback message if any
    */
-  get modelFallbackMessage(): string | undefined {
-    return undefined;
-  }
-
+  get modelFallbackMessage(): string | undefined { return undefined; }
   // === Delegate session methods ===
-  get messages(): Array<{ role: string; content: unknown[] }> {
-    return this._session.messages;
-  }
-
-  get isStreaming(): boolean {
-    return this._session.isStreaming;
-  }
-
-  subscribe(listener: (event: any) => void): () => void {
-    return this._session.subscribe(listener);
-  }
-
-  abort(): void {
-    this._session.abort();
-  }
-
-  getSteeringMessages(): readonly string[] {
-    return this._session.getSteeringMessages();
-  }
-
-  getFollowUpMessages(): readonly string[] {
-    return this._session.getFollowUpMessages();
-  }
-
-  clearQueue(): { steering: string[]; followUp: string[] } {
-    return this._session.clearQueue();
-  }
-
-  getToolDefinition(name: string): any {
-    return this._session.getToolDefinition(name);
-  }
-
-  getTools(): Array<{ name: string; description: string; parameters: any }> {
-    return this._session.getTools();
-  }
-
-  getActiveTools(): string[] {
-    return this._session.getActiveTools();
-  }
-
-  setActiveTools(names: string[]): void {
-    this._session.setActiveTools(names);
-  }
-
+  get messages(): Array<{ role: string; content: unknown[] }> { return this._session.messages;}
+  get isStreaming(): boolean { return this._session.isStreaming; }
+  subscribe(listener: (event: any) => void): () => void { return this._session.subscribe(listener);}
+  abort(): void { this._session.abort();}
+  getSteeringMessages(): readonly string[] { return this._session.getSteeringMessages(); }
+  getFollowUpMessages(): readonly string[] { return this._session.getFollowUpMessages(); }
+  clearQueue(): { steering: string[]; followUp: string[] } { return this._session.clearQueue();}
+  getToolDefinition(name: string): any { return this._session.getToolDefinition(name); }
+  getTools(): Array<{ name: string; description: string; parameters: any }> { return this._session.getTools();}
+  getActiveTools(): string[] { return this._session.getActiveTools(); }
+  setActiveTools(names: string[]): void { this._session.setActiveTools(names);}
   async cycleModel(direction?: "forward" | "backward"): Promise<{ model: any; thinkingLevel?: string } | undefined> {
     return this._session.cycleModel(direction);
   }
 
-  async setModel(model: any): Promise<void> {
-    await this._session.setModel(model);
-  }
-
-  setAutoCompactionEnabled(enabled: boolean): void {
-    this._session.setAutoCompactionEnabled(enabled);
-  }
-
+  async setModel(model: any): Promise<void> { await this._session.setModel(model);}
+  setAutoCompactionEnabled(enabled: boolean): void { this._session.setAutoCompactionEnabled(enabled);}
   getContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined {
     return this._session.getContextUsage();
   }
@@ -292,54 +160,24 @@ export class AgentSessionRuntime {
     return this._session.getPerformanceStats();
   }
 
-  getTree(): any[] {
-    return this._session.getTree();
-  }
-
-  getLeafId(): string | null {
-    return this._session.getLeafId();
-  }
-
+  getTree(): any[] { return this._session.getTree(); }
+  getLeafId(): string | null { return this._session.getLeafId(); }
   async navigateTree(branchId: string, options?: { summarize?: boolean; customInstructions?: string }): Promise<{ cancelled: boolean; selectedText?: string }> {
     return this._session.navigateTree(branchId, options);
   }
 
-  getSessionStats(): any {
-    return this._session.getSessionStats();
-  }
-
-  getUserMessagesForForking(): Array<{ entryId: string; text: string }> {
-    return this._session.getUserMessagesForForking();
-  }
-
-  getLastAssistantText(): string | undefined {
-    return this._session.getLastAssistantText();
-  }
-
-  async compact(): Promise<void> {
-    await this._session.compact();
-  }
-
-  abortCompaction(): void {
-    this._session.abortCompaction();
-  }
-
-  abortRetry(): void {
-    this._session.abortRetry();
-  }
-
+  getSessionStats(): any { return this._session.getSessionStats(); }
+  getUserMessagesForForking(): Array<{ entryId: string; text: string }> { return this._session.getUserMessagesForForking();}
+  getLastAssistantText(): string | undefined { return this._session.getLastAssistantText(); }
+  async compact(): Promise<void> { await this._session.compact();}
+  abortCompaction(): void { this._session.abortCompaction();}
+  abortRetry(): void { this._session.abortRetry();}
   recordBashResult(command: string, output: string, exitCode: number, cancelled: boolean, truncated: boolean, fullOutputPath?: string, options?: { excludeFromContext?: boolean }): void {
     this._session.recordBashResult(command, output, exitCode, cancelled, truncated, fullOutputPath, options);
   }
 
-  abortBash(): void {
-    this._session.abortBash();
-  }
-
-  get sessionManager(): any {
-    return this._session.sessionManager;
-  }
-
+  abortBash(): void { this._session.abortBash();}
+  get sessionManager(): any { return this._session.sessionManager; }
   /**
    * Switch to a different session file
    */
@@ -550,16 +388,11 @@ export class AgentSessionRuntime {
    * Set a handler that's called before a session is invalidated (new/fork/resume).
    * Used by UI to clean up extension state.
    */
-  setBeforeSessionInvalidate(handler: () => void): void {
-    this._beforeSessionInvalidate = handler;
-  }
-
+  setBeforeSessionInvalidate(handler: () => void): void { this._beforeSessionInvalidate = handler;}
   /**
    * Set a handler that's called to rebind extensions when switching sessions.
    */
-  setRebindSession(handler: (sessionPath?: string) => Promise<void>): void {
-    this._rebindSession = handler;
-  }
+  setRebindSession(handler: (sessionPath?: string) => Promise<void>): void { this._rebindSession = handler;}
 }
 
 /**
@@ -570,90 +403,21 @@ export class AgentSessionRuntime {
  */
 export async function createAgentSessionRuntime(
   createRuntime: CreateAgentSessionRuntimeFactory,
-  options: {
-    cwd: string;
-    agentDir: string;
-    sessionManager?: SessionManager;
-    sessionStartEvent?: SessionStartEvent;
-    model?: any;
-    thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
-    scopedModels?: Array<{ model: any; thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" }>;
-    tools?: string[];
-    noTools?: "all" | "builtin";
-    customTools?: import("../agent/types.js").ToolDefinition[];
-  }
+  options: CreateAgentSessionRuntimeOptions,
 ): Promise<AgentSessionRuntime> {
-  const cwd = options.cwd;
-  const agentDir = options.agentDir;
-
-  // Ensure agent directory exists
-  if (!fs.existsSync(agentDir)) {
-    fs.mkdirSync(agentDir, { recursive: true });
-  }
+  ensureAgentDir(options.agentDir);
 
   // Create services
   const services = await createAgentSessionServices({
-    cwd,
-    agentDir,
+    cwd: options.cwd,
+    agentDir: options.agentDir,
   });
 
-  // Get or create session manager
-  let sessionManager: SessionManager;
-  if (options.sessionManager) {
-    sessionManager = options.sessionManager;
-  } else {
-    // Try to continue recent session, or create new
-    sessionManager = SessionManager.continueRecent(cwd, services.sessionDir);
-  }
+  // Get or create session manager (continue recent, or brand new)
+  const sessionManager = options.sessionManager ?? SessionManager.continueRecent(options.cwd, services.sessionDir);
 
   // Resolve model string to Model object if necessary
-  let resolvedModel: Model | undefined;
-  if (options.model) {
-    if (typeof options.model === 'string') {
-      // Try to find the model in the registry
-      // First, try with the default provider from settings if available
-      const defaultProvider = services.settingsManager.getDefaultProvider();
-      if (defaultProvider) {
-        const model = services.modelRegistry.find(defaultProvider, options.model);
-        if (model) {
-          resolvedModel = model;
-        }
-      }
-      // If not found, search all providers
-      if (!resolvedModel) {
-        const providers = services.modelRegistry.getProviders();
-        for (const provider of providers) {
-          const model = services.modelRegistry.find(provider, options.model);
-          if (model) {
-            resolvedModel = model;
-            break;
-          }
-        }
-      }
-    } else {
-      resolvedModel = options.model;
-    }
-  } else {
-    // Try to get model from existing session (resuming)
-    const sessionContext = sessionManager.buildSessionContext();
-    if (sessionContext.model) {
-      const restored = services.modelRegistry.find(sessionContext.model.provider, sessionContext.model.modelId);
-      if (restored && services.modelRegistry.hasConfiguredAuth(restored)) {
-        resolvedModel = restored;
-      }
-    }
-    // Fallback to settings default if not found
-    if (!resolvedModel) {
-      const defaultProvider = services.settingsManager.getDefaultProvider();
-      const defaultModelId = services.settingsManager.getDefaultModel();
-      if (defaultProvider && defaultModelId) {
-        const found = services.modelRegistry.find(defaultProvider, defaultModelId);
-        if (found) {
-          resolvedModel = found;
-        }
-      }
-    }
-  }
+  const resolvedModel = resolveRuntimeModel(services, sessionManager, options.model);
 
   // Create session from services
   const session = await createAgentSessionFromServices({
@@ -674,20 +438,34 @@ export async function createAgentSessionRuntime(
   // Create runtime
   const runtime = new AgentSessionRuntime(agent, session, services);
 
-  // Call custom factory if provided (for extensions)
-  if (createRuntime) {
-    const result = await createRuntime({
-      cwd,
-      agentDir,
-      sessionManager,
-      sessionStartEvent: options.sessionStartEvent,
-    });
-
-    // Merge diagnostics
-    if (result.diagnostics) {
-      services.diagnostics.push(...result.diagnostics);
-    }
-  }
+  // Call custom factory if provided (for extensions) + merge diagnostics
+  await applyCustomFactoryDiagnostics(createRuntime, services, {
+    cwd: options.cwd,
+    agentDir: options.agentDir,
+    sessionManager,
+    sessionStartEvent: options.sessionStartEvent,
+  });
 
   return runtime;
+}
+
+/** Ensure agent directory exists. */
+function ensureAgentDir(agentDir: string): void {
+  if (!fs.existsSync(agentDir)) {
+    fs.mkdirSync(agentDir, { recursive: true });
+  }
+}
+
+/** Gọi custom factory (extensions) và merge diagnostics vào services. */
+async function applyCustomFactoryDiagnostics(
+  createRuntime: CreateAgentSessionRuntimeFactory,
+  services: AgentSessionServices,
+  event: { cwd: string; agentDir: string; sessionManager: SessionManager; sessionStartEvent?: SessionStartEvent },
+): Promise<void> {
+  if (!createRuntime) return;
+  const result = await createRuntime(event);
+  // Merge diagnostics
+  if (result.diagnostics) {
+    services.diagnostics.push(...result.diagnostics);
+  }
 }

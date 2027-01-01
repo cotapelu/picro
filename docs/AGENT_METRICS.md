@@ -2196,3 +2196,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
 - **Lesson:** God class 800 dòng chủ yếu là accessor lặp lại: helper generic `setGlobalField` + single-line accessor giảm ~300 dòng không đổi ngữ nghĩa; tracking state tách thành collaborator class (snapshot eager giữ semantics write-queue); re-export `export *` giữ contract trong khi file chính gọn lại.
+
+### Iteration 93 (2027-01-01) — createAgentSessionRuntime tách model-resolution + split 693→471
+
+- **Focus:** (1) `createAgentSessionRuntime` (123 dòng, 45 stmts) → orchestration ~40 dòng: `ensureAgentDir`, `resolveRuntimeModel` (+3 helper: `findModelByStringRef`/`restoreModelFromSessionContext`/`resolveDefaultModelFromSettings` — giữ nguyên thứ tự ưu tiên default provider → mọi provider → session restore có auth → settings default), `applyCustomFactoryDiagnostics`. Options inline → interface `CreateAgentSessionRuntimeOptions`. (2) Split file 693→471: `agent-session-runtime-types.ts` (4 interface + options), `agent-session-runtime-model.ts`, `agent-session-runtime-clipboard.ts` (copyTextToClipboard + native fallback F-20 stdin — hành vi y nguyên, không đổi sang utils/clipboard.ts vì chain khác: không OSC52). (3) 37 delegate method single-line. Không circular import: types/model/clipboard không import runtime.
+- **Files Changed:** `src/runtime/agent-session-runtime.ts`, `agent-session-runtime-types.ts`/`-model.ts`/`-clipboard.ts` (NEW).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 4 file → 0 vi phạm (trước: 3); `npx vp test run src/runtime src/session src/modes/interactive` → 99 files / 2214 tests PASS; `npm run check` → **52 errors** (55→52).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
+- **Lesson:** Composition root lớn: tách phần resolve (pure) + clipboard (I/O riêng) + types sang module con theo ranh giới phụ thuộc — không vòng import vì module con không cần class chính; delegate accessor single-line giảm ~100 dòng không đổi ngữ nghĩa.
