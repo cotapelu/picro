@@ -2300,8 +2300,8 @@ export const MODELS = {
 			reasoning: false,
 			input: ["text"],
 			cost: { input: 0.2574, output: 1.0287, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: 128000,
-			maxTokens: 16000
+			contextWindow: 163840,
+			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"deepseek/deepseek-chat-v3-0324": {
 			id: "deepseek/deepseek-chat-v3-0324",
@@ -3561,7 +3561,7 @@ export const MODELS = {
 			input: ["text"],
 			cost: { input: 0.029, output: 0.03, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
-			maxTokens: 128000
+			maxTokens: 104857
 		} satisfies Model<"openai-completions">,
 		"mistralai/mistral-nemo:tee": {
 			id: "mistralai/mistral-nemo:tee",
@@ -4819,7 +4819,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text"],
-			cost: { input: 0.07, output: 0.2, cacheRead: 0.09, cacheWrite: 0 },
+			cost: { input: 0.07, output: 0.2, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
@@ -5108,7 +5108,7 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
-			contextWindow: 128000,
+			contextWindow: 40960,
 			maxTokens: 16384
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-coder": {
@@ -5251,7 +5251,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.26, output: 2.6, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.195, output: 1.56, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
@@ -5564,8 +5564,8 @@ export const MODELS = {
 			reasoning: true,
 			input: ["text", "image"],
 			cost: { input: 0.029, output: 0.175, cacheRead: 0.00145, cacheWrite: 0 },
-			contextWindow: 262144,
-			maxTokens: 262144
+			contextWindow: 1048576,
+			maxTokens: 235929
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen4-max": {
 			id: "qwen/qwen4-max",
