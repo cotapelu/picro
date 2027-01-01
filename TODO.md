@@ -14,12 +14,12 @@
 - [x] `score` (109 dòng, 55 stmts) — tách sub-scorers (`scoreKeywordMatches`/`scoreMatchBonuses`/`scorePhraseMatch`/`scoreFilePathMatch`/`scoreActionAndMetadata`/`applyActionMismatchPenalty`/`recencyFactor`) → `retrieval-scorer.ts`.
 - [x] Split file (610 → ~330): `retrieval-scorer.ts` + `retrieval-bm25.ts`; re-export `MemoryScorer` giữ contract. Verify: lint 3 file = 0, memory 179/179 pass.
 
-### Iteration 90 — src/memory/engine.ts
-- [ ] `recall` (105 dòng, 58 stmts).
-- [ ] Split file (549 > 500).
+### Iteration 90 — src/memory/engine.ts ✅
+- [x] `recall` (105 dòng, 58 stmts) → tách `selectCandidates`/`recordRecallMetrics`/`recordRetrievalEffects` + pure pipeline `rankCombinedResults`; recall còn ~40 dòng/24 stmts.
+- [x] Split file (549 → 459): `engine-recall.ts` (ACTION_SYNONYMS + extractQueryWords + prefilterMemories + rankCombinedResults, pure). Verify: lint = 0, memory 179/179 pass.
 
-### Iteration 91 — src/runtime/resource-loader.ts
-- [ ] `reload` (104 dòng, 44 stmts). *(file 427 dòng — không cần split)*
+### Iteration 91 — src/runtime/resource-loader.ts ✅
+- [x] `reload` (104 dòng, 44 stmts) → tách 6 phase `_loadExtensions/_loadSkills/_loadPrompts/_loadThemes/_loadContextFiles/_loadSystemPrompts`; reload còn 8 dòng. Verify: lint = 0, runtime 842/842 pass.
 
 ### Iteration 92 — src/runtime/settings-manager.ts
 - [ ] `withLock` (83 dòng).

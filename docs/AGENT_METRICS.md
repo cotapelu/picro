@@ -2178,3 +2178,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** Pipeline recall = 4 giai đoạn rõ ràng (candidate selection / retrieval / ranking / side-effects); tách pure functions ra file riêng vừa hết lỗi hàm vừa hết lỗi file mà test prefilter cũ vẫn chứng minh hành vi.
+
+### Iteration 91 (2027-01-01) — DefaultResourceLoader.reload (104 dòng) tách 6 phase load
+
+- **Focus:** Tách `reload` trong `src/runtime/resource-loader.ts` thành 6 phase method theo pattern `_initX` (đã dùng cho agent.ts Iteration 27): `_loadExtensions` (discover + error-capture + override + ExtensionRunner), `_loadSkills`, `_loadPrompts`, `_loadThemes`, `_loadContextFiles`, `_loadSystemPrompts` (gộp cả 2 override). `reload` còn 8 dòng orchestration.if/else → guard clause early-return trong từng phase (tương đương semantically).
+- **Files Changed:** `src/runtime/resource-loader.ts`.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/runtime/resource-loader.ts` → 0 vi phạm (trước: 2); `npx vp test run src/runtime` → 42 files / 842 tests PASS.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Loader nhiều nguồn tài nguyên = 1 phase method riêng mỗi nguồn; flag `noX` thành guard clause đầu phase thay vì if/else lồng trong một hàm lớn.

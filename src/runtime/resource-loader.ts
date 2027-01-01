@@ -170,7 +170,17 @@ export class DefaultResourceLoader implements ResourceLoader {
   private _initialized = false;
 
   async reload(): Promise<void> {
-    // Load extensions
+    await this._loadExtensions();
+    this._loadSkills();
+    this._loadPrompts();
+    this._loadThemes();
+    this._loadContextFiles();
+    this._loadSystemPrompts();
+    this._initialized = true;
+  }
+
+  /** Phát hiện + nạp extensions; lỗi discover không làm hỏng reload (ghi vào errors). */
+  private async _loadExtensions(): Promise<void> {
     let extensionsResult: LoadExtensionsResult;
     if (this._options.noExtensions) {
       extensionsResult = { extensions: [], errors: [], runtime: createExtensionRuntime() };
@@ -197,69 +207,74 @@ export class DefaultResourceLoader implements ResourceLoader {
     this._extensionsResult = extensionsResult;
     this._extensionRunner = new ExtensionRunner(extensionsResult.runtime);
     this._extensionRunner.loadExtensions(extensionsResult);
+  }
 
-    // Load skills
+  private _loadSkills(): void {
     if (this._options.noSkills) {
       this._skillsCache = [];
-    } else {
-      let skills = loadSkills({
-        cwd: this._cwd,
-        agentDir: this._agentDir,
-        skillPaths: this._options.additionalSkillPaths ?? [],
-        includeDefaults: true,
-      });
-      if (this._options.skillsOverride) {
-        const result = this._options.skillsOverride({ skills, diagnostics: [] });
-        skills = result.skills;
-      }
-      this._skillsCache = skills;
+      return;
     }
+    let skills = loadSkills({
+      cwd: this._cwd,
+      agentDir: this._agentDir,
+      skillPaths: this._options.additionalSkillPaths ?? [],
+      includeDefaults: true,
+    });
+    if (this._options.skillsOverride) {
+      const result = this._options.skillsOverride({ skills, diagnostics: [] });
+      skills = result.skills;
+    }
+    this._skillsCache = skills;
+  }
 
-    // Load prompt templates
+  private _loadPrompts(): void {
     if (this._options.noPromptTemplates) {
       this._promptsCache = [];
-    } else {
-      let prompts = loadPromptTemplates({
-        cwd: this._cwd,
-        agentDir: this._agentDir,
-        promptPaths: this._options.additionalPromptTemplatePaths ?? [],
-        includeDefaults: true,
-      });
-      if (this._options.promptsOverride) {
-        const result = this._options.promptsOverride({ prompts, diagnostics: [] });
-        prompts = result.prompts;
-      }
-      this._promptsCache = prompts;
+      return;
     }
+    let prompts = loadPromptTemplates({
+      cwd: this._cwd,
+      agentDir: this._agentDir,
+      promptPaths: this._options.additionalPromptTemplatePaths ?? [],
+      includeDefaults: true,
+    });
+    if (this._options.promptsOverride) {
+      const result = this._options.promptsOverride({ prompts, diagnostics: [] });
+      prompts = result.prompts;
+    }
+    this._promptsCache = prompts;
+  }
 
-    // Load themes
+  private _loadThemes(): void {
     if (this._options.noThemes) {
       this._themesCache = [];
-    } else {
-      let themesResult = loadThemes({
-        cwd: this._cwd,
-        agentDir: this._agentDir,
-        themePaths: this._options.additionalThemePaths ?? [],
-        includeDefaults: true,
-      });
-      if (this._options.themesOverride) {
-        themesResult = this._options.themesOverride(themesResult);
-      }
-      this._themesCache = themesResult.themes;
+      return;
     }
+    let themesResult = loadThemes({
+      cwd: this._cwd,
+      agentDir: this._agentDir,
+      themePaths: this._options.additionalThemePaths ?? [],
+      includeDefaults: true,
+    });
+    if (this._options.themesOverride) {
+      themesResult = this._options.themesOverride(themesResult);
+    }
+    this._themesCache = themesResult.themes;
+  }
 
-    // Load context files (AGENTS.md, CLAUDE.md)
+  private _loadContextFiles(): void {
     if (this._options.noContextFiles) {
       this._agentsFilesCache = [];
-    } else {
-      let agentsFiles = loadProjectContextFiles({ cwd: this._cwd, agentDir: this._agentDir });
-      if (this._options.agentsFilesOverride) {
-        agentsFiles = this._options.agentsFilesOverride(agentsFiles);
-      }
-      this._agentsFilesCache = agentsFiles;
+      return;
     }
+    let agentsFiles = loadProjectContextFiles({ cwd: this._cwd, agentDir: this._agentDir });
+    if (this._options.agentsFilesOverride) {
+      agentsFiles = this._options.agentsFilesOverride(agentsFiles);
+    }
+    this._agentsFilesCache = agentsFiles;
+  }
 
-    // System prompt
+  private _loadSystemPrompts(): void {
     this._systemPrompt = this._options.systemPrompt;
     this._appendSystemPrompt = this._options.appendSystemPrompt ?? [];
 
@@ -270,8 +285,6 @@ export class DefaultResourceLoader implements ResourceLoader {
     if (this._options.appendSystemPromptOverride) {
       this._appendSystemPrompt = this._options.appendSystemPromptOverride(this._appendSystemPrompt);
     }
-
-    this._initialized = true;
   }
 
   getExtensions(): LoadExtensionsResult {
