@@ -2241,3 +2241,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~50 phút.
 - **Lesson:** Async generator lồng nhau: dùng `yield*` + discriminated union return thay vì cờ `turnEnded/finalResultCandidate`; timing 4 biến local → 1 object mutable chia sẻ helper; else-break trong code cũ là dead branch (turnEnded chỉ set khi finalResult truthy) — đơn giản hóa thành return trực tiếp, hành vi không đổi.
+
+### Iteration 98 (2027-01-01) — openai-compatible: buildParams + stream tách helper + split 490→317+312
+
+- **Focus:** (1) `buildParams` (190 dòng, 74 stmts) → orchestration ~35 dòng: messages chuẩn hoá (`buildNormalizedMessages` + `dropEmptyAssistantTurns`), vòng lặp messages tách theo role (`appendConversationMessages` + `buildUserContentBlocks`/`buildAssistantMessage`/`buildToolResultMessage`), OpenRouter cache control/tools/reasoning/session-affinity/routing mỗi thứ 1 hàm. (2) `stream` (172 dòng, 92 stmts) → state `ChunkAccumulator` tường minh (output/blocks/currentBlock/chunkUsage/sawFinishReason) + `processChunk`/`applyTextDelta`/`applyReasoningDelta`/`applyToolCallDeltas`/`pushBlockEnd` (gom 4 chỗ push block-end trùng lặp)/`finalizeStream` (giữ nguyên dead-code `aborted` thứ 2 + 2 comment block lớn)/`pushStreamError`/`createStreamOutput`/`resolveApiKeyOrThrow` (F-03). (3) Split: `openai-compatible-params.ts` (312) — buildParams + 11 helper + OpenAICompatOptions + MAX_TOOL_RESULT_CHARS contract comment; main giữ stream cluster; re-export giữ contract consumers.
+- **Files Changed:** `src/llm/providers/openai-compatible.ts` (490→317), `openai-compatible-params.ts` (NEW 312).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 2 file → 0 vi phạm (trước: 4); `npx vp test run src/llm` → 26 files / 435 tests PASS (gồm openai-compatible.test + branches + additional-branches + usage); `npm run check` → **38 errors** (42→38).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
+- **Lesson:** Stream accumulator stateful: gom 5 biến local vào 1 object `ChunkAccumulator` giúp tách từng delta-handler mà không đổi thứ tự push event; helper `pushBlockEnd` loại bỏ 4 bản copy của cùng 1 push object. Ghi nhận `openai-compatible-types.ts` là types song song chết (parallel design không wire) — để nguyên, báo cáo.

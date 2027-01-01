@@ -45,9 +45,10 @@
 - [x] `executeLoop` (511 dòng, 143 stmts) → orchestration ~45 dòng + `_executeRound`/`_runStreamingRound`/`_runStreamRetryLoop`/`_processStreamEvent` (+done/error helpers)/`_evaluateStreamRetry`/`_retryStreamAttempt`/`_exhaustStreamRetries`/`_handleNonStreamingResponse`/`_handleTurnEnded`/`_failRunFromError`/`_createRunErrorResult`/`_createMaxRoundsResult`/`_emitAgentStart`/`_emitAgentEndResult`/`_emitDebugRunTiming`/`_createRunTimings`/`_buildLlmCallOptions`/`_openLlmStreamWithTimeout`/`_emitStreamMessageUpdate`/`_emitStreamRetrySuccessMetrics` + module `toProviderStreamError`/`StreamRunOutcome`/`RunTimings`/`STREAM_REQUEST_TIMEOUT_MS`. Verify: lint func = 0, agent 618/618 pass.
 - [ ] Split file (1833 > 500) — **CẦN QUYẾT ĐỊNH KIẾN TRÚC** (class AgentLoop stateful ~40 method; xem ghi chú cuối TODO.md).
 
-### Iteration 98 — src/llm/providers/openai-compatible.ts
-- [ ] `buildParams` (190 dòng, 74 stmts).
-- [ ] `stream` (172 dòng, 92 stmts). *(file < 500)*
+### Iteration 98 — src/llm/providers/openai-compatible.ts ✅
+- [x] `buildParams` (190 dòng, 74 stmts) → orchestration ~35 dòng + 9 helper (buildNormalizedMessages/appendConversationMessages/buildUserContentBlocks/buildAssistantMessage/buildToolResultMessage/applyOpenRouterCacheControl/applyToolsParam/applyReasoningParam/applySessionAffinity/applyOpenRouterRouting).
+- [x] `stream` (172 dòng, 92 stmts) → `ChunkAccumulator` state + processChunk/applyTextDelta/applyReasoningDelta/applyToolCallDeltas/pushBlockEnd/finalizeStream/pushStreamError/createStreamOutput/resolveApiKeyOrThrow.
+- [x] Split (490 → 317 + `openai-compatible-params.ts` 312; re-export buildParams/OpenAICompatOptions giữ contract). Verify: lint = 0, llm 435/435 pass. Ghi nhận: `openai-compatible-types.ts` là types song song chết (không ai import) — ngoài scope, không xóa.
 
 ### Iteration 99 — src/main.ts
 - [ ] `main` (372 dòng, 163 stmts, top-level limit 10) — tách phases.
