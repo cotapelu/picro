@@ -2372,3 +2372,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Trước khi tách/sửa file lớn, grep consumer TRƯỚC — có thể phát hiện dead module (tiết kiệm effort tách + tín hiệu cho người dùng quyết định xóa).
+
+### Iteration 114 (2027-01-01) — TextInput.tsx split: text-input-keys.ts
+
+- **Focus:** Tách `tui/ink/components/TextInput.tsx` (537 → 205): `text-input-keys.ts` (345) = toàn bộ pure key-handling cluster (insertAtCursor/deleteGrapheme/deleteWordBackward/handleDeleteKeys/handleWordOrLineDelete/deleteToLineStart/End/handleBracketedPaste/handleKillRingKeys/handleUndoKey/handleSubmitKey/handleEscapeKey/handleTabAndCtrlKeys/handleNavigationKey/handleCursorMovement/printableFor*/dispatchKey/handleInput + MIN_PRINTABLE_CHAR_CODE) — vốn đã là module functions không React, chỉ dời file. Component giữ state + apply + render.
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); components 84/84 + tui/ink 456/456 pass; `npm run check` → **13 errors** (14→13).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** File vượt giới hạn sát biên (537/500): cụm pure functions đã tách sẵn trong file — move nguyên cụm theo ranh giới "pure vs React" là split ít rủi ro nhất.
