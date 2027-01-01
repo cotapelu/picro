@@ -90,12 +90,12 @@ export class Agent {
 
   private readonly config: AgentConfig;
   private readonly emitter: EventEmitter;
-  private readonly toolExecutor: ToolExecutor;
+  private toolExecutor!: ToolExecutor;
   private contextBuilder?: ContextBuilder | null;
-  private readonly strategy: LoopStrategy;
-  private readonly runner: AgentLoop;
-  private readonly steeringQueue: MessageQueue;
-  private readonly followUpQueue: MessageQueue;
+  private strategy!: LoopStrategy;
+  private runner!: AgentLoop;
+  private steeringQueue!: MessageQueue;
+  private followUpQueue!: MessageQueue;
   private model?: Model;
   private llmComplete?: (
     context: Context,
@@ -132,7 +132,23 @@ export class Agent {
       ? this.createLogger(this.config.verbose ?? false)
       : new EventEmitter();
 
-    // Tool executor with config and registry
+    this._initToolExecutor();
+    this._registerProvidedTools();
+    this._initContextBuilder(model);
+    this._initStrategy();
+    this._initQueues();
+    this._initRunner();
+
+    // Set model if provided
+    if (model) {
+      this.setModel(model);
+    }
+  }
+
+  /**
+   * Khởi tạo ToolExecutor từ config; đăng ký handler legacy từ config.executor.handlers.
+   */
+  private _initToolExecutor(): void {
     this.toolExecutor = new ToolExecutor({
       timeout: this.config.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
       cacheEnabled: this.config.cacheResults ?? false,
@@ -154,7 +170,12 @@ export class Agent {
         });
       }
     }
-    // Register provided tools (built-in tools)
+  }
+
+  /**
+   * Đăng ký các tool được cung cấp (chỉ register nếu có handler).
+   */
+  private _registerProvidedTools(): void {
     for (const tool of this.tools) {
       // Only register if a handler is present
       const anyTool = tool as any;
@@ -171,17 +192,25 @@ export class Agent {
         };
         // Preserve readOnly so the executor knows whether this tool's results
         // are cache-safe (read-only) or must invalidate the cache (mutating).
-        if ((anyTool as any).readOnly !== undefined) {
-          (toolDef as any).readOnly = (anyTool as any).readOnly;
+        if (anyTool.readOnly !== undefined) {
+          (toolDef as any).readOnly = anyTool.readOnly;
         }
         this.toolExecutor.register(toolDef);
       }
     }
+  }
 
-    // Context builder (undefined when convertToLlm owns message conversion)
+  /**
+   * Tạo context builder (undefined khi convertToLlm owns message conversion).
+   */
+  private _initContextBuilder(model?: Model): void {
     this.contextBuilder = this._createContextBuilder(model) ?? undefined;
+  }
 
-    // Loop strategy
+  /**
+   * Chọn loop strategy theo config.
+   */
+  private _initStrategy(): void {
     let strategyName:
       | "react"
       | "plan-solve"
@@ -195,8 +224,12 @@ export class Agent {
         this.config.toolExecutionMode === "sequential" ? "simple" : "react";
     }
     this.strategy = LoopStrategyFactory.create(strategyName);
+  }
 
-    // Queues: map queueMode to internal MessageQueue modes
+  /**
+   * Tạo steering/followUp queues (map queueMode sang mode nội bộ).
+   */
+  private _initQueues(): void {
     const mapQueue = (mode: QueueMode) =>
       mode === "all" ? "drain-all" : "dequeue-one";
     this.steeringQueue = new MessageQueue(
@@ -205,8 +238,12 @@ export class Agent {
     this.followUpQueue = new MessageQueue(
       mapQueue(this.config.followUpMode ?? "all"),
     );
+  }
 
-    // Runner – pass wrappers that forward to the current llmComplete/llmStream providers.
+  /**
+   * Tạo runner – pass wrappers that forward to the current llmComplete/llmStream providers.
+   */
+  private _initRunner(): void {
     this.runner = new AgentLoop(
       this.config,
       this.emitter,
@@ -224,11 +261,6 @@ export class Agent {
       },
       this.tools,
     );
-
-    // Set model if provided
-    if (model) {
-      this.setModel(model);
-    }
   }
 
   /** Get the underlying AgentLoop (for metrics, advanced control) */

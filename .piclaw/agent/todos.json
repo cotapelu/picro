@@ -134,8 +134,8 @@
     {
       "id": "task-23",
       "content": "Refactor hàm/file vượt max-lines-per-function/max-statements/max-lines",
-      "status": "pending",
-      "notes": "Ví dụ: Editor.tsx (381 dòng), Keys.ts parseKey/matchesKey, App.tsx renderOverlay, system-theme.ts generateSystemThemeColors, Latex.ts parseCommand, StdinBuffer.process, ScrollView._runAutoCompaction, clipboard-image readClipboardImage, http-controller-bridge handleServerMessage, truncateHead, flattenTree..."
+      "status": "in_progress",
+      "notes": "Đã tách các hàm vượt giới hạn: (1) Agent constructor (src/agent/agent.ts) -> _initToolExecutor/_registerProvidedTools/_initContextBuilder/_initStrategy/_initQueues/_initRunner; (2) buildSessionInfo (src/session/session-manager-helpers.ts) -> readSessionFile + buildSessionInfoFromEntries + accumulateMessageStats; (3) buildSessionContext (122 dòng) -> buildByIdMap + resolveLeaf + collectPath + deriveSessionState + appendMessageToList/appendKeptEntriesBeforeCompaction/appendPathEntries/appendPathMessages; (4) renderLayout (src/ui-shared/latex/Latex.ts) -> nodeToLayout. Xác minh: typecheck PASS; src/agent 39 files/618 tests PASS; src/session 47 files/1044 tests PASS; Latex.test 156 tests PASS; full suite 282/283 files (1 fail pre-existing: src/events/logger-roles.test.ts do logger.info thay console.log mà test mock console.log). Còn lại: executeLoop (569), compact (68), parseCommand (90), _processTurnWithTools (76), _processTurnWithoutTools (118), file-level max-lines trên nhiều file."
     },
     {
       "id": "task-24",
@@ -154,7 +154,25 @@
       "status": "completed",
       "notes": "Đã xong cùng task-20: no-console 138 → 0, no-unused-vars 1 → 0.",
       "details": "console.* → logger.* (src/observability/logger.ts getLogger) trên 34 file; test liên quan cập nhật mock logger."
+    },
+    {
+      "id": "task-27",
+      "content": "Refactor src/agent/agent.ts constructor (115 dòng) — tách thành init methods theo pattern _initX",
+      "status": "completed",
+      "notes": "Constructor Agent (115 dòng) tách thành _initToolExecutor, _registerProvidedTools, _initContextBuilder, _initStrategy, _initQueues, _initRunner (mỗi method ≤50 dòng). 5 field dùng definite assignment (!). typecheck PASS; 39 file test src/agent (618 tests) PASS. File max-lines (1034>500) vẫn còn — xử lý ở mục file-level TODO."
+    },
+    {
+      "id": "task-28",
+      "content": "Refactor src/agent/agent-loop.ts: executeLoop (569 dòng, 162 stmts), _processTurnWithTools (76 dòng), _processTurnWithou",
+      "status": "in_progress",
+      "notes": "Đã xong: _processTurnWithTools (76 dòng) tách thành _failTruncatedToolCallsIfAny + _executeTools + thân chính; _processTurnWithoutTools (118 dòng) tách thành _extractTurnOutcome + _resolveTurnTruncation + _injectTruncationHint. executeLoop (569 dòng, 162 stmts) vẫn còn — cần tách streaming branch (async generator) + per-round prepare. Xác minh: typecheck PASS; src/agent 39 files/618 tests PASS."
+    },
+    {
+      "id": "task-29",
+      "content": "Refactor src/session/session-manager-helpers.ts buildSessionContext (122 dòng, 47 stmts)",
+      "status": "completed",
+      "notes": "buildSessionContext (122 dòng) tách thành buildByIdMap + resolveLeaf + collectPath + deriveSessionState + appendMessageToList/appendKeptEntriesBeforeCompaction/appendPathEntries/appendPathMessages. typecheck PASS; 47 file test src/session (1044 tests) PASS."
     }
   ],
-  "nextId": 27
+  "nextId": 30
 }

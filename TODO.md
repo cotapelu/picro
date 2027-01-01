@@ -6,13 +6,8 @@ File-level `max-lines` max = 500 dòng.
 
 ## P0 — hàm/method lớn (vượt 50 dòng)
 
-### src/agent/agent.ts
-- constructor (115 dòng) — tách field initializers + factory methods.
-
 ### src/agent/agent-loop.ts
 - `executeLoop` (569 dòng, 162 stmts) — tách từng vòng lặp/iter xử lý turn.
-- `_processTurnWithTools` (76 dòng, 34 stmts).
-- `_processTurnWithoutTools` (118 dòng, 36 stmts).
 
 ### src/agent/tool-executor.ts
 - `execute` (275 dòng, 83 stmts).
@@ -20,7 +15,6 @@ File-level `max-lines` max = 500 dòng.
 ### src/agent/proxy-stream.ts
 - `createProxyStream` (108 dòng).
 - async generator của `createProxyStream` (104 dòng, 36 stmts).
-- `processProxyEvent` đã xong (0 còn).
 
 ### src/llm/providers/openai-compatible.ts
 - `buildParams` (190 dòng, 74 stmts).
@@ -31,11 +25,11 @@ File-level `max-lines` max = 500 dòng.
 
 ### src/memory/engine.ts
 - `recall` (105 dòng).
-- File max-lines (549>500).
+- File max-lines (548>500).
 
 ### src/memory/retrieval.ts
 - `score` (109 dòng).
-- File max-lines (610>500).
+- File max-lines (609>500).
 
 ### src/modes/http/http-server.ts
 - `start` (85 dòng), hàm 83 dòng — tách phase khởi tạo.
@@ -62,10 +56,6 @@ File-level `max-lines` max = 500 dòng.
 
 ### src/session/branch-summarization.ts
 - `generateBranchSummary` (97 dòng, 38 stmts).
-
-### src/session/session-manager-helpers.ts
-- `buildSessionInfo` (72 dòng, 36 stmts).
-- `buildSessionContext` (122 dòng).
 
 ### src/tools/bash-tool.ts
 - `executeBash` (149 dòng).
@@ -97,11 +87,9 @@ File-level `max-lines` max = 500 dòng.
 - `generateSystemThemeColors` (110 dòng, 73 stmts).
 
 ### src/ui-shared/latex/Latex.ts
-- `renderLayout` (78 dòng).
 - `parseCommand` (90 dòng, 70 stmts).
 
 ## File-level max-lines (>500 dòng)
-src/agent/agent-loop.ts (1637), src/agent/agent.ts (1002), src/agent/retry-policy.ts (637), src/agent/tool-executor.ts (778), src/extensions/types.ts (582), src/main.ts (632), src/memory/engine.ts (549), src/memory/retrieval.ts (610), src/modes/http/http-server.ts (953), src/modes/interactive/interactive-controller.ts (2927), src/runtime/agent-session-runtime.ts (693), src/runtime/settings-manager.ts (1095), src/session/agent-session.ts (2331), src/session/compaction.ts (722), src/session/session-manager-helpers.ts (556), src/session/session-manager.ts (785), src/tui/ink/App.tsx (927), src/tui/ink/components/Editor.tsx (1763), src/tui/ink/components/MarkdownRenderer.tsx (534), src/tui/ink/components/TextInput.tsx (537), src/tui/ink/core/Keys.ts (817), src/tui/ink/core/Terminal.ts (774), src/tui/ink/core/TUI.ts (531), src/tui/ink/theme/theme.ts (660), src/ui-shared/color/Colors.ts (543), src/ui-shared/latex/Latex.ts (686), src/web/http-controller-bridge.ts (652).
-
+src/agent/agent-loop.ts (1700), src/agent/agent.ts (1034), src/agent/retry-policy.ts (637), src/agent/tool-executor.ts (778), src/extensions/types.ts (581), src/main.ts (632), src/memory/engine.ts (548), src/memory/retrieval.ts (609), src/modes/http/http-server.ts (953), src/modes/interactive/interactive-controller.ts (2927), src/runtime/agent-session-runtime.ts (693), src/runtime/settings-manager.ts (1094), src/session/agent-session.ts (2331), src/session/compaction.ts (722), src/session/session-manager-helpers.ts (608), src/session/session-manager.ts (785), src/tui/ink/App.tsx (927), src/tui/ink/components/Editor.tsx (1763), src/tui/ink/components/MarkdownRenderer.tsx (533), src/tui/ink/components/TextInput.tsx (537), src/tui/ink/core/Keys.ts (816), src/tui/ink/core/Terminal.ts (773), src/tui/ink/core/TUI.ts (530), src/tui/ink/theme/theme.ts (659), src/ui-shared/color/Colors.ts (543), src/ui-shared/latex/Latex.ts (691), src/web/http-controller-bridge.ts (652).
 ## Warnings (79) — chưa xử lý
 Xem `npx vp lint` output (warning, không phải error).

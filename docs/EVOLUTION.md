@@ -546,3 +546,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Verify**: `npx tsc --noEmit` clean (0 errors); `npm test` 5154/5154 pass (277 files); `npm run build` pass; eslint: 0 errors (119 warnings).
 - **Remaining hotspots**: interactive-controller.ts (complexity errors: `refreshStatusFromSession` 30, `loadTranscriptFromSession` 18, `getTranscript` 18, `buildSettingRows` 11, `runCommand` 120, `sendMessage` 20, …; file-level max-lines 2643 > 300), session-manager.ts (~25 warnings).
 - **Planned**: Tiếp tục giảm complexity của `refreshStatusFromSession` (30) và `runCommand` (120) — hai function lớn nhất còn lại.
+
+## Update (Iteration 74 - 2027-01-01) — Giảm max-lines-per-function: Agent constructor, buildSessionInfo/buildSessionContext, renderLayout, _processTurnWithTools/_processTurnWithoutTools
+
+- **Done:** Đã tách các hàm chỉ vượt 50 dòng mà không đụng executeLoop: Agent constructor (src/agent/agent.ts), buildSessionInfo + buildSessionContext (src/session/session-manager-helpers.ts), renderLayout (src/ui-shared/latex/Latex.ts), _processTurnWithTools + _processTurnWithoutTools (src/agent/agent-loop.ts).
+- **Verify:** typecheck 0 lỗi; src/agent 618/618, src/session 1044/1044, Latex.test 156/156 tests PASS; full suite 282/283 files (2 fail pre-existing logger-roles).
+- **Remaining hotspots:** executeLoop (569 dòng, 162 stmts) trong src/agent/agent-loop.ts; các file-level max-lines (~25 file >500 dòng); parseCommand (90 dòng, 70 stmts) trong ui-shared/latex; compact (68), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong src/session/agent-session.ts.
+- **Planned:** Tiếp executeLoop theo thiết kế: extract streaming branch thành async generator (yield event) + extract per-round prepare; rồi các hotspot còn lại theo thứ tự TODO.md.

@@ -250,6 +250,52 @@ function joinLayouts(layouts: readonly Layout[]): Layout {
   return { lines, width: layouts.reduce((w, l) => w + l.width, 0), baseline };
 }
 
+function nodeToLayout(node: LayoutNode, nodes: readonly LayoutNode[]): Layout {
+  if (node.type === "fraction") {
+    const num = renderLayout(node.numerator ?? "", nodes);
+    const den = renderLayout(node.denominator ?? "", nodes);
+    const contentWidth = Math.max(num.width, den.width, 1);
+    const width = contentWidth + 2;
+    return {
+      lines: [
+        ...num.lines.map((l) => padLayoutLine(l, width, true)),
+        ` ${"─".repeat(contentWidth)} `,
+        ...den.lines.map((l) => padLayoutLine(l, width, true)),
+      ],
+      width,
+      baseline: num.lines.length,
+    };
+  }
+  if (node.type === "operator") {
+    const contentWidth = Math.max(
+      visibleWidth(node.operator ?? ""),
+      node.lower === undefined ? 0 : visibleWidth(node.lower),
+      node.upper === undefined ? 0 : visibleWidth(node.upper),
+    );
+    const lines: string[] = [];
+    if (node.upper !== undefined) lines.push(`${padLayoutLine(node.upper, contentWidth, true)} `);
+    lines.push(`${padLayoutLine(node.operator ?? "", contentWidth, true)} `);
+    if (node.lower !== undefined) lines.push(`${padLayoutLine(node.lower, contentWidth, true)} `);
+    return { lines, width: contentWidth + 1, baseline: node.upper === undefined ? 0 : 1 };
+  }
+  if (node.type === "script") {
+    const upper = node.upper === undefined ? undefined : renderLayout(node.upper, nodes);
+    const lower = node.lower === undefined ? undefined : renderLayout(node.lower, nodes);
+    const width = Math.max(upper?.width ?? 0, lower?.width ?? 0);
+    return {
+      lines: [
+        ...(upper?.lines.map((l) => padLayoutLine(l, width)) ?? []),
+        PROTECTED_SPACE.repeat(width),
+        ...(lower?.lines.map((l) => padLayoutLine(l, width)) ?? []),
+      ],
+      width,
+      baseline: upper?.lines.length ?? 0,
+    };
+  }
+  const width = Math.max(0, ...(node.lines ?? []).map((l) => visibleWidth(l)));
+  return { lines: (node.lines ?? []).map((l) => padLayoutLine(l, width)), width, baseline: node.baseline ?? 0 };
+}
+
 function renderLayout(source: string, nodes: readonly LayoutNode[]): Layout {
   const rendered: string[] = [];
   let firstBaseline = 0;
@@ -268,48 +314,7 @@ function renderLayout(source: string, nodes: readonly LayoutNode[]): Layout {
         const text = trimmed ? trimmed : " ";
         layouts.push({ lines: [text], width: visibleWidth(text), baseline: 0 });
       }
-      if (node.type === "fraction") {
-        const num = renderLayout(node.numerator ?? "", nodes);
-        const den = renderLayout(node.denominator ?? "", nodes);
-        const contentWidth = Math.max(num.width, den.width, 1);
-        const width = contentWidth + 2;
-        layouts.push({
-          lines: [
-            ...num.lines.map((l) => padLayoutLine(l, width, true)),
-            ` ${"─".repeat(contentWidth)} `,
-            ...den.lines.map((l) => padLayoutLine(l, width, true)),
-          ],
-          width,
-          baseline: num.lines.length,
-        });
-      } else if (node.type === "operator") {
-        const contentWidth = Math.max(
-          visibleWidth(node.operator ?? ""),
-          node.lower === undefined ? 0 : visibleWidth(node.lower),
-          node.upper === undefined ? 0 : visibleWidth(node.upper),
-        );
-        const lines: string[] = [];
-        if (node.upper !== undefined) lines.push(`${padLayoutLine(node.upper, contentWidth, true)} `);
-        lines.push(`${padLayoutLine(node.operator ?? "", contentWidth, true)} `);
-        if (node.lower !== undefined) lines.push(`${padLayoutLine(node.lower, contentWidth, true)} `);
-        layouts.push({ lines, width: contentWidth + 1, baseline: node.upper === undefined ? 0 : 1 });
-      } else if (node.type === "script") {
-        const upper = node.upper === undefined ? undefined : renderLayout(node.upper, nodes);
-        const lower = node.lower === undefined ? undefined : renderLayout(node.lower, nodes);
-        const width = Math.max(upper?.width ?? 0, lower?.width ?? 0);
-        layouts.push({
-          lines: [
-            ...(upper?.lines.map((l) => padLayoutLine(l, width)) ?? []),
-            PROTECTED_SPACE.repeat(width),
-            ...(lower?.lines.map((l) => padLayoutLine(l, width)) ?? []),
-          ],
-          width,
-          baseline: upper?.lines.length ?? 0,
-        });
-      } else {
-        const width = Math.max(0, ...(node.lines ?? []).map((l) => visibleWidth(l)));
-        layouts.push({ lines: (node.lines ?? []).map((l) => padLayoutLine(l, width)), width, baseline: node.baseline ?? 0 });
-      }
+      layouts.push(nodeToLayout(node, nodes));
       position = index + match[0].length;
       previous = node;
     }

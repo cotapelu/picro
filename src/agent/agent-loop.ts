@@ -1439,15 +1439,12 @@ export class AgentLoop {
     }
   }
 
-  private async _processTurnWithTools(
+  private async _failTruncatedToolCallsIfAny(
     toolCalls: ToolCallData[],
     isStreaming: boolean,
     finalMessage: any,
     response: LLMResponse | null,
-    combinedSignal: AbortSignal,
-    followUpQueue: MessageQueue,
-    roundStartTime: number,
-  ): Promise<{ needNextTurn: boolean; finalResult?: AgentRunResult; toolExecutionTime: number }> {
+  ): Promise<boolean> {
     // Fail tool calls when the response did not finish normally. A provider
     // error mid-stream leaves salvaged/partial toolcall deltas behind
     // (openai-compatible parses partial JSON incrementally); executing them
@@ -1467,9 +1464,17 @@ export class AgentLoop {
         this.state.history.push(msg);
       }
       await this._emitDebugRoundTiming(0, 0, isStreaming);
-      return { needNextTurn: true, toolExecutionTime: 0 };
+      return true;
     }
+    return false;
+  }
 
+  private async _executeTools(
+    toolCalls: ToolCallData[],
+    combinedSignal: AbortSignal,
+    roundStartTime: number,
+    isStreaming: boolean,
+  ): Promise<{ toolResults: ToolResult[]; toolExecutionTime: number }> {
     this.truncationContinuations = 0; // a tool round-trip means real progress — fresh budget
     const toolContext: ToolContext = {
       round: this.state.round,
@@ -1504,6 +1509,29 @@ export class AgentLoop {
 
     await this._emitDebugRoundTiming(roundStartTime, toolExecutionTime, isStreaming);
 
+    return { toolResults, toolExecutionTime };
+  }
+
+  private async _processTurnWithTools(
+    toolCalls: ToolCallData[],
+    isStreaming: boolean,
+    finalMessage: any,
+    response: LLMResponse | null,
+    combinedSignal: AbortSignal,
+    followUpQueue: MessageQueue,
+    roundStartTime: number,
+  ): Promise<{ needNextTurn: boolean; finalResult?: AgentRunResult; toolExecutionTime: number }> {
+    if (await this._failTruncatedToolCallsIfAny(toolCalls, isStreaming, finalMessage, response)) {
+      return { needNextTurn: true, toolExecutionTime: 0 };
+    }
+
+    const { toolResults, toolExecutionTime } = await this._executeTools(
+      toolCalls,
+      combinedSignal,
+      roundStartTime,
+      isStreaming,
+    );
+
     const followUpResult = await this._handleFollowUpAfterTools(followUpQueue, toolExecutionTime);
     if (followUpResult.handled) {
       return { needNextTurn: followUpResult.needNextTurn, toolExecutionTime: followUpResult.toolExecutionTime };
@@ -1516,23 +1544,81 @@ export class AgentLoop {
     return { needNextTurn: true, toolExecutionTime };
   }
 
-  private async _processTurnWithoutTools(
+  private async _injectTruncationHint(): Promise<void> {
+    this.truncationContinuations += 1;
+    const hint =
+      "[System notice: your previous reply was cut off before finishing. " +
+      "Continue exactly from where you stopped — do NOT repeat yourself. " +
+      "If you were about to call a tool, re-issue the tool call with complete arguments.]";
+    this.state.history.push({
+      role: "user",
+      content: [{ type: "text", text: hint }],
+      timestamp: Date.now(),
+    } as any);
+    await this.emitter.emit({
+      type: "truncated_continue",
+      timestamp: Date.now(),
+      round: this.state.round,
+      continuation: this.truncationContinuations,
+      max: this.MAX_TRUNCATION_CONTINUATIONS,
+    } as any);
+  }
+
+  private async _resolveTurnTruncation(
+    stopReason: StopReason | undefined,
+    errorMessage: string | undefined,
+    response: LLMResponse | null,
+  ): Promise<{ cutOff: boolean; streamEndedEarly: boolean; truncationError: string | undefined }> {
+    // A turn cut off by the output-token limit is NOT a successful answer.
+    // Unlike pi-mono (whose loop simply ends here), picro gives the model a
+    // bounded number of continuation attempts: inject a short steering note and
+    // let the run resume where it stopped. Capped so a model that endlessly
+    // spends its whole budget on reasoning cannot loop forever.
+    const truncated = stopReason === "length";
+    // Provider closed the stream without sending a finish_reason (e.g. local
+    // harness cutting the connection early). The reply is incomplete — treat it
+    // like truncation so the agent can resume instead of landing on `ready`
+    // with a half-finished answer.
+    const streamCutEarly =
+      stopReason === "error" &&
+      (typeof errorMessage === "string" &&
+        errorMessage.includes("Stream ended without a finish_reason") ||
+        (response as any)?._streamCutEarly === true);
+
+    const canContinue =
+      (truncated || streamCutEarly) && this.truncationContinuations < this.MAX_TRUNCATION_CONTINUATIONS;
+    if (canContinue) {
+      await this._injectTruncationHint();
+      return { cutOff: true, streamEndedEarly: false, truncationError: undefined };
+    }
+    if (!truncated && !streamCutEarly) {
+      this.truncationContinuations = 0;
+    }
+    const streamEndedEarly = truncated || streamCutEarly;
+    const truncationError = streamEndedEarly
+      ? `[ERROR] Agent Turn - model output was cut off before finishing. ` +
+        (streamCutEarly
+          ? "The provider closed the stream without a finish_reason. Retry, or check provider status if it persists."
+          : "lower the thinking level (/thinking) or split the request into smaller steps.")
+      : undefined;
+
+    if (streamEndedEarly) {
+      await this.emitter.emit({
+        type: "error",
+        timestamp: Date.now(),
+        round: this.state.round,
+        message: truncationError,
+      } as any);
+    }
+
+    return { cutOff: false, streamEndedEarly, truncationError };
+  }
+
+  private _extractTurnOutcome(
     isStreaming: boolean,
     finalMessage: any,
     response: LLMResponse | null,
-    followUpQueue: MessageQueue,
-  ): Promise<{ needNextTurn: boolean; finalResult?: AgentRunResult; toolExecutionTime?: number }> {
-    const followUpTurns = await this.followUpManager.collect(
-      followUpQueue,
-      this.config.getFollowUpMessages,
-      this.config.debug,
-    );
-    if (followUpTurns.length > 0) {
-      this.state.history.push(...followUpTurns);
-      this.lastTurnNewMessages.push(...followUpTurns);
-      return { needNextTurn: true };
-    }
-
+  ): { finalAnswer: string; stopReason: StopReason | undefined; errorMessage: string | undefined } {
     let finalAnswer: string;
     let stopReason: StopReason | undefined;
     let errorMessage: string | undefined;
@@ -1560,64 +1646,42 @@ export class AgentLoop {
       errorMessage = response?.errorMessage;
     }
 
-    // A turn cut off by the output-token limit is NOT a successful answer.
-    // Unlike pi-mono (whose loop simply ends here), picro gives the model a
-    // bounded number of continuation attempts: inject a short steering note and
-    // let the run resume where it stopped. Capped so a model that endlessly
-    // spends its whole budget on reasoning cannot loop forever.
-    const truncated = stopReason === "length";
-    // Provider closed the stream without sending a finish_reason (e.g. local
-    // harness cutting the connection early). The reply is incomplete — treat it
-    // like truncation so the agent can resume instead of landing on `ready`
-    // with a half-finished answer.
-    const streamCutEarly =
-      stopReason === "error" &&
-      (typeof errorMessage === "string" &&
-        errorMessage.includes("Stream ended without a finish_reason") ||
-        (response as any)?._streamCutEarly === true);
+    return { finalAnswer, stopReason, errorMessage };
+  }
 
-    const canContinue =
-      (truncated || streamCutEarly) && this.truncationContinuations < this.MAX_TRUNCATION_CONTINUATIONS;
-    if (canContinue) {
-      this.truncationContinuations += 1;
-      const hint =
-        "[System notice: your previous reply was cut off before finishing. " +
-        "Continue exactly from where you stopped — do NOT repeat yourself. " +
-        "If you were about to call a tool, re-issue the tool call with complete arguments.]";
-      this.state.history.push({
-        role: "user",
-        content: [{ type: "text", text: hint }],
-        timestamp: Date.now(),
-      } as any);
-      await this.emitter.emit({
-        type: "truncated_continue",
-        timestamp: Date.now(),
-        round: this.state.round,
-        continuation: this.truncationContinuations,
-        max: this.MAX_TRUNCATION_CONTINUATIONS,
-      } as any);
+  private async _processTurnWithoutTools(
+    isStreaming: boolean,
+    finalMessage: any,
+    response: LLMResponse | null,
+    followUpQueue: MessageQueue,
+  ): Promise<{ needNextTurn: boolean; finalResult?: AgentRunResult; toolExecutionTime?: number }> {
+    const followUpTurns = await this.followUpManager.collect(
+      followUpQueue,
+      this.config.getFollowUpMessages,
+      this.config.debug,
+    );
+    if (followUpTurns.length > 0) {
+      this.state.history.push(...followUpTurns);
+      this.lastTurnNewMessages.push(...followUpTurns);
       return { needNextTurn: true };
     }
-    if (!truncated && !streamCutEarly) {
-      this.truncationContinuations = 0;
-    }
-    const streamEndedEarly = truncated || streamCutEarly;
-    const truncationError = streamEndedEarly
-      ? `[ERROR] Agent Turn - model output was cut off before finishing. ` +
-        (streamCutEarly
-          ? "The provider closed the stream without a finish_reason. Retry, or check provider status if it persists."
-          : "lower the thinking level (/thinking) or split the request into smaller steps.")
-      : undefined;
 
-    if (streamEndedEarly) {
-      await this.emitter.emit({
-        type: "error",
-        timestamp: Date.now(),
-        round: this.state.round,
-        message: truncationError,
-      } as any);
+    const { finalAnswer, stopReason, errorMessage } = this._extractTurnOutcome(
+      isStreaming,
+      finalMessage,
+      response,
+    );
+
+    const truncation = await this._resolveTurnTruncation(
+      stopReason,
+      errorMessage,
+      response,
+    );
+    if (truncation.cutOff) {
+      return { needNextTurn: true };
     }
 
+    const truncated = stopReason === "length";
     return {
       needNextTurn: false,
       finalResult: {
@@ -1626,9 +1690,9 @@ export class AgentLoop {
         totalToolCalls: this.state.totalToolCalls,
         totalTokens: this.state.totalTokens,
         toolResults: this.state.toolResults,
-        success: !streamEndedEarly,
+        success: !truncation.streamEndedEarly,
         stopReason: stopReason || "stop",
-        error: truncated ? truncationError : errorMessage,
+        error: truncated ? truncation.truncationError : errorMessage,
         finalState: { ...this.state },
       },
       toolExecutionTime: 0,

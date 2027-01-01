@@ -2021,3 +2021,16 @@ management, and OOM safeguards all ported and working.
 - **Commit:** dbbadd6
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
 - **Lesson:** Type errors trong test files chủ yếu do mock objects thiếu properties. Cast as any là cách tiếp cận nhanh nhất cho test files mà không cần sửa mock cho đầy đủ.
+
+### Iteration 74 (2027-01-01) — Refactor hàm vượt max-lines-per-function (task-23 tiếp nối)
+
+- **Focus:** Tiếp tục task-23: tách các hàm chỉ vượt giới hạn 50 dòng mà không đụng `executeLoop`.
+- **Files Changed:**
+  - `src/agent/agent.ts` — `constructor` (115 dòng) tách thành `_initToolExecutor`, `_registerProvidedTools`, `_initContextBuilder`, `_initStrategy`, `_initQueues`, `_initRunner`; 5 field dùng definite assignment (`!`).
+  - `src/session/session-manager-helpers.ts` — `buildSessionInfo` (72 dòng) tách `readSessionFile` + `buildSessionInfoFromEntries` + `accumulateMessageStats`; `buildSessionContext` (122 dòng, 47 stmts) tách `buildByIdMap` + `resolveLeaf` + `collectPath` + `deriveSessionState` + `appendMessageToList` + `appendKeptEntriesBeforeCompaction` + `appendPathEntries` + `appendPathMessages`.
+  - `src/ui-shared/latex/Latex.ts` — `renderLayout` (78 dòng) tách `nodeToLayout` cho render node (fraction/operator/script/default).
+  - `src/agent/agent-loop.ts` — `_processTurnWithTools` (76 dòng) tách `_failTruncatedToolCallsIfAny` + `_executeTools` + thân chính; `_processTurnWithoutTools` (118 dòng) tách `_extractTurnOutcome` + `_resolveTurnTruncation` + `_injectTruncationHint`.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` trên các file đã xong các vi phạm max-lines-per-function/max-statements của hàm đã sửa (chỉ còn file-level max-lines và pre-existing); `npx vp test run src/agent` → 39 files / 618 tests PASS; `npx vp test run src/session` → 47 files / 1044 tests PASS; `npx vp test run src/ui-shared/latex/Latex.test.ts` → 156 tests PASS; full vitest → 282/283 files, 5263 pass, 2 fail (pre-existing: `src/events/logger-roles.test.ts` do mock console.log nhưng code dùng logger.info).
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
+- **Lesson:** Các hàm chỉ "vượt 50 dòng" một chút nên tách thành các helper nhỏ theo từng phase logic; các hàm cực lớn (`executeLoop` 569) cần thiết kế generator delegation cho streaming events.

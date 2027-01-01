@@ -377,3 +377,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Weak spot confirmed (tooling)**: ESLint 10.x báo false-positive `no-useless-assignment` trên biến đọc trong điều kiện `for(; i < n;)` — cần eslint-disable có chú thích lý do (precedent sẵn có trong syntax-highlight.ts).
 - **Fragile module**: `syntax-highlight.ts` — `scanComment` complexity 14 > 10 (warning, chưa block); `tokenizeCode` giờ <50 dòng sau khi tách `advanceOneToken`.
 - **Strength giữ vững**: Pre-commit hook (lint staged + type-check + build) chạy thật ở mọi commit; full suite (5263 tests) chạy lại sau khi nâng test runner — không upgrade runner mà không re-verify.
+
+## Update (Iteration 74 - 2027-01-01) — Refactor hàm vượt max-lines-per-function
+
+- **Fragile module (đã giảm):** `src/agent/agent-loop.ts` — `_processTurnWithTools` (76→đã xong), `_processTurnWithoutTools` (118→đã xong); `src/session/session-manager-helpers.ts` — `buildSessionInfo`, `buildSessionContext` (đã xong); `src/ui-shared/latex/Latex.ts` — `renderLayout` (đã xong); `src/agent/agent.ts` — constructor (đã xong). Còn lại trong file: `executeLoop` (569 dòng, 162 stmts) — hotspot lớn nhất, cần design generator delegation cho streaming branch trước khi tách.
+- **Weak spot confirmed (executeLoop):** `executeLoop` (569 dòng, 162 stmts) là trụ cột còn vi phạm; các extraction nhỏ (turn helpers) không đủ vì vòng lặp while + streaming retry loop nằm trong cùng function và yield event tới consumer.
+- **Verification:** typecheck 0 lỗi; src/agent 618/618 tests, src/session 1044/1044 tests, Latex.test 156/156 tests PASS.
