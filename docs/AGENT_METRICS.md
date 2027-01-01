@@ -2324,3 +2324,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** File types lớn: tách theo cụm domain (events) + `export *` re-export — chỉ an toàn khi core không tham chiếu cụm tách (kiểm tra bằng grep trước).
+
+### Iteration 108 (2027-01-01) — MarkdownRenderer.tsx split: markdown-parse.ts
+
+- **Focus:** Tách `MarkdownRenderer.tsx` (534): `markdown-parse.ts` (280) = Block/ParseState + parseBlocks + table/list/fence parse helpers + LIST_* constants + renderTableBlock/splitTableRow/styleInline (theo dependency thực tế: flushTable→renderTableBlock→styleInline nên cả 3 phải move cùng cluster; MarkdownRenderer import lại styleInline cho renderListBlock/styleLine). MarkdownRenderer còn ~330 (render helpers + cache + markdownToLines public + component). Bẫy circular parse↔table-render phát hiện qua typecheck từng bước — giữ direction một chiều MarkdownRenderer → markdown-parse.
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); tui/ink 456/456 pass; `npm run check` → **19 errors** (20→19).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
+- **Lesson:** "Parse vs render" không phải lúc nào cũng sạch: flushTable gọi renderTableBlock gọi styleInline — cluster phụ thuộc chéo phải move theo cụm, không theo nhãn tên hàm.
