@@ -37,9 +37,9 @@
 - [x] `navigateTree` (166 dòng, 65 stmts) → tách `_getValidatedTreeTarget`/`_runTreeNavigationHook` (+`_createHookSummaryEntry`)/`_generateNavigationSummary`/`_resolveTreeNavigationTarget`/`_applyTreeNavigation`; navigateTree còn ~48 dòng. Verify: lint sạch phần hàm, session 1044/1044 pass.
 - [ ] Split file (2530 > 500) — **CẦN QUYẾT ĐỊNH KIẾN TRÚC**: class ~150 method instance state, tách ≤500 bắt buộc collaborator-class/mixin refactor (rủi ro cao) — xem ghi chú cuối TODO.md.
 
-### Iteration 96 — src/agent/tool-executor.ts
-- [ ] `execute` (275 dòng, 83 stmts) + hàm lồng (213 dòng).
-- [ ] Split file (778 > 500).
+### Iteration 96 — src/agent/tool-executor.ts ✅
+- [x] `execute` (275 dòng, 83 stmts) → orchestration ~50 dòng + `_executeToolSuccessPath`/`_runHandlerWithRetryAndTimeout`/`_invokeHandlerWithDebugLog`/`_invokeHandler`/`_applyAfterHookSuccess`/`_handleExecuteError`; pure helpers → `tool-executor-helpers.ts` (resolve/prepare/validate/before-hook/cache/retry/timeout/signals/emit, 19 hàm).
+- [x] Split file (778 → 499 + helpers 462). Verify: lint 2 file = 0, agent 618/618 pass.
 
 ### Iteration 97 — src/agent/agent-loop.ts
 - [ ] `executeLoop` (511 dòng, 143 stmts) — tách streaming branch.

@@ -2223,3 +2223,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~30 phút.
 - **Lesson:** Method 166 dòng nhiều nhánh return sớm: tách theo phase (validate/hook/summary/resolve/apply), outcome của hook là interface tường minh thay vì sentinel; giữ nguyên `!== undefined` (không dùng `??`) để semantics null từ extension không đổi.
+
+### Iteration 96 (2027-01-01) — ToolExecutor.execute (275 dòng) tách phase + split 778→499+462
+
+- **Focus:** (1) `execute` → orchestration ~50 dòng với guard-clause trả early: `resolveExecutableTool`/`prepareToolArguments`/`validateToolArgs`/`runBeforeToolCallHook`/`checkToolCache` (đều pure, nhận config/cache/tools tường minh) + success path `_executeToolSuccessPath` (~44 dòng) + `_runHandlerWithRetryAndTimeout`/`_invokeHandlerWithDebugLog`/`_invokeHandler`/`_applyAfterHookSuccess` (bất biến — trả result mới thay vì mutate, giá trị cuối tương đương)/`_handleExecuteError`. (2) Split file 778→499: `tool-executor-helpers.ts` (462 dòng, 19 export: capToolText/createToolErrorResult/isRetryableError/callWithRetry/combineSignals/normalizeToolResult(Content)/executeWithTimeout/isCacheEntryExpired/computeExpiryMs/buildCacheKey/resolveExecutableTool/prepareToolArguments/validateToolArgs/runBeforeToolCallHook/checkToolCache/storeToolResultInCache/4 emit*). (3) DEFAULT_RETRY_DELAY_MS export từ helpers (constructor import — không trùng constant).
+- **Files Changed:** `src/agent/tool-executor.ts`, `src/agent/tool-executor-helpers.ts` (NEW).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 2 file → 0 vi phạm (trước: 3); `npx vp test run src/agent` → 39 files / 618 tests PASS (gồm 5 file tool-executor tests: branches/edge-cases/ls/retry/base).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
+- **Lesson:** Execute 275 dòng = pipeline 8 giai đoạn; pure helpers nhận dependency tường minh (config/cache/tools/emitter) thay vì giữ `this` — class chỉ còn orchestration + phần thật sự instance-bound (config hooks, emitter). Sau-hook bất biến hoá (spread thay vì mutate) giữ giá trị cuối nhưng an toàn hơn với cache/idempotency store.
