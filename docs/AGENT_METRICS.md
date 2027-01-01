@@ -2268,3 +2268,18 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
 - **Lesson:** Component React lớn vượt max-lines: tách theo ranh giới state/pure-ops/keys thay vì gộp 1 hook lớn (hook cũng chịu max-lines 50); giữ nguyên các side-effect quirk trong updater vì "preserve behavior" — sửa quirk là thay đổi hành vi, cần approval riêng.
+
+### Iteration 101 (2027-01-01) — SessionSelector component 213 dòng tách pure + sub-components
+
+- **Focus:** `buildDisplayNodes` (backend-tree/fallback/local filter+sort), `buildSelectorTitles` (rightTitle + hints, rename-aware), `buildTreePrefix`, `renderSessionRow` (toàn bộ styling row); `useSessionSelectorStates` (9 useState); sub-components `SessionQueryInput` (TextInput + toàn bộ handler phím, props bundle `ctrl`), `SessionSelectorHeader`, `SessionRowList`, `SessionRenameOverlay`; container còn ~44 dòng. Hành vi giữ nguyên từng handler (onKey wrap-around, onTab scope, CtrlR rename guard `node && onRename`, CtrlS cycle 3-state, CtrlN toggle).
+- **Verification:** `npm run typecheck` → 0; lint → 0 (trước: 1); components 84/84 pass. Commit `6ecf5f8`.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~35 phút.
+- **Lesson:** Component TUI lớn: tách tính toán thuần + handlers vào sub-component thay vì hook (ít phụ thuộc hơn); props bundle `ctrl` gom 11 setter/callback tránh prop-drilling dài.
+
+### Iteration 102 (2027-01-01) — Keys: matchesKey tách 12 matchers + split 817→258+466+194
+
+- **Focus:** (1) `matchesKey` (136 dòng) → dispatcher ~45 dòng (switch gộp case-label) + 12 hàm match: matchEscape/Space/Tab/Enter/Backspace/Clear/PrintableKey + matchFunctionalKey (insert/delete/home/end/pageUp/pageDown — BẢO LƯU: `clear` không dùng FUNCTIONAL_CODEPOINTS, tách riêng matchClearKey) + matchArrowKey (up/down/left/right, giữ nguyên alt/ctrl legacy sequence riêng từng chiều) + matchFunctionKeys (f1-f12). (2) Split 817 → 3 file: `keys-match-table.ts` (constants protocol + parseKitty/ModifyOtherKeys + low-level matchers + parseKeyId/matchesKeyId + getPhysicalKeyForShiftedSymbol, 466) + `keys-matches.ts` (match cluster + matchesKey, 194 — đọc kitty state qua `isKittyProtocolActive()` thay vì biến `let` chung) + `Keys.ts` (isKeyRelease/Repeat, getPhysicalKey re-export, formatParsedKey, matchSimpleKeySequence, parseKey, decode*, Key object, 258). Re-export giữ nguyên public API cho consumers (Keybindings/Terminal/ConfigSelectorHelpers/index.ts `export *`).
+- **Verification:** `npm run typecheck` → 0 lỗi; lint 3 file → 0 vi phạm (trước: 2); `npx vp test run src/tui/ink/core` → 13 files / 289 tests PASS.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~45 phút.
+- **Lesson:** Switch phím lớn: mỗi nhóm phím 1 hàm nhận context {data, modifier} — dispatcher chỉ gộp case-label; matchFunctionalKey gộp 6 phím nhưng phải loại `clear` khỏi union (bản gốc không dùng FUNCTIONAL_CODEPOINTS cho clear — index sẽ lỗi type, đúng là tín hiệu để tách). State `let` chung giữa 2 file → thay bằng getter export để tránh chia sẻ mutable state ngầm.

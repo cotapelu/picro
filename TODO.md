@@ -54,9 +54,9 @@
 - [x] `main` (372 dòng, 163 stmts, limit 10) → main 6 stmts + `buildCliContext` (10) + phases: createServicesPhase/runMigrationsPhase/applyProviderAndApiKey/printServicesDiagnostics/handleEarlyCliOutput(+printArgDiagnostics)/createSessionManagerForCli/resolveForkedSession/resolveExplicitSession/confirmGlobalSessionFork/resumeSelectedSession/resolveModelPhase/resolveCliModelWithExit/applyResolvedThinking/runListModelsCli + runCliApp/dispatchCliMode/runPrintMode/runHttpMode/resolveHttpBindOptions/logHttpServerStarted/runTtyMode/buildCliInitialMessage(s)/registerShutdownHandlers/resolveSessionCwdIssue/createCliController/createSessionForCli.
 - [x] Split (632 → main.ts 421 + `main-startup.ts` 422). Verify: lint 2 file = 0, main.print 3/3 pass. Giữ nguyên hành vi: printTimings không chạy ở early-exit; subscribeToSessionEvents nguyên văn; port narrowing typeof+isFinite tương đương runtime.
 
-### Iteration 100 — src/tui/ink/core/Keys.ts
-- [ ] `matchesKey` (136 dòng) — bảng rule thay vì if-chain.
-- [ ] Split file (817 > 500).
+### Iteration 102 — src/tui/ink/core/Keys.ts ✅
+- [x] `matchesKey` (136 dòng) → dispatcher ~45 dòng + 12 match*Key functions (matchEscape/Space/Tab/Enter/Backspace/Functional/Clear/Arrow/FunctionKeys/Printable + KeyMatchContext); gộp case-label cùng dòng.
+- [x] Split (817 → Keys.ts 258 + `keys-match-table.ts` 466 + `keys-matches.ts` 194): constants + parse/matchers low-level + parseKeyId/matchesKeyId + getPhysicalKeyForShiftedSymbol → keys-match-table; match cluster → keys-matches; Keys.ts giữ parse/decode + Key object; re-export giữ nguyên public API (matchesKey/matchesKeyId/parseKeyId/setKittyProtocolActive/isKittyProtocolActive/getPhysicalKeyForShiftedSymbol/KeyEventType). Verify: lint 3 file = 0, core 289/289 pass.
 
 ### Iteration 101 — src/tui/ink/theme/system-theme.ts
 - [ ] `generateSystemThemeColors` (110 dòng, 73 stmts).
