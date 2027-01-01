@@ -149,6 +149,7 @@ const PLAIN_WRAPPERS = new Set([
 const FONT_SWITCHES = new Set(["bf", "cal", "it", "rm", "sf", "sl", "tt"]);
 const IGNORED = new Set(["displaystyle", "limits", "nolimits", "textstyle", "scriptstyle"]);
 const SPACING = new Set([",", ":", ";", " ", "quad", "qquad", "enspace", "thinspace", "!"]);
+const COMMAND_PUNCT = new Set(["{", "}", "$", "%", "#", "_", "&"]);
 const NEGATED: Record<string, string> = {
   "<": "≮", ">": "≯", "=": "≠", "≤": "≰", "≥": "≱", "∈": "∉", "∼": "≁", "≈": "≉", "≡": "≢",
 };
@@ -437,66 +438,27 @@ class LatexParser {
       command = first;
       this.position++;
     }
+    return this.resolveCommandToken(command);
+  }
 
-    if (command === "\\") return "\n";
-    if (SPACING.has(command)) return " ";
-    if (FONT_SWITCHES.has(command) || IGNORED.has(command)) return "";
-    if (command === "{" || command === "}" || command === "$" || command === "%" || command === "#" || command === "_" || command === "&") return command;
-    if (command === "|") return "‖";
-    if (command === "left" || command === "middle" || command === "right") {
-      if (this.source[this.position] === ".") this.position++;
-      return "";
-    }
-    if (command === "not") {
-      const value = this.parseArgument().trim();
-      const negated = NEGATED[value];
-      if (negated !== undefined) return ` ${negated} `;
-      const chars = [...value];
-      if (chars.length === 0) {
-        this.supported = false;
-        return "";
-      }
-      return ` ${chars[0]}\u0338${chars.slice(1).join("")} `;
-    }
-    if (command === "frac" || command === "dfrac" || command === "tfrac") {
-      const num = this.parseArgument();
-      const den = this.parseArgument();
-      if (this.display && command !== "tfrac") {
-        const index =
-          this.nodes.push({ type: "fraction", numerator: normalizeOutput(num), denominator: normalizeOutput(den) }) - 1;
-        return `${MARKER_START}${index}${MARKER_END}`;
-      }
-      return formatFraction(num, den);
-    }
-    if (command === "sqrt") {
-      const degree = this.parseOptional()?.trim();
-      const value = this.parseArgument();
-      if (degree === undefined || degree === "2") return formatRoot(value);
-      if (degree === "3") return formatRoot(value, "∛");
-      if (degree === "4") return formatRoot(value, "∜");
-      return `${formatScript(degree, "sup")}${formatRoot(value)}`;
-    }
-    if (command === "binom" || command === "dbinom" || command === "tbinom") {
-      return `(${this.parseArgument()} chọn ${this.parseArgument()})`;
-    }
-    if (command === "mathbb") {
-      return [...this.parseArgument()].map((c) => BLACKBOARD[c] ?? c).join("");
-    }
-    if (command === "overset" || command === "stackrel") {
-      const upper = this.parseArgument();
-      const value = this.parseArgument().trim();
-      return `${value}${formatScript(upper, "sup")}`;
-    }
-    if (command === "underset") {
-      const lower = this.parseArgument();
-      const value = this.parseArgument().trim();
-      return `${value}${formatScript(lower, "sub")}`;
-    }
+  /**
+   * Resolve a single LaTeX command token to its rendered string.
+   * Simple tokens (\\, spacing, font switches, punct, |, left/right/middle)
+   * are handled first; complex commands are delegated to dedicated parsers.
+   */
+  private resolveCommandToken(command: string): string {
+    const simple = this.resolveSimpleCommandToken(command);
+    if (simple !== undefined) return simple;
+
+    if (command === "not") return this.parseNotCommand();
+    if (command === "frac" || command === "dfrac" || command === "tfrac") return this.parseFractionCommand(command);
+    if (command === "sqrt") return this.parseRootCommand();
+    if (command === "binom" || command === "dbinom" || command === "tbinom") return this.parseBinomCommand();
+    if (command === "mathbb") return this.parseMathbbCommand();
+    if (command === "overset" || command === "stackrel") return this.parseOversetCommand();
+    if (command === "underset") return this.parseUndersetCommand();
     if (NAMED_OPERATORS.has(command)) return ` ${command} `;
-    if (PLAIN_WRAPPERS.has(command)) {
-      const value = this.parseArgument();
-      return command.startsWith("text") || command === "mbox" ? value : value.trim();
-    }
+    if (PLAIN_WRAPPERS.has(command)) return this.parsePlainWrapperCommand(command);
     if (command === "begin") return this.parseEnvironment();
     if (command === "end") {
       this.supported = false;
@@ -506,6 +468,80 @@ class LatexParser {
     if (symbol !== undefined) return symbol;
     this.supported = false;
     return `\\${command}`;
+  }
+
+  /**
+   * Resolve tokens with no arguments; returns undefined when the token
+   * needs a dedicated parser (not/frac/sqrt/binom/mathbb/overset/underset,
+   * plain wrappers/begin/end or unknown symbols).
+   */
+  private resolveSimpleCommandToken(command: string): string | undefined {
+    if (command === "\\") return "\n";
+    if (SPACING.has(command)) return " ";
+    if (FONT_SWITCHES.has(command) || IGNORED.has(command)) return "";
+    if (COMMAND_PUNCT.has(command)) return command;
+    if (command === "|") return "‖";
+    if (command === "left" || command === "middle" || command === "right") {
+      if (this.source[this.position] === ".") this.position++;
+      return "";
+    }
+    return undefined;
+  }
+
+  private parseNotCommand(): string {
+    const value = this.parseArgument().trim();
+    const negated = NEGATED[value];
+    if (negated !== undefined) return ` ${negated} `;
+    const chars = [...value];
+    if (chars.length === 0) {
+      this.supported = false;
+      return "";
+    }
+    return ` ${chars[0]}\u0338${chars.slice(1).join("")} `;
+  }
+
+  private parseFractionCommand(command: string): string {
+    const num = this.parseArgument();
+    const den = this.parseArgument();
+    if (this.display && command !== "tfrac") {
+      const index = this.nodes.push({ type: "fraction", numerator: normalizeOutput(num), denominator: normalizeOutput(den) }) - 1;
+      return `${MARKER_START}${index}${MARKER_END}`;
+    }
+    return formatFraction(num, den);
+  }
+
+  private parseRootCommand(): string {
+    const degree = this.parseOptional()?.trim();
+    const value = this.parseArgument();
+    if (degree === undefined || degree === "2") return formatRoot(value);
+    if (degree === "3") return formatRoot(value, "∛");
+    if (degree === "4") return formatRoot(value, "∜");
+    return `${formatScript(degree, "sup")}${formatRoot(value)}`;
+  }
+
+  private parseBinomCommand(): string {
+    return `(${this.parseArgument()} chọn ${this.parseArgument()})`;
+  }
+
+  private parseMathbbCommand(): string {
+    return [...this.parseArgument()].map((c) => BLACKBOARD[c] ?? c).join("");
+  }
+
+  private parseOversetCommand(): string {
+    const upper = this.parseArgument();
+    const value = this.parseArgument().trim();
+    return `${value}${formatScript(upper, "sup")}`;
+  }
+
+  private parseUndersetCommand(): string {
+    const lower = this.parseArgument();
+    const value = this.parseArgument().trim();
+    return `${value}${formatScript(lower, "sub")}`;
+  }
+
+  private parsePlainWrapperCommand(command: string): string {
+    const value = this.parseArgument();
+    return command.startsWith("text") || command === "mbox" ? value : value.trim();
   }
 
   private parseArgument(): string {

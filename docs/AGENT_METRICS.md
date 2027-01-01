@@ -2106,3 +2106,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Mỗi kind render là trách nhiệm riêng; file-level max-lines được giữ dưới 500.
+
+### Iteration 83 (2027-01-01) — parseCommand (90 dòng, 70 stmts) tách phase
+
+- **Focus:** Tiếp task-23: tách `parseCommand` (90 dòng, 70 stmts) trong `src/ui-shared/latex/Latex.ts` — phase đọc token đầu → giữ trong `parseCommand`; phase token đơn giản (\, SPACING, font switch, COMMAND_PUNCT, |, left/right/middle) → `resolveSimpleCommandToken`; phase các family lệnh → `parseNotCommand`, `parseFractionCommand`, `parseRootCommand`, `parseBinomCommand`, `parseMathbbCommand`, `parseOversetCommand`, `parseUndersetCommand`, `parsePlainWrapperCommand`; điều hướng chung → `resolveCommandToken`.
+- **Files Changed:** `src/ui-shared/latex/Latex.ts` — thêm `COMMAND_PUNCT` và các helper `resolveSimpleCommandToken`, `parseNotCommand`, `parseFractionCommand`, `parseRootCommand`, `parseBinomCommand`, `parseMathbbCommand`, `parseOversetCommand`, `parseUndersetCommand`, `parsePlainWrapperCommand`; `parseCommand`/`resolveCommandToken` còn ≤50 dòng/≤30 stmts.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/ui-shared/latex/Latex.ts` → không còn vi phạm max-lines-per-function/max-statements (chỉ còn file max-lines 727>500 pre-existing); `npx vp test run src/ui-shared/latex` → 1 file / 156 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Mỗi family lệnh (not/frac/sqrt/binom/mathbb/overset/underset/wrapper) là trách nhiệm riêng; token đơn giản được tách riêng để dispatch gọn.

@@ -551,14 +551,14 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 
 - **Done:** Đã tách các hàm chỉ vượt 50 dòng mà không đụng executeLoop: Agent constructor (src/agent/agent.ts), buildSessionInfo + buildSessionContext (src/session/session-manager-helpers.ts), renderLayout (src/ui-shared/latex/Latex.ts), _processTurnWithTools + _processTurnWithoutTools (src/agent/agent-loop.ts).
 - **Verify:** typecheck 0 lỗi; src/agent 618/618, src/session 1044/1044, Latex.test 156/156 tests PASS; full suite 282/283 files (2 fail pre-existing logger-roles).
-- **Remaining hotspots:** executeLoop (569 dòng, 162 stmts) trong src/agent/agent-loop.ts; các file-level max-lines (~25 file >500 dòng); parseCommand (90 dòng, 70 stmts) trong ui-shared/latex; compact (68), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong src/session/agent-session.ts.
+- **Remaining hotspots:** executeLoop (569 dòng, 162 stmts) trong src/agent/agent-loop.ts; các file-level max-lines (~27 file >500 dòng); parseCommand (90 dòng, 70 stmts) trong ui-shared/latex; compact (68), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong src/session/agent-session.ts.
 - **Planned:** Tiếp executeLoop theo thiết kế: extract streaming branch thành async generator (yield event) + extract per-round prepare; rồi các hotspot còn lại theo thứ tự TODO.md.
 
 ## Update (Iteration 75 - 2027-01-01) — executeLoop giảm 569→510 dòng
 
 - **Done:** Tách `_prepareRound` (steering + context + llm request start) và `_processRoundTurns` (extract toolCalls + process turn với/without tools) khỏi executeLoop.
 - **Verify:** typecheck 0 lỗi; src/agent 618/618 tests PASS.
-- **Remaining hotspots:** executeLoop (510 dòng) — streaming branch (~279 dòng) chưa tách; các file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** executeLoop (510 dòng) — streaming branch (~279 dòng) chưa tách; các file-level max-lines (~27 file >500 dòng).
 - **Planned:** Thiết kế executeLoop theo 3 phase: (1) `_prepareRound`, (2) streaming branch qua async generator delegation (yield event + per-type event handlers), (3) `_processRoundTurns` + turnEnded handling; rồi tách hotspot còn lại theo TODO.md.
 
 ## Update (Iteration 76 - 2027-01-01) — compact() tách _compactWithModel
@@ -571,34 +571,40 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 
 - **Done:** `constructor` (88 dòng) tách: `_createEmitterAndSubscribeAgent()`, `_maybeCreatePerformanceTracker()`, `_populateToolDefinitionsFromAgent()`; `constructor` ~35 dòng.
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
-- **Remaining hotspots:** constructor xong (agent-session.ts); còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93); executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** constructor xong (agent-session.ts); còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93); executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 
 ## Update (Iteration 78 - 2027-01-01) — _runAutoCompaction tách
 
 - **Done:** `_runAutoCompaction` (93 dòng) tách: `_resolveAutoCompactionInput` (model/auth/preparation check + emit unavailable end), `_callAutoCompactionModel` (performCompaction call với signal param), `_applyAutoCompactionResult` (append + metrics + rebuild history + emit end), `_scheduleAutoCompactionRecovery` + `_resumeAgentAfterCompaction` (retry scheduling).
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
-- **Remaining hotspots:** constructor xong; còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95); executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** constructor xong; còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95); executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 
 ## Update (Iteration 79 - 2027-01-01) — _processAgentEvent tách
 
 - **Done:** `_processAgentEvent` (95 dòng) tách: `_handleUserMessageQueueRemoval` (message:start user queue removal), `_handleMessageEndPersistence` (message:end persistence + assistant retry bookkeeping), `_handleAgentEndCompleted` (agent:end: retryable check, resolveRetry, flush bash, metrics, auto-compaction).
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
-- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 
 ## Update (Iteration 80 - 2027-01-01) — _handleAgentEvent tách forward switch
 
 - **Done:** block "Forward events to session listeners" (switch chuyển đổi event types) tách thành `_mapMessageAndTurnEvents`, `_mapAgentStartEndEvents`, `_mapToolExecutionEvents`, `_mapErrorEvent`, `_mapMemoryRetrieveEvent`; `_handleAgentEvent` còn wiring (sync state, retry promise, extension emit, forward call, internal process).
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
-- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 
 ## Update (Iteration 81 - 2027-01-01) — generateBranchSummary tách
 
 - **Done:** `generateBranchSummary` (97 dòng, 38 stmts) tách: `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`.
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
-- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 
 ## Update (Iteration 82 - 2027-01-01) — TranscriptRow tách render theo kind
 
 - **Done:** `TranscriptRow` (96 dòng) tách thành render helper cho từng kind: `renderUserMessage`, `renderAssistantMessage`, `renderToolMessage`, `renderBashMessage`, `renderCustomMessage`, `renderSkillMessage`, `renderCompactionMessage`, `renderBranchMessage`, `renderDefaultMessage`; `TranscriptRow` chỉ dispatch.
 - **Verify:** typecheck 0 lỗi; lint Transcript.tsx sạch (file 491≤500); test transcript (4 files: 32 passed | 3 skipped pre-existing), tool-execution-render (4 passed).
-- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~24 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
+
+## Update (Iteration 83 - 2027-01-01) — parseCommand tách phase
+
+- **Done:** `parseCommand` (90 dòng, 70 stmts) tách: `resolveSimpleCommandToken` (token đơn giản), `parseNotCommand`, `parseFractionCommand`, `parseRootCommand`, `parseBinomCommand`, `parseMathbbCommand`, `parseOversetCommand`, `parseUndersetCommand`, `parsePlainWrapperCommand`; điều hướng chung `resolveCommandToken`.
+- **Verify:** typecheck 0 lỗi; lint Latex.ts sạch (chỉ còn file max-lines 727>500); test Latex 156/156 PASS.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).

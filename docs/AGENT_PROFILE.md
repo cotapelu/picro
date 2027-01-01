@@ -403,29 +403,35 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 ## Update (Iteration 78 - 2027-01-01) — _runAutoCompaction tách
 
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — `_runAutoCompaction` (93 dòng) xong; các phase tách thành `_resolveAutoCompactionInput`, `_callAutoCompactionModel`, `_applyAutoCompactionResult`, `_scheduleAutoCompactionRecovery`, `_resumeAgentAfterCompaction`, `_emitAutoCompactionUnavailableEnd`.
-- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 
 ## Update (Iteration 79 - 2027-01-01) — _processAgentEvent tách
 
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — `_processAgentEvent` (95 dòng) xong; các phase tách thành `_handleUserMessageQueueRemoval`, `_handleMessageEndPersistence`, `_handleAgentEndCompleted`.
-- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 
 ## Update (Iteration 80 - 2027-01-01) — _handleAgentEvent tách forward switch
 
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — block forward/switch trong `_handleAgentEvent` (108 dòng) xong; tách thành 5 method `_map*`.
-- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 
 ## Update (Iteration 81 - 2027-01-01) — generateBranchSummary tách
 
 - **Fragile module (đã giảm):** `src/session/branch-summarization.ts` — `generateBranchSummary` (97 dòng, 38 stmts) xong; các phase tách thành `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`.
-- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 
 ## Update (Iteration 82 - 2027-01-01) — TranscriptRow tách render theo kind
 
 - **Fragile module (đã giảm):** `src/tui/ink/components/Transcript.tsx` — `TranscriptRow` (96 dòng) xong; render body của từng kind tách thành 9 helper.
-- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~24 file >500 dòng).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; lint Transcript.tsx sạch; test transcript (4 files: 32 passed | 3 skipped pre-existing), tool-execution-render (4 passed).
+
+## Update (Iteration 83 - 2027-01-01) — parseCommand tách phase
+
+- **Fragile module (đã giảm):** `src/ui-shared/latex/Latex.ts` — `parseCommand` (90 dòng, 70 stmts) xong; các phase tách thành `resolveSimpleCommandToken`, `parseNotCommand`, `parseFractionCommand`, `parseRootCommand`, `parseBinomCommand`, `parseMathbbCommand`, `parseOversetCommand`, `parseUndersetCommand`, `parsePlainWrapperCommand`, `resolveCommandToken`.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
+- **Verification:** typecheck 0 lỗi; lint Latex.ts sạch (chỉ còn file max-lines 727>500); test Latex 156/156 PASS.
