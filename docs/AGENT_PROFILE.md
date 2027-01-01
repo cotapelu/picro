@@ -393,3 +393,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 
 - **Fragile module (đã giảm):** `src/session/agent-session.ts` — `compact` (68 dòng) xong (control flow); `_compactWithModel` (~48 dòng) mới. Còn lại: constructor (88), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+
+## Update (Iteration 77 - 2027-01-01) — constructor tách helper
+
+- **Fragile module (đã giảm):** `src/session/agent-session.ts` — constructor (88 dòng) xong (gán config fields giữ; wiring tách thành `_createEmitterAndSubscribeAgent`, `_maybeCreatePerformanceTracker`, `_populateToolDefinitionsFromAgent`).
+- **Remaining hotspots:** navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts.
+- **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.

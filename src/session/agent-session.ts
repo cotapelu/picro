@@ -204,7 +204,7 @@ export class AgentSession {
   private _turnIndex = 0;
 
   // Private emitter for internal events
-  private _emitter: EventEmitter;
+  private _emitter!: EventEmitter;
 
   /**
    * Create a new AgentSession.
@@ -246,19 +246,37 @@ export class AgentSession {
     this._maxSteeringQueueSize = config.maxSteeringQueueSize;
     this._maxFollowUpQueueSize = config.maxFollowUpQueueSize;
     this._enablePerformanceTracking = config.enablePerformanceTracking ?? false;
+    this._maybeCreatePerformanceTracker();
+
+    this._createEmitterAndSubscribeAgent();
+
+    // Register tools
+    this._registerTools(config);
+
+    this._populateToolDefinitionsFromAgent();
+
+    // Build initial system prompt from registered tools and set on agent
+    this._baseSystemPrompt = this._buildSystemPrompt();
+    if (typeof this.agent.setSystemPrompt === 'function') {
+      this.agent.setSystemPrompt(this._baseSystemPrompt);
+    }
+  }
+
+  private _maybeCreatePerformanceTracker(): void {
     if (this._enablePerformanceTracking) {
       this._performanceTracker = new PerformanceTracker({ autoStart: true });
     }
+  }
 
+  private _createEmitterAndSubscribeAgent(): void {
     // Create emitter for session events
     this._emitter = new EventEmitter();
 
     // Subscribe to agent events for internal handling
     this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
+  }
 
-    // Register tools
-    this._registerTools(config);
-
+  private _populateToolDefinitionsFromAgent(): void {
     // Populate tool definitions from the agent (includes built-in tools)
     if (typeof this.agent.getTools === 'function') {
       for (const tool of this.agent.getTools()) {
@@ -291,12 +309,6 @@ export class AgentSession {
           this._toolPromptGuides.set(tool.name, tool.promptGuides);
         }
       }
-    }
-
-    // Build initial system prompt from registered tools and set on agent
-    this._baseSystemPrompt = this._buildSystemPrompt();
-    if (typeof this.agent.setSystemPrompt === 'function') {
-      this.agent.setSystemPrompt(this._baseSystemPrompt);
     }
   }
 

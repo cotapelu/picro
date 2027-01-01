@@ -2052,3 +2052,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Phân tách control flow (start/abort/catch/finally) khỏi business logic (model/auth/preparation/perform) giúp mỗi method ≤50 dòng.
+
+### Iteration 77 (2027-01-01) — constructor (88 dòng) tách helper
+
+- **Focus:** Tiếp task-23: tách `constructor` (88 dòng) trong `src/session/agent-session.ts` — block emitter/subscribe → `_createEmitterAndSubscribeAgent()`, block performance tracker → `_maybeCreatePerformanceTracker()`, block populate tool definitions → `_populateToolDefinitionsFromAgent()`.
+- **Files Changed:** `src/session/agent-session.ts` — thêm `_createEmitterAndSubscribeAgent()`, `_maybeCreatePerformanceTracker()`, `_populateToolDefinitionsFromAgent()`; `constructor` ~35 dòng.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/session/agent-session.ts` → không còn vi phạm max-lines-per-function/max-statements cho `constructor` và các method mới (chỉ còn pre-existing: navigateTree 166, _handleAgentEvent 108, _processAgentEvent 95, _runAutoCompaction 93, file max-lines 2347>500); `npx vp test run src/session` → 47 files / 1044 tests PASS.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~10 phút.
+- **Lesson:** Phân tách wiring (emitter/subscribe/track/tool-definitions population) khỏi config assignment giúp mỗi method ≤50 dòng/≤30 stmts.

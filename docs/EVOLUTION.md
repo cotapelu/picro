@@ -566,3 +566,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** `compact` (68 dòng) tách: control flow (enabled check, start/abort, catch/finally) ở `compact()`; model/auth/preparation/perform/appendCompaction/history update ở `_compactWithModel()`.
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 - **Remaining hotspots:** constructor (88), navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts.
+
+## Update (Iteration 77 - 2027-01-01) — constructor tách helper
+
+- **Done:** `constructor` (88 dòng) tách: `_createEmitterAndSubscribeAgent()`, `_maybeCreatePerformanceTracker()`, `_populateToolDefinitionsFromAgent()`; `constructor` ~35 dòng.
+- **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+- **Remaining hotspots:** constructor xong (agent-session.ts); còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93); executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).

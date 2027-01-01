@@ -135,7 +135,7 @@
       "id": "task-23",
       "content": "Refactor hàm/file vượt max-lines-per-function/max-statements/max-lines",
       "status": "in_progress",
-      "notes": "Đã tách các hàm vượt giới hạn: (1) Agent constructor (src/agent/agent.ts) -> _initToolExecutor/_registerProvidedTools/_initContextBuilder/_initStrategy/_initQueues/_initRunner; (2) buildSessionInfo (src/session/session-manager-helpers.ts) -> readSessionFile + buildSessionInfoFromEntries + accumulateMessageStats; (3) buildSessionContext (122 dòng) -> buildByIdMap + resolveLeaf + collectPath + deriveSessionState + appendMessageToList/appendKeptEntriesBeforeCompaction/appendPathEntries/appendPathMessages; (4) renderLayout (src/ui-shared/latex/Latex.ts) -> nodeToLayout. Xác minh: typecheck PASS; src/agent 39 files/618 tests PASS; src/session 47 files/1044 tests PASS; Latex.test 156 tests PASS; full suite 282/283 files (1 fail pre-existing: src/events/logger-roles.test.ts do logger.info thay console.log mà test mock console.log). Còn lại: executeLoop (569), compact (68), parseCommand (90), _processTurnWithTools (76), _processTurnWithoutTools (118), file-level max-lines trên nhiều file."
+      "notes": "Đã xong: Agent constructor, buildSessionInfo/buildSessionContext, renderLayout, _processTurnWithTools/_processTurnWithoutTools, compact, constructor (agent-session.ts: _createEmitterAndSubscribeAgent/_maybeCreatePerformanceTracker/_populateToolDefinitionsFromAgent). Còn: navigateTree (166), _handleAgentEvent (108), _processAgentEvent (95), _runAutoCompaction (93), executeLoop streaming branch (510 dòng), file-level max-lines (~25 file >500 dòng)."
     },
     {
       "id": "task-24",
