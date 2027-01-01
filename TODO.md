@@ -50,9 +50,9 @@
 - [x] `stream` (172 dòng, 92 stmts) → `ChunkAccumulator` state + processChunk/applyTextDelta/applyReasoningDelta/applyToolCallDeltas/pushBlockEnd/finalizeStream/pushStreamError/createStreamOutput/resolveApiKeyOrThrow.
 - [x] Split (490 → 317 + `openai-compatible-params.ts` 312; re-export buildParams/OpenAICompatOptions giữ contract). Verify: lint = 0, llm 435/435 pass. Ghi nhận: `openai-compatible-types.ts` là types song song chết (không ai import) — ngoài scope, không xóa.
 
-### Iteration 99 — src/main.ts
-- [ ] `main` (372 dòng, 163 stmts, top-level limit 10) — tách phases.
-- [ ] Split file (632 > 500).
+### Iteration 99 — src/main.ts ✅
+- [x] `main` (372 dòng, 163 stmts, limit 10) → main 6 stmts + `buildCliContext` (10) + phases: createServicesPhase/runMigrationsPhase/applyProviderAndApiKey/printServicesDiagnostics/handleEarlyCliOutput(+printArgDiagnostics)/createSessionManagerForCli/resolveForkedSession/resolveExplicitSession/confirmGlobalSessionFork/resumeSelectedSession/resolveModelPhase/resolveCliModelWithExit/applyResolvedThinking/runListModelsCli + runCliApp/dispatchCliMode/runPrintMode/runHttpMode/resolveHttpBindOptions/logHttpServerStarted/runTtyMode/buildCliInitialMessage(s)/registerShutdownHandlers/resolveSessionCwdIssue/createCliController/createSessionForCli.
+- [x] Split (632 → main.ts 421 + `main-startup.ts` 422). Verify: lint 2 file = 0, main.print 3/3 pass. Giữ nguyên hành vi: printTimings không chạy ở early-exit; subscribeToSessionEvents nguyên văn; port narrowing typeof+isFinite tương đương runtime.
 
 ### Iteration 100 — src/tui/ink/core/Keys.ts
 - [ ] `matchesKey` (136 dòng) — bảng rule thay vì if-chain.

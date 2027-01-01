@@ -4,27 +4,40 @@
  * Picro Agent - Main entry point.
  *
  * Flow: Parse args → Create runtime → Send initial messages → Start TTYMode
+ *
+ * Iteration 99: startup phases (env/migrations/services/session/model) tách
+ * sang main-startup.ts (max-statements override 10 cho file này). main.ts giữ
+ * orchestration + runtime wiring + mode dispatch (print/http/rpc/web/tty).
  */
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
-import * as readline from "node:readline";
+import { spawn } from "node:child_process";
 import { parseArgs } from "./runtime/cli-args.js";
 import { processFileArguments, type ProcessedFiles } from "./cli/file-processor.js";
 import { buildInitialMessage, type InitialMessageResult } from "./cli/initial-message.js";
-import { listModels } from "./cli/list-models.js";
-import { selectSession, type SessionsLoader } from "./cli/session-picker.js";
 import { getMissingSessionCwdIssue } from "./session/session-cwd.js";
 import { listSlashCommands } from "./runtime/slash-commands.js";
-import { resolveCliModel } from "./session/model-resolver.js";
-import { createAgentSessionServices, createAgentSessionFromServices, type SessionStartEvent } from "./session/agent-session-services.js";
-import { SessionManager } from "./session/session-manager.js";
+import { createAgentSessionFromServices } from "./session/agent-session-services.js";
+import type { AgentSession } from "./session/agent-session.js";
 import { AgentSessionRuntime } from "./runtime/agent-session-runtime.js";
-import { getAgentDir, VERSION } from "./config.js";
 import { resetTimings, time, printTimings } from "./utils/timings.js";
-import { isDangerousEnvKey } from "./utils/dangerous-env.js";
+import { startInteractiveApp } from "./tui/ink/interactive-app.js";
+import { getTheme } from "./tui/ink/theme/theme.js";
+import { InteractiveController } from "./modes/interactive/interactive-controller.js";
+import { nodePlatform } from "./modes/interactive/utils/platform.js";
+import { startHttpServer } from "./modes/http/index.js";
+import { HttpServer, isLoopbackHost } from "./modes/http/http-server.js";
+import { getLogger } from './observability/logger.js';
+import {
+  buildCliContext,
+  loadEnvFile,
+  promptConfirm,
+  type CliContext,
+} from "./main-startup.js";
+const AUTH_TOKEN_BYTES = 32;
+const DEFAULT_PORT = 3000;
+const logger = getLogger('picro');
 
 /**
  * Web mode (`--mode web` / `--web`): dựng backend + kênh HTTP/WS rồi mở
@@ -73,19 +86,6 @@ function openChromeWithApp(url: string): void {
     logger.info("Không mở được Chrome tự động — hãy mở URL trên bằng tay.");
   }
 }
-import { handleConfigCommand } from "./package-manager-cli.js";
-import { runMigrations, showDeprecationWarnings } from "./migrations.js";
-import type { Model } from "./llm/index.js";
-import { startInteractiveApp } from "./tui/ink/interactive-app.js";
-import { getTheme } from "./tui/ink/theme/theme.js";
-import { InteractiveController } from "./modes/interactive/interactive-controller.js";
-import { nodePlatform } from "./modes/interactive/utils/platform.js";import { startHttpServer } from "./modes/http/index.js";
-import { HttpServer, isLoopbackHost } from "./modes/http/http-server.js";
-import { spawn } from "node:child_process";
-import { getLogger } from './observability/logger.js';
-const AUTH_TOKEN_BYTES = 32;
-const DEFAULT_PORT = 3000;
-const logger = getLogger('picro');
 
 /**
  * Đăng ký nhận sự kiện phiên (chỉ dùng khi bật VERBOSE).
@@ -98,7 +98,7 @@ function subscribeToSessionEvents(runtime: AgentSessionRuntime): void {
   if (!runtime || typeof runtime.subscribe !== 'function') return;
   runtime.subscribe((event: any) => {
     if (!process.env.VERBOSE) return;
-     
+
     logger.error(`[picro] ${event.type}`);
     if (event.type === 'message_end') {
       const msgs = (runtime.messages as any[]) || [];
@@ -111,124 +111,6 @@ function subscribeToSessionEvents(runtime: AgentSessionRuntime): void {
       if (text) logger.error('');
     }
   });
-}
-
-function loadEnvFile(): void {
-  const envPath = join(process.cwd(), ".env");
-  if (!existsSync(envPath)) return;
-  const content = readFileSync(envPath, "utf-8");
-  const warnedKeys = new Set<string>();
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed && !trimmed.startsWith("#")) {
-      applyEnvLine(trimmed, warnedKeys);
-    }
-  }
-}
-
-function handleDangerousEnvKey(key: string, warnedKeys: Set<string>): boolean {
-  if (!isDangerousEnvKey(key)) return false;
-  if (!warnedKeys.has(key)) {
-    warnedKeys.add(key);
-    logger.warn(`[security] .env: bỏ qua key nguy hiểm "${key}" (vector code injection)`);
-  }
-  return true;
-}
-
-function applyEnvLine(line: string, warnedKeys: Set<string>): void {
-  const [key, ...valueParts] = line.split("=");
-  if (!key || valueParts.length === 0) return;
-  // Không ghi đè env var đã có sẵn từ bên ngoài (đối tượng ưu tiên cao hơn)
-  if (process.env[key] !== undefined) return;
-  // F-18: từ chối key nguy hiểm — NODE_OPTIONS/LD_*/BASH_ENV... cho phép
-  // code injection vào mọi tiến trình con (kể cả bash tool). Warn 1 lần/key.
-  if (handleDangerousEnvKey(key, warnedKeys)) return;
-  const value = valueParts.join("=").trim();
-  const cleaned = value.replace(/^["']|["']$/g, "");
-  process.env[key] = cleaned;
-}
-
-function printHelp(): void {
-  logger.info(`picro - AI coding assistant
-
-Usage:
-  picro [options] [@files...] [messages...]
-
-Options:
-  --provider <name>              Provider name (default: google)
-  --model <pattern>              Model pattern or ID
-  --api-key <key>                API key (defaults to env vars)
-  --system-prompt <text>         System prompt
-  --append-system-prompt <text>  Append to system prompt
-  --continue, -c                 Continue previous session
-  --resume, -r                   Select a session to resume
-  --session <path|id>            Use specific session file or partial UUID
-  --fork <path|id>               Fork specific session into a new session
-  --session-dir <dir>            Directory for session storage
-  --no-session                   Don't save session (ephemeral)
-  --models <patterns>            Comma-separated model patterns for cycling
-  --no-tools, -nt                Disable all tools
-  --no-builtin-tools, -nbt       Disable built-in tools
-  --tools, -t <tools>            Comma-separated allowlist of tool names
-  --thinking <level>             Set thinking level: off, minimal, low, medium, high, xhigh
-  --extension, -e <path>         Load an extension file
-  --no-extensions, -ne           Disable extension discovery
-  --skill <path>                 Load a skill file or directory
-  --no-skills, -ns               Disable skills discovery
-  --prompt-template <path>       Load a prompt template file or directory
-  --no-prompt-templates, -np     Disable prompt template discovery
-  --theme <path>                 Load a theme file or directory
-  --no-themes                    Disable theme discovery
-  --no-context-files, -nc        Disable AGENTS.md and CLAUDE.md discovery
-  --export <file>                Export session file to HTML (not yet implemented)
-  --list-models [search]         List available models (with optional search)
-  --verbose                      Force verbose startup
-  --offline                      Disable startup network operations
-  --help, -h                     Show this help
-  --version, -v                  Show version number
-
-Environment Variables:
-  ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, etc.
-
-Built-in Tool Names:
-  read, bash, edit, write, grep, find, ls
-`);
-}
-
-async function promptConfirm(message: string): Promise<boolean> {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const ans = await new Promise<string>((resolve) => {
-    rl.question(message, (ans: string) => {
-      rl.close();
-      resolve(ans.toLowerCase());
-    });
-  });
-  return ans === "y" || ans === "yes";
-}
-
-async function findGlobalSessionMatch(arg: string): Promise<{ path: string; cwd: string } | undefined> {
-  const all = await SessionManager.listAll();
-  return all.find((s) => s.id.startsWith(arg));
-}
-
-async function resolveSessionPath(
-  arg: string,
-  cwd: string,
-  sessionDir?: string
-): Promise<{ type: "path" | "local" | "global" | "not_found"; path?: string; cwd?: string; arg: string }> {
-  if (arg.includes("/") || arg.includes("\\") || arg.endsWith(".jsonl")) {
-    return { type: "path", path: resolve(arg), arg };
-  }
-  const local = await SessionManager.list(cwd, sessionDir);
-  const localMatch = local.find((s) => s.id.startsWith(arg));
-  if (localMatch) {
-    return { type: "local", path: localMatch.path, arg };
-  }
-  const globalMatch = await findGlobalSessionMatch(arg);
-  if (globalMatch) {
-    return { type: "global", path: globalMatch.path, cwd: globalMatch.cwd, arg };
-  }
-  return { type: "not_found", arg };
 }
 
 /**
@@ -257,199 +139,49 @@ async function main(): Promise<void> {
   loadEnvFile();
   resetTimings();
   time("total");
-
-  const args = process.argv.slice(2);
-
-  if (await handleConfigCommand(args)) {
+  const ctx = await buildCliContext();
+  if (!ctx) {
     return;
   }
+  await runCliApp(ctx);
+  printTimings();
+}
 
-  const parsed = parseArgs(args);
-  time("parseArgs");
-
-  if (parsed.verbose) {
-    process.env.VERBOSE = "true";
-  }
-
-  if (parsed.diagnostics.some((d) => d.type === "error")) {
-    for (const d of parsed.diagnostics) {
-      const prefix = d.type === "error" ? "Error: " : "Warning: ";
-      logger.error(prefix + d.message);
-    }
-    process.exit(1);
-  }
-
-  if (parsed.help) {
-    printHelp();
-    return;
-  }
-  if (parsed.version) {
-    logger.info(VERSION);
-    return;
-  }
-
-  const cwd = process.cwd();
-  const agentDir = getAgentDir();
-
-  const { migratedAuthProviders, deprecationWarnings } = runMigrations(cwd);
-  if (migratedAuthProviders.length > 0) {
-    logger.info(`Migrated auth config for providers: ${migratedAuthProviders.join(", ")}`);
-  }
-  if (deprecationWarnings.length > 0) {
-    await showDeprecationWarnings(deprecationWarnings);
-  }
-
-  const services = await createAgentSessionServices({
-    cwd,
-    agentDir,
-    resourceLoaderOptions: {
-      noExtensions: parsed.noExtensions,
-      noSkills: parsed.noSkills,
-      noPromptTemplates: parsed.noPromptTemplates,
-      noThemes: parsed.noThemes,
-      noContextFiles: parsed.noContextFiles,
-    },
-  });
-  time("createAgentSessionServices");
-
-  if (parsed.provider) {
-    services.settingsManager.setDefaultProvider(parsed.provider);
-  }
-
-  if (parsed.apiKey) {
-    const provider = parsed.provider || services.settingsManager.getDefaultProvider();
-    if (!provider) {
-      logger.error('No provider specified for API key. Use --provider <name> or set defaultProvider in settings.');
-      process.exit(1);
-    }
-    services.authStorage.setApiKey(provider, parsed.apiKey);
-    if (!services.settingsManager.getDefaultProvider()) {
-      services.settingsManager.setDefaultProvider(provider);
-    }
-  }
-
-  if (services.diagnostics?.length > 0) {
-    for (const diag of services.diagnostics) {
-      const prefix = diag.type === 'error' ? 'Error' : diag.type === 'warning' ? 'Warning' : 'Info';
-      logger.error(`[${prefix}] ${diag.message}`);
-    }
-  }
-
-  if (parsed.listModels) {
-    const search = typeof parsed.listModels === "string" ? parsed.listModels : undefined;
-    await listModels(services.modelRegistry, search);
-    return;
-  }
-
-  // Determine session manager
-  let sessionManager: SessionManager;
-  const sessionStartEvent: SessionStartEvent = { type: "session_start", reason: "startup" };
-
-  if (parsed.noSession) {
-    sessionManager = SessionManager.inMemory(cwd);
-    sessionStartEvent.reason = "new";
-  } else if (parsed.fork) {
-    const resolved = await resolveSessionPath(parsed.fork, cwd, services.sessionDir);
-    if (resolved.type === "path" || resolved.type === "local") {
-      if (resolved.path === undefined) {
-        logger.error(`No session found matching '${resolved.arg}'`);
-        process.exit(1);
-      }
-      sessionManager = SessionManager.open(resolved.path, services.sessionDir);
-    } else {
-      logger.error(`No session found matching '${resolved.arg}'`);
-      process.exit(1);
-    }
-    sessionStartEvent.reason = "fork";
-    sessionStartEvent.previousSessionFile = resolved.path;
-  } else if (parsed.session) {
-    const resolved = await resolveSessionPath(parsed.session, cwd, services.sessionDir);
-    if (resolved.type === "path" || resolved.type === "local") {
-      if (resolved.path === undefined) {
-        logger.error(`No session found matching '${resolved.arg}'`);
-        process.exit(1);
-      }
-      sessionManager = SessionManager.open(resolved.path, services.sessionDir);
-    } else if (resolved.type === "global") {
-      logger.info(`Session found in different project: ${resolved.cwd}`);
-      const shouldFork = await promptConfirm(`Fork this session into current project? (y/N): `);
-      if (!shouldFork) {
-        process.exit(0);
-      }
-      if (resolved.path === undefined) {
-        logger.error(`No session found matching '${resolved.arg}'`);
-        process.exit(1);
-      }
-      sessionManager = SessionManager.open(resolved.path, services.sessionDir);
-    } else {
-      logger.error(`No session found matching '${resolved.arg}'`);
-      process.exit(1);
-    }
-    sessionStartEvent.reason = "resume";
-    sessionStartEvent.previousSessionFile = resolved.path;
-  } else if (parsed.resume) {
-    const loader: SessionsLoader = async () => await SessionManager.list(cwd, services.sessionDir);
-    const selectedPath = await selectSession(loader);
-    if (!selectedPath) {
-      process.exit(0);
-    }
-    sessionManager = SessionManager.open(selectedPath, services.sessionDir);
-    sessionStartEvent.reason = "resume";
-    sessionStartEvent.previousSessionFile = selectedPath;
-  } else if (parsed.continue) {
-    sessionManager = SessionManager.continueRecent(cwd, services.sessionDir);
-    sessionStartEvent.reason = "resume";
-  } else {
-    sessionManager = SessionManager.create(cwd, services.sessionDir);
-    sessionStartEvent.reason = "new";
-  }
-  time("createSessionManager");
-
-  // Resolve model through the model resolver: it understands "provider/id",
-  // "provider/id:thinking" patterns and -latest aliases, and reports a clear
-  // error. Calling registry.find() directly skipped all of that, so a documented
-  // pattern like "openai/gpt-5.4:high" only ever produced "Model not found".
-  let resolvedModel: Model | undefined;
-  let resolvedThinkingLevel = parsed.thinking;
-  if (parsed.model) {
-    const resolved = await resolveCliModel({
-      initialModel: parsed.model,
-      registry: services.modelRegistry,
-    });
-    if (resolved.error || !resolved.model) {
-      logger.error(resolved.error || `Model not found: ${parsed.model}`);
-      process.exit(1);
-    }
-    resolvedModel = resolved.model;
-    if (resolved.thinkingLevel && !parsed.thinking) {
-      resolvedThinkingLevel = resolved.thinkingLevel as typeof resolvedThinkingLevel;
-    }
-    if (resolved.warning) {
-      logger.error(`Warning: ${resolved.warning}`);
-    }
-  }
-
-  // Create session
-  const session = await createAgentSessionFromServices({
-    services,
-    sessionManager,
-    sessionStartEvent,
-    model: resolvedModel,
-    thinkingLevel: resolvedThinkingLevel,
-    noTools: parsed.noTools ? "all" : undefined,
-    noBuiltinTools: parsed.noBuiltinTools,
-  });
+/** Dựng session + runtime + shutdown handlers rồi dispatch theo mode CLI. */
+async function runCliApp(ctx: CliContext): Promise<void> {
+  const session = await createSessionForCli(ctx);
   time("createAgentSession");
-
-  // Construct runtime
-  const runtime = new AgentSessionRuntime(session.agent, session, services);
-
+  const runtime = new AgentSessionRuntime(session.agent, session, ctx.services);
   // Subscribe to events EARLY - before sending any messages
   subscribeToSessionEvents(runtime);
-
   // Graceful shutdown: LUÔN dispose runtime (bản cũ chỉ dispose trong handler
   // signal, nên thoát thường — EOF, /quit, Ink unmount — không bao giờ gọi và
   // session file có thể không được flush).
+  const disposeRuntime = registerShutdownHandlers(runtime);
+  time("createAgentSessionRuntime");
+  await resolveSessionCwdIssue(session, runtime, ctx.cwd, disposeRuntime);
+  const initialResult = await buildCliInitialMessage(ctx.parsed);
+  await dispatchCliMode(ctx, runtime, createCliController(runtime), initialResult, disposeRuntime);
+}
+
+function createSessionForCli(ctx: CliContext): Promise<AgentSession> {
+  // Create session
+  return createAgentSessionFromServices({
+    services: ctx.services,
+    sessionManager: ctx.sessionManager,
+    sessionStartEvent: ctx.sessionStartEvent,
+    model: ctx.resolvedModel,
+    thinkingLevel: ctx.resolvedThinkingLevel,
+    noTools: ctx.parsed.noTools ? "all" : undefined,
+    noBuiltinTools: ctx.parsed.noBuiltinTools,
+  });
+}
+
+/**
+ * Đăng ký SIGINT/SIGTERM/SIGHUP/exit → dispose runtime; trả handle dispose
+ * (idempotent) cho các phase cần dừng sớm (print mode, cwd mismatch).
+ */
+function registerShutdownHandlers(runtime: AgentSessionRuntime): () => Promise<void> {
   let disposed = false;
   const disposeRuntime = async (): Promise<void> => {
     if (disposed) return;
@@ -465,22 +197,32 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGHUP', () => void shutdown('SIGHUP'));
   process.once('exit', () => { void disposeRuntime(); });
-  time("createAgentSessionRuntime");
+  return disposeRuntime;
+}
 
+/** Hỏi xác nhận khi session cwd không tồn tại; từ chối → dispose + exit 0. */
+async function resolveSessionCwdIssue(
+  session: AgentSession,
+  runtime: AgentSessionRuntime,
+  cwd: string,
+  disposeRuntime: () => Promise<void>,
+): Promise<void> {
   // Check session cwd
   const missingCwdIssue = getMissingSessionCwdIssue(session.sessionManager, cwd);
-  if (missingCwdIssue) {
-    const ok = await promptConfirm(`Session cwd "${missingCwdIssue.sessionCwd}" not found. Use current cwd "${cwd}"? (y/N): `);
-    const selectedCwd = ok ? cwd : undefined;
-    if (!selectedCwd) {
-      await disposeRuntime();
-      process.exit(0);
-    }
-    if (missingCwdIssue.sessionFile !== undefined) {
-      await runtime.switchSession(missingCwdIssue.sessionFile, { cwdOverride: selectedCwd });
-    }
+  if (!missingCwdIssue) return;
+  const ok = await promptConfirm(`Session cwd "${missingCwdIssue.sessionCwd}" not found. Use current cwd "${cwd}"? (y/N): `);
+  const selectedCwd = ok ? cwd : undefined;
+  if (!selectedCwd) {
+    await disposeRuntime();
+    process.exit(0);
   }
+  if (missingCwdIssue.sessionFile !== undefined) {
+    await runtime.switchSession(missingCwdIssue.sessionFile, { cwdOverride: selectedCwd });
+  }
+}
 
+/** Xử lý @files → text/images rồi build initial message (không đọc stdin ở TTY). */
+async function buildCliInitialMessage(parsed: ReturnType<typeof parseArgs>): Promise<InitialMessageResult> {
   // Prepare initial message from files only (no stdin)
   let fileText = "";
   let fileImages: any[] = [];
@@ -489,22 +231,25 @@ async function main(): Promise<void> {
     fileText = fileResult.text;
     fileImages = fileResult.images;
   }
-
-  const initialResult: InitialMessageResult = buildInitialMessage({
+  return buildInitialMessage({
     parsed,
     fileText: fileText || undefined,
     fileImages: fileImages.length > 0 ? fileImages : undefined,
     stdinContent: undefined, // No stdin pre-read in TTY
   });
+}
 
-  // Chuyển controller sang nhận adapter trung tính (Bước 2d). Ở Ink entry ta
-  // NỐI hành vi UI thật qua options để GIỮ NGUYÊN 100% hành vi cũ:
-  //  - themeApplier: đổi theme bằng đúng dynamic import setThemeInstance/
-  //    loadBuiltinTheme + requestRenderBus.publish như trước.
-  //  - platform.openExternalEditor: gọi editInExternalEditor (tui/ink) như trước.
-  // Các hành vi Node còn lại (exit/suspend/clipboard/env/cwd) dùng nodePlatform
-  // mặc định — giống hệt trước đây.
-  const controller = new InteractiveController({
+/**
+ * Chuyển controller sang nhận adapter trung tính (Bước 2d). Ở Ink entry ta
+ * NỐI hành vi UI thật qua options để GIỮ NGUYÊN 100% hành vi cũ:
+ *  - themeApplier: đổi theme bằng đúng dynamic import setThemeInstance/
+ *    loadBuiltinTheme + requestRenderBus.publish như trước.
+ *  - platform.openExternalEditor: gọi editInExternalEditor (tui/ink) như trước.
+ * Các hành vi Node còn lại (exit/suspend/clipboard/env/cwd) dùng nodePlatform
+ * mặc định — giống hệt trước đây.
+ */
+function createCliController(runtime: AgentSessionRuntime): InteractiveController {
+  return new InteractiveController({
     runtime,
     themeApplier: async (name) => {
       const { setThemeInstance, loadBuiltinTheme } = await import(
@@ -538,92 +283,134 @@ async function main(): Promise<void> {
       },
     },
   });
+}
 
-  // Lưu tin nhắn ban đầu để gửi sau khi TUI khởi động (xem startInteractiveApp)
-  // Không gửi trước đây: TUI chưa render, lỗi model/auth sẽ không hiển thị overlay.
-  const initialMessageToSend = initialResult.initialMessage;
-  const cliMessagesToSend = [...parsed.messages];
-
-  // Chọn mode: TTY (Ink), HTTP API, Print (headless cycleModel), hoặc Web UI (--mode web / --web)
-  if (parsed.mode === "print") {
-    // Chế độ in (headless): cycle model đầu tiên rồi in ra stdout và thoát.
-    const result = await runtime.cycleModel("forward");
-    if (result) {
-      const perf = runtime.getPerformanceStats?.();
-      logger.info(formatPrintResult(result, perf));
-    } else {
-      logger.info("Không có model khả dụng để cycle.");
-      process.exit(1);
-    }
-    await disposeRuntime();
-    process.exit(0);
+/** Chọn mode: TTY (Ink), HTTP API, Print (headless cycleModel), hoặc Web UI. */
+async function dispatchCliMode(
+  ctx: CliContext,
+  runtime: AgentSessionRuntime,
+  controller: InteractiveController,
+  initialResult: InitialMessageResult,
+  disposeRuntime: () => Promise<void>,
+): Promise<void> {
+  if (ctx.parsed.mode === "print") {
+    await runPrintMode(runtime, disposeRuntime);
+    return;
   }
-  if (parsed.mode === "http" || parsed.mode === "rpc") {
-    // `--port 0` phải giữ nguyên 0 (cổng tự do) — `|| 3000` từng biến 0 thành
-    // 3000 và ghi đè cả port hợp lệ.
-    const port = Number.isFinite(parsed.port) ? parsed.port : DEFAULT_PORT;
-    // Mặc định bind chỉ loopback để tránh RCE qua mạng
-    const host = parsed.host || "127.0.0.1";
-    // Binding beyond loopback exposes the agent API (which can drive the bash
-    // tool) to the network. Require an explicit opt-in flag; a warning alone
-    // was easy to miss and the help text even claimed 0.0.0.0 was the default.
-    if (!isLoopbackHost(host) && !parsed.allowRemote) {
-      logger.error(
-        `Refusing to bind to "${host}": non-loopback binds expose the agent API to the network. ` +
-        `Re-run with --allow-remote if you really intend this (token still required).`,
-      );
-      process.exit(1);
-    }
-    // Sinh auth token ngẫu nhiên cho mỗi lần khởi động HTTP server
-    const authToken = randomBytes(AUTH_TOKEN_BYTES).toString("hex");
-    (globalThis as any).__PICRO_HTTP_AUTH_TOKEN__ = authToken;
-
-    startHttpServer({
-      port,
-      host,
-      runtime,
-      controller,
-      authToken,
-    }).then((actualPort) => {
-      // In cổng THỰC (với --port 0 đây là cổng OS chọn, không phải 0).
-      logger.info(`HTTP API server running on ${host}:${actualPort}`);
-      // Mode http/rpc: stdout là KÊNH DUY NHẤT giao token cho client của chính
-      // người dùng (script ngoài) — bỏ dòng này sẽ chặt workflows đang dùng.
-      // Web mode KHÔNG in token (URL chỉ chứa ticket one-time). Rủi ro còn
-      // nhận: stdout pipe vào log file thì token lộ — xem AUDIT.md F-11.
-      logger.info(`HTTP API auth token: ${authToken}`);
-    }).catch((err) => {
-      logger.error("Failed to start HTTP server:", { error: err });
-      process.exit(1);
-    });
-  } else if (parsed.mode === "web") {
+  if (ctx.parsed.mode === "http" || ctx.parsed.mode === "rpc") {
+    runHttpMode(ctx.parsed, runtime, controller);
+    return;
+  }
+  if (ctx.parsed.mode === "web") {
     // Web UI: backend + kênh HTTP/WS (loopback + token) + Chrome --app.
     // Backend không biết UI là ai — WebUI nói chuyện qua contract (bridge).
-    await startWebMode(runtime, controller, parsed.port);
-  } else {
-    // Default: Ink TUI mode
-    // Cung cấp danh sách lệnh slash built-in cho gợi ý trong ô nhập.
-    (globalThis as { __PICRO_SLASH_COMMANDS__?: Array<{ name: string; description?: string }> }).__PICRO_SLASH_COMMANDS__ =
-      listSlashCommands();
-
-    // Xây dựng danh sách tin nhắn ban đầu: initialMessage (đã gộp stdin+file+msg đầu)
-    // cộng các messages còn lại từ CLI.
-    const initialMessages: string[] = [];
-    if (initialMessageToSend) {
-      initialMessages.push(initialMessageToSend);
-    }
-    for (const msg of cliMessagesToSend) {
-      initialMessages.push(msg);
-    }
-
-    startInteractiveApp({
-      runtime,
-      controller,
-      initialMessages,
-    });
+    await startWebMode(runtime, controller, ctx.parsed.port);
+    return;
   }
+  runTtyMode(ctx, runtime, controller, initialResult);
+}
 
-  printTimings();
+/** Chế độ in (headless): cycle model đầu tiên rồi in ra stdout và thoát. */
+async function runPrintMode(
+  runtime: AgentSessionRuntime,
+  disposeRuntime: () => Promise<void>,
+): Promise<void> {
+  const result = await runtime.cycleModel("forward");
+  if (!result) {
+    logger.info("Không có model khả dụng để cycle.");
+    process.exit(1);
+  }
+  logger.info(formatPrintResult(result, runtime.getPerformanceStats?.()));
+  await disposeRuntime();
+  process.exit(0);
+}
+
+function runHttpMode(
+  parsed: ReturnType<typeof parseArgs>,
+  runtime: AgentSessionRuntime,
+  controller: InteractiveController,
+): void {
+  const { port, host } = resolveHttpBindOptions(parsed);
+  // Sinh auth token ngẫu nhiên cho mỗi lần khởi động HTTP server
+  const authToken = randomBytes(AUTH_TOKEN_BYTES).toString("hex");
+  (globalThis as any).__PICRO_HTTP_AUTH_TOKEN__ = authToken;
+
+  startHttpServer({
+    port,
+    host,
+    runtime,
+    controller,
+    authToken,
+  }).then((actualPort) => {
+    logHttpServerStarted(host, actualPort, authToken);
+  }).catch((err) => {
+    logger.error("Failed to start HTTP server:", { error: err });
+    process.exit(1);
+  });
+}
+
+function resolveHttpBindOptions(parsed: ReturnType<typeof parseArgs>): { port: number; host: string } {
+  // `--port 0` phải giữ nguyên 0 (cổng tự do) — `|| 3000` từng biến 0 thành
+  // 3000 và ghi đè cả port hợp lệ.
+  const port = typeof parsed.port === "number" && Number.isFinite(parsed.port) ? parsed.port : DEFAULT_PORT;
+  // Mặc định bind chỉ loopback để tránh RCE qua mạng
+  const host = parsed.host || "127.0.0.1";
+  // Binding beyond loopback exposes the agent API (which can drive the bash
+  // tool) to the network. Require an explicit opt-in flag; a warning alone
+  // was easy to miss and the help text even claimed 0.0.0.0 was the default.
+  if (!isLoopbackHost(host) && !parsed.allowRemote) {
+    logger.error(
+      `Refusing to bind to "${host}": non-loopback binds expose the agent API to the network. ` +
+      `Re-run with --allow-remote if you really intend this (token still required).`,
+    );
+    process.exit(1);
+  }
+  return { port, host };
+}
+
+function logHttpServerStarted(host: string, actualPort: number, authToken: string): void {
+  // In cổng THỰC (với --port 0 đây là cổng OS chọn, không phải 0).
+  logger.info(`HTTP API server running on ${host}:${actualPort}`);
+  // Mode http/rpc: stdout là KÊNH DUY NHẤT giao token cho client của chính
+  // người dùng (script ngoài) — bỏ dòng này sẽ chặt workflows đang dùng.
+  // Web mode KHÔNG in token (URL chỉ chứa ticket one-time). Rủi ro còn
+  // nhận: stdout pipe vào log file thì token lộ — xem AUDIT.md F-11.
+  logger.info(`HTTP API auth token: ${authToken}`);
+}
+
+/** Default: Ink TUI mode. Lưu tin nhắn ban đầu gửi sau khi TUI khởi động. */
+function runTtyMode(
+  ctx: CliContext,
+  runtime: AgentSessionRuntime,
+  controller: InteractiveController,
+  initialResult: InitialMessageResult,
+): void {
+  // Cung cấp danh sách lệnh slash built-in cho gợi ý trong ô nhập.
+  (globalThis as { __PICRO_SLASH_COMMANDS__?: Array<{ name: string; description?: string }> }).__PICRO_SLASH_COMMANDS__ =
+    listSlashCommands();
+
+  // Xây dựng danh sách tin nhắn ban đầu: initialMessage (đã gộp stdin+file+msg đầu)
+  // cộng các messages còn lại từ CLI. Không gửi trước đây: TUI chưa render,
+  // lỗi model/auth sẽ không hiển thị overlay.
+  startInteractiveApp({
+    runtime,
+    controller,
+    initialMessages: buildCliInitialMessages(ctx.parsed, initialResult),
+  });
+}
+
+function buildCliInitialMessages(
+  parsed: ReturnType<typeof parseArgs>,
+  initialResult: InitialMessageResult,
+): string[] {
+  const initialMessages: string[] = [];
+  if (initialResult.initialMessage) {
+    initialMessages.push(initialResult.initialMessage);
+  }
+  for (const msg of parsed.messages) {
+    initialMessages.push(msg);
+  }
+  return initialMessages;
 }
 
 main().catch((err) => {
