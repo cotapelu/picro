@@ -30,8 +30,13 @@
     {
       "id": "task-6",
       "content": "Iteration 121: Split agent-session.ts (2530) into agent-session-base.ts + AgentSession extends AgentSessionBase",
+      "status": "completed"
+    },
+    {
+      "id": "task-7",
+      "content": "Iteration 122: Split interactive-controller.ts (2938) into interactive-controller-base.ts + InteractiveController extend",
       "status": "in_progress"
     }
   ],
-  "nextId": 7
+  "nextId": 8
 }

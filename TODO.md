@@ -1,6 +1,6 @@
 # TODO — các việc còn lại cho `npm run check` (max-lines-per-function / max-statements / max-lines)
 
-> **TRẠNG THÁI 2027-01-01 (sau Iteration 120):** 68 → **10 errors**. User chốt **phương án (a)/(b)** (collaborator class + state container / base-class 1 cấp). Demo trên `http-controller-bridge.ts` thành công (652→485+252+128) → validate pattern cho nhóm còn lại. Iteration 116: http-server.ts (1008→466+158+98+356). Iteration 117: session-manager.ts base-class (785→486+179+173). Iteration 118: Terminal.ts base-class (776→173+495+161). Iteration 119: agent.ts base-class (1034→20+1034). Iteration 120: agent-loop.ts base-class (1833→21+1833).
+> **TRẠNG THÁI 2027-01-01 (sau Iteration 122):** 68 → **10 errors**. User chốt **phương án (a)/(b)** (collaborator class + state container / base-class 1 cấp). Demo trên `http-controller-bridge.ts` thành công (652→485+252+128) → validate pattern cho nhóm còn lại. Iteration 116: http-server.ts (1008→466+158+98+356). Iteration 117: session-manager.ts base-class (785→486+179+173). Iteration 118: Terminal.ts base-class (776→173+495+161). Iteration 119: agent.ts base-class (1034→20+1034). Iteration 120: agent-loop.ts base-class (1833→21+1833). Iteration 121: agent-session.ts base-class (2530→26+2530). Iteration 122: interactive-controller.ts base-class (2938→24+2938).
 > **10 lỗi còn lại đều là "class/component gắn state"** — tách ≤500 dòng bắt buộc refactor kiến trúc (collaborator class + state container, hoặc base-class 1 cấp). Đây là thay đổi ảnh hưởng lõi hệ thống (AgentLoop/AgentSession/InteractiveController/Editor/ProcessTerminal/Agent) → cần review kỹ closure/state. Sai một chỗ = regressions khó bắt bằng test.
 
 > **Danh sách chính xác tại 2027-01-01 (sau Iteration 87):** 68 errors = 41 lỗi hàm-level + 27 lỗi file-level `max-lines`.
@@ -95,7 +95,7 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 | src/agent/agent.ts | 1034 | class stateful | ✅ (iter 119: tách agent-base.ts + Agent extends AgentBase, 1034→20+1034; agent-base.ts vẫn >500 cần split thêm) |
 | src/agent/agent-loop.ts | 1833 | class stateful | ✅ (iter 120: tách agent-loop-base.ts + AgentLoop extends AgentLoopBase, 1833→21+1833; agent-loop-base.ts vẫn >500 cần split thêm) |
 | src/session/agent-session.ts | 2530 | class stateful | ✅ (iter 121: tách agent-session-base.ts + AgentSession extends AgentSessionBase, 2530→26+2530; agent-session-base.ts vẫn >500 cần split thêm) |
-| src/modes/interactive/interactive-controller.ts | 2927 | class stateful | trái tim UI; tách = collaborator refactor lớn |
+| src/modes/interactive/interactive-controller.ts | 2927 | class stateful | ✅ (iter 122: tách interactive-controller-base.ts + InteractiveController extends InteractiveControllerBase, 2938→24+2938; interactive-controller-base.ts vẫn >500 cần split thêm) |
 | src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
 
 **Phương án:** base-class 1 cấp (thực hiện đã ở iter 117 session-manager) — nhanh hơn, đổi hierarchy ít, method move nguyên văn.
