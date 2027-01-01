@@ -4,7 +4,7 @@
 // Không copy code trực tiếp.
 
 import React, { useCallback, useRef, useState, useEffect } from "react";
-import { Box, useInput } from "ink";
+import { Box, useInput, type Key } from "ink";
 import { ScrollView } from "./ScrollView.js";
 import { inkKeyId } from "../core/InkKeys.js";
 import { getKeybindings } from "../core/Keybindings.js";
@@ -75,6 +75,69 @@ function handleAltScreenWheelEvent(data: string): boolean {
   return true;
 }
 
+type NavJump = "top" | "bottom";
+
+interface ScrollNavBinding {
+  matches: (hit: (action: string) => boolean, keyId: string | undefined) => boolean;
+  delta: (viewportHeight: number, PAGE_SCROLL_OVERLAP: number) => number;
+}
+
+const SCROLL_NAV_BINDINGS: ReadonlyArray<ScrollNavBinding> = [
+  {
+    matches: (hit) => hit("tui.altScreen.pageUp"),
+    delta: (viewportHeight, PAGE_SCROLL_OVERLAP) => -Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP),
+  },
+  {
+    matches: (hit) => hit("tui.altScreen.pageDown"),
+    delta: (viewportHeight, PAGE_SCROLL_OVERLAP) => Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP),
+  },
+  {
+    matches: (hit, keyId) => hit("tui.altScreen.halfPageUp") || keyId === "ctrl+u",
+    delta: (viewportHeight) => -Math.max(1, Math.floor(viewportHeight / 2)),
+  },
+  {
+    matches: (hit, keyId) => hit("tui.altScreen.halfPageDown") || keyId === "ctrl+d",
+    delta: (viewportHeight) => Math.max(1, Math.floor(viewportHeight / 2)),
+  },
+  {
+    matches: (hit, keyId) => hit("tui.altScreen.lineUp") || keyId === "up",
+    delta: () => -1,
+  },
+  {
+    matches: (hit, keyId) => hit("tui.altScreen.lineDown") || keyId === "down",
+    delta: () => 1,
+  },
+];
+
+interface JumpNavBinding {
+  matches: (hit: (action: string) => boolean, keyId: string | undefined) => boolean;
+  jump: NavJump;
+}
+
+const JUMP_NAV_BINDINGS: ReadonlyArray<JumpNavBinding> = [
+  { matches: (hit, keyId) => hit("tui.altScreen.top") || keyId === "home", jump: "top" },
+  { matches: (hit, keyId) => hit("tui.altScreen.bottom") || keyId === "end", jump: "bottom" },
+];
+
+function scrollNavDelta(
+  hit: (action: string) => boolean,
+  keyId: string | undefined,
+  viewportHeight: number,
+  PAGE_SCROLL_OVERLAP: number,
+): number | null {
+  for (const binding of SCROLL_NAV_BINDINGS) {
+    if (binding.matches(hit, keyId)) return binding.delta(viewportHeight, PAGE_SCROLL_OVERLAP);
+  }
+  return null;
+}
+
+function jumpNav(hit: (action: string) => boolean, keyId: string | undefined): NavJump | null {
+  for (const binding of JUMP_NAV_BINDINGS) {
+    if (binding.matches(hit, keyId)) return binding.jump;
+  }
+  return null;
+}
+
 function handleAltScreenNavigationKeys(
   hit: (action: string) => boolean,
   keyId: string | undefined,
@@ -84,36 +147,41 @@ function handleAltScreenNavigationKeys(
   viewportHeight: number,
   PAGE_SCROLL_OVERLAP: number,
 ): boolean {
-  if (hit("tui.altScreen.pageUp")) {
-    scrollBy(-Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
+  const delta = scrollNavDelta(hit, keyId, viewportHeight, PAGE_SCROLL_OVERLAP);
+  if (delta !== null) {
+    scrollBy(delta);
     return true;
   }
-  if (hit("tui.altScreen.pageDown")) {
-    scrollBy(Math.max(1, viewportHeight - PAGE_SCROLL_OVERLAP));
-    return true;
-  }
-  if (hit("tui.altScreen.halfPageUp") || keyId === "ctrl+u") {
-    scrollBy(-Math.max(1, Math.floor(viewportHeight / 2)));
-    return true;
-  }
-  if (hit("tui.altScreen.halfPageDown") || keyId === "ctrl+d") {
-    scrollBy(Math.max(1, Math.floor(viewportHeight / 2)));
-    return true;
-  }
-  if (hit("tui.altScreen.lineUp") || keyId === "up") {
-    scrollBy(-1);
-    return true;
-  }
-  if (hit("tui.altScreen.lineDown") || keyId === "down") {
-    scrollBy(1);
-    return true;
-  }
-  if (hit("tui.altScreen.top") || keyId === "home") {
+  const jump = jumpNav(hit, keyId);
+  if (jump === "top") {
     scrollToTop();
     return true;
   }
-  if (hit("tui.altScreen.bottom") || keyId === "end") {
+  if (jump === "bottom") {
     scrollToBottom();
+    return true;
+  }
+  return false;
+}
+
+function handleSearchKeyNavigation(
+  keyId: string | undefined,
+  key: Key | undefined,
+  activeSearch: ActiveSearch | undefined,
+  navigateSearch: (direction: -1 | 1) => void,
+  closeSearch: () => void,
+): boolean {
+  if (!activeSearch) return false;
+  if (keyId === "n" || keyId === "ctrl+n") {
+    navigateSearch(1);
+    return true;
+  }
+  if (keyId === "shift+n" || keyId === "ctrl+shift+n") {
+    navigateSearch(-1);
+    return true;
+  }
+  if (keyId === "escape" || key?.escape) {
+    closeSearch();
     return true;
   }
   return false;
@@ -125,7 +193,7 @@ function handleAltScreenSearch(
   startSearch: () => void,
   navigateSearch: (direction: -1 | 1) => void,
   closeSearch: () => void,
-  key?: any,
+  key?: Key,
 ): boolean {
   const keyId = key ? inkKeyId(data, key) : undefined;
   const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
@@ -133,21 +201,7 @@ function handleAltScreenSearch(
     startSearch();
     return true;
   }
-  if (activeSearch) {
-    if (keyId === "n" || keyId === "ctrl+n") {
-      navigateSearch(1);
-      return true;
-    }
-    if (keyId === "shift+n" || keyId === "ctrl+shift+n") {
-      navigateSearch(-1);
-      return true;
-    }
-    if (keyId === "escape" || key?.escape) {
-      closeSearch();
-      return true;
-    }
-  }
-  return false;
+  return handleSearchKeyNavigation(keyId, key, activeSearch, navigateSearch, closeSearch);
 }
 
 function renderAltScreenContent(
@@ -239,12 +293,12 @@ function createAltScreenKeyboardHandler(
   selectionPressActiveRef: React.MutableRefObject<boolean>,
   handleAltScreenWheelEvent: (data: string) => boolean,
   handleAltScreenMouseEvent: (data: string) => boolean,
-  handleAltScreenSearch: (data: string, activeSearch: ActiveSearch | undefined, startSearch: () => void, navigateSearch: (direction: -1 | 1) => void, closeSearch: () => void, key?: any) => boolean,
+  handleAltScreenSearch: (data: string, activeSearch: ActiveSearch | undefined, startSearch: () => void, navigateSearch: (direction: -1 | 1) => void, closeSearch: () => void, key?: Key) => boolean,
   handleAltScreenNavigationKeys: (hit: (action: string) => boolean, keyId: string | undefined) => boolean,
   startSearch: () => void,
   navigateSearch: (direction: -1 | 1) => void,
   closeSearch: () => void,
-): (data: string, key?: any) => boolean {
+): (data: string, key?: Key) => boolean {
   return (data, key) => {
     const keyId = key ? inkKeyId(data, key) : undefined;
     const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
@@ -345,7 +399,7 @@ function createAltScreenWireup(
     selectionAutoScrollTimerRef: React.MutableRefObject<NodeJS.Timeout | undefined>;
     selectionPressActiveRef: React.MutableRefObject<boolean>;
   },
-): { enterAltScreen: () => void; exitAltScreen: () => void; handleViewportInput: (data: string, key?: any) => boolean } {
+): { enterAltScreen: () => void; exitAltScreen: () => void; handleViewportInput: (data: string, key?: Key) => boolean } {
   const { terminalWrite, setAltScreenActive, onExit, altScreenActive, setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef, selectionPressActiveRef, activeSearch } = params;
   const { enterAltScreen, exitAltScreen } = createAltScreenLifecycle(terminalWrite, setAltScreenActive, onExit, altScreenActive);
   const handlers = createAltScreenInteractionHandlers(setActiveSearch, scrollTop, setScrollTop, viewportHeight, contentHeight, selectionDragPointerRef, selectionAutoScrollDirectionRef, selectionAutoScrollTimerRef);

@@ -42,10 +42,14 @@ function areEqual(prev: SmoothTranscriptRowProps, next: SmoothTranscriptRowProps
   }
   // So sánh toolResult bằng từng trường thay vì JSON.stringify (tránh tốn kém
   // và sai do thứ tự key khác nhau).
-  const trA = a.toolResult ?? null;
-  const trB = b.toolResult ?? null;
+  return areToolResultsEqual(a.toolResult ?? null, b.toolResult ?? null);
+}
+
+type ToolResultLike = NonNullable<TranscriptItem["toolResult"]>;
+
+function areToolResultsEqual(trA: ToolResultLike | null, trB: ToolResultLike | null): boolean {
   if (trA === trB) return true;
-  if (!trA || !trB) return false;
+  if (trA === null || trB === null) return false;
   const keysA = Object.keys(trA);
   const keysB = Object.keys(trB);
   if (keysA.length !== keysB.length) return false;

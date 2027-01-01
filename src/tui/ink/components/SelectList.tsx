@@ -100,20 +100,13 @@ interface SelectListHandle extends Focusable {
 /**
  * SelectList - single-select list with keyboard, mouse, and focus support.
  */
-function handleSelectListKey(
-  data: string,
-  key: any,
+function handleSelectListNavigationKey(
+  hit: (action: string) => boolean,
   items: SelectItem[],
   selected: number,
   maxVisible: number,
   setSelected: React.Dispatch<React.SetStateAction<number>>,
-  onSelect: ((item: SelectItem) => void) | undefined,
-  onCancel: (() => void) | undefined,
 ): boolean {
-  if (items.length === 0) return false;
-  const keyId = inkKeyId(data, key);
-  const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
-
   if (hit("tui.select.up")) {
     setSelected((i) => (i <= 0 ? items.length - 1 : i - 1));
     return true;
@@ -130,15 +123,6 @@ function handleSelectListKey(
     setSelected((i) => Math.min(items.length - 1, i + maxVisible));
     return true;
   }
-  if (hit("tui.select.confirm") || hit("tui.input.submit")) {
-    const item = items[selected];
-    if (item) onSelect?.(item);
-    return true;
-  }
-  if (hit("tui.select.cancel") || hit("escape")) {
-    onCancel?.();
-    return true;
-  }
   if (hit("tui.select.first")) {
     setSelected(0);
     return true;
@@ -148,6 +132,43 @@ function handleSelectListKey(
     return true;
   }
   return false;
+}
+
+function handleSelectListActionKey(
+  hit: (action: string) => boolean,
+  items: SelectItem[],
+  selected: number,
+  onSelect: ((item: SelectItem) => void) | undefined,
+  onCancel: (() => void) | undefined,
+): boolean {
+  if (hit("tui.select.confirm") || hit("tui.input.submit")) {
+    const item = items[selected];
+    if (item) onSelect?.(item);
+    return true;
+  }
+  if (hit("tui.select.cancel") || hit("escape")) {
+    onCancel?.();
+    return true;
+  }
+  return false;
+}
+
+function handleSelectListKey(
+  data: string,
+  key: any,
+  items: SelectItem[],
+  selected: number,
+  maxVisible: number,
+  setSelected: React.Dispatch<React.SetStateAction<number>>,
+  onSelect: ((item: SelectItem) => void) | undefined,
+  onCancel: (() => void) | undefined,
+): boolean {
+  if (items.length === 0) return false;
+  const keyId = inkKeyId(data, key);
+  const hit = (action: string): boolean => keyId !== undefined && getKeybindings().matchesKeyId(keyId, action);
+
+  if (handleSelectListNavigationKey(hit, items, selected, maxVisible, setSelected)) return true;
+  return handleSelectListActionKey(hit, items, selected, onSelect, onCancel);
 }
 
 function createSelectListImperativeHandle(

@@ -122,6 +122,22 @@ function computeVisibleItems(
   return items.slice(visibleStart * itemHeight, visibleEnd * itemHeight);
 }
 
+function shouldShowScrollbar(scrollbar: "auto" | "always" | "hidden", state: ScrollState): boolean {
+  if (scrollbar === "always") return true;
+  if (scrollbar === "hidden") return false;
+  return state.contentHeight > state.viewportHeight;
+}
+
+function shouldRenderScrollbarBox(state: ScrollState, showScrollbar: boolean): boolean {
+  return showScrollbar && state.contentHeight > state.viewportHeight && state.viewportHeight > 0;
+}
+
+function renderVisibleItems(visibleItems: React.ReactNode[]): React.ReactNode[] {
+  return visibleItems.map((item, i) => (
+    <React.Fragment key={`vsv-${i}`}>{item}</React.Fragment>
+  ));
+}
+
 export const VirtualScrollView: React.FC<VirtualScrollViewProps> = ({
   items,
   itemHeight = DEFAULT_ITEM_HEIGHT,
@@ -148,24 +164,33 @@ export const VirtualScrollView: React.FC<VirtualScrollViewProps> = ({
   const scrollbarTrack = scrollbarTrackStyle ?? ((t: string) => `\x1b[90m${t}\x1b[39m`);
   const scrollbarThumb = scrollbarThumbStyle ?? ((t: string) => `\x1b[37m${t}\x1b[39m`);
 
-  const showScrollbar =
-    scrollbar === "always" || (scrollbar === "auto" && state.contentHeight > state.viewportHeight);
+  const showScrollbar = shouldShowScrollbar(scrollbar, state);
+  const showScrollbarBox = shouldRenderScrollbarBox(state, showScrollbar);
 
+  return renderVirtualScroll(visibleItems, showScrollbar, showScrollbarBox, state, scrollbarTrack, scrollbarThumb);
+};
+
+function renderVirtualScroll(
+  visibleItems: React.ReactNode[],
+  showScrollbar: boolean,
+  showScrollbarBox: boolean,
+  state: ScrollState,
+  scrollbarTrack: (t: string) => string,
+  scrollbarThumb: (t: string) => string,
+): React.ReactNode {
   return (
     <Box flexDirection="column" width={DEFAULT_TERMINAL_WIDTH}>
       <Box flexDirection="column" width={showScrollbar ? DEFAULT_TERMINAL_WIDTH - 1 : DEFAULT_TERMINAL_WIDTH}>
-        {visibleItems.map((item, i) => (
-          <React.Fragment key={`vsv-${i}`}>{item}</React.Fragment>
-        ))}
+        {renderVisibleItems(visibleItems)}
       </Box>
-      {showScrollbar && state.contentHeight > state.viewportHeight && state.viewportHeight > 0 ? (
+      {showScrollbarBox ? (
         <Box flexDirection="column" width={1}>
           {renderScrollbarLines(state, scrollbarTrack, scrollbarThumb)}
         </Box>
       ) : null}
     </Box>
   );
-};
+}
 
 function renderScrollbarLines(
   state: ScrollState,

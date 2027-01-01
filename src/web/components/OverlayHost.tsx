@@ -130,35 +130,32 @@ function GenericOverlay({ request, onClose }: { request: OverlayRequest; onClose
   );
 }
 
+type OverlayBodyRenderer = (
+  bridge: HttpControllerBridge,
+  props: Record<string, any>,
+) => React.ReactNode;
+
+const OVERLAY_BODY_RENDERERS: Partial<Record<OverlayRequest["kind"], OverlayBodyRenderer>> = {
+  model: (bridge, props) => renderModelOverlay(bridge, props),
+  session: (bridge, props) => renderSessionOverlay(bridge, props),
+  settings: (bridge, props) => renderSettingsOverlay(bridge, props),
+  theme: (bridge, props) => renderThemeOverlay(bridge, props),
+  thinking: (bridge, props) => renderThinkingOverlay(bridge, props),
+  tree: (bridge, props) => renderTreeOverlay(bridge, props),
+  fork: (bridge, props) => renderForkOverlay(bridge, props),
+  help: () => <HelpOverlay />,
+  login: (bridge, props) => <LoginOverlay bridge={bridge} mode={props.mode as string | undefined} />,
+  trust: (bridge, props) => renderTrustOverlay(bridge, props),
+};
+
 function renderOverlayBody(
   bridge: HttpControllerBridge,
   overlay: OverlayRequest,
   props: Record<string, any>,
 ): React.ReactNode | null {
-  switch (overlay.kind) {
-    case "model":
-      return renderModelOverlay(bridge, props);
-    case "session":
-      return renderSessionOverlay(bridge, props);
-    case "settings":
-      return renderSettingsOverlay(bridge, props);
-    case "theme":
-      return renderThemeOverlay(bridge, props);
-    case "thinking":
-      return renderThinkingOverlay(bridge, props);
-    case "tree":
-      return renderTreeOverlay(bridge, props);
-    case "fork":
-      return renderForkOverlay(bridge, props);
-    case "help":
-      return <HelpOverlay />;
-    case "login":
-      return <LoginOverlay bridge={bridge} mode={props.mode as string | undefined} />;
-    case "trust":
-      return renderTrustOverlay(bridge, props);
-    default:
-      return null;
-  }
+  const renderer = OVERLAY_BODY_RENDERERS[overlay.kind];
+  if (renderer === undefined) return null;
+  return renderer(bridge, props);
 }
 
 export const OverlayHost: React.FC<{

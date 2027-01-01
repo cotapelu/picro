@@ -557,6 +557,10 @@ export class InteractiveController {
     if (thinking && id) this.attachThinking(id, thinking);
     if (!id) return;
     this.updateMessage(id, this.textOfMessage(message));
+    this.ensureToolCallMessages(message);
+  }
+
+  private ensureToolCallMessages(message: { role: string; content?: unknown[] }): void {
     for (const rawContent of message?.content ?? []) {
       const content = rawContent as { type?: unknown; id?: string; name?: string; arguments?: unknown } | undefined;
       if (content?.type === 'toolCall') {
@@ -1969,22 +1973,31 @@ export class InteractiveController {
     this.pushBashToolMessage(toolId, command);
     this.emitMessages();
     try {
-      if (typeof session?.executeBash === 'function') {
-        const result = await session.executeBash(command, { excludeFromContext });
-        session.recordBashResult?.(command, result.output, result.exitCode, result.cancelled ?? false, result.truncated ?? false, result.fullOutputPath, { excludeFromContext });
-        this.updateBashToolMessage(toolId, command, result.output || '(không có đầu ra)', (result.exitCode ?? 0) !== 0, false, result.durationMs);
-        this.emitMessages();
-      } else {
-        this.addToast('Phiên hiện tại không hỗ trợ chạy bash.', 'error');
-      }
+      await this.executeBashCommand(command, excludeFromContext, toolId);
     } catch (err: any) {
-      const found = this.messages.find((m) => m.id === toolId);
-      if (found?.tool) {
-        found.tool = { ...found.tool, output: err?.message || 'Lỗi không rõ', isError: true, partial: false };
-      }
-      this.emitMessages();
+      this.handleBashCommandError(toolId, err?.message || 'Lỗi không rõ');
     }
     this.setBashMode(false);
+  }
+
+  private async executeBashCommand(command: string, excludeFromContext: boolean, toolId: string): Promise<void> {
+    const session = this.runtime.session as any;
+    if (typeof session?.executeBash !== 'function') {
+      this.addToast('Phiên hiện tại không hỗ trợ chạy bash.', 'error');
+      return;
+    }
+    const result = await session.executeBash(command, { excludeFromContext });
+    session.recordBashResult?.(command, result.output, result.exitCode, result.cancelled ?? false, result.truncated ?? false, result.fullOutputPath, { excludeFromContext });
+    this.updateBashToolMessage(toolId, command, result.output || '(không có đầu ra)', (result.exitCode ?? 0) !== 0, false, result.durationMs);
+    this.emitMessages();
+  }
+
+  private handleBashCommandError(toolId: string, errorMessage: string): void {
+    const found = this.messages.find((m) => m.id === toolId);
+    if (found?.tool) {
+      found.tool = { ...found.tool, output: errorMessage, isError: true, partial: false };
+    }
+    this.emitMessages();
   }
 
   /** Push initial bash tool message (tách khỏi runBashCommand để giảm complexity). */
@@ -2346,15 +2359,21 @@ export class InteractiveController {
 
   // ─── sessions ────────────────────────────────────────────────────────────
 
-  private async handleSessions(args?: string): Promise<void> {
+  private resolveSessionManagerView(): { entries: any[]; currentId: string; currentCwd: string } {
     const sessionMgr = this.runtime.sessionManager as {
       getEntries?: () => any[];
       getSessionId?: () => string;
       getCwd?: () => string;
     } | undefined;
-    const entries = sessionMgr?.getEntries?.() || [];
-    const currentId = sessionMgr?.getSessionId?.() || '';
-    const currentCwd = sessionMgr?.getCwd?.() || this.runtime.cwd;
+    return {
+      entries: sessionMgr?.getEntries?.() || [],
+      currentId: sessionMgr?.getSessionId?.() || '',
+      currentCwd: sessionMgr?.getCwd?.() || this.runtime.cwd,
+    };
+  }
+
+  private async handleSessions(args?: string): Promise<void> {
+    const { entries, currentId, currentCwd } = this.resolveSessionManagerView();
 
     if (!args) {
       this.addToast(this.formatSessionList(entries, currentId, currentCwd), 'info');
@@ -2597,6 +2616,18 @@ export class InteractiveController {
   }
 
   /** /export <path> — xuất phiên ra JSONL. */
+  private buildExportLines(): string[] {
+    const sessionManager = this.runtime.sessionManager as any;
+    const entries = sessionManager.getEntries?.() ?? [];
+    const header = sessionManager.getHeader?.() ?? {
+      type: 'session',
+      id: sessionManager.getSessionId?.(),
+      timestamp: new Date().toISOString(),
+      cwd: this.runtime.cwd,
+    };
+    return [JSON.stringify(header), ...entries.map((e: unknown) => JSON.stringify(e))];
+  }
+
   private async handleExportCommand(args?: string): Promise<void> {
     const path = (args ?? '').trim();
     if (!path) {
@@ -2605,14 +2636,7 @@ export class InteractiveController {
     }
     if (!(await this.confirmExportOverwrite(path))) return;
     try {
-      const entries = (this.runtime.sessionManager as any).getEntries?.() ?? [];
-      const header = (this.runtime.sessionManager as any).getHeader?.() ?? {
-        type: 'session',
-        id: (this.runtime.sessionManager as any).getSessionId?.(),
-        timestamp: new Date().toISOString(),
-        cwd: this.runtime.cwd,
-      };
-      const lines = [JSON.stringify(header), ...entries.map((e: unknown) => JSON.stringify(e))];
+      const lines = this.buildExportLines();
       await this.fs.writeFile(path, `${lines.join('\n')}\n`);
       this.addToast(`Đã xuất phiên ra: ${path}`, 'success');
     } catch (error) {

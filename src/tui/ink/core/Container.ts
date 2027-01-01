@@ -31,6 +31,26 @@ function layoutTotals(children: ChildWithProps[]): { totalGrow: number; totalBas
   return { totalGrow, totalBasis, fixedHeight };
 }
 
+function childWidthOf(props: FlexProps, remaining: number, totalGrow: number): number {
+  const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
+  const grow = props.grow ?? 0;
+  let w = basis;
+  if (grow > 0 && remaining > 0) {
+    w += Math.floor((remaining * grow) / (totalGrow || 1));
+  }
+  return w;
+}
+
+function childrenBasisAndGrow(children: ChildWithProps[]): { totalBasis: number; totalGrow: number } {
+  let totalBasis = 0;
+  let totalGrow = 0;
+  for (const { props } of children) {
+    totalBasis += props.basis === "auto" ? 0 : (props.basis ?? 0);
+    totalGrow += props.grow ?? 0;
+  }
+  return { totalBasis, totalGrow };
+}
+
 function childLayoutHeight(props: FlexProps, availableHeight: number, totalGrow: number): number {
   const grow = props.grow ?? 0;
   let height = childBasis(props.basis);
@@ -267,29 +287,9 @@ export class HStack implements Component {
   }
 
   private calculateWidths(totalWidth: number): number[] {
-    let totalBasis = 0;
-    let totalGrow = 0;
-
-    for (const { props } of this.children) {
-      const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
-      totalBasis += basis;
-      totalGrow += props.grow ?? 0;
-    }
-
+    const { totalBasis, totalGrow } = childrenBasisAndGrow(this.children);
     const remaining = Math.max(0, totalWidth - totalBasis);
-    const widths: number[] = [];
-
-    for (const { props } of this.children) {
-      const basis = props.basis === "auto" ? 0 : (props.basis ?? 0);
-      const grow = props.grow ?? 0;
-      let w = basis;
-      if (grow > 0 && remaining > 0) {
-        w += Math.floor((remaining * grow) / (totalGrow || 1));
-      }
-      widths.push(w);
-    }
-
-    return widths;
+    return this.children.map((child) => childWidthOf(child.props, remaining, totalGrow));
   }
 
   handleInput(data: string): void {

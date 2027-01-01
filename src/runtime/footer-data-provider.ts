@@ -112,38 +112,50 @@ export function createFooterDataProvider(): DefaultFooterDataProvider {
  * Simple utility to read git info from command line
  * Used by modes that want to display git status in footer
  */
-export async function getGitInfo(cwd: string = process.cwd()): Promise<GitInfo | null> {
+type GitCommandResult = { status: number | null; stdout?: string };
+
+async function spawnGit(args: string[], cwd: string): Promise<GitCommandResult | null> {
   try {
     const { spawnSync } = await import('child_process');
-    const result = spawnSync('git', ['branch', '--show-current'], { cwd, encoding: 'utf-8' });
-    if (result.status !== 0) return null;
+    const result = spawnSync('git', args, { cwd, encoding: 'utf-8' });
+    return { status: result.status, stdout: result.stdout ?? undefined };
+  } catch {
+    return null;
+  }
+}
 
-    const branch = result.stdout?.trim() || 'unknown';
+async function getGitBranch(cwd: string): Promise<string | null> {
+  const result = await spawnGit(['branch', '--show-current'], cwd);
+  if (!result || result.status !== 0) return null;
+  return result.stdout?.trim() || 'unknown';
+}
 
-    // Check if dirty
-    const statusResult = spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf-8' });
-    const dirty = statusResult.status === 0 && statusResult.stdout?.trim().length > 0;
+async function isGitDirty(cwd: string): Promise<boolean> {
+  const result = await spawnGit(['status', '--porcelain'], cwd);
+  if (!result || result.status !== 0) return false;
+  return (result.stdout?.trim().length ?? 0) > 0;
+}
 
-    // Get ahead/behind
-    const revListResult = spawnSync('git', ['rev-list', '--count', '--left-right', '@{upstream}...HEAD'], {
-      cwd,
-      encoding: 'utf-8',
-    });
-    let ahead = 0;
-    let behind = 0;
-    if (revListResult.status === 0 && revListResult.stdout) {
-      const parts = revListResult.stdout.trim().split('\t');
-      if (parts.length === 2) {
-        // `git rev-list --count --left-right @{upstream}...HEAD` prints
-        // "<behind>\t<ahead>": LEFT = commits only in @{upstream} (we are
-        // BEHIND), RIGHT = commits only in HEAD (we are AHEAD). The old code
-        // swapped the two, showing inverted counts in the footer.
-        behind = parseInt(parts[0], 10) || 0;
-        ahead = parseInt(parts[1], 10) || 0;
-      }
-    }
+async function getGitAheadBehind(cwd: string): Promise<{ ahead: number; behind: number }> {
+  const result = await spawnGit(['rev-list', '--count', '--left-right', '@{upstream}...HEAD'], cwd);
+  if (!result || result.status !== 0 || !result.stdout) return { ahead: 0, behind: 0 };
+  const parts = result.stdout.trim().split('\t');
+  if (parts.length !== 2) return { ahead: 0, behind: 0 };
+  return { behind: parseInt(parts[0], 10) || 0, ahead: parseInt(parts[1], 10) || 0 };
+}
 
-    return { branch, dirty, ahead: ahead > 0 ? ahead : undefined, behind: behind > 0 ? behind : undefined };
+export async function getGitInfo(cwd: string = process.cwd()): Promise<GitInfo | null> {
+  try {
+    const branch = await getGitBranch(cwd);
+    if (branch === null) return null;
+    const dirty = await isGitDirty(cwd);
+    const aheadBehind = await getGitAheadBehind(cwd);
+    return {
+      branch,
+      dirty,
+      ahead: aheadBehind.ahead > 0 ? aheadBehind.ahead : undefined,
+      behind: aheadBehind.behind > 0 ? aheadBehind.behind : undefined,
+    };
   } catch {
     return null;
   }

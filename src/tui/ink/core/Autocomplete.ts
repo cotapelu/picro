@@ -114,6 +114,14 @@ async function getSlashCommandSuggestions(
   return null;
 }
 
+function isPathish(pathPrefix: string, beforeCursor: string, force?: boolean): boolean {
+  if (force === true) return true;
+  if (pathPrefix.includes("/") || pathPrefix.startsWith(".") || pathPrefix.startsWith("~") || pathPrefix.startsWith("@")) {
+    return true;
+  }
+  return pathPrefix === "" && beforeCursor.length > 0;
+}
+
 async function getPathSuggestions(
   pathPrefix: string,
   basePath: string,
@@ -173,14 +181,7 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
     // Đường dẫn
     const pathPrefix = extractPathPrefix(beforeCursor);
     if (pathPrefix === null) return null;
-    const looksPathish =
-      options.force === true ||
-      pathPrefix.includes("/") ||
-      pathPrefix.startsWith(".") ||
-      pathPrefix.startsWith("~") ||
-      pathPrefix.startsWith("@") || // trigger đính kèm file: '@' một mình cũng mở gợi ý
-      (pathPrefix === "" && beforeCursor.length > 0);
-    if (!looksPathish) return null;
+    if (!isPathish(pathPrefix, beforeCursor, options.force)) return null;
 
     return getPathSuggestions(pathPrefix, this.basePath, this.pathSource);
   }

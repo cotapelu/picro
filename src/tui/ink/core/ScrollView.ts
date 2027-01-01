@@ -11,6 +11,31 @@ const SCROLL_PAGE_DOWN = 5;
 const WHEEL_SCROLL_UP = -3;
 const WHEEL_SCROLL_DOWN = 3;
 
+type ScrollInputAction =
+  | { kind: "scrollBy"; delta: number }
+  | { kind: "scrollTo"; offset: number }
+  | { kind: "scrollToEnd" }
+  | { kind: "scrollUp" }
+  | { kind: "scrollDown" };
+
+const SCROLL_INPUT_RULES: ReadonlyArray<{ keys: readonly string[]; action: ScrollInputAction }> = [
+  { keys: ["\x1b[5~"], action: { kind: "scrollUp" } },
+  { keys: ["\x1b[6~"], action: { kind: "scrollDown" } },
+  { keys: ["\x1b[1;5A"], action: { kind: "scrollBy", delta: SCROLL_PAGE_UP } },
+  { keys: ["\x1b[1;5B"], action: { kind: "scrollBy", delta: SCROLL_PAGE_DOWN } },
+  { keys: ["\x1b[1;2A"], action: { kind: "scrollBy", delta: -1 } },
+  { keys: ["\x1b[1;2B"], action: { kind: "scrollBy", delta: 1 } },
+  { keys: ["\x1b[H", "\x1b[1~"], action: { kind: "scrollTo", offset: 0 } },
+  { keys: ["\x1b[F", "\x1b[4~"], action: { kind: "scrollToEnd" } },
+];
+
+function resolveScrollInput(data: string): ScrollInputAction | undefined {
+  for (const rule of SCROLL_INPUT_RULES) {
+    if (rule.keys.includes(data)) return rule.action;
+  }
+  return undefined;
+}
+
 import { Component, ScrollViewOptions, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
 import { visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 
@@ -161,25 +186,28 @@ export class ScrollView implements Component {
   handleInput(data: string): void {
     // Handle scroll keys
     data.split("")
-    if (data === "\x1b[5~") { // PageUp
-      this.scrollBy(-this.viewportHeight);
-    } else if (data === "\x1b[6~") { // PageDown
-      this.scrollBy(this.viewportHeight);
-    } else if (data === "\x1b[1;5A") { // Ctrl+Up
-      this.scrollBy(SCROLL_PAGE_UP);
-    } else if (data === "\x1b[1;5B") { // Ctrl+Down
-      this.scrollBy(SCROLL_PAGE_DOWN);
-    } else if (data === "\x1b[1;2A") { // Shift+Up
-      this.scrollBy(-1);
-    } else if (data === "\x1b[1;2B") { // Shift+Down
-      this.scrollBy(1);
-    } else if (data === "\x1b[H" || data === "\x1b[1~") { // Home
-      this.scrollTo(0);
-    } else if (data === "\x1b[F" || data === "\x1b[4~") { // End
-      this.scrollTo(this.contentHeight);
-    } else {
+    const action = resolveScrollInput(data);
+    if (action === undefined) {
       // Forward to content
       this.content.handleInput?.(data);
+      return;
+    }
+    switch (action.kind) {
+      case "scrollBy":
+        this.scrollBy(action.delta);
+        break;
+      case "scrollTo":
+        this.scrollTo(action.offset);
+        break;
+      case "scrollToEnd":
+        this.scrollTo(this.contentHeight);
+        break;
+      case "scrollUp":
+        this.scrollBy(-this.viewportHeight);
+        break;
+      case "scrollDown":
+        this.scrollBy(this.viewportHeight);
+        break;
     }
   }
 
@@ -189,28 +217,8 @@ export class ScrollView implements Component {
     const contentWidth = event.width - scrollbarWidth;
 
     // Check if clicking/dragging scrollbar
-    if (showScrollbar && event.x >= contentWidth) {
-      if (event.type === "press" && event.button === "left") {
-        this.scrollbarDragging = true;
-        this.dragStartY = event.y;
-        this.dragStartOffset = this.scrollOffset;
-        return { handled: true, focus: true };
-      }
-      if (event.type === "drag" && this.scrollbarDragging) {
-        const trackHeight = this.viewportHeight;
-        const thumbHeight = Math.max(1, Math.floor((trackHeight * trackHeight) / this.contentHeight));
-        const maxThumbTop = trackHeight - thumbHeight;
-        const dragDelta = event.y - this.dragStartY;
-        const scrollDelta = (dragDelta / Math.max(1, maxThumbTop)) * (this.contentHeight - this.viewportHeight);
-        this.scrollOffset = Math.max(0, Math.min(this.dragStartOffset + scrollDelta, this.contentHeight - this.viewportHeight));
-        this.onScrollCallback?.(this.scrollOffset);
-        return { handled: true };
-      }
-      if (event.type === "release" && this.scrollbarDragging) {
-        this.scrollbarDragging = false;
-        return { handled: true };
-      }
-    }
+    const scrollbarResult = this.handleScrollbarMouse(event, contentWidth);
+    if (scrollbarResult !== undefined) return scrollbarResult;
 
     // Wheel scroll
     if (event.type === "wheel") {
@@ -226,6 +234,32 @@ export class ScrollView implements Component {
       width: contentWidth,
     };
     return this.content.handleMouse?.(adjustedEvent);
+  }
+
+  private handleScrollbarMouse(event: TuiMouseEvent, contentWidth: number): TuiMouseEventResult | undefined {
+    const showScrollbar = this.shouldShowScrollbar(this.viewportHeight);
+    if (!showScrollbar || event.x < contentWidth) return undefined;
+    if (event.type === "press" && event.button === "left") {
+      this.scrollbarDragging = true;
+      this.dragStartY = event.y;
+      this.dragStartOffset = this.scrollOffset;
+      return { handled: true, focus: true };
+    }
+    if (event.type === "drag" && this.scrollbarDragging) {
+      const trackHeight = this.viewportHeight;
+      const thumbHeight = Math.max(1, Math.floor((trackHeight * trackHeight) / this.contentHeight));
+      const maxThumbTop = trackHeight - thumbHeight;
+      const dragDelta = event.y - this.dragStartY;
+      const scrollDelta = (dragDelta / Math.max(1, maxThumbTop)) * (this.contentHeight - this.viewportHeight);
+      this.scrollOffset = Math.max(0, Math.min(this.dragStartOffset + scrollDelta, this.contentHeight - this.viewportHeight));
+      this.onScrollCallback?.(this.scrollOffset);
+      return { handled: true };
+    }
+    if (event.type === "release" && this.scrollbarDragging) {
+      this.scrollbarDragging = false;
+      return { handled: true };
+    }
+    return undefined;
   }
 
   scrollBy(delta: number): void {

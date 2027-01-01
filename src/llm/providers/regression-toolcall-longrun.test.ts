@@ -17,6 +17,22 @@ const TOOL_ROUNDS = 3;
 let server: http.Server;
 let baseUrl = "";
 
+function isInvalidAssistantMessage(m: any, msgs: any[]): boolean {
+  const content = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
+  const isEmpty = !m.tool_calls && (content === "[]" || content === '""' || content.trim() === "");
+  const orphan = Array.isArray(m.tool_calls) && m.tool_calls.length > 0 &&
+    !msgs.some((t) => t.role === "tool" && m.tool_calls.some((c: any) => c.id === t.tool_call_id));
+  return isEmpty || orphan;
+}
+
+function isInvalidPayload(msgs: any[]): boolean {
+  for (const m of msgs) {
+    if (m.role !== "assistant") continue;
+    if (isInvalidAssistantMessage(m, msgs)) return true;
+  }
+  return false;
+}
+
 function createMockServer(): http.Server {
   let toolRounds = 0;
   return http.createServer((req, res) => {
@@ -29,17 +45,10 @@ function createMockServer(): http.Server {
       const hasToolResult = msgs.some((m) => m.role === "tool");
 
       // Strict validation mirroring the real provider's rejection.
-      for (const m of msgs) {
-        if (m.role !== "assistant") continue;
-        const content = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
-        const isEmpty = !m.tool_calls && (content === "[]" || content === '""' || content.trim() === "");
-        const orphan = Array.isArray(m.tool_calls) && m.tool_calls.length > 0 &&
-          !msgs.some((t) => t.role === "tool" && m.tool_calls.some((c: any) => c.id === t.tool_call_id));
-        if (isEmpty || orphan) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: { message: "invalid request payload" } }));
-          return;
-        }
+      if (isInvalidPayload(msgs)) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "invalid request payload" } }));
+        return;
       }
 
       // toolRounds counts COMPLETED tool rounds seen so far (this request included

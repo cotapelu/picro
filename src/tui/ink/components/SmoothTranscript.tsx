@@ -45,28 +45,35 @@ function truncateTextToLines(text: string, maxLines: number): string {
  * Ưu tiên giữ phần cuối của text/thinking. Dùng cho item quá dài làm overflow
  * terminal → nháy. Không drop hoàn toàn item như sliceTranscript cũ.
  */
+function truncateAssistantItem(result: TranscriptItem, maxLines: number): void {
+  const thinkingLines = result.thinking ? result.thinking.split("\n").length : 0;
+  const textLines = result.text ? result.text.split("\n").length : 0;
+
+  if (thinkingLines > 0 && textLines > 0) {
+    // Có cả thinking và text: giữ toàn bộ text, cắt thinking xuống phần còn lại.
+    adjustThinkingForText(result, maxLines - textLines);
+  } else if (thinkingLines > 0) {
+    result.thinking = truncateTextToLines(result.thinking ?? "", maxLines);
+  } else if (textLines > 0) {
+    result.text = truncateTextToLines(result.text ?? "", maxLines);
+  }
+}
+
+function adjustThinkingForText(result: TranscriptItem, remainingForThinking: number): void {
+  if (remainingForThinking > 0) {
+    result.thinking = truncateTextToLines(result.thinking ?? "", remainingForThinking);
+  } else {
+    result.thinking = undefined;
+  }
+}
+
 function truncateItemToLines(item: TranscriptItem, width: number, maxLines: number): TranscriptItem {
   if (itemLineCount(item, width) <= maxLines) return item;
 
   const result = { ...item };
 
   if (item.kind === "assistant") {
-    const thinkingLines = item.thinking ? item.thinking.split("\n").length : 0;
-    const textLines = item.text ? item.text.split("\n").length : 0;
-
-    if (thinkingLines > 0 && textLines > 0) {
-      // Có cả thinking và text: giữ toàn bộ text, cắt thinking xuống phần còn lại.
-      const remainingForThinking = maxLines - textLines;
-      if (remainingForThinking > 0) {
-        result.thinking = truncateTextToLines(item.thinking ?? "", remainingForThinking);
-      } else {
-        result.thinking = undefined;
-      }
-    } else if (thinkingLines > 0) {
-      result.thinking = truncateTextToLines(item.thinking ?? "", maxLines);
-    } else if (textLines > 0) {
-      result.text = truncateTextToLines(item.text ?? "", maxLines);
-    }
+    truncateAssistantItem(result, maxLines);
   } else if (item.text) {
     result.text = truncateTextToLines(item.text, maxLines);
   } else if (item.command) {
@@ -123,17 +130,27 @@ function getItemKey(item: TranscriptItem, index: number): string {
   return item.id ?? `row-${index}`;
 }
 
-function areEqual(prev: SmoothTranscriptProps, next: SmoothTranscriptProps): boolean {
-  if (prev.width !== next.width) return false;
-  if (prev.toolsExpanded !== next.toolsExpanded) return false;
-  if (prev.hideThinkingBlock !== next.hideThinkingBlock) return false;
-  if (prev.hiddenThinkingLabel !== next.hiddenThinkingLabel) return false;
-  if (prev.streaming !== next.streaming) return false;
-  if (prev.viewportHeight !== next.viewportHeight) return false;
-  if (prev.items.length !== next.items.length) return false;
-  for (let i = 0; i < prev.items.length; i++) {
-    const a = prev.items[i];
-    const b = next.items[i];
+const SMOOTH_TRANSCRIPT_PROP_FIELDS = [
+  "width",
+  "toolsExpanded",
+  "hideThinkingBlock",
+  "hiddenThinkingLabel",
+  "streaming",
+  "viewportHeight",
+] as const;
+
+function areScalarPropsEqual(prev: SmoothTranscriptProps, next: SmoothTranscriptProps): boolean {
+  for (const field of SMOOTH_TRANSCRIPT_PROP_FIELDS) {
+    if (prev[field] !== next[field]) return false;
+  }
+  return true;
+}
+
+function areItemsEqual(prev: TranscriptItem[], next: TranscriptItem[]): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    const a = prev[i];
+    const b = next[i];
     if (a.id !== b.id) return false;
     if (a.kind !== b.kind) return false;
     if (a.text !== b.text) return false;
@@ -141,6 +158,10 @@ function areEqual(prev: SmoothTranscriptProps, next: SmoothTranscriptProps): boo
     if (a.stopReason !== b.stopReason) return false;
   }
   return true;
+}
+
+function areEqual(prev: SmoothTranscriptProps, next: SmoothTranscriptProps): boolean {
+  return areScalarPropsEqual(prev, next) && areItemsEqual(prev.items, next.items);
 }
 
 function renderRows(
