@@ -2340,3 +2340,11 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
 - **Lesson:** Split class lớn: imports giữa-file (mid-file ESM imports) của bản gốc phải được phân vùng đúng; class export phải re-export dạng value (TS1362 nếu export type); constants dùng chung 2 vùng → đặt về file chứa phần logic dùng trước.
+
+### Iteration 110 (2027-01-01) — retry-policy.ts split: retry-metrics.ts
+
+- **Focus:** Tách `agent/retry-policy.ts` (637): `retry-metrics.ts` (267) = RetryMetrics interface + noopRetryMetrics + class PrometheusMetrics + createPrometheusRetryMetrics + globalRetryMetrics + LATENCY_* bucket constants. retry-policy.ts còn 383 (circuit breaker + retryDelayMs/retryAfterMs + isRetryableLLMError/retryDelayFor + abortableSleep/generateRequestId + stream markers) + re-export metrics giữ contract consumers (agent-loop import globalRetryMetrics/createPrometheusRetryMetrics từ retry-policy.js).
+- **Verification:** typecheck 0; lint 2 file = 0 (trước: 1); agent 618/618 pass.
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Split theo subsystem rõ ràng (metrics vs policy): globalRetryMetrics singleton move theo cluster, re-export tại entry cũ giữ mọi consumer.
