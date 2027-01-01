@@ -2142,3 +2142,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
 - **Lesson:** Promise executor của server bootstrap = 3 phase độc lập (HTTP listener / WS server / listen+log); tách theo phase giữ nguyên semantic auth-exempt (2 kiểu so sánh method khác nhau của code cũ được giữ đúng như cũ).
+
+### Iteration 87 (2027-01-01) — Fix 2 test fail pre-existing: logger-roles.test.ts mock logger
+
+- **Focus:** Phát hiện khi chạy full suite sau Iteration 84-86: `src/events/logger-roles.test.ts` fail 2 test (mock `console.log` nhưng `createConsoleLogger` đã chuyển sang `logger.info` từ no-console refactor task-20/26 — test không được cập nhật theo). Xác nhận pre-existing: fail trên `cc60f56` (commit trước khi bắt đầu phiên, kiểm bằng git worktree). Root-cause fix theo pattern sẵn có trong repo (`create-proxy-stream.test.ts`): `vi.hoisted` loggerMock + `vi.mock('../observability/logger.js')`, assert trên `loggerMock.info.mock.calls` thay vì `console.log` spy. Giữ nguyên semantics 2 test (role path non-streaming `turn` payload; role path streaming `message` payload, start+end).
+- **Files Changed:** `src/events/logger-roles.test.ts` — đổi cơ chế mock/assert (2 test, cùng tên + cùng assertion nội dung).
+- **Verification:** `npx vp test run src/events` → 8 files / 104 tests PASS (trước: 2 fail); `npm run typecheck` → 0 lỗi; full suite `npm test` → **283 files / 5265 pass / 3 skipped / 0 fail** (trước phiên: 2 fail).
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Refactor hạ tầng log (console→logger) phải cập nhật test cùng commit — lần này để sót 1 file; quy tắc: sau khi đổi cơ chế log, `grep -rl "spyOn(console" src --include="*.test.ts"` đối chiếu với các file dùng logger.
