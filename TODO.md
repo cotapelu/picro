@@ -1,6 +1,6 @@
 # TODO — các việc còn lại cho `npm run check` (max-lines-per-function / max-statements / max-lines)
 
-> **TRẠNG THÁI 2027-01-01 (sau Iteration 114):** 68 → **13 errors**. Đã sửa toàn bộ lỗi hàm-level trừ Editor + 32 lỗi file-level.
+> **TRẠNG THÁI 2027-01-01 (sau Iteration 115):** 68 → **12 errors**. User chốt **phương án (a)** (collaborator class + state container). Demo trên `http-controller-bridge.ts` thành công (652→485+252+128, full test xanh, không regress) → validate pattern cho nhóm còn lại.
 > **13 lỗi còn lại đều là "class/component gắn state"** — tách ≤500 dòng bắt buộc refactor kiến trúc
 > (collaborator class + state container, hoặc base-class 1 cấp). Đây là thay đổi ảnh hưởng lõi hệ thống
 > (AgentLoop/AgentSession/InteractiveController/Editor/ProcessTerminal/SessionManager/HttpServer/bridge)
@@ -86,7 +86,11 @@
 - [ ] Async function L1288 (381 dòng, 235 stmts).
 - [ ] Split file (1762 > 500) — LỚN.
 
-## NHÓM HOÃN — cần quyết định kiến trúc (13 errors)
+## NHÓM HOÃN — phương án (a), còn 8 file (12 errors)
+
+> ✅ **Đã làm (demo validate):** `http-controller-bridge.ts` (652→485+252+128) — tách BridgeStateStore + BridgeListenerRegistry, giữ nguyên contract, 5265 test xanh. Pattern: move verbatim + `this.XListeners`→`notifier.notifyX` + state private chạm nhau qua interface callback (slotHost/editorBridge) + giữ nguyên phần nhạy cảm (WS auth) + full test giữa chừng.
+
+Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file một commit + full test):
 
 | File | Dòng | Loại | Ghi chú |
 |---|---|---|---|
@@ -96,7 +100,6 @@
 | src/tui/ink/components/Editor.tsx | 1762 | component stateful | 2 hàm (1437/381) + file; stale-closure risk cao |
 | src/session/session-manager.ts | 785 | class stateful | importSession chạm private fields |
 | src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng |
-| src/web/http-controller-bridge.ts | 652 | class stateful | listener sets + apply* handlers private |
 | src/agent/agent.ts | 1034 | class stateful | đã tách constructor/loop-pure |
 | src/modes/http/http-server.ts | 1008 | class stateful | routes đã tách method; còn lại trong class |
 
