@@ -49,10 +49,6 @@ File-level `max-lines` max = 500 dòng.
 - `createAgentSessionServices` (117 dòng, 56 stmts).
 - `createAgentSessionFromServices` (103 dòng).
 
-### src/tools/bash-tool.ts
-- `executeBash` (149 dòng).
-- hàm 127 dòng.
-
 ### src/tui/ink/App.tsx
 - hàm 490 dòng.
 - hàm 71 dòng.

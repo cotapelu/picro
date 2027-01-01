@@ -6,7 +6,7 @@
  */
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 
-import { spawn } from "child_process";
+import { spawn, type ChildProcess } from "child_process";
 import * as fs from "node:fs";
 import { existsSync } from "node:fs";
 import { constants as osConstants } from "node:os";
@@ -151,6 +151,159 @@ export interface BashToolOptions {
   maxBytes?: number;
 }
 
+/** Structured result of a bash run (public shape unchanged). */
+export interface BashRunResult {
+  output: string;
+  exitCode: number | null;
+  truncated: boolean;
+  aborted: boolean;
+  details: any;
+}
+
+/**
+ * Mutable state of one bash run: accumulated output, byte counters, abort/timeout
+ * flags, timeout handle and temp-file path. Passed through the helper functions
+ * below so `executeBash` stays a thin orchestrator.
+ */
+interface BashRunContext {
+  maxBytes: number;
+  output: string;
+  retainedBytes: number;
+  totalBytes: number;
+  aborted: boolean;
+  timedOut: boolean;
+  timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  tempFilePath: string | undefined;
+}
+
+function createBashRunContext(maxBytes: number): BashRunContext {
+  return {
+    maxBytes,
+    output: "",
+    retainedBytes: 0,
+    totalBytes: 0,
+    aborted: false,
+    timedOut: false,
+    timeoutHandle: undefined,
+    tempFilePath: undefined,
+  };
+}
+
+/** Clamp the LLM-supplied timeout into [MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS]. */
+function resolveBashTimeout(rawTimeout: number | undefined): number {
+  return typeof rawTimeout === "number" && Number.isFinite(rawTimeout)
+    ? Math.min(Math.max(rawTimeout, MIN_TIMEOUT_SECONDS), MAX_TIMEOUT_SECONDS)
+    : DEFAULT_TIMEOUT;
+}
+
+// Full-output backup to a temp file — mirrors legacy bash-executor.ts so
+// users can still retrieve the complete result (e.g. exit status at the end
+// of a long command) even when the in-memory output is truncated to head.
+function ensureTempFile(ctx: BashRunContext): string | undefined {
+  if (ctx.tempFilePath) return ctx.tempFilePath;
+  const id = Math.random().toString(RANDOM_STRING_RADIX).slice(RANDOM_ID_START, RANDOM_ID_END);
+  ctx.tempFilePath = join(tmpdir(), `pi-bash-${id}-${Date.now()}.log`);
+  return ctx.tempFilePath;
+}
+
+// Bounded accumulation: only the head of the stream is kept in memory,
+// because the final result is truncated from the head anyway. Without this
+// cap a command like `yes` (or any huge output) grew the string until the
+// process ran out of memory, even though maxBytes was only 100KB.
+function appendOutputChunk(ctx: BashRunContext, data: Buffer): void {
+  const text = sanitizeOutput(data);
+  ctx.totalBytes += data.length;
+  if (ctx.tempFilePath) {
+    fs.writeFileSync(ctx.tempFilePath, Buffer.from(text, 'utf8'), { flag: 'a' });
+    return;
+  }
+  if (ctx.retainedBytes < ctx.maxBytes + OUTPUT_SLACK_BYTES) {
+    ctx.output += text;
+    ctx.retainedBytes += data.length;
+    return;
+  }
+  // Output just exceeded the head cap — create the temp file now and
+  // backfill everything retained so far.
+  const path = ensureTempFile(ctx);
+  if (path !== undefined) {
+    fs.writeFileSync(path, Buffer.from(ctx.output, 'utf8'), { flag: 'a' });
+  }
+}
+
+function startBashTimeout(ctx: BashRunContext, timeoutSeconds: number, child: ChildProcess): void {
+  if (timeoutSeconds <= 0) return;
+  ctx.timeoutHandle = setTimeout(() => {
+    ctx.timedOut = true;
+    if (child.pid) {
+      killProcessTree(child.pid);
+    }
+  }, timeoutSeconds * 1000);
+}
+
+function wireBashAbort(signal: AbortSignal | undefined, ctx: BashRunContext, child: ChildProcess): void {
+  if (!signal) return;
+  const onAbort = (): void => {
+    ctx.aborted = true;
+    if (child.pid) {
+      killProcessTree(child.pid);
+    }
+  };
+  if (signal.aborted) {
+    onAbort();
+  } else {
+    signal.addEventListener("abort", onAbort, { once: true });
+  }
+}
+
+/** Spawn the detached shell process and track its PID for cleanup. */
+function spawnBashProcess(shell: string, args: string[], command: string, cwd: string): ChildProcess {
+  const child = spawn(shell, [...args, command], {
+    cwd,
+    detached: true,
+    env: getShellEnv(),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (child.pid) {
+    trackDetachedChildPid(child.pid);
+  }
+  return child;
+}
+
+/** Clear the timeout handle and untrack the PID (close/error paths). */
+function releaseBashProcess(child: ChildProcess, ctx: BashRunContext): void {
+  if (ctx.timeoutHandle) {
+    clearTimeout(ctx.timeoutHandle);
+  }
+  if (child.pid) {
+    untrackDetachedChildPid(child.pid);
+  }
+}
+
+/** Build the resolved payload: truncate head, resolve exit code (128+signum convention). */
+function buildBashResult(ctx: BashRunContext, code: number | null, signal: NodeJS.Signals | null): BashRunResult {
+  const truncateResult = truncateHead(ctx.output, { maxBytes: ctx.maxBytes });
+
+  // A signal-killed shell reports a null exit code. Without the 128+signum
+  // convention an aborted/timed-out command looked like a success with no
+  // exit code at all, so the agent could not tell it had been killed.
+  const resolvedExitCode = code ?? (signal ? SIGNAL_EXIT_BASE + (osConstants.signals[signal] ?? 0) : 1);
+
+  return {
+    output: truncateResult.content,
+    exitCode: resolvedExitCode,
+    truncated: truncateResult.truncated,
+    aborted: ctx.aborted,
+    details: {
+      timedOut: ctx.timedOut,
+      aborted: ctx.aborted,
+      fullOutputLength: ctx.totalBytes,
+      truncatedBytes: truncateResult.outputBytes,
+      truncatedLines: truncateResult.outputLines,
+      fullOutputPath: truncateResult.truncated && ctx.tempFilePath && fs.existsSync(ctx.tempFilePath) ? ctx.tempFilePath : undefined,
+    },
+  };
+}
+
 /**
  * Execute bash command.
  * Exported so AgentSession.executeBash (`!cmd` in the TUI) can run REAL bash
@@ -165,145 +318,36 @@ export async function executeBash(
     maxBytes?: number;
     signal?: AbortSignal;
   } = {}
-): Promise<{ output: string; exitCode: number | null; truncated: boolean; aborted: boolean; details: any }> {
+): Promise<BashRunResult> {
   const { shell, args } = getShellConfig();
-  const rawTimeout = options.timeout;
-  const timeout =
-    typeof rawTimeout === "number" && Number.isFinite(rawTimeout)
-      ? Math.min(Math.max(rawTimeout, MIN_TIMEOUT_SECONDS), MAX_TIMEOUT_SECONDS)
-      : DEFAULT_TIMEOUT;
+  const timeout = resolveBashTimeout(options.timeout);
   const maxBytes = options.maxBytes ?? MAX_OUTPUT_BYTES;
-  
+
   if (!existsSync(cwd)) {
     throw new Error(`Working directory does not exist: ${cwd}\nCannot execute bash commands.`);
   }
-  
+
   return new Promise((resolve, reject) => {
-    const child = spawn(shell, [...args, command], {
-      cwd,
-      detached: true,
-      env: getShellEnv(),
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawnBashProcess(shell, args, command, cwd);
+    const ctx = createBashRunContext(maxBytes);
+    startBashTimeout(ctx, timeout, child);
 
-    if (child.pid) {
-      trackDetachedChildPid(child.pid);
-    }
+    // Collect stdout + stderr
+    child.stdout?.on("data", (data: Buffer) => appendOutputChunk(ctx, data));
+    child.stderr?.on("data", (data: Buffer) => appendOutputChunk(ctx, data));
 
-    let output = "";
-    let retainedBytes = 0;
-    let totalBytes = 0;
-    let aborted = false;
-    let timedOut = false;
-    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    let tempFilePath: string | undefined;
-
-    // Full-output backup to a temp file — mirrors legacy bash-executor.ts so
-    // users can still retrieve the complete result (e.g. exit status at the end
-    // of a long command) even when the in-memory output is truncated to head.
-    function ensureTempFile(): string | undefined {
-      if (tempFilePath) return tempFilePath;
-      const id = Math.random().toString(RANDOM_STRING_RADIX).slice(RANDOM_ID_START, RANDOM_ID_END);
-      tempFilePath = join(tmpdir(), `pi-bash-${id}-${Date.now()}.log`);
-      return tempFilePath;
-    }
-
-    // Bounded accumulation: only the head of the stream is kept in memory,
-    // because the final result is truncated from the head anyway. Without this
-    // cap a command like `yes` (or any huge output) grew the string until the
-    // process ran out of memory, even though maxBytes was only 100KB.
-    const appendChunk = (data: Buffer): void => {
-      const text = sanitizeOutput(data);
-      totalBytes += data.length;
-      if (tempFilePath) {
-        fs.writeFileSync(tempFilePath, Buffer.from(text, 'utf8'), { flag: 'a' });
-      }
-      if (retainedBytes < maxBytes + OUTPUT_SLACK_BYTES) {
-        output += text;
-        retainedBytes += data.length;
-      } else if (!tempFilePath) {
-        // Output just exceeded the head cap — create the temp file now and
-        // backfill everything retained so far.
-        const path = ensureTempFile();
-        if (path !== undefined) {
-          fs.writeFileSync(path, Buffer.from(output, 'utf8'), { flag: 'a' });
-        }
-      }
-    };
-
-    // Set timeout
-    if (timeout > 0) {
-      timeoutHandle = setTimeout(() => {
-        timedOut = true;
-        if (child.pid) {
-          killProcessTree(child.pid);
-        }
-      }, timeout * 1000);
-    }
-    
-    // Collect stdout
-    child.stdout?.on("data", appendChunk);
-    
-    // Collect stderr
-    child.stderr?.on("data", appendChunk);
-    
     child.on("close", (code, signal) => {
-      if (timeoutHandle) {
-        clearTimeout(timeoutHandle);
-      }
-      if (child.pid) {
-        untrackDetachedChildPid(child.pid);
-      }
-
-      // Truncate output if exceeds maxBytes
-      const truncateResult = truncateHead(output, { maxBytes: maxBytes });
-
-      // A signal-killed shell reports a null exit code. Without the 128+signum
-      // convention an aborted/timed-out command looked like a success with no
-      // exit code at all, so the agent could not tell it had been killed.
-      const signalName = signal;
-      const resolvedExitCode = code ?? (signalName ? SIGNAL_EXIT_BASE + (osConstants.signals[signalName] ?? 0) : 1);
-
-      resolve({
-        output: truncateResult.content,
-        exitCode: resolvedExitCode,
-        truncated: truncateResult.truncated,
-        aborted,
-        details: {
-          timedOut,
-          aborted,
-          fullOutputLength: totalBytes,
-          truncatedBytes: truncateResult.outputBytes,
-          truncatedLines: truncateResult.outputLines,
-          fullOutputPath: truncateResult.truncated && tempFilePath && fs.existsSync(tempFilePath) ? tempFilePath : undefined,
-        },
-      });
+      releaseBashProcess(child, ctx);
+      resolve(buildBashResult(ctx, code, signal));
     });
-    
+
     child.on("error", (error) => {
-      if (timeoutHandle) {
-        clearTimeout(timeoutHandle);
-      }
-      if (child.pid) {
-        untrackDetachedChildPid(child.pid);
-      }
+      releaseBashProcess(child, ctx);
       reject(error);
     });
-    
+
     // Handle abort signal
-    if (options.signal) {
-      const onAbort = () => {
-        aborted = true;
-        if (child.pid) {
-          killProcessTree(child.pid);
-        }
-      };
-      if (options.signal.aborted) {
-        onAbort();
-      } else {
-        options.signal.addEventListener("abort", onAbort, { once: true });
-      }
-    }
+    wireBashAbort(options.signal, ctx, child);
   });
 }
 

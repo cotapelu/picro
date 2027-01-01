@@ -1028,7 +1028,6 @@ const layoutText = useCallback(
 
       const currentVisualCol = current.cursorCol - curVL.startCol;
       const hasPreferred = preferredVisualCol.current !== null;
-      const cursorInMiddle = currentVisualCol < sourceMax;
       const targetTooShort = targetMax < currentVisualCol;
       const moveTo = resolveVisualMoveTo(
         currentVisualCol,

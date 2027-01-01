@@ -2115,3 +2115,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Mỗi family lệnh (not/frac/sqrt/binom/mathbb/overset/underset/wrapper) là trách nhiệm riêng; token đơn giản được tách riêng để dispatch gọn.
+
+### Iteration 84 (2027-01-01) — executeBash (149 dòng) tách phase + fix cursorInMiddle unused
+
+- **Focus:** Tiếp task-23: (1) tách `executeBash` (149 dòng) + Promise executor (127 dòng) trong `src/tools/bash-tool.ts` — phase clamp timeout → `resolveBashTimeout`; phase spawn+track PID → `spawnBashProcess`; phase cleanup close/error → `releaseBashProcess`; phase accumulate output bounded (temp-file backup + head cap) → `BashRunContext` + `createBashRunContext` + `ensureTempFile` + `appendOutputChunk`; phase timeout → `startBashTimeout`; phase abort signal → `wireBashAbort`; phase build result (truncate head + 128+signum exit code) → `buildBashResult`; `executeBash` còn orchestration ~35 dòng. Return type đặt tên `BashRunResult` (shape public không đổi). (2) Fix `no-unused-vars` `cursorInMiddle` tại `src/tui/ink/components/Editor.tsx:1031` — biến dư từ lần tách `resolveVisualMoveTo` (helper tự tính lại trong người), xóa 1 dòng.
+- **Files Changed:** `src/tools/bash-tool.ts` (thêm `BashRunResult`, `BashRunContext`, 8 helper; `executeBash` còn ≤50 dòng), `src/tui/ink/components/Editor.tsx` (xóa 1 dòng unused).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/tools/bash-tool.ts` → 0 vi phạm (trước: 2 max-lines-per-function); `npx vp lint src/tui/ink/components/Editor.tsx` → không còn `cursorInMiddle` (chỉ còn pre-existing: file max-lines 1762, hàm 1437/381, max-statements 235/91); `npx vp test run src/tools` → 11 files / 134 tests PASS; consumers (`agent-session.deep-coverage`, `interactive-controller.flows-coverage`, `interactive-controller.actions`) → 3 files / 458 tests PASS; `npm run check` → **72 errors** (giảm từ 75).
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~20 phút.
+- **Lesson:** Promise executor lớn = state machine ngầm; đưa state vào context object + tách từng phase (spawn/timeout/abort/accumulate/result) thành hàm thuần giúp orchestrator ≤50 dòng mà không đổi hành vi (early-return trong `appendOutputChunk` tương đương nhánh `else if (!tempFilePath)` vì tempFilePath chỉ được tạo khi đã vượt cap).
