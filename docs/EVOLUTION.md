@@ -596,3 +596,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** `generateBranchSummary` (97 dòng, 38 stmts) tách: `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`.
 - **Verify:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
 - **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
+
+## Update (Iteration 82 - 2027-01-01) — TranscriptRow tách render theo kind
+
+- **Done:** `TranscriptRow` (96 dòng) tách thành render helper cho từng kind: `renderUserMessage`, `renderAssistantMessage`, `renderToolMessage`, `renderBashMessage`, `renderCustomMessage`, `renderSkillMessage`, `renderCompactionMessage`, `renderBranchMessage`, `renderDefaultMessage`; `TranscriptRow` chỉ dispatch.
+- **Verify:** typecheck 0 lỗi; lint Transcript.tsx sạch (file 491≤500); test transcript (4 files: 32 passed | 3 skipped pre-existing), tool-execution-render (4 passed).
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~24 file >500 dòng).

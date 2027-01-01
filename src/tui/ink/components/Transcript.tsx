@@ -195,6 +195,116 @@ export function itemLineCount(item: TranscriptItem, width: number): number {
 }
 
 /** Render một mục transcript. */
+function renderUserMessage(item: TranscriptItem, pad: number, width: number, markdownTransformers: readonly MarkdownTransformer[]): React.ReactNode {
+  return <UserMessage text={item.text ?? ""} outputPad={pad} width={width} markdownTransformers={markdownTransformers} />;
+}
+
+function renderAssistantMessage(item: TranscriptItem, pad: number, width: number, markdownTransformers: readonly MarkdownTransformer[], hideThinkingBlock?: boolean, hiddenThinkingLabel?: string): React.ReactNode {
+  return (
+    <AssistantMessage
+      message={{
+        content: [
+          ...(item.thinking ? [{ type: "thinking", thinking: item.thinking }] : []),
+          ...(item.text ? [{ type: "text", text: item.text }] : []),
+        ] as Array<{ type: string; text?: string; thinking?: string }>,
+        stopReason: item.stopReason,
+        errorMessage: item.errorMessage,
+      }}
+      outputPad={pad}
+      width={width}
+      hideThinkingBlock={hideThinkingBlock}
+      hiddenThinkingLabel={hiddenThinkingLabel}
+      markdownTransformers={markdownTransformers}
+    />
+  );
+}
+
+function renderToolMessage(item: TranscriptItem, pad: number, width: number, toolsExpanded: boolean): React.ReactNode {
+  return (
+    <ToolExecution
+      toolName={item.toolName ?? "tool"}
+      toolCallId={item.id}
+      args={item.toolArgs ?? {}}
+      result={item.toolResult}
+      expanded={item.toolExpanded ?? toolsExpanded}
+      outputPad={pad}
+      width={width}
+    />
+  );
+}
+
+function renderBashMessage(item: TranscriptItem, pad: number, width: number, toolsExpanded: boolean): React.ReactNode {
+  return (
+    <CMDInappExecution
+      command={item.command ?? ""}
+      output={item.output}
+      excludeFromContext={item.excludeFromContext}
+      outputPad={pad}
+      expanded={item.expanded ?? toolsExpanded}
+      running={item.running}
+      exitCode={item.exitCode}
+      cancelled={item.cancelled}
+      width={width}
+    />
+  );
+}
+
+function renderCustomMessage(item: TranscriptItem, pad: number, width: number, markdownTransformers: readonly MarkdownTransformer[]): React.ReactNode {
+  return (
+    <CustomMessage
+      message={{ customType: item.customType ?? "custom", content: item.text ?? "" }}
+      outputPad={pad}
+      width={width}
+      markdownTransformers={markdownTransformers}
+    />
+  );
+}
+
+function renderSkillMessage(item: TranscriptItem, pad: number, width: number, markdownTransformers: readonly MarkdownTransformer[]): React.ReactNode {
+  return item.summary ? (
+    <SkillInvocation
+      skillBlock={{ name: item.label ?? "skill", content: item.summary, userMessage: item.text }}
+      outputPad={pad}
+      width={width}
+      markdownTransformers={markdownTransformers}
+    />
+  ) : null;
+}
+
+function renderCompactionMessage(item: TranscriptItem, pad: number, width: number, markdownTransformers: readonly MarkdownTransformer[]): React.ReactNode {
+  return (
+    <SummaryMessages
+      kind="compaction"
+      summary={item.summary ?? ""}
+      tokensBefore={item.tokensBefore ?? 0}
+      outputPad={pad}
+      width={width}
+      markdownTransformers={markdownTransformers}
+    />
+  );
+}
+
+function renderBranchMessage(item: TranscriptItem, pad: number, width: number, markdownTransformers: readonly MarkdownTransformer[]): React.ReactNode {
+  return (
+    <SummaryMessages
+      kind="branch"
+      summary={item.summary ?? ""}
+      outputPad={pad}
+      width={width}
+      markdownTransformers={markdownTransformers}
+    />
+  );
+}
+
+function renderDefaultMessage(item: TranscriptItem, pad: number): React.ReactNode {
+  const t = getTheme();
+  return (
+    <Box paddingX={pad}>
+      <Text>{t.fg("muted", item.text ?? "")}</Text>
+    </Box>
+  );
+}
+
 const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpanded: boolean; hideThinkingBlock?: boolean; hiddenThinkingLabel?: string; markdownTransformers?: readonly MarkdownTransformer[] }> = ({
   item,
   width,
@@ -203,92 +313,27 @@ const TranscriptRow: React.FC<{ item: TranscriptItem; width: number; toolsExpand
   hiddenThinkingLabel,
   markdownTransformers = [],
 }) => {
-  const t = getTheme();
   const pad = 1;
 
   switch (item.kind) {
     case "user":
-      return <UserMessage text={item.text ?? ""} outputPad={pad} width={width} markdownTransformers={markdownTransformers} />;
-
+      return renderUserMessage(item, pad, width, markdownTransformers);
     case "assistant":
-      return (
-        <AssistantMessage
-          message={{
-            content: [
-              ...(item.thinking ? [{ type: "thinking", thinking: item.thinking }] : []),
-              ...(item.text ? [{ type: "text", text: item.text }] : []),
-            ] as Array<{ type: string; text?: string; thinking?: string }>,
-            stopReason: item.stopReason,
-            errorMessage: item.errorMessage,
-          }}
-          outputPad={pad}
-          width={width}
-          hideThinkingBlock={hideThinkingBlock}
-          hiddenThinkingLabel={hiddenThinkingLabel}
-          markdownTransformers={markdownTransformers}
-        />
-      );
-
+      return renderAssistantMessage(item, pad, width, markdownTransformers, hideThinkingBlock, hiddenThinkingLabel);
     case "tool":
-      return (
-        <ToolExecution
-          toolName={item.toolName ?? "tool"}
-          toolCallId={item.id}
-          args={item.toolArgs ?? {}}
-          result={item.toolResult}
-          expanded={item.toolExpanded ?? toolsExpanded}
-          outputPad={pad}
-          width={width}
-        />
-      );
-
+      return renderToolMessage(item, pad, width, toolsExpanded);
     case "bash":
-      return (
-        <CMDInappExecution
-          command={item.command ?? ""}
-          output={item.output}
-          excludeFromContext={item.excludeFromContext}
-          outputPad={pad}
-          expanded={item.expanded ?? toolsExpanded}
-          running={item.running}
-          exitCode={item.exitCode}
-          cancelled={item.cancelled}
-          width={width}
-        />
-      );
-
+      return renderBashMessage(item, pad, width, toolsExpanded);
     case "custom":
-      return (
-        <CustomMessage
-          message={{ customType: item.customType ?? "custom", content: item.text ?? "" }}
-          outputPad={pad}
-          width={width}
-          markdownTransformers={markdownTransformers}
-        />
-      );
-
+      return renderCustomMessage(item, pad, width, markdownTransformers);
     case "skill":
-      return item.summary ? (
-        <SkillInvocation
-          skillBlock={{ name: item.label ?? "skill", content: item.summary, userMessage: item.text }}
-          outputPad={pad}
-          width={width}
-          markdownTransformers={markdownTransformers}
-        />
-      ) : null;
-
+      return renderSkillMessage(item, pad, width, markdownTransformers);
     case "compaction":
-      return <SummaryMessages kind="compaction" summary={item.summary ?? ""} tokensBefore={item.tokensBefore ?? 0} outputPad={pad} width={width} markdownTransformers={markdownTransformers} />;
-
+      return renderCompactionMessage(item, pad, width, markdownTransformers);
     case "branch":
-      return <SummaryMessages kind="branch" summary={item.summary ?? ""} outputPad={pad} width={width} markdownTransformers={markdownTransformers} />;
-
+      return renderBranchMessage(item, pad, width, markdownTransformers);
     default:
-      return (
-        <Box paddingX={pad}>
-          <Text>{t.fg("muted", item.text ?? "")}</Text>
-        </Box>
-      );
+      return renderDefaultMessage(item, pad);
   }
 };
 

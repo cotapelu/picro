@@ -69,9 +69,6 @@ File-level `max-lines` max = 500 dòng.
 ### src/tui/ink/components/SessionSelector.tsx
 - hàm 213 dòng.
 
-### src/tui/ink/components/Transcript.tsx
-- hàm 96 dòng.
-
 ### src/tui/ink/core/Keys.ts
 - `matchesKey` (136 dòng).
 

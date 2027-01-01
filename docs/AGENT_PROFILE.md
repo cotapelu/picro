@@ -423,3 +423,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fragile module (đã giảm):** `src/session/branch-summarization.ts` — `generateBranchSummary` (97 dòng, 38 stmts) xong; các phase tách thành `buildSummaryPromptContext`, `extractSummaryFromLLMContent`, `buildFullSummary`, `summarizeWithLLM`, `buildFallbackSummary`.
 - **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~25 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; src/session 1044/1044 tests PASS.
+
+## Update (Iteration 82 - 2027-01-01) — TranscriptRow tách render theo kind
+
+- **Fragile module (đã giảm):** `src/tui/ink/components/Transcript.tsx` — `TranscriptRow` (96 dòng) xong; render body của từng kind tách thành 9 helper.
+- **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~24 file >500 dòng).
+- **Verification:** typecheck 0 lỗi; lint Transcript.tsx sạch; test transcript (4 files: 32 passed | 3 skipped pre-existing), tool-execution-render (4 passed).

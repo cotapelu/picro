@@ -2097,3 +2097,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs trong lần commit này.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
 - **Lesson:** Mỗi phase (prompt context / LLM call / result assembly / fallback) là trách nhiệm riêng; hành vi stub fallback giữ nguyên.
+
+### Iteration 82 (2027-01-01) — TranscriptRow (96 dòng) tách render theo kind
+
+- **Focus:** Tiếp task-23: tách `TranscriptRow` (96 dòng) trong `src/tui/ink/components/Transcript.tsx` — render body của từng kind (user/assistant/tool/bash/custom/skill/compaction/branch/default) tách thành `renderUserMessage`, `renderAssistantMessage`, `renderToolMessage`, `renderBashMessage`, `renderCustomMessage`, `renderSkillMessage`, `renderCompactionMessage`, `renderBranchMessage`, `renderDefaultMessage`; `TranscriptRow` chỉ dispatch.
+- **Files Changed:** `src/tui/ink/components/Transcript.tsx` — thêm 9 render helper.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/tui/ink/components/Transcript.tsx` → không có vi phạm (hàm cũ ≤50 dòng; file 491≤500); test transcript (transcript.test.tsx, transcript-measure.test.tsx, transcript-flows.test.tsx, app-smoke.test.tsx) → 4 files, 32 passed | 3 skipped (skip pre-existing); tool-execution-render.test.tsx → 4 passed.
+- **Commit:** sẽ commit cùng docs trong lần commit này.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~15 phút.
+- **Lesson:** Mỗi kind render là trách nhiệm riêng; file-level max-lines được giữ dưới 500.
