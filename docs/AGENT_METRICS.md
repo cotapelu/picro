@@ -2380,3 +2380,16 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** File vượt giới hạn sát biên (537/500): cụm pure functions đã tách sẵn trong file — move nguyên cụm theo ranh giới "pure vs React" là split ít rủi ro nhất.
+
+### Iteration 115 (2027-01-01) — PHƯƠNG ÁN (a) DEMO: http-controller-bridge tách collaborator (652→485+252+128)
+
+- **Bối cảnh:** User chốt phương án (a) (collaborator class + state container) sau khi bàn về việc 13 errors còn lại đều là class-stateful. Demo trên file core nhỏ nhất `src/web/http-controller-bridge.ts` (652 dòng) để đánh giá "chất" trước khi làm cả nhóm.
+- **Cách tách (thuần cấu trúc, sau contract `InteractiveControllerLike` — API public bất biến):**
+  - `bridge-listener-registry.ts` (128): 9 listener Set + 9 subscribe (trả unsubscribe) + notify* + `clearAll()` + `runShutdownHooks()`. Pure observer.
+  - `bridge-state-store.ts` (252): 15 field cache + getters + `applySnapshot` + `handleServerMessage`/`applyServerMessage` + 11 apply* handler (verbatim, chỉ `this.XListeners.forEach` → `notifier.notifyX`). Nhận `notifier` + `slotHost` (3 slot) + `editor` (BridgeEditorBridge) qua constructor.
+  - `http-controller-bridge.ts` (485, facade): transport (WS lifecycle F-11 first-message auth GIỮ NGUYÊN 100%), editor state (editorHooks/localEditor/onEditorCallbacks/clearEditor/getEditorText/pushEditorState), `action()` dispatch, ~18 write method, subscriptions ủy quyền notifier, reads ủy quyền store. Implement `BridgeSlotHost` (3 slot field) + `BridgeEditorBridge` (setLocalEditor/applyCmd) → facade làm cả hai, truyền `this` vào store.
+- **Điểm khó đã xử lý:** (1) 3 slot callback (onQueueChange/onToolsExpandedChange/onThinkingBlockChange) là public field gán từ ngoài → giữ trên facade, store gọi qua `slotHost = this` (đọc giá trị hiện hành, không copy); (2) applySnapshot chạm localEditor + applyCmd chạm editorHooks (private của facade) → store gọi lại qua interface `BridgeEditorBridge` (facade implement), tránh lộ private; (3) complexity 16 của applySnapshot → mang `eslint-disable complexity` từ file gốc.
+- **Verification (lệnh chạy thật):** `npm run typecheck` → 0; `npx vp lint` 3 file → 0 error (trước: 1 file-level max-lines 652); `npx vp test run src/web` → 5 files / 28 tests PASS (gồm http-controller-bridge.test.ts + webapp-flows.test.tsx); `npm test` → **283 files / 5265 pass / 0 fail** (không regress); `npm run check` → **12 errors** (13→12).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
+- **Lesson:** Tách class-stateful sau contract là KHẢ THI và safe nếu: (1) move code verbatim, chỉ đổi `this.XListeners` → `collaborator.notifyX`; (2) state private chạm nhau qua interface callback (slotHost/editorBridge) thay vì lộ private; (3) GIỮ NGUYÊN phần nhạy cảm (WS auth F-11) không đụng; (4) chạy full test giữa chừng. Đây là pattern áp dụng cho 8 file còn lại của nhóm.

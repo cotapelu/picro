@@ -12,6 +12,11 @@
 //     dùng chung từ `modes/interactive/renderers/mermaid.js` (Rào cản 2).
 //
 // File này thuần TS (chạy được trong browser): không import node:*.
+//
+// Iteration 115 (phương án collaborator): state cache + xử lý server message
+// chuyển sang `BridgeStateStore`; quản lý listener sang `BridgeListenerRegistry`.
+// Class này giữ facade: transport (WS/HTTP auth F-11), editor state, dispatch
+// action, và WIRES hai collaborator. Public API (contract) không đổi.
 
 import type {
   ChatMessageLike,
@@ -29,6 +34,8 @@ import type {
   TranscriptItem,
 } from "../modes/interactive/controller-bridge.js";
 import { createMermaidMarkdownTransformer } from "../modes/interactive/renderers/mermaid.js";
+import { BridgeListenerRegistry } from "./bridge-listener-registry.js";
+import { BridgeStateStore } from "./bridge-state-store.js";
 
 export interface HttpBridgeOptions {
   /** Ví dụ: http://127.0.0.1:3717 */
@@ -41,10 +48,6 @@ export interface HttpBridgeOptions {
   wsFactory?: (url: string) => WebSocket;
 }
 
-type Listener = (...args: any[]) => void;
-
-const EMPTY_FOOTER: FooterData = { extensions: [], custom: {} };
-
 export class HttpControllerBridge implements InteractiveControllerLike {
   private readonly baseUrl: string;
   private readonly token: string;
@@ -52,32 +55,10 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   private readonly wsFactory: (url: string) => WebSocket;
   private ws: WebSocket | null = null;
 
-  // ---- Cache (Rào cản 1) ----------------------------------------------------
-  private messages: ChatMessageLike[] = [];
-  private status: ControllerStatus = { model: "unknown", tokens: "0/0", cwd: ".", isProcessing: false };
-  private toasts: ToastLike[] = [];
-  private transcript: TranscriptItem[] = [];
-  private queue: { steering: string[]; followUp: string[] } = { steering: [], followUp: [] };
-  private history: readonly string[] = [];
-  private footer: FooterData = EMPTY_FOOTER;
-  private toolsExpanded = false;
-  private thinkingHidden = false;
-  private promptTemplates: Array<{ name: string; description?: string; argumentHint?: string }> = [];
-  private extensionCommands: Array<{ name: string; description?: string; argumentHint?: string }> = [];
-  private skillCommands: Array<{ name: string; description?: string }> = [];
-  private transformerMetadata: Array<{ type: string }> = [];
-  private authProviders: Array<{ id: string; name: string; hasKey: boolean }> = [];
+  private readonly notifier = new BridgeListenerRegistry();
+  private readonly store: BridgeStateStore;
 
-  // ---- Listeners ------------------------------------------------------------
-  private eventListeners = new Set<Listener>();
-  private messageListeners = new Set<Listener>();
-  private statusListeners = new Set<Listener>();
-  private toastListeners = new Set<Listener>();
-  private indicatorListeners = new Set<Listener>();
-  private overlayRequestListeners = new Set<Listener>();
-  private overlayCloseListeners = new Set<Listener>();
-  private footerListeners = new Set<Listener>();
-  private shutdownHooks = new Set<Listener>();
+  // ---- Editor state (Rào cản 3) — facade sở hữu ---------------------------
   private editorHooks: {
     clear: () => void;
     read: () => string;
@@ -88,11 +69,18 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   /** Trạng thái ô nhập local (Web DOM) — đồng bộ lên backend khi cần. */
   private localEditor: { text: string; cursor: number } = { text: "", cursor: 0 };
 
+  // ---- Slot callback (gán từ ngoài; store gọi lại qua slotHost = this) ----
+  onQueueChange?: (queue: { steering: string[]; followUp: string[] }) => void;
+  onToolsExpandedChange?: (expanded: boolean) => void;
+  onThinkingBlockChange?: (hidden: boolean) => void;
+
   constructor(options: HttpBridgeOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
     this.token = options.token;
     this.fetchFn = options.fetchFn ?? ((...args: any[]) => (globalThis as any).fetch(...args));
     this.wsFactory = options.wsFactory ?? ((url: string) => new WebSocket(url));
+    // Facade làm slotHost (3 slot ở trên) lẫn editor bridge (setLocalEditor/applyCmd).
+    this.store = new BridgeStateStore(this.notifier, this, this);
   }
 
   /**
@@ -118,7 +106,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     });
     if (!res.ok) throw new Error(`bridge ready failed: HTTP ${res.status}`);
     const data = await res.json();
-    this.applySnapshot(data.state ?? {});
+    this.store.applySnapshot(data.state ?? {});
 
     // WS handshake KHÔNG mang token trong URL (F-11 — tránh token rơi vào
     // browser history / proxy log / access log). Sau onopen, client gửi
@@ -154,7 +142,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
           } catch { /* không phải JSON, bỏ qua */ }
           return;
         }
-        this.handleServerMessage(data);
+        this.store.handleServerMessage(data);
       };
       ws.onclose = () => {
         this.ws = null;
@@ -165,35 +153,27 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   dispose(): void {
     this.ws?.close();
     this.ws = null;
-    this.eventListeners.clear();
-    this.messageListeners.clear();
-    this.statusListeners.clear();
-    this.toastListeners.clear();
-    this.indicatorListeners.clear();
-    this.overlayRequestListeners.clear();
-    this.overlayCloseListeners.clear();
-    this.footerListeners.clear();
-    this.shutdownHooks.clear();
+    this.notifier.clearAll();
   }
 
   // ---------------------------------------------------------------------------
-  // Reads (cache — Rào cản 1)
+  // Reads (cache — Rào cản 1): ủy quyền BridgeStateStore
   // ---------------------------------------------------------------------------
 
   getMessages(): ChatMessageLike[] {
-    return this.messages;
+    return this.store.getMessages();
   }
 
   getStatus(): ControllerStatus {
-    return this.status;
+    return this.store.getStatus();
   }
 
   getToasts(): ToastLike[] {
-    return this.toasts;
+    return this.store.getToasts();
   }
 
   getTranscript(): TranscriptItem[] {
-    return this.transcript;
+    return this.store.getTranscript();
   }
 
   loadTranscript(): void {
@@ -201,35 +181,35 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   }
 
   getQueue(): { steering: string[]; followUp: string[] } {
-    return this.queue;
+    return this.store.getQueue();
   }
 
   getHistory(): readonly string[] {
-    return this.history;
+    return this.store.getHistory();
   }
 
   getToolsExpanded(): boolean {
-    return this.toolsExpanded;
+    return this.store.getToolsExpanded();
   }
 
   getThinkingBlockHidden(): boolean {
-    return this.thinkingHidden;
+    return this.store.getThinkingBlockHidden();
   }
 
   getFooterData(): FooterData {
-    return this.footer;
+    return this.store.getFooterData();
   }
 
   getPromptTemplates(): Array<{ name: string; description?: string; argumentHint?: string }> {
-    return this.promptTemplates;
+    return this.store.getPromptTemplates();
   }
 
   getExtensionCommands(): Array<{ name: string; description?: string; argumentHint?: string }> {
-    return this.extensionCommands;
+    return this.store.getExtensionCommands();
   }
 
   getSkillCommands(): Array<{ name: string; description?: string }> {
-    return this.skillCommands;
+    return this.store.getSkillCommands();
   }
 
   async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
@@ -260,7 +240,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
 
   getCwd(): string {
     // Cache cwd from initial state or default to "."
-    return this.status.cwd || ".";
+    return this.store.getStatus().cwd || ".";
   }
 
   async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
@@ -277,7 +257,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
    * Transformer extension: không khả dụng trên Web (báo qua metadata type).
    */
   getMarkdownTransformers(): readonly ReturnType<typeof createMermaidMarkdownTransformer>[] {
-    if (!this.transformerMetadata.some((t) => t.type === "mermaid")) return [];
+    if (!this.store.getTransformerMetadata().some((t) => t.type === "mermaid")) return [];
     return [
       createMermaidMarkdownTransformer({
         getMode: () => "off", // Web tự bật/tắt theo setting riêng nếu cần
@@ -286,7 +266,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   }
 
   getMarkdownTransformerMetadata(): Array<{ type: string }> {
-    return this.transformerMetadata;
+    return this.store.getTransformerMetadata();
   }
 
   // ---------------------------------------------------------------------------
@@ -340,7 +320,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   }
 
   getAuthProviders(): Array<{ id: string; name: string; hasKey: boolean }> {
-    return this.authProviders;
+    return this.store.getAuthProviders();
   }
 
   async setApiKey(provider: string, apiKey: string): Promise<void> {
@@ -351,7 +331,7 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     });
     if (res.ok) {
       const data = await res.json();
-      this.applySnapshot(data.state ?? {});
+      this.store.applySnapshot(data.state ?? {});
     }
   }
 
@@ -362,12 +342,12 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     });
     if (res.ok) {
       const data = await res.json();
-      this.applySnapshot(data.state ?? {});
+      this.store.applySnapshot(data.state ?? {});
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Editor hooks (Rào cản 3)
+  // Editor hooks (Rào cản 3) — facade sở hữu
   // ---------------------------------------------------------------------------
 
   onEditorCallbacks(hooks: {
@@ -397,60 +377,57 @@ export class HttpControllerBridge implements InteractiveControllerLike {
     }
   }
 
+  /** BridgeEditorBridge (gọi từ store khi server đẩy editorState). */
+  setLocalEditor(editorState: { text: string; cursor: number }): void {
+    this.localEditor = editorState;
+  }
+
+  /** BridgeEditorBridge (gọi từ store khi server gửi cmd editor.*). */
+  applyCmd(msg: any): void {
+    // Backend gọi ngược view (Rào cản 3): thực thi hook local.
+    if (msg.cmd === "editor.clear") this.editorHooks?.clear();
+    if (msg.cmd === "editor.setText") this.editorHooks?.setText?.(msg.text ?? "");
+    if (msg.cmd === "editor.insert") this.editorHooks?.insert?.(msg.text ?? "");
+  }
+
   // ---------------------------------------------------------------------------
-  // Subscriptions
+  // Subscriptions: ủy quyền BridgeListenerRegistry
   // ---------------------------------------------------------------------------
 
   onMessage(cb: (messages: ChatMessageLike[]) => void): () => void {
-    this.messageListeners.add(cb);
-    return () => { this.messageListeners.delete(cb); };
+    return this.notifier.onMessage(cb);
   }
 
   subscribeEvents(listener: (event: unknown) => void): () => void {
-    this.eventListeners.add(listener);
-    return () => {
-      this.eventListeners.delete(listener);
-    };
+    return this.notifier.subscribeEvents(listener);
   }
 
   onStatusChange(cb: (status: ControllerStatus) => void): () => void {
-    this.statusListeners.add(cb);
-    return () => { this.statusListeners.delete(cb); };
+    return this.notifier.onStatusChange(cb);
   }
 
   onToast(cb: (toast: ToastLike, removed?: boolean) => void): () => void {
-    this.toastListeners.add(cb);
-    return () => { this.toastListeners.delete(cb); };
+    return this.notifier.onToast(cb);
   }
 
   onOverlayRequest(cb: (request: OverlayRequest) => void): () => void {
-    this.overlayRequestListeners.add(cb);
-    return () => { this.overlayRequestListeners.delete(cb); };
+    return this.notifier.onOverlayRequest(cb);
   }
 
   onOverlayClose(cb: () => void): () => void {
-    this.overlayCloseListeners.add(cb);
-    return () => { this.overlayCloseListeners.delete(cb); };
+    return this.notifier.onOverlayClose(cb);
   }
 
   onIndicator(cb: (state: IndicatorState) => void): () => void {
-    this.indicatorListeners.add(cb);
-    return () => { this.indicatorListeners.delete(cb); };
+    return this.notifier.onIndicator(cb);
   }
 
-  onQueueChange?: (queue: { steering: string[]; followUp: string[] }) => void;
-  onToolsExpandedChange?: (expanded: boolean) => void;
-  onThinkingBlockChange?: (hidden: boolean) => void;
-
   onFooterDataChange(cb: (data: FooterData) => void): () => void {
-    this.footerListeners.add(cb);
-    return () => {
-      this.footerListeners.delete(cb);
-    };
+    return this.notifier.onFooterDataChange(cb);
   }
 
   onShutdown(cb: () => void): void {
-    this.shutdownHooks.add(cb);
+    this.notifier.onShutdown(cb);
   }
 
   // Không tồn tại trên Web — no-op có chủ đích.
@@ -499,154 +476,11 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   }
 
   hasQueuedMessages(): boolean {
-    return this.queue.steering.length + this.queue.followUp.length > 0;
+    return this.store.hasQueuedMessages();
   }
 
   async shutdownViaHook(): Promise<void> {
-    this.shutdownHooks.forEach((fn) => fn());
+    this.notifier.runShutdownHooks();
     await this.action("shutdown");
-  }
-
-  // ---------------------------------------------------------------------------
-  // WS message handling
-  // ---------------------------------------------------------------------------
-
-  private applySnapshot(state: Record<string, any>): void {
-    this.messages = state.messages ?? [];
-    this.status = state.status ?? this.status;
-    this.toasts = state.toasts ?? [];
-    this.transcript = state.transcript ?? [];
-    this.queue = state.queue ?? this.queue;
-    this.history = state.history ?? [];
-    this.footer = state.footer ?? EMPTY_FOOTER;
-    this.toolsExpanded = state.toolsExpanded ?? false;
-    this.thinkingHidden = state.thinkingHidden ?? false;
-    this.promptTemplates = state.promptTemplates ?? [];
-    this.extensionCommands = state.extensionCommands ?? [];
-    this.skillCommands = state.skillCommands ?? [];
-    this.transformerMetadata = state.transformers ?? [];
-    this.authProviders = state.authProviders ?? [];
-    if (state.editorState) this.localEditor = state.editorState;
-  }
-
-  private handleServerMessage(raw: string): void {
-    let msg: any;
-    try {
-      msg = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    this.applyServerMessage(msg);
-  }
-
-  private applyServerMessage(msg: any): void {
-    switch (msg.type) {
-      case "state":
-        this.applySnapshot(msg.state ?? {});
-        break;
-      case "messages":
-        this.applyMessages(msg);
-        break;
-      case "status":
-        this.applyStatus(msg);
-        break;
-      case "toast":
-        this.applyToast(msg);
-        break;
-      case "indicator":
-        this.applyIndicator(msg);
-        break;
-      case "overlay":
-        this.applyOverlay(msg);
-        break;
-      case "queue":
-        this.applyQueue(msg);
-        break;
-      case "toolsExpanded":
-        this.applyToolsExpanded(msg);
-        break;
-      case "thinkingHidden":
-        this.applyThinkingHidden(msg);
-        break;
-      case "footer":
-        this.applyFooter(msg);
-        break;
-      case "cmd":
-        this.applyCmd(msg);
-        break;
-      case "event":
-        this.applyEvent(msg);
-        break;
-      default:
-        break;
-    }
-  }
-
-  private applyMessages(msg: any): void {
-    this.messages = msg.messages ?? [];
-    // Server gửi kèm transcript — cập nhật cache để getTranscript() không
-    // bị stale (trước đây chỉ snapshot 'state' mới refresh transcript).
-    if (Array.isArray(msg.transcript)) this.transcript = msg.transcript;
-    this.messageListeners.forEach((fn) => fn(this.messages));
-  }
-
-  private applyStatus(msg: any): void {
-    this.status = msg.status ?? this.status;
-    this.statusListeners.forEach((fn) => fn(this.status));
-  }
-
-  private applyToast(msg: any): void {
-    // Keep the getToasts() cache in sync with add/remove events, otherwise
-    // WebApp's periodic resync overwrites a correctly-appended list with a
-    // stale snapshot (toasts flicker/duplicate/never disappear).
-    if (msg.removed) {
-      this.toasts = this.toasts.filter((t) => t.id !== msg.toast?.id);
-    } else if (msg.toast && !this.toasts.some((t) => t.id === msg.toast.id)) {
-      this.toasts = [...this.toasts, msg.toast];
-    }
-    this.toastListeners.forEach((fn) => fn(msg.toast, msg.removed));
-  }
-
-  private applyIndicator(msg: any): void {
-    this.indicatorListeners.forEach((fn) => fn(msg.indicator));
-  }
-
-  private applyOverlay(msg: any): void {
-    if (msg.overlay?.kind === "none") {
-      this.overlayCloseListeners.forEach((fn) => fn());
-    } else {
-      this.overlayRequestListeners.forEach((fn) => fn(msg.overlay));
-    }
-  }
-
-  private applyQueue(msg: any): void {
-    this.queue = msg.queue ?? this.queue;
-    this.onQueueChange?.(this.queue);
-  }
-
-  private applyToolsExpanded(msg: any): void {
-    this.toolsExpanded = !!msg.expanded;
-    this.onToolsExpandedChange?.(this.toolsExpanded);
-  }
-
-  private applyThinkingHidden(msg: any): void {
-    this.thinkingHidden = !!msg.hidden;
-    this.onThinkingBlockChange?.(this.thinkingHidden);
-  }
-
-  private applyFooter(msg: any): void {
-    this.footer = msg.footer ?? EMPTY_FOOTER;
-    this.footerListeners.forEach((fn) => fn(this.footer));
-  }
-
-  private applyCmd(msg: any): void {
-    // Backend gọi ngược view (Rào cản 3): thực thi hook local.
-    if (msg.cmd === "editor.clear") this.editorHooks?.clear();
-    if (msg.cmd === "editor.setText") this.editorHooks?.setText?.(msg.text ?? "");
-    if (msg.cmd === "editor.insert") this.editorHooks?.insert?.(msg.text ?? "");
-  }
-
-  private applyEvent(msg: any): void {
-    this.eventListeners.forEach((fn) => fn(msg.event));
   }
 }
