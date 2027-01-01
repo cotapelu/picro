@@ -9,6 +9,7 @@ import { MemoryStore, MemoryStorage, memoryHash } from './storage.js';
 import type { AgentAction, AgentMemoryMetadata, MemoryEntry, RetrievalResult } from './types.js';
 import { MemoryRetriever } from './retrieval.js';
 import { MemoryEventLog } from './events.js';
+import { extractQueryWords, prefilterMemories, rankCombinedResults, type ScoredItem } from './engine-recall.js';
 import { performance } from 'perf_hooks';
 
 /** 5 phút tính bằng ms (cache TTL mặc định của memory engine). */
@@ -26,15 +27,6 @@ const LOW_ACCESS_COUNT = 2;
 const UNACCESSED_AGE_HOURS = 24; // 1 ngày
 /** Phân vị dùng cho thống kê latency. */
 const P95_PERCENTILE = 0.95;
-
-/** Map action → danh sách synonym dùng cho prefilter memory. */
-const ACTION_SYNONYMS: Record<string, string[]> = {
-  read_file: ['read','view','open','file','docs','documentation','cat','less','head'],
-  edit_file: ['edit','modify','change','update','fix','patch','correct','alter'],
-  execute_command: ['command','cmd','shell','terminal','git','install','npm','run','exec','start','stop','kill','killall','ps','grep','find','ls','cd','pwd','mkdir','rm','cp','mv','cat','echo','output','result'],
-  project_info: ['project','setup','config','configure','info','about','name','description','title','version','author','license'],
-  task_info: ['task','todo','issue','ticket','bug','feature','story','sprint','backlog'],
-};
 
 // ---------------------------------------------------------------------------
 // Config
@@ -178,12 +170,39 @@ export class MemoryEngine {
 
     this.stats.hashVerifications += allMemories.length;
 
-    // Prefilter: try to reduce the number of memories to score based on metadata matches
+    const candidateMemories = this.selectCandidates(allMemories, query);
+
+    // Use both exact search and fuzzy search (scores computed in retriever)
+    const exactResults = this.retriever.search(candidateMemories, query, this.currentProject, this.topK);
+    const fuzzyResults = this.retriever.fuzzySearch(candidateMemories, query, this.currentProject, Math.floor(this.topK / 2));
+
+    // Combine exact+fuzzy, dedupe, adaptive threshold, sort desc (full list)
+    const filtered = rankCombinedResults(exactResults, fuzzyResults, this.adaptiveThresholds);
+    const topItems = filtered.slice(0, this.topK);
+    const memories = topItems.map(item => item.mem);
+    const scores = topItems.map(item => item.score);
+
+    // Track metrics: latency and result scores
+    this.recordRecallMetrics(startTime, filtered, memories);
+
+    // Prepare result
+    const result = { memories, scores, query };
+
+    // Cache the result (before state mutations)
+    this.memoryCache.set(cacheKey, { result, timestamp: Date.now() });
+
+    // Increment access count + event log for retrieved memories
+    await this.recordRetrievalEffects(memories, query);
+
+    return result;
+  }
+
+  /** Prefilter theo metadata + cap số ứng viên theo recency trước khi chấm điểm. */
+  private selectCandidates(allMemories: any[], query: string): any[] {
     let candidateMemories = allMemories;
-    const normalizedQuery = query.toLowerCase().replace(/[^a-z0-9\s./-]/g, '');
-    const queryWords = normalizedQuery.split(/\s+/).filter(w => w.length > 1);
+    const queryWords = extractQueryWords(query);
     if (queryWords.length > 0) {
-      const prefiltered = this.prefilterMemories(allMemories, queryWords);
+      const prefiltered = prefilterMemories(allMemories, queryWords);
       // Only use prefiltered set if it's large enough to not miss top results
       if (prefiltered.length >= this.prefilterMinCandidates) {
         candidateMemories = prefiltered;
@@ -197,41 +216,11 @@ export class MemoryEngine {
         .slice(0, this.maxCandidates);
     }
 
-    // Use both exact search and fuzzy search (scores computed in retriever)
-    const exactResults = this.retriever.search(candidateMemories, query, this.currentProject, this.topK);
-    const fuzzyResults = this.retriever.fuzzySearch(candidateMemories, query, this.currentProject, Math.floor(this.topK / 2));
-    
-    // Extract scorer scores (avoid recomputation)
-    const exactScored = exactResults.map(r => ({
-      mem: r.memory,
-      score: r.scorerScore,
-    }));
-    const fuzzyScored = fuzzyResults.map(r => ({
-      mem: r.memory,
-      score: r.score,
-    }));
-    
-    // Combine and dedupe
-    const seen = new Set();
-    const combined: {mem: any, score: number}[] = [];
-    for (const item of [...exactScored, ...fuzzyScored]) {
-      if (!seen.has(item.mem.id)) {
-        seen.add(item.mem.id);
-        combined.push(item);
-      }
-    }
-    // Adaptive threshold: start with configured minScore, relax if no results
-    const thresholds = this.adaptiveThresholds;
-    let filtered: {mem: any, score: number}[] = [];
-    for (const th of thresholds) {
-      filtered = combined.filter(item => item.score >= th);
-      if (filtered.length > 0) break; // stop at first non-empty
-    }
-    // Sort by score descending
-    filtered.sort((a, b) => b.score - a.score);
-    const memories = filtered.slice(0, this.topK).map(item => item.mem);
+    return candidateMemories;
+  }
 
-    // Track metrics: latency and result scores
+  /** Ghi metrics latency + result score cho một lần recall. */
+  private recordRecallMetrics(startTime: number, filtered: ScoredItem[], memories: any[]): void {
     const latency = performance.now() - startTime;
     this.queryCount++;
     this.queryLatencySum += latency;
@@ -240,14 +229,10 @@ export class MemoryEngine {
     const scoreSum = filtered.reduce((sum, item) => sum + item.score, 0);
     this.totalResultScores = (this.totalResultScores || 0) + scoreSum;
     this.resultCount = (this.resultCount || 0) + memories.length;
+  }
 
-    // Prepare result
-    const scores = filtered.slice(0, this.topK).map(item => item.score);
-    const result = { memories, scores, query };
-
-    // Cache the result (before state mutations)
-    this.memoryCache.set(cacheKey, { result, timestamp: Date.now() });
-
+  /** Tăng access count + ghi event log cho các memory vừa retrieve. */
+  private async recordRetrievalEffects(memories: any[], query: string): Promise<void> {
     // Increment access count for retrieved memories to track usage frequency
     const store = this.storage.getStore();
     for (const mem of memories) {
@@ -258,8 +243,6 @@ export class MemoryEngine {
       this.eventLog.log("RETRIEVE", mem.id, undefined, query);
     }
     this.stats.retrievals += memories.length;
-
-    return result;
   }
 
   /**
@@ -317,78 +300,6 @@ export class MemoryEngine {
     }
 
     return recent.map(m => m.content).join("\n");
-  }
-
-  /**
-   * Prefilter memories based on metadata matching query keywords.
-   * Returns a subset likely to contain relevant results.
-   * Used to reduce number of memories that need full scoring.
-   */
-  private prefilterMemories(memories: any[], queryWords: string[]): any[] {
-    if (queryWords.length === 0) return memories;
-    const qwSet = new Set(queryWords);
-    const candidates: any[] = [];
-
-    for (const mem of memories) {
-      if (this.matchesPrefilter(mem, qwSet)) {
-        candidates.push(mem);
-      }
-    }
-
-    // Deduplicate
-    const seen = new Set<string>();
-    const unique = candidates.filter(mem => {
-      const id = mem.id || JSON.stringify(mem);
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    });
-
-    return unique;
-  }
-
-  /** Kiểm tra một memory có khớp prefilter (filePath / action synonym / string metadata). */
-  private matchesPrefilter(mem: any, qwSet: Set<string>): boolean {
-    const meta = mem.metadata || {};
-    return (
-      this.matchesFilePath(meta, qwSet) ||
-      this.matchesActionSynonym(meta, qwSet) ||
-      this.matchesStringMetadata(meta, qwSet)
-    );
-  }
-
-  /** filePath có chứa query word không. */
-  private matchesFilePath(meta: any, qwSet: Set<string>): boolean {
-    if (!meta.filePath) return false;
-    const path = String(meta.filePath).toLowerCase();
-    for (const qw of qwSet) {
-      if (path.includes(qw)) return true;
-    }
-    return false;
-  }
-
-  /** Action của memory có synonym khớp query word không. */
-  private matchesActionSynonym(meta: any, qwSet: Set<string>): boolean {
-    const action = meta._action;
-    if (!action) return false;
-    const syns = ACTION_SYNONYMS[action] || [];
-    for (const qw of qwSet) {
-      if (syns.includes(qw)) return true;
-    }
-    return false;
-  }
-
-  /** Một field string bất kỳ trong metadata có chứa query word không. */
-  private matchesStringMetadata(meta: any, qwSet: Set<string>): boolean {
-    for (const key of Object.keys(meta)) {
-      const val = meta[key];
-      if (typeof val !== 'string') continue;
-      const lower = val.toLowerCase();
-      for (const qw of qwSet) {
-        if (lower.includes(qw)) return true;
-      }
-    }
-    return false;
   }
 
   /**

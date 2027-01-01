@@ -2169,3 +2169,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
 - **Lesson:** Tách class god-object: đưa cả class + constants của nó sang file mới thay vì chỉ tách method — vừa hết lỗi hàm vừa hết lỗi file, contract giữ bằng re-export.
+
+### Iteration 90 (2027-01-01) — MemoryEngine.recall (105 dòng) tách pipeline + split engine.ts
+
+- **Focus:** (1) Tách `recall`: prefilter/cap ứng viên → `selectCandidates`; metrics → `recordRecallMetrics`; access-count + event log → `recordRetrievalEffects`; gộp exact+fuzzy/dedupe/threshold/sort → pure `rankCombinedResults` trong `engine-recall.ts` (cùng file: ACTION_SYNONYMS, extractQueryWords, prefilterMemories + 3 matcher pure). recall còn ~40 dòng/24 stmts. (2) Split file 549→459. Hành vi giữ nguyên 100%: scoreSum tính trên danh sách ĐẦY ĐỦ (chưa slice topK) như code cũ; thứ tự cache.set trước side-effects giữ nguyên.
+- **Files Changed:** `src/memory/engine.ts`, `src/memory/engine-recall.ts` (NEW).
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint` 2 file → 0 vi phạm (trước: recall 2 lỗi + file max-lines); `npx vp test run src/memory` → 10 files / 179 tests PASS (gồm engine-branches-extra prefilter tests).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~25 phút.
+- **Lesson:** Pipeline recall = 4 giai đoạn rõ ràng (candidate selection / retrieval / ranking / side-effects); tách pure functions ra file riêng vừa hết lỗi hàm vừa hết lỗi file mà test prefilter cũ vẫn chứng minh hành vi.

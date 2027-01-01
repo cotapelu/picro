@@ -10,9 +10,9 @@
 ### Iteration 88 — src/agent/proxy-stream.ts ✅ (a2e1e11)
 - [x] `createProxyStream` (108 dòng) + async generator bên trong (104 dòng, 36 stmts) — tách open-response / read-SSE loop / build done+error event; bỏ biến chết `lastActivity` (write-only). Verify: lint sạch, agent 618/618 pass.
 
-### Iteration 89 — src/memory/retrieval.ts
-- [ ] `score` (109 dòng, 55 stmts) — tách sub-scorers.
-- [ ] Split file (610 > 500).
+### Iteration 89 — src/memory/retrieval.ts ✅
+- [x] `score` (109 dòng, 55 stmts) — tách sub-scorers (`scoreKeywordMatches`/`scoreMatchBonuses`/`scorePhraseMatch`/`scoreFilePathMatch`/`scoreActionAndMetadata`/`applyActionMismatchPenalty`/`recencyFactor`) → `retrieval-scorer.ts`.
+- [x] Split file (610 → ~330): `retrieval-scorer.ts` + `retrieval-bm25.ts`; re-export `MemoryScorer` giữ contract. Verify: lint 3 file = 0, memory 179/179 pass.
 
 ### Iteration 90 — src/memory/engine.ts
 - [ ] `recall` (105 dòng, 58 stmts).
