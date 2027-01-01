@@ -41,9 +41,9 @@
 - [x] `execute` (275 dòng, 83 stmts) → orchestration ~50 dòng + `_executeToolSuccessPath`/`_runHandlerWithRetryAndTimeout`/`_invokeHandlerWithDebugLog`/`_invokeHandler`/`_applyAfterHookSuccess`/`_handleExecuteError`; pure helpers → `tool-executor-helpers.ts` (resolve/prepare/validate/before-hook/cache/retry/timeout/signals/emit, 19 hàm).
 - [x] Split file (778 → 499 + helpers 462). Verify: lint 2 file = 0, agent 618/618 pass.
 
-### Iteration 97 — src/agent/agent-loop.ts
-- [ ] `executeLoop` (511 dòng, 143 stmts) — tách streaming branch.
-- [ ] Split file (1746 > 500) — LỚN.
+### Iteration 97 — src/agent/agent-loop.ts (một phần) ⚠️
+- [x] `executeLoop` (511 dòng, 143 stmts) → orchestration ~45 dòng + `_executeRound`/`_runStreamingRound`/`_runStreamRetryLoop`/`_processStreamEvent` (+done/error helpers)/`_evaluateStreamRetry`/`_retryStreamAttempt`/`_exhaustStreamRetries`/`_handleNonStreamingResponse`/`_handleTurnEnded`/`_failRunFromError`/`_createRunErrorResult`/`_createMaxRoundsResult`/`_emitAgentStart`/`_emitAgentEndResult`/`_emitDebugRunTiming`/`_createRunTimings`/`_buildLlmCallOptions`/`_openLlmStreamWithTimeout`/`_emitStreamMessageUpdate`/`_emitStreamRetrySuccessMetrics` + module `toProviderStreamError`/`StreamRunOutcome`/`RunTimings`/`STREAM_REQUEST_TIMEOUT_MS`. Verify: lint func = 0, agent 618/618 pass.
+- [ ] Split file (1833 > 500) — **CẦN QUYẾT ĐỊNH KIẾN TRÚC** (class AgentLoop stateful ~40 method; xem ghi chú cuối TODO.md).
 
 ### Iteration 98 — src/llm/providers/openai-compatible.ts
 - [ ] `buildParams` (190 dòng, 74 stmts).

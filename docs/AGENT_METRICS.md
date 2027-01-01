@@ -2232,3 +2232,12 @@ management, and OOM safeguards all ported and working.
 - **Commit:** sẽ commit cùng docs.
 - **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~40 phút.
 - **Lesson:** Execute 275 dòng = pipeline 8 giai đoạn; pure helpers nhận dependency tường minh (config/cache/tools/emitter) thay vì giữ `this` — class chỉ còn orchestration + phần thật sự instance-bound (config hooks, emitter). Sau-hook bất biến hoá (spread thay vì mutate) giữ giá trị cuối nhưng an toàn hơn với cache/idempotency store.
+
+### Iteration 97 (2027-01-01) — AgentLoop.executeLoop (511 dòng, 143 stmts) tách 21 helper
+
+- **Focus:** Tách `executeLoop` thành orchestration ~45 dòng + các phase: `_executeRound` (1 vòng: pre-hooks → prepare → LLM → process turns, trả discriminated outcome `{ended,result}|{ended:false}`), `_runStreamingRound` (async generator: retry loop yield events → metrics → llm:response → fail-check → finalize; trả `{ok,...}` qua `yield*`), `_runStreamRetryLoop`/`_evaluateStreamRetry`/`_retryStreamAttempt`/`_exhaustStreamRetries` (retry policy tách riêng), `_processStreamEvent` + `_handleStreamDoneEvent`/`_handleStreamErrorEvent`/`_emitStreamMessageUpdate` (event → emit), `_handleNonStreamingResponse`, `_handleTurnEnded`, `_failRunFromError`, `_createRunErrorResult`/`_createMaxRoundsResult`, `_emitAgentStart`/`_emitAgentEndResult` (gom 4 chỗ emit agent:end trùng lặp), `_emitDebugRunTiming`/`_createRunTimings` (RunTimings mutable object thay 4 biến local), `_buildLlmCallOptions` (stream+non-stream dùng chung), module-level `toProviderStreamError`/`StreamRunOutcome`/`STREAM_REQUEST_TIMEOUT_MS`. State stream qua `StreamRunOutcome` tường minh thay vì 4 biến local lồng nhau.
+- **Files Changed:** `src/agent/agent-loop.ts`.
+- **Verification:** `npm run typecheck` → 0 lỗi; `npx vp lint src/agent/agent-loop.ts` → hết toàn bộ lỗi hàm (chỉ còn file max-lines 1833 — cần quyết kiến trúc); `npx vp test run src/agent` → 39 files / 618 tests PASS; `npm run check` → **42 errors** (44→42).
+- **Commit:** sẽ commit cùng docs.
+- **Rollbacks:** 0 — **Regressions:** None — **MTTR:** ~50 phút.
+- **Lesson:** Async generator lồng nhau: dùng `yield*` + discriminated union return thay vì cờ `turnEnded/finalResultCandidate`; timing 4 biến local → 1 object mutable chia sẻ helper; else-break trong code cũ là dead branch (turnEnded chỉ set khi finalResult truthy) — đơn giản hóa thành return trực tiếp, hành vi không đổi.

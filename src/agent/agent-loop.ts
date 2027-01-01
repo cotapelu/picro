@@ -58,6 +58,38 @@ function isGuardedStopReason(value: unknown): value is GuardedStopReason {
  * Manages the agent execution loop.
  * Separated from Agent class for cleaner architecture.
  */
+/** Thời gian tối đa (ms) đợi provider trả về stream object trước khi coi như yêu cầu bị treo. */
+const STREAM_REQUEST_TIMEOUT_MS = 60_000;
+
+/** Kết quả một vòng stream (retry loop write vào đây, caller đọc sau). */
+interface StreamRunOutcome {
+  finalMessage: any;
+  streamingMessage: any;
+  streamError: string | null;
+  streamAttempts: number;
+  totalRetryDelayMs: number;
+}
+
+/** Tổng thời gian run — mutable object chia sẻ cho các helper debug timing. */
+interface RunTimings {
+  runStartTime: number;
+  totalContextBuildingTime: number;
+  totalLLMRequestTime: number;
+  totalToolExecutionTime: number;
+}
+
+/** Chuyển stream error event (chưa yield delta nào) thành Error để vào retry logic. */
+function toProviderStreamError(event: any): Error {
+  const payload: any = event?.error;
+  const msg =
+    typeof payload === "string"
+      ? payload
+      : payload?.errorMessage ?? payload?.message ?? "Provider stream error";
+  const e: any = new Error(msg);
+  if (typeof payload?.status === "number") e.status = payload.status;
+  return e;
+}
+
 export class AgentLoop {
   private state: AgentRuntimeState;
   private config: AgentConfig;
@@ -554,505 +586,560 @@ export class AgentLoop {
   ): AsyncGenerator<any, AgentRunResult> {
     const combinedSignal = this._initializeExecution(initialPrompt, initialTurns, resetState, signal);
 
-    const runStartTime = Date.now();
-    const totalContextBuildingTime = 0;
-    let totalLLMRequestTime = 0;
-    let totalToolExecutionTime = 0;
-    // No pendingTurns needed - steering messages directly pushed to history
+    const timings = this._createRunTimings();
 
     try {
-      await this.emitter.emit({
-        type: "agent:start",
-        timestamp: Date.now(),
-        round: 0,
-        initialPrompt,
-      } as any);
+      await this._emitAgentStart(initialPrompt);
 
       const maxRounds = this.config.maxRounds;
 
       while (this.state.round < maxRounds && !this.state.isCancelled) {
-        const roundStartTime = Date.now();
-        this.state.round++;
-
-        await this._runPreRoundHooks();
-        let turnEnded = false;
-        let finalResultCandidate: AgentRunResult | null = null;
-
-        // Note: Streaming mode uses message:* events from LLM stream processing.
-        // Non-streaming mode emits message:start/message:end below.
-
-        const { llmContext, llmStartTime } = await this._prepareRound(
-          steeringQueue,
-          combinedSignal,
+        const roundOutcome = yield* this._executeRound(
+          steeringQueue, followUpQueue, isStreaming, combinedSignal, timings,
         );
-
-        let llmRequestTime = 0;
-        let response: LLMResponse | null = null;
-        let finalMessage: any = null;
-        // Set streaming flag in state
-
-        if (isStreaming) {
-          const streamOptions: any = {
-            signal: combinedSignal,
-            sessionId: this.config.sessionId,
-            reasoning: this.config.reasoningLevel,
-            thinkingBudget:
-              this.config.thinkingBudgets?.[
-                this.config.reasoningLevel ?? "off"
-              ],
-          };
-
-          let streamingMessage: any = null;
-          let streamError: string | null = null;
-          const MAX_STREAM_RETRIES = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
-          let streamAttempt = 0;
-          let totalRetryDelayMs = 0;
-
-          /** Thời gian tối đa (ms) đợi provider trả về stream object trước khi coi như yêu cầu bị treo. */
-          const STREAM_REQUEST_TIMEOUT_MS = 60_000;
-
-          // Retry transparently on transient provider failures that surface
-          // BEFORE any content reached the caller (e.g. HTTP 429 with no body,
-          // connection reset). Once the UI has seen deltas we must not
-          // re-stream into the same message, so mid-stream failures keep the
-          // previous behavior (surfaced as an error, agent run ends).
-          for (;;) {
-            let yieldedAny = false;
-            try {
-              const rawStream = await Promise.race([
-                this.llmStream(llmContext, streamOptions),
-                new Promise<never>((_resolve, reject) => {
-                  setTimeout(() => {
-                    reject(new Error('Stream request timeout: provider did not return stream'));
-                  }, STREAM_REQUEST_TIMEOUT_MS);
-                }),
-              ]);
-              for await (const event of rawStream) {
-                if (event?.type === "error" && !yieldedAny) {
-                  const payload: any = event?.error;
-                  const msg =
-                    typeof payload === "string"
-                      ? payload
-                      : payload?.errorMessage ?? payload?.message ?? "Provider stream error";
-                  const e: any = new Error(msg);
-                  if (typeof payload?.status === "number") e.status = payload.status;
-                  throw e;
-                }
-                yieldedAny = true;
-                yield event;
-
-              switch (event.type) {
-                case "start":
-                  streamingMessage = event.partial;
-                  await this.emitter.emit({
-                    type: "message:start",
-                    timestamp: Date.now(),
-                    round: this.state.round,
-                    message: streamingMessage,
-                  } as any);
-                  break;
-
-                case "text_start":
-                case "thinking_start":
-                case "toolcall_start":
-                  if (streamingMessage) {
-                    await this.emitter.emit({
-                      type: "message:update",
-                      timestamp: Date.now(),
-                      round: this.state.round,
-                      message: streamingMessage,
-                    } as any);
-                  }
-                  break;
-
-                case "text_delta":
-                case "thinking_delta":
-                case "toolcall_delta":
-                  if (streamingMessage) {
-                    await this.emitter.emit({
-                      type: "message:update",
-                      timestamp: Date.now(),
-                      round: this.state.round,
-                      message: streamingMessage,
-                      delta: event.delta,
-                    } as any);
-                  }
-                  break;
-
-                case "text_end":
-                case "thinking_end":
-                case "toolcall_end":
-                  // no special handling
-                  break;
-
-                case "done":
-                  // Khi done kèm message, ưu tiên message cuối cùng từ provider
-                  // (streamingMessage chỉ là partial ban đầu, có thể text rỗng).
-                  finalMessage = event.message ?? streamingMessage;
-                  streamingMessage = undefined;
-                  await this.emitter.emit({
-                    type: "message:end",
-                    timestamp: Date.now(),
-                    round: this.state.round,
-                    message: finalMessage,
-                  } as any);
-                  break;
-
-                case "error":
-                  streamError = event.error?.errorMessage || "Stream error";
-                  this.state.isCancelled = true;
-                  streamingMessage = undefined;
-                  await this.emitter.emit({
-                    type: "error",
-                    timestamp: Date.now(),
-                    round: this.state.round,
-                    message: streamError,
-                  } as any);
-                  break;
-              }
-            }
-
-            if (!finalMessage && !streamError) {
-              streamError = "Stream ended without completion";
-            }
-            break; // completed normally — leave the retry loop
-          } catch (err: any) {
-            const aborted = this.state.isCancelled || (combinedSignal?.aborted ?? false);
-            const retryable = !aborted && isRetryableLLMError(err);
-            const canRetry =
-              !yieldedAny &&
-              retryable &&
-              streamAttempt < MAX_STREAM_RETRIES;
-            if (canRetry) {
-              streamAttempt++;
-              const delay = retryDelayFor(streamAttempt, err, {
-                baseDelayMs: this.config.retryDelayMs ?? DEFAULT_BASE_DELAY_MS,
-                maxDelayMs: this.config.maxRetryDelayMs ?? DEFAULT_MAX_DELAY_MS,
-              });
-              const requestId = generateRequestId();
-              this.retryMetrics.onRetryStart?.({
-                requestId,
-                attempt: streamAttempt,
-                maxAttempts: MAX_STREAM_RETRIES,
-                delayMs: delay,
-                errorMessage: String(err?.message ?? err),
-              });
-              await this.emitter.emit({
-                type: "auto_retry_start",
-                timestamp: Date.now(),
-                round: this.state.round,
-                attempt: streamAttempt,
-                maxAttempts: MAX_STREAM_RETRIES,
-                delayMs: delay,
-                errorMessage: String(err?.message ?? err),
-                retryAfterMs: delay,
-                requestId,
-                message: `Lỗi kết nối/provider: ${String(err?.message ?? err)}. Thử lại lần ${streamAttempt}/${MAX_STREAM_RETRIES} sau ${Math.ceil(delay / 1000)} giây…`,
-              } as any);
-              totalRetryDelayMs += delay;
-              await abortableSleep(delay, combinedSignal);
-              streamingMessage = null;
-              continue;
-            }
-            // Mark error as having exhausted stream-level retries
-            // to prevent double-retry at Session level
-            streamError = withStreamRetryExhaustedMarker(String(err?.message ?? err));
-            this.state.isCancelled = true;
-            this.retryMetrics.onRetryExhausted?.({
-              requestId: generateRequestId(),
-              totalAttempts: streamAttempt + 1,
-              totalDelayMs: totalRetryDelayMs,
-              finalError: String(err?.message ?? err),
-            });
-            await this.emitter.emit({
-              type: "error",
-              timestamp: Date.now(),
-              round: this.state.round,
-              message: `Đã retry ${streamAttempt} lần mà không thành công. Dừng retry. Lỗi cuối: ${String(err?.message ?? err)}`,
-              stack: err?.stack,
-            } as any);
-            break;
-          }
-          } // end of retry loop
-
-          // Retry succeeded - emit success metrics
-          if (streamAttempt > 0 && !streamError) {
-            this.retryMetrics.onRetrySuccess?.({
-              requestId: generateRequestId(),
-              totalAttempts: streamAttempt + 1,
-              totalDelayMs: totalRetryDelayMs,
-            });
-          }
-
-          const llmEndTime = Date.now();
-          llmRequestTime = llmEndTime - llmStartTime;
-          totalLLMRequestTime += llmRequestTime;
-
-          await this.emitter.emit({
-            type: "llm:response",
-            timestamp: Date.now(),
-            round: this.state.round,
-            tokensUsed: finalMessage?.usage?.totalTokens ?? 0,
-            toolCallsCount:
-              Array.isArray(finalMessage?.content)
-                ? finalMessage.content.filter((c: any) => c.type === "toolCall").length
-                : 0,
-          } as any);
-
-          if (streamError) {
-            if (this.config.debug) {
-              const runEndTime = Date.now();
-              const totalRunTime = runEndTime - runStartTime;
-              await this.emitter.emit({
-                type: "debug:run:timing",
-                timestamp: Date.now(),
-                totalRunTime,
-                totalContextBuildingTime,
-                totalLLMRequestTime,
-                totalToolExecutionTime,
-              } as any);
-            }
-            const errorResult: AgentRunResult = {
-              finalAnswer: "",
-              totalRounds: this.state.round,
-              totalToolCalls: this.state.totalToolCalls,
-              totalTokens: this.state.totalTokens,
-              toolResults: this.state.toolResults,
-              success: false,
-              stopReason: "error",
-              error: streamError,
-              finalState: { ...this.state },
-            };
-            await this.emitter.emit({
-              type: "agent:end",
-              timestamp: Date.now(),
-              round: this.state.round,
-              result: errorResult,
-            } as any);
-            return errorResult;
-          }
-
-          if (!finalMessage) {
-            const err = "No final message from LLM";
-            if (this.config.debug) {
-              const runEndTime = Date.now();
-              const totalRunTime = runEndTime - runStartTime;
-              await this.emitter.emit({
-                type: "debug:run:timing",
-                timestamp: Date.now(),
-                totalRunTime,
-                totalContextBuildingTime,
-                totalLLMRequestTime,
-                totalToolExecutionTime,
-              } as any);
-            }
-            const errorResult: AgentRunResult = {
-              finalAnswer: "",
-              totalRounds: this.state.round,
-              totalToolCalls: this.state.totalToolCalls,
-              totalTokens: this.state.totalTokens,
-              toolResults: this.state.toolResults,
-              success: false,
-              stopReason: "error",
-              error: err,
-              finalState: { ...this.state },
-            };
-            await this.emitter.emit({
-              type: "agent:end",
-              timestamp: Date.now(),
-              round: this.state.round,
-              result: errorResult,
-            } as any);
-            return errorResult;
-          }
-
-          if (finalMessage?.usage?.totalTokens) {
-            this.state.lastActualTokens = finalMessage.usage.totalTokens;
-          }
-          this._finalizeAssistantTurn(finalMessage)
-        } else {
-          const llmResponse = await this.llmComplete(llmContext, {
-            signal: combinedSignal,
-            sessionId: this.config.sessionId,
-            reasoning: this.config.reasoningLevel,
-            thinkingBudget:
-              this.config.thinkingBudgets?.[
-                this.config.reasoningLevel ?? "off"
-              ],
-          });
-          response = llmResponse as any;
-          const llmEndTime = Date.now();
-          llmRequestTime = llmEndTime - llmStartTime;
-          totalLLMRequestTime += llmRequestTime;
-          // Update LLM metrics
-          this.metrics.llmCalls++;
-          if (response?.usage) {
-            this.metrics.llmTokensInput += response.usage.input || 0;
-            this.metrics.llmTokensOutput += response.usage.output || 0;
-            this.state.lastActualTokens = response.usage.totalTokens || 0;
-          }
-          this.metrics.llmTotalLatencyMs += llmRequestTime;
-
-          await this.emitter.emit({
-            type: "llm:response",
-            timestamp: Date.now(),
-            round: this.state.round,
-            tokensUsed: response?.usage?.totalTokens ?? 0,
-            toolCallsCount: response?.toolCalls?.length ?? 0,
-          } as any);
-
-          const assistantTurn = this._finalizeAssistantTurn(response);
-          // Emit message:start and message:end for non-streaming
-          void this.emitter.emit({
-            type: "message:start",
-            timestamp: Date.now(),
-            round: this.state.round,
-            turn: assistantTurn,
-          } as any);
-          void this.emitter.emit({
-            type: "message:end",
-            timestamp: Date.now(),
-            round: this.state.round,
-            turn: assistantTurn,
-          } as any);
-        }
-
-        // Determine tool calls and response for strategy
-        const turnResult = await this._processRoundTurns(
-          isStreaming,
-          finalMessage,
-          response,
-          combinedSignal,
-          followUpQueue,
-          roundStartTime,
-        );
-        totalToolExecutionTime += turnResult.toolExecutionTime;
-        if (turnResult.turnEnded && turnResult.finalResult) {
-          turnEnded = true;
-          finalResultCandidate = turnResult.finalResult;
-        }
-
-        if (turnEnded) {
-          // Follow-up đã được xử lý ở trên; chỉ cần return kết quả nếu có
-          if (finalResultCandidate) {
-            if (this.config.debug) {
-              const runEndTime = Date.now();
-              const totalRunTime = runEndTime - roundStartTime;
-              await this.emitter.emit({
-                type: "debug:run:timing",
-                timestamp: Date.now(),
-                totalRunTime,
-                totalContextBuildingTime,
-                totalLLMRequestTime,
-                totalToolExecutionTime,
-              } as any);
-            }
-            // Debug: log termination reason
-            if (this.config.debug) {
-              logger.info(`[AgentLoop] Terminated after ${this.state.round} rounds. stopReason=${finalResultCandidate.stopReason} success=${finalResultCandidate.success} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
-            }
-            await this.emitter.emit({
-              type: "agent:end",
-              timestamp: Date.now(),
-              round: this.state.round,
-              result: finalResultCandidate,
-            } as any);
-            return finalResultCandidate;
-          } else {
-            // Không có finalResultCandidate, thoát vòng lặp
-            break;
-          }
+        if (roundOutcome.ended) {
+          return roundOutcome.result;
         }
       } // while
 
       // Exited while: either max rounds or cancelled
-      let finalResult: AgentRunResult;
-      if (this.state.isCancelled) {
-        finalResult = this.createAbortedResult();
-      } else {
-        finalResult = {
-          finalAnswer: "Max rounds reached without final answer",
-          totalRounds: this.state.round,
-          totalToolCalls: this.state.totalToolCalls,
-          totalTokens: this.state.totalTokens,
-          toolResults: this.state.toolResults,
-          success: false,
-          stopReason: "max_rounds",
-          error: "Max rounds reached",
-          finalState: { ...this.state },
-        };
-      }
+      const finalResult = this.state.isCancelled
+        ? this.createAbortedResult()
+        : this._createMaxRoundsResult();
 
-      // Emit run timing if debug mode is enabled
-      if (this.config.debug) {
-        const runEndTime = Date.now();
-        const totalRunTime = runEndTime - runStartTime;
-        await this.emitter.emit({
-          type: "debug:run:timing",
-          timestamp: Date.now(),
-          totalRunTime,
-          totalContextBuildingTime,
-          totalLLMRequestTime,
-          totalToolExecutionTime,
-        } as any);
-      }
-
-      await this.emitter.emit({
-        type: "agent:end",
-        timestamp: Date.now(),
-        round: this.state.round,
-        result: finalResult,
-      } as any);
+      await this._emitDebugRunTiming(timings);
+      await this._emitAgentEndResult(finalResult);
 
       return finalResult;
     } catch (error: any) {
-      await this.emitter.emit({
-        type: "error",
-        timestamp: Date.now(),
-        round: this.state.round,
-        message: error.message || String(error),
-        stack: error.stack,
-      } as any);
-      const errorResult: AgentRunResult = {
-        finalAnswer: "",
-        totalRounds: this.state.round,
-        totalToolCalls: this.state.totalToolCalls,
-        totalTokens: this.state.totalTokens,
-        toolResults: this.state.toolResults,
-        success: false,
-        stopReason: "error",
-        error: error.message || String(error),
-        finalState: { ...this.state },
-      };
-      if (this.config.debug) {
-        const runEndTime = Date.now();
-        const totalRunTime = runEndTime - runStartTime;
-        await this.emitter.emit({
-          type: "debug:run:timing",
-          timestamp: Date.now(),
-          totalRunTime,
-          totalContextBuildingTime,
-          totalLLMRequestTime,
-          totalToolExecutionTime,
-        } as any);
-      }
-      // Debug: log termination reason (error)
-      if (this.config.debug) {
-        logger.info(`[AgentLoop] Terminated with error after ${this.state.round} rounds. error=${errorResult.error} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
-      }
-      await this.emitter.emit({
-        type: "agent:end",
-        timestamp: Date.now(),
-        round: this.state.round,
-        result: errorResult,
-      } as any);
-      return errorResult;
+      return this._failRunFromError(error, timings);
     } finally {
       this.state.isRunning = false;
       if (isStreaming) {
         this.state.isCancelled = false;
       }
     }
+  }
+
+  private async _emitAgentStart(initialPrompt: string): Promise<void> {
+    await this.emitter.emit({
+      type: "agent:start",
+      timestamp: Date.now(),
+      round: 0,
+      initialPrompt,
+    } as any);
+  }
+
+  private async _emitAgentEndResult(result: AgentRunResult): Promise<void> {
+    await this.emitter.emit({
+      type: "agent:end",
+      timestamp: Date.now(),
+      round: this.state.round,
+      result,
+    } as any);
+  }
+
+  private _createRunTimings(): RunTimings {
+    return {
+      runStartTime: Date.now(),
+      totalContextBuildingTime: 0,
+      totalLLMRequestTime: 0,
+      totalToolExecutionTime: 0,
+    };
+  }
+
+  /**
+   * Một vòng round: pre-hooks → prepare context → LLM (stream/non-stream) →
+   * process turns. Trả {ended:true, result} khi vòng lặp phải dừng ngay.
+   */
+  private async *_executeRound(
+    steeringQueue: MessageQueue,
+    followUpQueue: MessageQueue,
+    isStreaming: boolean,
+    combinedSignal: AbortSignal,
+    timings: RunTimings,
+  ): AsyncGenerator<any, { ended: true; result: AgentRunResult } | { ended: false }, any> {
+    const roundStartTime = Date.now();
+    this.state.round++;
+
+    await this._runPreRoundHooks();
+
+    const { llmContext, llmStartTime } = await this._prepareRound(steeringQueue, combinedSignal);
+    let response: LLMResponse | null = null;
+    let finalMessage: any = null;
+
+    // Streaming: message:* events from LLM stream; non-stream: emit trong handler.
+    if (isStreaming) {
+      const streamResult = yield* this._runStreamingRound(
+        llmContext, llmStartTime, combinedSignal, timings,
+      );
+      if (!streamResult.ok) {
+        return { ended: true, result: streamResult.result };
+      }
+      finalMessage = streamResult.finalMessage;
+    } else {
+      response = await this._handleNonStreamingResponse(
+        llmContext, llmStartTime, combinedSignal, timings,
+      );
+    }
+
+    // Determine tool calls and response for strategy
+    const turnResult = await this._processRoundTurns(
+      isStreaming,
+      finalMessage,
+      response,
+      combinedSignal,
+      followUpQueue,
+      roundStartTime,
+    );
+    timings.totalToolExecutionTime += turnResult.toolExecutionTime;
+
+    // Follow-up đã được xử lý ở trên; turn kết thúc có final result thì return.
+    if (turnResult.turnEnded && turnResult.finalResult) {
+      const finalResult = await this._handleTurnEnded(turnResult.finalResult, roundStartTime, timings);
+      return { ended: true, result: finalResult };
+    }
+    return { ended: false };
+  }
+
+  /**
+   * Một vòng LLM streaming: retry loop (yield events) → metrics retry →
+   * llm:response → check lỗi/finalMessage → finalize turn.
+   * Trả {ok:false} khi stream lỗi hoặc không có final message (caller return errorResult).
+   */
+  private async *_runStreamingRound(
+    llmContext: Context,
+    llmStartTime: number,
+    combinedSignal: AbortSignal | undefined,
+    timings: RunTimings,
+  ): AsyncGenerator<any, { ok: true; finalMessage: any } | { ok: false; result: AgentRunResult }, any> {
+    const streamOptions = this._buildLlmCallOptions(combinedSignal);
+    const outcome: StreamRunOutcome = {
+      finalMessage: null,
+      streamingMessage: null,
+      streamError: null,
+      streamAttempts: 0,
+      totalRetryDelayMs: 0,
+    };
+
+    for await (const event of this._runStreamRetryLoop(llmContext, streamOptions, combinedSignal, outcome)) {
+      yield event;
+    }
+
+    this._emitStreamRetrySuccessMetrics(outcome);
+
+    timings.totalLLMRequestTime += Date.now() - llmStartTime;
+
+    await this.emitter.emit({
+      type: "llm:response",
+      timestamp: Date.now(),
+      round: this.state.round,
+      tokensUsed: outcome.finalMessage?.usage?.totalTokens ?? 0,
+      toolCallsCount:
+        Array.isArray(outcome.finalMessage?.content)
+          ? outcome.finalMessage.content.filter((c: any) => c.type === "toolCall").length
+          : 0,
+    } as any);
+
+    const failure = await this._failStreamingRoundIfIncomplete(outcome, timings);
+    if (failure) {
+      return { ok: false, result: failure };
+    }
+
+    if (outcome.finalMessage?.usage?.totalTokens) {
+      this.state.lastActualTokens = outcome.finalMessage.usage.totalTokens;
+    }
+    this._finalizeAssistantTurn(outcome.finalMessage);
+    return { ok: true, finalMessage: outcome.finalMessage };
+  }
+
+  /** Options gọi LLM (stream & non-stream dùng chung shape). */
+  /** Retry succeeded - emit success metrics. */
+  private _emitStreamRetrySuccessMetrics(outcome: StreamRunOutcome): void {
+    if (outcome.streamAttempts > 0 && !outcome.streamError) {
+      this.retryMetrics.onRetrySuccess?.({
+        requestId: generateRequestId(),
+        totalAttempts: outcome.streamAttempts + 1,
+        totalDelayMs: outcome.totalRetryDelayMs,
+      });
+    }
+  }
+
+  /** Options gọi LLM (stream & non-stream dùng chung shape). */
+  private _buildLlmCallOptions(combinedSignal: AbortSignal | undefined): any {
+    return {
+      signal: combinedSignal,
+      sessionId: this.config.sessionId,
+      reasoning: this.config.reasoningLevel,
+      thinkingBudget:
+        this.config.thinkingBudgets?.[
+          this.config.reasoningLevel ?? "off"
+        ],
+    };
+  }
+
+  /**
+   * Retry loop cho stream: transparent retry on transient provider failures that
+   * surface BEFORE any content reached the caller (e.g. HTTP 429 with no body,
+   * connection reset). Once the UI has seen deltas we must not re-stream into
+   * the same message, so mid-stream failures keep the previous behavior
+   * (surfaced as an error, agent run ends).
+   */
+  private async *_runStreamRetryLoop(
+    llmContext: Context,
+    streamOptions: any,
+    combinedSignal: AbortSignal | undefined,
+    outcome: StreamRunOutcome,
+  ): AsyncGenerator<any, void, any> {
+    const maxStreamRetries = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
+    let streamAttempt = 0;
+
+    for (;;) {
+      let yieldedAny = false;
+      try {
+        const rawStream = await this._openLlmStreamWithTimeout(llmContext, streamOptions);
+        for await (const event of rawStream) {
+          if (event?.type === "error" && !yieldedAny) {
+            throw toProviderStreamError(event);
+          }
+          yieldedAny = true;
+          yield event;
+          await this._processStreamEvent(event, outcome);
+        }
+        if (!outcome.finalMessage && !outcome.streamError) {
+          outcome.streamError = "Stream ended without completion";
+        }
+        break; // completed normally — leave the retry loop
+      } catch (err: any) {
+        const decision = this._evaluateStreamRetry(err, yieldedAny, streamAttempt, maxStreamRetries, combinedSignal);
+        if (decision.canRetry) {
+          streamAttempt = decision.nextAttempt;
+          await this._retryStreamAttempt(streamAttempt, err, combinedSignal, outcome, maxStreamRetries);
+          continue;
+        }
+        await this._exhaustStreamRetries(streamAttempt, err, outcome);
+        break;
+      }
+    }
+
+    outcome.streamAttempts = streamAttempt;
+  }
+
+  /** Mở stream với race chống treo: provider không trả stream trong timeout → throw. */
+  private async _openLlmStreamWithTimeout(
+    llmContext: Context,
+    streamOptions: any,
+  ): Promise<AsyncIterable<any>> {
+    return Promise.race([
+      this.llmStream(llmContext, streamOptions),
+      new Promise<never>((_resolve, reject) => {
+        setTimeout(() => {
+          reject(new Error('Stream request timeout: provider did not return stream'));
+        }, STREAM_REQUEST_TIMEOUT_MS);
+      }),
+    ]);
+  }
+
+  /** Xử lý một stream event: cập nhật outcome + emit message:start/update/end. */
+  private async _processStreamEvent(event: any, outcome: StreamRunOutcome): Promise<void> {
+    switch (event.type) {
+      case "start":
+        outcome.streamingMessage = event.partial;
+        await this.emitter.emit({
+          type: "message:start",
+          timestamp: Date.now(),
+          round: this.state.round,
+          message: outcome.streamingMessage,
+        } as any);
+        break;
+
+      case "text_start":
+      case "thinking_start":
+      case "toolcall_start":
+        await this._emitStreamMessageUpdate(outcome.streamingMessage);
+        break;
+
+      case "text_delta":
+      case "thinking_delta":
+      case "toolcall_delta":
+        await this._emitStreamMessageUpdate(outcome.streamingMessage, event.delta);
+        break;
+
+      case "text_end":
+      case "thinking_end":
+      case "toolcall_end":
+        // no special handling
+        break;
+
+      case "done":
+        await this._handleStreamDoneEvent(event, outcome);
+        break;
+
+      case "error":
+        await this._handleStreamErrorEvent(event, outcome);
+        break;
+    }
+  }
+
+  /** Event done: ưu tiên message cuối từ provider (streamingMessage chỉ là partial ban đầu). */
+  private async _handleStreamDoneEvent(event: any, outcome: StreamRunOutcome): Promise<void> {
+    outcome.finalMessage = event.message ?? outcome.streamingMessage;
+    outcome.streamingMessage = undefined;
+    await this.emitter.emit({
+      type: "message:end",
+      timestamp: Date.now(),
+      round: this.state.round,
+      message: outcome.finalMessage,
+    } as any);
+  }
+
+  /** Event error: ghi streamError + cancel run + emit error event. */
+  private async _handleStreamErrorEvent(event: any, outcome: StreamRunOutcome): Promise<void> {
+    outcome.streamError = event.error?.errorMessage || "Stream error";
+    this.state.isCancelled = true;
+    outcome.streamingMessage = undefined;
+    await this.emitter.emit({
+      type: "error",
+      timestamp: Date.now(),
+      round: this.state.round,
+      message: outcome.streamError,
+    } as any);
+  }
+
+  /** Emit message:update (delta tùy chọn); bỏ qua khi chưa có streamingMessage. */
+  private async _emitStreamMessageUpdate(streamingMessage: any, delta?: any): Promise<void> {
+    if (!streamingMessage) return;
+    await this.emitter.emit({
+      type: "message:update",
+      timestamp: Date.now(),
+      round: this.state.round,
+      message: streamingMessage,
+      ...(delta !== undefined ? { delta } : {}),
+    } as any);
+  }
+
+  /** Quyết định có retry stream được không: chỉ khi chưa yield delta + lỗi retryable + còn lượt. */
+  private _evaluateStreamRetry(
+    err: any,
+    yieldedAny: boolean,
+    streamAttempt: number,
+    maxStreamRetries: number,
+    combinedSignal: AbortSignal | undefined,
+  ): { canRetry: boolean; nextAttempt: number } {
+    const aborted = this.state.isCancelled || (combinedSignal?.aborted ?? false);
+    const retryable = !aborted && isRetryableLLMError(err);
+    const canRetry = !yieldedAny && retryable && streamAttempt < maxStreamRetries;
+    return { canRetry, nextAttempt: streamAttempt + 1 };
+  }
+
+  /** Một lượt retry: delay + metrics onRetryStart + emit auto_retry_start + sleep khả abort. */
+  private async _retryStreamAttempt(
+    streamAttempt: number,
+    err: any,
+    combinedSignal: AbortSignal | undefined,
+    outcome: StreamRunOutcome,
+    maxStreamRetries: number,
+  ): Promise<void> {
+    const delay = retryDelayFor(streamAttempt, err, {
+      baseDelayMs: this.config.retryDelayMs ?? DEFAULT_BASE_DELAY_MS,
+      maxDelayMs: this.config.maxRetryDelayMs ?? DEFAULT_MAX_DELAY_MS,
+    });
+    const requestId = generateRequestId();
+    this.retryMetrics.onRetryStart?.({
+      requestId,
+      attempt: streamAttempt,
+      maxAttempts: maxStreamRetries,
+      delayMs: delay,
+      errorMessage: String(err?.message ?? err),
+    });
+    await this.emitter.emit({
+      type: "auto_retry_start",
+      timestamp: Date.now(),
+      round: this.state.round,
+      attempt: streamAttempt,
+      maxAttempts: maxStreamRetries,
+      delayMs: delay,
+      errorMessage: String(err?.message ?? err),
+      retryAfterMs: delay,
+      requestId,
+      message: `Lỗi kết nối/provider: ${String(err?.message ?? err)}. Thử lại lần ${streamAttempt}/${maxStreamRetries} sau ${Math.ceil(delay / 1000)} giây…`,
+    } as any);
+    outcome.totalRetryDelayMs += delay;
+    await abortableSleep(delay, combinedSignal);
+    outcome.streamingMessage = null;
+  }
+
+  /**
+   * Hết lượt retry: đánh dấu exhausted (chống double-retry tầng Session),
+   * metrics onRetryExhausted, emit error, cancel run.
+   */
+  private async _exhaustStreamRetries(
+    streamAttempt: number,
+    err: any,
+    outcome: StreamRunOutcome,
+  ): Promise<void> {
+    outcome.streamError = withStreamRetryExhaustedMarker(String(err?.message ?? err));
+    this.state.isCancelled = true;
+    this.retryMetrics.onRetryExhausted?.({
+      requestId: generateRequestId(),
+      totalAttempts: streamAttempt + 1,
+      totalDelayMs: outcome.totalRetryDelayMs,
+      finalError: String(err?.message ?? err),
+    });
+    await this.emitter.emit({
+      type: "error",
+      timestamp: Date.now(),
+      round: this.state.round,
+      message: `Đã retry ${streamAttempt} lần mà không thành công. Dừng retry. Lỗi cuối: ${String(err?.message ?? err)}`,
+      stack: err?.stack,
+    } as any);
+  }
+
+  /** Nếu stream lỗi/không có finalMessage: debug timing + agent:end, trả errorResult; null nếu ổn. */
+  private async _failStreamingRoundIfIncomplete(
+    outcome: StreamRunOutcome,
+    timings: RunTimings,
+  ): Promise<AgentRunResult | null> {
+    let err: string | null = null;
+    if (outcome.streamError) {
+      err = outcome.streamError;
+    } else if (!outcome.finalMessage) {
+      err = "No final message from LLM";
+    }
+    if (err === null) return null;
+
+    await this._emitDebugRunTiming(timings);
+    const errorResult = this._createRunErrorResult(err);
+    await this._emitAgentEndResult(errorResult);
+    return errorResult;
+  }
+
+  /** Non-streaming: llmComplete + metrics + emit llm:response/message:start/message:end. */
+  private async _handleNonStreamingResponse(
+    llmContext: Context,
+    llmStartTime: number,
+    combinedSignal: AbortSignal | undefined,
+    timings: RunTimings,
+  ): Promise<LLMResponse | null> {
+    const llmResponse = await this.llmComplete(llmContext, this._buildLlmCallOptions(combinedSignal));
+    const response = llmResponse as any;
+    const llmRequestTime = Date.now() - llmStartTime;
+    timings.totalLLMRequestTime += llmRequestTime;
+    // Update LLM metrics
+    this.metrics.llmCalls++;
+    if (response?.usage) {
+      this.metrics.llmTokensInput += response.usage.input || 0;
+      this.metrics.llmTokensOutput += response.usage.output || 0;
+      this.state.lastActualTokens = response.usage.totalTokens || 0;
+    }
+    this.metrics.llmTotalLatencyMs += llmRequestTime;
+
+    await this.emitter.emit({
+      type: "llm:response",
+      timestamp: Date.now(),
+      round: this.state.round,
+      tokensUsed: response?.usage?.totalTokens ?? 0,
+      toolCallsCount: response?.toolCalls?.length ?? 0,
+    } as any);
+
+    const assistantTurn = this._finalizeAssistantTurn(response);
+    // Emit message:start and message:end for non-streaming
+    void this.emitter.emit({
+      type: "message:start",
+      timestamp: Date.now(),
+      round: this.state.round,
+      turn: assistantTurn,
+    } as any);
+    void this.emitter.emit({
+      type: "message:end",
+      timestamp: Date.now(),
+      round: this.state.round,
+      turn: assistantTurn,
+    } as any);
+    return llmResponse;
+  }
+
+  /** Turn kết thúc có final result: debug timing + logger + agent:end, trả kết quả cuối. */
+  private async _handleTurnEnded(
+    finalResultCandidate: AgentRunResult,
+    roundStartTime: number,
+    timings: RunTimings,
+  ): Promise<AgentRunResult> {
+    if (this.config.debug) {
+      await this.emitter.emit({
+        type: "debug:run:timing",
+        timestamp: Date.now(),
+        totalRunTime: Date.now() - roundStartTime,
+        totalContextBuildingTime: timings.totalContextBuildingTime,
+        totalLLMRequestTime: timings.totalLLMRequestTime,
+        totalToolExecutionTime: timings.totalToolExecutionTime,
+      } as any);
+      // Debug: log termination reason
+      logger.info(`[AgentLoop] Terminated after ${this.state.round} rounds. stopReason=${finalResultCandidate.stopReason} success=${finalResultCandidate.success} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
+    }
+    await this._emitAgentEndResult(finalResultCandidate);
+    return finalResultCandidate;
+  }
+
+  /** Phát debug:run:timing (chỉ khi config.debug) với tổng thời gian run. */
+  private async _emitDebugRunTiming(timings: RunTimings): Promise<void> {
+    if (!this.config.debug) return;
+    await this.emitter.emit({
+      type: "debug:run:timing",
+      timestamp: Date.now(),
+      totalRunTime: Date.now() - timings.runStartTime,
+      totalContextBuildingTime: timings.totalContextBuildingTime,
+      totalLLMRequestTime: timings.totalLLMRequestTime,
+      totalToolExecutionTime: timings.totalToolExecutionTime,
+    } as any);
+  }
+
+  private _createRunErrorResult(error: string): AgentRunResult {
+    return {
+      finalAnswer: "",
+      totalRounds: this.state.round,
+      totalToolCalls: this.state.totalToolCalls,
+      totalTokens: this.state.totalTokens,
+      toolResults: this.state.toolResults,
+      success: false,
+      stopReason: "error",
+      error,
+      finalState: { ...this.state },
+    };
+  }
+
+  private _createMaxRoundsResult(): AgentRunResult {
+    return {
+      finalAnswer: "Max rounds reached without final answer",
+      totalRounds: this.state.round,
+      totalToolCalls: this.state.totalToolCalls,
+      totalTokens: this.state.totalTokens,
+      toolResults: this.state.toolResults,
+      success: false,
+      stopReason: "max_rounds",
+      error: "Max rounds reached",
+      finalState: { ...this.state },
+    };
+  }
+
+  /** Error path của run: error event + debug timing + agent:end, trả errorResult. */
+  private async _failRunFromError(error: any, timings: RunTimings): Promise<AgentRunResult> {
+    const errorMessage = error.message || String(error);
+    await this.emitter.emit({
+      type: "error",
+      timestamp: Date.now(),
+      round: this.state.round,
+      message: errorMessage,
+      stack: error.stack,
+    } as any);
+    const errorResult = this._createRunErrorResult(errorMessage);
+    await this._emitDebugRunTiming(timings);
+    // Debug: log termination reason (error)
+    if (this.config.debug) {
+      logger.info(`[AgentLoop] Terminated with error after ${this.state.round} rounds. error=${errorResult.error} totalToolCalls=${this.state.totalToolCalls} totalTokens=${this.state.totalTokens}`);
+    }
+    await this._emitAgentEndResult(errorResult);
+    return errorResult;
   }
 
   private drainQueue(queue: MessageQueue): ConversationTurn[] {
