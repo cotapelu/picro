@@ -40,7 +40,7 @@
     {
       "id": "task-8",
       "content": "Iteration 123: Split Editor.tsx (1763 lines) into editor-base.ts + Editor.tsx thin component",
-      "status": "in_progress"
+      "status": "completed"
     }
   ],
   "nextId": 9
