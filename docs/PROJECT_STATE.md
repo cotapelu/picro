@@ -448,3 +448,7 @@
 ---
 
 *Last updated: 2027-01-01 – Lint gate marathon (Iterations 84-114): `npm run check` 68 → 13 errors. Đã tách 21 module mới (proxy-stream, memory retrieval-scorer/bm25/engine-recall, runtime resource/settings×4/agent-session-runtime×3, session services/tree-context/compaction×2, agent retry-metrics, llm params, main-startup, tui App×4/Keys×2/theme-core/MarkdownRenderer-parse/TextInput-keys/TUI-screens, ui-shared Colors-parse/Latex×2, extensions events). Full suite 5265/0 fail, build pass. 13 errors còn lại = nhóm class-stateful cần quyết kiến trúc (bảng trong TODO.md).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 126: F-23 FIXED — openai-compatible stream tool-call accumulation nay định tuyến theo `tc.index` (Map<number, StreamToolCallBlock>, hỗ trợ interleaved tool calls) + parse arguments theo checkpoint luỹ thừa 2 (O(n) thay vì O(n²)); legacy path (không index) giữ nguyên hành vi. +5 test (TDD RED→GREEN). Verify: typecheck 0; `npm run check` exit 0 (audit:any 306 = baseline); provider tests 116/116; full suite **5279 pass / 0 fail / 4 skipped**. Commit kèm: `c675fa2` (CI + Makefile audit:any gate wiring).*

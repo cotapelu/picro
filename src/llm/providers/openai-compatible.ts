@@ -68,6 +68,25 @@ interface ChunkAccumulator {
   currentBlock: any;
   chunkUsage: any;
   sawFinishReason: boolean;
+  /** F-23: block toolCall tra cứu theo `tc.index` (OpenAI streaming spec) —
+   *  delta của nhiều tool call xen kẽ không bị trộn vào chung một block. */
+  toolCallBlocks: Map<number, StreamToolCallBlock>;
+}
+
+/** F-23: toolCall block trong accumulator. Mang metadata checkpoint để parse
+ *  arguments incremental (ngưỡng tăng dần theo luỹ thừa 2) thay vì re-parse
+ *  toàn bộ partialArgs mỗi delta — O(n²) với arguments dài (write-tool lớn).
+ *  Parse chính xác cuối cùng được thực hiện tại finalizeToolCallBlocks. */
+interface StreamToolCallBlock {
+  type: 'toolCall';
+  id: string;
+  name: string;
+  arguments: unknown;
+  partialArgs: string;
+  index: number | undefined;
+  contentIndex: number;
+  argsParsedLen: number;
+  argsParseEvery: number;
 }
 
 function createStreamOutput(model: Model): any {
@@ -120,11 +139,17 @@ function processChunk(eventStream: AssistantMessageEventStream, acc: ChunkAccumu
 /** Loại event đóng block. */
 type BlockEndType = 'text_end' | 'thinking_end' | 'toolcall_end';
 
+/** F-23: contentIndex của block — toolCall block mang sẵn chỉ số; block
+ *  text/thinking luôn là block được push gần nhất khi là currentBlock. */
+function blockContentIndex(acc: ChunkAccumulator, block: any): number {
+  return typeof block?.contentIndex === 'number' ? block.contentIndex : acc.blocks.length - 1;
+}
+
 /** Phát event đóng block hiện tại (nội dung = text || thinking). */
 function pushBlockEnd(eventStream: AssistantMessageEventStream, acc: ChunkAccumulator, endType: BlockEndType): void {
   eventStream.push({
     type: endType,
-    contentIndex: acc.blocks.length - 1,
+    contentIndex: blockContentIndex(acc, acc.currentBlock),
     content: acc.currentBlock.text || acc.currentBlock.thinking,
     partial: acc.output,
   });
@@ -164,19 +189,109 @@ function applyReasoningDelta(eventStream: AssistantMessageEventStream, acc: Chun
 function applyToolCallDeltas(eventStream: AssistantMessageEventStream, acc: ChunkAccumulator, toolCalls: any): void {
   if (!toolCalls) return;
   for (const tc of toolCalls) {
-    if (tc.id) {
-      if (acc.currentBlock) {
-        const endType = acc.currentBlock.type === 'text' ? 'text_end' : 'thinking_end';
-        pushBlockEnd(eventStream, acc, endType);
-      }
-      acc.currentBlock = { type: 'toolCall', id: tc.id, name: tc.function?.name || '', arguments: {}, partialArgs: '' };
-      acc.blocks.push(acc.currentBlock);
-      eventStream.push({ type: 'toolcall_start', contentIndex: acc.blocks.length - 1, partial: acc.output });
+    // F-23: provider tuân thủ spec gửi `index` trên mỗi delta → định tuyến
+    // theo block; provider cũ không gửi → hành vi legacy (id mở block mới).
+    if (typeof tc.index === 'number') {
+      applyIndexedToolCallDelta(eventStream, acc, tc);
+    } else {
+      applyLegacyToolCallDelta(eventStream, acc, tc);
     }
-    if (acc.currentBlock?.type === 'toolCall' && tc.function?.arguments) {
-      acc.currentBlock.partialArgs += tc.function.arguments;
-      acc.currentBlock.arguments = parseStreamingJson(acc.currentBlock.partialArgs);
-      eventStream.push({ type: 'toolcall_delta', contentIndex: acc.blocks.length - 1, delta: tc.function.arguments, partial: acc.output });
+  }
+}
+
+/** F-23: mở block toolCall mới — push vào blocks, set currentBlock, phát toolcall_start. */
+function openToolCallBlock(
+  eventStream: AssistantMessageEventStream,
+  acc: ChunkAccumulator,
+  tc: { id?: string; function?: { name?: string } },
+  index: number | undefined,
+): StreamToolCallBlock {
+  const block: StreamToolCallBlock = {
+    type: 'toolCall',
+    id: tc.id || '',
+    name: tc.function?.name || '',
+    arguments: {},
+    partialArgs: '',
+    index,
+    contentIndex: acc.blocks.length,
+    argsParsedLen: 0,
+    argsParseEvery: 1,
+  };
+  acc.blocks.push(block);
+  acc.currentBlock = block;
+  eventStream.push({ type: 'toolcall_start', contentIndex: block.contentIndex, partial: acc.output });
+  return block;
+}
+
+/** F-23: cộng dồn arguments + parse theo checkpoint tăng dần theo luỹ thừa 2
+ *  (1, 2, 4, … ký tự) — tổng chi phí parse O(n) thay vì O(n²) khi re-parse
+ *  toàn bộ mỗi delta. Parse chính xác cuối cùng tại finalizeToolCallBlocks. */
+function appendToolCallArgs(
+  eventStream: AssistantMessageEventStream,
+  acc: ChunkAccumulator,
+  block: StreamToolCallBlock,
+  deltaArgs: string,
+): void {
+  block.partialArgs += deltaArgs;
+  if (block.partialArgs.length >= block.argsParsedLen + block.argsParseEvery) {
+    block.arguments = parseStreamingJson(block.partialArgs);
+    block.argsParsedLen = block.partialArgs.length;
+    block.argsParseEvery *= 2;
+  }
+  eventStream.push({ type: 'toolcall_delta', contentIndex: block.contentIndex, delta: deltaArgs, partial: acc.output });
+}
+
+/** F-23: delta có `index` — định tuyến theo block trong toolCallBlocks.
+ *  Block toolCall khác đang mở KHÔNG bị đóng: delta xen kẽ có thể quay lại
+ *  ghi tiếp vào block đó (finalize mới đóng block current). */
+function applyIndexedToolCallDelta(
+  eventStream: AssistantMessageEventStream,
+  acc: ChunkAccumulator,
+  tc: { index: number; id?: string; function?: { name?: string; arguments?: string } },
+): void {
+  let block = acc.toolCallBlocks.get(tc.index);
+  if (!block) {
+    if (acc.currentBlock && acc.currentBlock.type !== 'toolCall') {
+      const endType = acc.currentBlock.type === 'text' ? 'text_end' : 'thinking_end';
+      pushBlockEnd(eventStream, acc, endType);
+    }
+    block = openToolCallBlock(eventStream, acc, tc, tc.index);
+    acc.toolCallBlocks.set(tc.index, block);
+  }
+  if (tc.id) block.id = tc.id;
+  if (tc.function?.name) block.name = tc.function?.name;
+  if (tc.function?.arguments) {
+    acc.currentBlock = block;
+    appendToolCallArgs(eventStream, acc, block, tc.function.arguments);
+  }
+}
+
+/** Hành vi legacy (provider không gửi `index`): `tc.id` đóng block hiện tại
+ *  và mở block mới; delta không id nối tiếp block toolCall đang mở. */
+function applyLegacyToolCallDelta(
+  eventStream: AssistantMessageEventStream,
+  acc: ChunkAccumulator,
+  tc: { id?: string; function?: { name?: string; arguments?: string } },
+): void {
+  if (tc.id) {
+    if (acc.currentBlock) {
+      const endType = acc.currentBlock.type === 'text' ? 'text_end' : 'thinking_end';
+      pushBlockEnd(eventStream, acc, endType);
+    }
+    openToolCallBlock(eventStream, acc, tc, undefined);
+  }
+  if (acc.currentBlock?.type === 'toolCall' && tc.function?.arguments) {
+    appendToolCallArgs(eventStream, acc, acc.currentBlock, tc.function.arguments);
+  }
+}
+
+/** F-23: parse chính xác lần cuối mọi block toolCall còn nợ checkpoint
+ *  (block nhận delta cuối rồi không nhận thêm nữa khi stream kết thúc). */
+function finalizeToolCallBlocks(acc: ChunkAccumulator): void {
+  for (const block of acc.blocks) {
+    if (block?.type === 'toolCall' && block.argsParsedLen < block.partialArgs.length) {
+      block.arguments = parseStreamingJson(block.partialArgs);
+      block.argsParsedLen = block.partialArgs.length;
     }
   }
 }
@@ -186,15 +301,20 @@ function applyToolCallDeltas(eventStream: AssistantMessageEventStream, acc: Chun
  * Throw khi stopReason error (agent-loop có retry/circuit-breaker) — giữ nguyên
  * hành vi cũ: lỗi thực throw, stream-cut-sớm (không finish_reason) thì done.
  */
+/** Đóng block cuối cùng của stream (endType theo loại block đang mở). */
+function closeFinalBlock(eventStream: AssistantMessageEventStream, acc: ChunkAccumulator): void {
+  if (!acc.currentBlock) return;
+  const endType = acc.currentBlock.type === 'text' ? 'text_end' : acc.currentBlock.type === 'thinking' ? 'thinking_end' : 'toolcall_end';
+  const content = acc.currentBlock.text || acc.currentBlock.thinking;
+  eventStream.push({ type: endType, contentIndex: blockContentIndex(acc, acc.currentBlock), content, toolCall: acc.currentBlock.type === 'toolCall' ? acc.currentBlock : undefined, partial: acc.output });
+}
+
 function finalizeStream(eventStream: AssistantMessageEventStream, acc: ChunkAccumulator, model: Model): void {
   const output = acc.output;
 
-  // Finalize block
-  if (acc.currentBlock) {
-    const endType = acc.currentBlock.type === 'text' ? 'text_end' : acc.currentBlock.type === 'thinking' ? 'thinking_end' : 'toolcall_end';
-    const content = acc.currentBlock.text || acc.currentBlock.thinking;
-    eventStream.push({ type: endType, contentIndex: acc.blocks.length - 1, content, toolCall: acc.currentBlock.type === 'toolCall' ? acc.currentBlock : undefined, partial: output });
-  }
+  // F-23: parse chính xác args của mọi toolCall block trước khi đóng/publish.
+  finalizeToolCallBlocks(acc);
+  closeFinalBlock(eventStream, acc);
 
   if (acc.chunkUsage) output.usage = calcUsage(acc.chunkUsage, model);
 
@@ -278,6 +398,7 @@ export async function stream(
         currentBlock: null,
         chunkUsage: null,
         sawFinishReason: false,
+        toolCallBlocks: new Map(),
       };
 
       for await (const chunk of responseStream) {

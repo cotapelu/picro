@@ -10,19 +10,19 @@
 
 ## 1. TÓM TẮT GIÁM ĐỐC
 
-> **CẬP NHẬT so với code hiện tại (2026-12-31):** nội dung §1–§4 là snapshot vòng 3 (2026-12-28). Phụ lục (cuối file) ghi lại các thay đổi sau; bảng tổng và danh sách "còn mở" đã được điều chỉnh cho khớp code hiện tại. Các finding đã sửa: F-03, F-08 (cả 2), F-11 (fetch), F-13, F-17, F-18, F-20, F-21, F-22.
+> **CẬP NHẬT so với code hiện tại (2027-01-02):** nội dung §1–§4 là snapshot vòng 3 (2026-12-28). Phụ lục (cuối file) ghi lại các thay đổi sau; bảng tổng và danh sách "còn mở" đã được điều chỉnh cho khớp code hiện tại. Các finding đã sửa: F-03, F-08 (cả 2), F-11 (fetch), F-13, F-17, F-18, F-20, F-21, F-22, F-23.
 
 | Nhóm | Số lượng | Mã |
 |------|----------|-----|
-| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 24 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-24, F-25, F-26, F-27, F-28, F-32 |
+| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 25 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-23, F-24, F-25, F-26, F-27, F-28, F-32 |
 | 🟡 Đã fix một phần | 4 | F-06 (atomic write ✅, lock cross-process ❌), F-09 (tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel vẫn chết), F-10 (/metrics ✅; /health tĩnh, getLogger 0 caller, correlation ID chưa E2E), F-30 (histogram reservoir ✅; UndoStack không cap) |
-| ❌ Còn mở | 7 | F-19, F-23, F-29, F-31, F-33, F-34, F-35 |
+| ❌ Còn mở | 6 | F-19, F-29, F-31, F-33, F-34, F-35 |
 
 *(Sửa lỗi đếm của vòng 2: bảng vòng 2 ghi "17 fix / 16 còn mở" nhưng danh sách ID thực tế là 15 + 2 + 18 = 35 — khớp tổng số findings.)*
 
 **Kết luận (điều chỉnh theo code hiện tại):** Vòng 2 viết đúng và vẫn đúng với code hiện hành, ngoại trừ: (a) F-10 đã được cải thiện một phần sau đó (`/metrics` tồn tại); (b) nhiều vị trí đã dịch chuyển do refactor God-Object sau vòng 2 (session-manager, agent-loop, controller tách file — hành vi re-verify từng cái, không phát hiện regression); (c) 51 commit kể từ vòng 2 có vài thay đổi đáng kể (§5) trong đó **2 tính năng GDPR mới (`/delete`, `/export`) chưa từng được audit** — cần vòng audit riêng.
 
-**3 nhóm lớn — trạng thái hiện tại:** (1) dead code + observability: F-09 (phần: tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel, observability/, memory/ vẫn chết) và F-10 (phần: /health tĩnh, getLogger 0 caller, correlation ID chưa E2E) — cần quyết định wire hay attic. (2) chuỗi secret: F-03, F-11 (fetch), F-20, F-22 đã được sửa (xem PHỬ LỮC). (3) tính năng hỏng cần implement thật: F-19 extensions API (stub), F-23 openai-compatible (0 `tc.index`), F-31 exportToHtml/exportToJsonl (delegate method không tồn tại) + mermaid renderer chưa được truyền.
+**3 nhóm lớn — trạng thái hiện tại:** (1) dead code + observability: F-09 (phần: tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel, observability/, memory/ vẫn chết) và F-10 (phần: /health tĩnh, getLogger 0 caller, correlation ID chưa E2E) — cần quyết định wire hay attic. (2) chuỗi secret: F-03, F-11 (fetch), F-20, F-22 đã được sửa (xem PHỬ LỮC). (3) tính năng hỏng cần implement thật: F-19 extensions API (stub), F-31 exportToHtml/exportToJsonl (delegate method không tồn tại) + mermaid renderer chưa được truyền. ~~F-23 openai-compatible (0 `tc.index`)~~ — ĐÃ SỬA 2027-01-02 (xem PHỤ LỤC).
 
 ---
 
@@ -283,7 +283,14 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
 
 - **F-09 — SỬA CON SỐ (đo đạc 2026-12-28, thay vì ước lượng):** "~40% dead code" trong §4 **không có backing đo đạc**. Đo thật tại HEAD (lệnh `wc -l` + grep importer): **32/370 file non-test (8.6%) và 4,813/79,508 LOC non-test (6.1%)**; verify lại 0 importer ngoài module cho toàn bộ danh sách (trừ `resilience/idempotency.ts` đã wire ở F-17). Phân bổ: subsystem ported không wire (observability/ + memory/ + resilience/) = 3,064 LOC (64% dead); tools thế hệ cũ bị thay = 1,142 LOC (24%); barrel + util + `tui/ink/core/SessionShare.ts` = 607 LOC (13%). Finding vẫn đúng về bản chất (dead code thật + cần quyết định wire/attic) — chỉ con số "~40%" là sai, đã sửa tại đây.
 
+- **F-23 — FIXED (2027-01-02, iteration 126):** openai-compatible stream tool-call accumulation.
+  - **Root cause 2 phần (đúng như §4 mô tả):** (1) accumulator chỉ theo dõi MỘT `currentBlock`, delta không `id` nối tiếp block bất kỳ đang mở → provider interleave nhiều tool call (mỗi delta mang `index`) sẽ trộn arguments vào chung một block + block thứ hai "cướp" currentBlock; (2) `parseStreamingJson(partialArgs)` re-parse TOÀN BỘ chuỗi tích luỹ mỗi delta → O(n²) với arguments dài (write-tool nội dung lớn).
+  - **Sửa:** `ChunkAccumulator.toolCallBlocks: Map<number, StreamToolCallBlock>` định tuyến delta theo `tc.index` (OpenAI streaming spec); block mới mang `contentIndex` + checkpoint parse (`argsParsedLen`/`argsParseEvery` tăng dần luỹ thừa 2 — tổng chi phí parse O(n), parse chính xác cuối cùng tại `finalizeToolCallBlocks` trước khi đóng/publish). Đường legacy (provider KHÔNG gửi `index`) giữ nguyên hành vi cũ từng dòng (`applyLegacyToolCallDelta`). `blockContentIndex` thay `blocks.length - 1` ở các event contentIndex (sai với block interleaved không-nhất-là-cuối).
+  - **Tests:** +5 trong `openai-compatible.branches.test.ts` (TDD RED trước: 5/5 fail đúng lý do — args trộn, contentIndex `[1,2,2]`≠`[1,2,1]`, 101 lần parse ≫ 20): interleaved routing, resend-id-cùng-index, contentIndex delta, bounded-parse 4KB args (≤20 calls vs 101), per-block incremental 2 block interleaved (≤40).
+  - **Verify (lệnh chạy thật):** `npx vp test run src/llm/providers/` → **116/116 pass** (gồm `regression-stream-cut-toolcall` + `regression-toolcall-longrun` vốn dùng `index: 0` — đi qua đường mới, không regression); `npm run typecheck` exit 0; `npm run check` exit 0 (audit:any **306 = baseline** — code mới dùng `unknown` + interface, không thêm `any`); `npm test` → **5279 pass / 0 fail / 4 skipped** (+5).
+  - **Ghi chú:** smell gốc `event-stream.ts` `end()` resolve-thay-vì-reject khi có result lỗi — vẫn còn, đã guard tầng dưới bởi F-02 (ngoài phạm vi fix này, ghi nhận).
+
 ### Trạng thái findings sau phụ lục
 
-- **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22.
-- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28); Nhóm C — F-13, F-19, F-23, F-29, F-30 (UndoStack + histogram leak — histogram thuộc phần wire F-10), F-31, F-33, F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth).
+- **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22, F-23 (2027-01-02).
+- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28); Nhóm C — F-13, F-19, F-29, F-30 (UndoStack + histogram leak — histogram thuộc phần wire F-10), F-31, F-33, F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth).

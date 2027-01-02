@@ -50,9 +50,17 @@ vi.mock('../env-api-keys.js', () => ({
 vi.mock('../api-registry.js', () => ({
   apiRegistry: { getOrCreate: vi.fn() },
 }));
+// F-23: wrap parseStreamingJson bằng spy delegating tới implementation thật —
+// cho phép đếm số lần re-parse arguments trong test checkpoint-parse bên dưới.
+// Hành vi các test khác không đổi (mock gọi original).
+vi.mock('../utils/json-parse.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/json-parse.js')>();
+  return { ...actual, parseStreamingJson: vi.fn(actual.parseStreamingJson) };
+});
 
 import { buildParams, stream, complete } from './openai-compatible.js';
 import { apiRegistry } from '../api-registry.js';
+import { parseStreamingJson } from '../utils/json-parse.js';
 import type { Model, Context, StreamOptions } from '../../llm/types.js';
 
 // Helper to create a default model
@@ -945,6 +953,107 @@ describe('stream: tool call deltas', () => {
     ]);
     const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
     expect(result.toolCalls).toEqual([{ id: 'call_n', name: 'noop', arguments: {} }]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// stream: F-23 — indexed tool-call routing + incremental args parsing
+// ---------------------------------------------------------------------------
+
+describe('stream: F-23 indexed tool-call routing', () => {
+  it('routes interleaved indexed tool-call deltas to separate blocks', async () => {
+    // Provider gửi xen kẽ delta của 2 tool call (OpenAI streaming spec):
+    // args của call_a và call_b không được phép trộn vào chung một block.
+    sseClient([
+      chunkWith({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'read', arguments: '{"path"' } }] }),
+      chunkWith({ tool_calls: [{ index: 1, id: 'call_b', type: 'function', function: { name: 'write', arguments: '{"path"' } }] }),
+      chunkWith({ tool_calls: [{ index: 0, function: { arguments: ':"a.ts"}' } }] }),
+      chunkWith({ tool_calls: [{ index: 1, function: { arguments: ':"b.ts"}' } }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.toolCalls).toEqual([
+      { id: 'call_a', name: 'read', arguments: { path: 'a.ts' } },
+      { id: 'call_b', name: 'write', arguments: { path: 'b.ts' } },
+    ]);
+  });
+
+  it('keeps a single block per index when the provider resends the id', async () => {
+    // Some providers resend `id` on every delta of the same tool call —
+    // routing must stay keyed by index, not reopen a block per delta.
+    sseClient([
+      chunkWith({ tool_calls: [{ index: 0, id: 'call_a', function: { name: 'ls', arguments: '{"path"' } }] }),
+      chunkWith({ tool_calls: [{ index: 0, id: 'call_a', function: { arguments: ':"."}' } }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.toolCalls).toEqual([{ id: 'call_a', name: 'ls', arguments: { path: '.' } }]);
+  });
+
+  it('emits toolcall_delta with the contentIndex of the indexed block', async () => {
+    sseClient([
+      chunkWith({ content: 'ok' }),
+      chunkWith({ tool_calls: [{ index: 0, id: 'call_a', function: { name: 'read', arguments: '{"p' } }] }),
+      chunkWith({ tool_calls: [{ index: 1, id: 'call_b', function: { name: 'write', arguments: '{"p' } }] }),
+      chunkWith({ tool_calls: [{ index: 0, function: { arguments: 'ath":"x"}' } }] }),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const events = await drain(await stream(streamModel(), streamContext(), defaultOptions() as any));
+    const deltas = events.filter((e: any) => e.type === 'toolcall_delta');
+    // Delta thứ 3 thuộc index 0 (block 1), không phải block gần nhất (block 2).
+    expect(deltas.map((d: any) => d.contentIndex)).toEqual([1, 2, 1]);
+    const done = events.find((e: any) => e.type === 'done');
+    expect(done.message.content[1].arguments).toEqual({ path: 'x' });
+    expect(done.message.content[2].arguments).toEqual({});
+  });
+
+  it('parses long tool-call args incrementally — bounded checkpoint count', async () => {
+    // F-23: re-parse toàn bộ partialArgs mỗi delta là O(n²) với arguments dài
+    // (write-tool nội dung lớn). Checkpoint luỹ thừa 2 phải giữ số lần parse
+    // xấp xỉ log2(chiều dài) thay vì bằng số delta, và kết quả cuối vẫn chính xác.
+    const longArgs = JSON.stringify({ content: 'x'.repeat(4000) });
+    const chunkSize = 40;
+    const slices: string[] = [];
+    for (let i = 0; i < longArgs.length; i += chunkSize) slices.push(longArgs.slice(i, i + chunkSize));
+    vi.mocked(parseStreamingJson).mockClear();
+    sseClient([
+      chunkWith({ tool_calls: [{ id: 'call_big', function: { name: 'write', arguments: slices[0] } }] }),
+      ...slices.slice(1).map((s: string) => chunkWith({ tool_calls: [{ function: { arguments: s } }] })),
+      chunkWith({}, 'tool_calls'),
+    ]);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.toolCalls).toEqual([{ id: 'call_big', name: 'write', arguments: JSON.parse(longArgs) }]);
+    // ~log2(4014) ≈ 12 checkpoint + 1 finalize — thay vì 101 lần (mỗi delta).
+    expect(vi.mocked(parseStreamingJson).mock.calls.length).toBeLessThanOrEqual(20);
+  });
+
+  it('parses interleaved indexed args incrementally per block', async () => {
+    // Mỗi block giữ checkpoint riêng: parse của block này không kéo block kia.
+    const longArgsA = JSON.stringify({ a: 'y'.repeat(2000) });
+    const longArgsB = JSON.stringify({ b: 'z'.repeat(2000) });
+    const sliceOf = (s: string): string[] => {
+      const out: string[] = [];
+      for (let i = 0; i < s.length; i += 50) out.push(s.slice(i, i + 50));
+      return out;
+    };
+    const sa = sliceOf(longArgsA);
+    const sb = sliceOf(longArgsB);
+    vi.mocked(parseStreamingJson).mockClear();
+    const chunks: any[] = [
+      chunkWith({ tool_calls: [{ index: 0, id: 'call_a', function: { name: 'ta', arguments: sa[0] } }] }),
+    ];
+    for (let i = 1; i < sa.length; i++) chunks.push(chunkWith({ tool_calls: [{ index: 0, function: { arguments: sa[i] } }] }));
+    chunks.push(chunkWith({ tool_calls: [{ index: 1, id: 'call_b', function: { name: 'tb', arguments: sb[0] } }] }));
+    for (let i = 1; i < sb.length; i++) chunks.push(chunkWith({ tool_calls: [{ index: 1, function: { arguments: sb[i] } }] }));
+    chunks.push(chunkWith({}, 'tool_calls'));
+    sseClient(chunks);
+    const result = await complete(streamModel(), streamContext(), defaultOptions() as any);
+    expect(result.toolCalls).toEqual([
+      { id: 'call_a', name: 'ta', arguments: JSON.parse(longArgsA) },
+      { id: 'call_b', name: 'tb', arguments: JSON.parse(longArgsB) },
+    ]);
+    // 2 block × ~11 checkpoint + 2 finalize — xa dưới 2×(số delta mỗi block).
+    expect(vi.mocked(parseStreamingJson).mock.calls.length).toBeLessThanOrEqual(40);
   });
 });
 

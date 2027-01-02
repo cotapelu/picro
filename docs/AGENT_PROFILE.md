@@ -441,3 +441,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Weakness (mới, tự gây ra trong lần fix này):** thêm radix 10 vào `Number.parseInt` khi refactor `parseWideRanges` (terminal-width.ts) → phá hex table → 12 test fail. Bài học: không đổi cú pháp parse của code đang chạy chỉ để né lỗi type; chạy test NGAY sau mỗi batch fix (đã làm — test bắt được trước khi kịp lan).
 - **Fragile modules (phát hiện):** `agent-session-base.ts` và `settings-manager.ts` chứa nhiều write-only private member (`_retryAborted`, `saveProjectSettings`, ...) — dead-code từ HEAD, bị white-box test khóa qua `as any`. Đã chuyển sang `protected` để tương thích cả rule strict lẫn test. Nếu user muốn xóa hẳn dorman code + test tương ứng → cần quyết định product riêng.
 - **Verification:** typecheck exit 0; npm test 5265/0 fail (2 lần liên tiếp).
+
+## Update (Iteration 126 - 2027-01-02) — F-23 fix
+
+- **Weakness (gate tự bắt, không phải lỗi lan ra):** thêm call vào `finalizeStream` làm vượt max-lines-per-function (52>50) → tách `closeFinalBlock`. Bài học: hàm đã sát giới hạn thì thêm việc = phải tách kèm, đừng suppress.
+- **Pattern tốt cần giữ:** ratchet `audit:any` (baseline 306) buộc code mới dùng `unknown` + interface cụ thể thay `any` — lần này không cần exemption nào; test `toEqual` strict trên text/thinking block nghĩa là chỉ toolCall block được mang metadata streaming mới (`contentIndex`, checkpoint fields).
+- **Verification:** typecheck 0; provider 116/116; full suite 5279/0 fail; check exit 0.

@@ -608,3 +608,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** `parseCommand` (90 dòng, 70 stmts) tách: `resolveSimpleCommandToken` (token đơn giản), `parseNotCommand`, `parseFractionCommand`, `parseRootCommand`, `parseBinomCommand`, `parseMathbbCommand`, `parseOversetCommand`, `parseUndersetCommand`, `parsePlainWrapperCommand`; điều hướng chung `resolveCommandToken`.
 - **Verify:** typecheck 0 lỗi; lint Latex.ts sạch (chỉ còn file max-lines 727>500); test Latex 156/156 PASS.
 - **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
+
+## Update (Iteration 126 - 2027-01-02) — F-23: indexed tool-call routing + incremental parse
+
+- **Done:** `openai-compatible.ts` stream accumulator: định tuyến tool-call delta theo `tc.index` (`toolCallBlocks` Map) — interleaved tool calls không còn trộn arguments; parse arguments theo checkpoint luỹ thừa 2 (`appendToolCallArgs` + `finalizeToolCallBlocks`) — hết O(n²) với args dài; legacy path giữ nguyên; `closeFinalBlock` tách ra (finalizeStream ≤50 dòng).
+- **Debt giảm:** AUDIT F-23 đóng (Nhóm C còn: F-19, F-29, F-31, F-33, F-34, F-35, F-06-lock, F-13).
+- **Verify:** typecheck 0; provider 116/116; full suite 5279/0 fail; `npm run check` exit 0 (audit:any 306 = baseline).
+- **Remaining hotspots:** base-class files vẫn >500 dòng (agent-loop-base 1866, agent-session-base 2563, interactive-controller-base 2961 — eslint-disable max-lines, cần split tiếp nếu muốn bỏ suppression); event-stream.ts `end()` resolve-thay-vì-reject (smell gốc F-23, guard bởi F-02).
