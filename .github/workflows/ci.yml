@@ -33,6 +33,9 @@ jobs:
       - name: JSX children audit (custom gate)
         run: npm run audit:jsx
 
+      - name: no-explicit-any ratchet audit (custom gate)
+        run: npm run audit:any
+
       - name: Security scan (fail on high/critical)
         run: npm audit --audit-level=high
 

@@ -3,7 +3,7 @@
 # Per AGENTS.md: Pre-commit (husky): lint, type-check, test --coverage
 # CI (GitHub Actions): lint, type-check, test --coverage (≥80%), security scan
 
-.PHONY: help quality lint typecheck test test-coverage build audit clean install
+.PHONY: help quality lint typecheck test test-coverage build audit audit-any clean install
 
 # Default target
 help:
@@ -16,11 +16,12 @@ help:
 	@echo "  make test-coverage - Run tests with coverage (≥80% gate)"
 	@echo "  make build        - Build production artifact"
 	@echo "  make audit        - Run security audit (npm audit)"
+	@echo "  make audit-any    - Run no-explicit-any ratchet audit"
 	@echo "  make clean        - Clean build artifacts"
 	@echo "  make install      - Install dependencies"
 
 # Quality gate - runs all checks (ORDER.md §15)
-quality: lint typecheck test-coverage audit build
+quality: lint typecheck test-coverage audit audit-any build
 	@echo "✅ All quality gates passed!"
 
 # Lint
@@ -48,6 +49,10 @@ build:
 # Security audit
 audit:
 	npm audit --audit-level=high
+
+# no-explicit-any ratchet audit (baseline in scripts/check-no-explicit-any.cjs)
+audit-any:
+	npm run audit:any
 
 # Clean
 clean:
