@@ -133,6 +133,11 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true,
     },
+    // Node + browser globals: picro chạy cả hai môi trường (CLI/TUI dùng
+    // process/setTimeout/fetch/URL của Node; web dùng browser). Thiếu env này,
+    // rule no-undef báo 432 lỗi trên các global chuẩn — config thiếu, không
+    // phải code sai (npm run check: 1656 lỗi trước fix, 159 sau fix).
+    env: { builtin: true, node: true, browser: true },
     plugins: [],
     jsPlugins: [],
     ignorePatterns: [
@@ -190,7 +195,10 @@ export default defineConfig({
       'no-empty-function': 'error',
       'no-delete-var': 'error',
       'no-redeclare': 'error',
-      'no-undefined': 'error',
+      // Tắt: rule cấm identifier `undefined` — lạc hậu, chặn pattern hợp lệ
+      // `x === undefined` (1065/1656 lỗi npm run check đến từ rule này).
+      // `undefined` là global tin cậy được từ ES5+ (non-writable từ ES2020).
+      'no-undefined': 'off',
       'no-prototype-builtins': 'error',
       'no-shadow-restricted-names': 'error',
       'no-this-before-super': 'error',
