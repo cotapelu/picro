@@ -2745,3 +2745,10 @@ management, and OOM safeguards all ported and working.
 - **Lint-driven trim (file 510 → đúng 500):** nén comment G-04/G-01 của chính iter này; xóa 1 comment mồ côi từ God-Object split ("Ghi lại file để import..." trên getHeader — mô tả sai chỗ); gộp 2 double-blank. Comment "Reset về session mới..." còn lại giữ nguyên (còn ngữ cảnh). **File giờ sát mép 500 — edit kế tiếp phải trim kèm hoặc tách module.**
 - **Verification (lệnh chạy thật):** typecheck exit 0; lint exit 0; session-manager **45/45** (+1); full suite **5292 pass / 0 fail / 4 skipped** (5291→5292); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
 - **Còn lại:** G-03 audit trail (quyết định retention), G-05 (P3, chốt shape output); F-06/F-19/F-31/F-09/F-10; HTTP `?token=` + stdout-token (quyết định).
+
+### Iteration 139 (2027-01-02) — G-05: thống nhất serialize JSONL về một đường (pure refactor)
+
+- **Done:** `serializeSessionLines(entries, header)` trong session-export.ts — nguồn duy nhất cho expression lặp ở **4 nơi**: exportSessionToJsonl + serializeSessionBranch (session-export), private exportSessionToJSONL (session-share — share flow), buildExportLines (/export, giữ fallback header riêng). Expression verbatim → byte-identical mọi input (gồm quirk header undefined). Safe default: không đổi output user.
+- **Reconcile discovery:** `exportSessionToJsonl` = **0 production caller** (chỉ test) → dead code thuộc F-09; KHÔNG xóa (rule mention-don't-delete, F-09 chờ quyết định) — chỉ dedup thành thin wrapper. Đã thêm vào danh sách ứng viên attic trong AUDIT.md status.
+- **Verification (lệnh chạy thật):** typecheck 0; lint 0; session-export+share+bug-report **45/45**; interactive **328/328**; full suite **5292/0/4skipped** (không đổi số lượng — pure refactor, 0 test sửa); `npm run check` exit 0; audit:any **234 = baseline**.
+- **Còn lại:** G-03 audit trail (item GDPR mở cuối — quyết định retention); F-06/F-19/F-31/F-09/F-10; HTTP `?token=` + stdout-token (quyết định).

@@ -19,6 +19,8 @@ import { formatContextUsageLine } from '../../utils/context-usage.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { clearCrashLog } from '../../session/crash-log.js';
 import { shareSession } from '../../session/session-share.js';
+// G-05 (GDPR audit): serialize JSONL chung — nguồn duy nhất nằm ở session-export.ts.
+import { serializeSessionLines } from '../../session/session-export.js';
 
 export async function handleQuitExit(deps: CommandDeps): Promise<void> {
     void deps.shutdown();
@@ -129,7 +131,8 @@ export function buildExportLines(deps: CommandDeps): string[] {
       timestamp: new Date().toISOString(),
       cwd: deps.runtime.cwd,
     };
-    return [JSON.stringify(header), ...entries.map((e: unknown) => JSON.stringify(e))];
+    // G-05: expression serialize dùng chung (fallback header riêng của /export giữ nguyên).
+    return serializeSessionLines(entries, header);
   }
 
 export async function handleExportCommand(deps: CommandDeps, args?: string): Promise<void> {

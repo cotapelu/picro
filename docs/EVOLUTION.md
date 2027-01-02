@@ -695,3 +695,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** try/catch quanh newSession() trong deleteSession — reset fail sau unlink không còn để manager state cũ tái tạo file (zombie). Lỗi ngữ cảnh đầy đủ + cause. +1 test. Lint-driven: file 510 → 500 (nén comment iter này, xóa comment mồ côi God-Object split).
 - **Verify:** typecheck 0; lint 0; session-manager 45/45; full suite 5292/0/4skipped; check exit 0; audit:any 234 = baseline.
 - **Next:** G-03 audit trail + G-05 (quyết định); F-06/F-19/F-31/F-09/F-10; HTTP ?token= + stdout-token (quyết định). Lưu ý: session-manager-core.ts sát mép max-lines 500.
+
+## Update (Iteration 139 - 2027-01-02) — G-05: serialize JSONL một đường (pure refactor)
+
+- **Done:** serializeSessionLines() chung cho 4 nơi (export/share/bug-report/dead exportSessionToJsonl). Byte-identical; 0 test sửa. exportSessionToJsonl = dead code → ứng viên attic F-09 (không xóa, chờ quyết định).
+- **Verify:** typecheck 0; lint 0; 45/45 + 328/328 + full 5292/0; check exit 0; audit:any 234 = baseline.
+- **Next:** G-03 audit trail (GDPR mở cuối — retention decision); F-06/F-19/F-31/F-09/F-10; HTTP ?token= + stdout-token.

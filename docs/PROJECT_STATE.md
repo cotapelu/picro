@@ -569,3 +569,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 138: **G-04 FIXED** — `deleteSession()` zombie-guard: newSession() throw sau unlink → lỗi ngữ cảnh đầy đủ thay vì manager state cũ hồi sinh file (append tái tạo id cũ). +1 test (45/45). File session-manager-core đúng 500 (lint-driven trim: nén comment iter này + xóa comment mồ côi). Full suite **5292/0/4skipped**; check exit 0. G-05 còn mở (chốt shape output).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 139: **G-05 FIXED** — `serializeSessionLines()` (session-export.ts) = nguồn duy nhất cho expression serialize JSONL từng lặp ở 4 nơi (/export, share, bug-report, exportSessionToJsonl dead). Pure refactor byte-identical; full suite 5292/0 không đổi số lượng. Phát hiện: `exportSessionToJsonl` 0 production caller → ứng viên attic F-09 (không xóa — chờ quyết định). **GDPR còn đúng 1 item mở: G-03 audit trail** (quyết định retention).*

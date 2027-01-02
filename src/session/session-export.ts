@@ -49,6 +49,21 @@ export function createShareTrailingEntries(
   ];
 }
 
+/**
+ * Header + entries → JSONL lines (không trailing entry, không ghi file).
+ * G-05 (GDPR audit): nguồn DUY NHẤT cho expression serialize từng bị lặp ở
+ * 4 nơi (exportSessionToJsonl / serializeSessionBranch / exportSessionToJSONL
+ * riêng của session-share / buildExportLines của /export) — chống lệch.
+ * Hành vi byte-identical mọi input (expression move nguyên văn, gồm cả
+ * trường hợp header undefined → phần tử undefined y như cũ).
+ */
+export function serializeSessionLines(
+  entries: readonly SessionEntry[],
+  header: SessionHeader | null | undefined,
+): string[] {
+  return [JSON.stringify(header), ...entries.map((e) => JSON.stringify(e))];
+}
+
 /** Xuất phiên ra file JSONL. */
 export function exportSessionToJsonl(
   sessionManager: SessionManagerSubset,
@@ -57,7 +72,7 @@ export function exportSessionToJsonl(
 ): void {
   const entries = sessionManager.getEntries();
   const header = sessionManager.getHeader?.();
-  const lines = [JSON.stringify(header), ...entries.map((e) => JSON.stringify(e))];
+  const lines = serializeSessionLines(entries, header);
   
   // Add trailing entries
   const leafId = sessionManager.getLeafId?.();
@@ -77,7 +92,7 @@ export function serializeSessionBranch(
 ): string {
   const entries = sessionManager.getEntries();
   const header = sessionManager.getHeader?.();
-  const lines = [JSON.stringify(header), ...entries.map((e) => JSON.stringify(e))];
+  const lines = serializeSessionLines(entries, header);
   
   const leafId = sessionManager.getLeafId?.();
   const timestamp = new Date().toISOString();

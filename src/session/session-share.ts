@@ -7,6 +7,8 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { spawn, spawnSync } from "child_process";
 import type { AgentSessionInterface } from "../runtime/agent-session-interfaces.js";
+// G-05 (GDPR audit): serialize JSONL chung — nguồn duy nhất nằm ở session-export.ts.
+import { serializeSessionLines } from "./session-export.js";
 
 const MIN_OAUTH_VALIDITY_MS = 60000;
 const RADIUS_GATEWAY = "https://radius.earendil.net";
@@ -109,7 +111,8 @@ async function exportSessionToJSONL(
     const sessionManager = session.sessionManager as any;
     const entries = sessionManager.getEntries();
     const header = sessionManager.getHeader?.();
-    const lines = [JSON.stringify(header), ...entries.map((e: any) => JSON.stringify(e))];
+    // G-05: expression serialize dùng chung (hành vi byte-identical).
+    const lines = serializeSessionLines(entries, header);
     const jsonlText = `${lines.join("\n")}\n`;
     writeFileSync(jsonlFile, jsonlText, "utf8");
     return jsonlText;

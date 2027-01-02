@@ -85,3 +85,10 @@
 - **Test:** +1 `session-manager.test.ts` (spy `newSession` throw → deleteSession throw `/deleted but resetting the manager failed/` + file thực sự đã mất). Suite session-manager 45/45.
 - **Kèm theo (lint-driven, file đạt 510 > 500 sau fix):** nén comment G-04/G-01 của chính iteration này; xóa 2 comment mồ côi từ God-Object split ("Ghi lại file để import..." trên `getHeader` — mô tả hành vi importSession sai chỗ; và để nguyên comment "Reset về session mới..." vì còn ngữ cảnh); gộp 2 double-blank. File về đúng 500 (lint pass).
 - **G-05 — vẫn mở** (P3: dedup export JSONL — cần chốt shape output giữa 2 serializer).
+
+### Update (iteration 139 — 2027-01-02): G-05 — thống nhất serialize JSONL về một đường
+
+- **G-05 — FIXED (iteration 139):** thêm `serializeSessionLines(entries, header): string[]` trong `session-export.ts` — nguồn DUY NHẤT cho expression `[JSON.stringify(header), ...entries.map(JSON.stringify)]` từng lặp ở **4 nơi**: `exportSessionToJsonl` + `serializeSessionBranch` (session-export.ts), private `exportSessionToJSONL` (session-share.ts — share flow), `buildExportLines` (interactive-commands-io.ts — /export, giữ fallback header riêng của nó). Cả 4 đi qua hàm chung; expression move verbatim → **hành vi byte-identical mọi input** (gồm quirk header undefined → phần tử undefined y như cũ). Safe default đã chốt: không đổi output user.
+- **Phát hiện khi reconcile:** `exportSessionToJsonl` có **0 production caller** (chỉ test) — dead code (thuộc F-09). Theo rule "mention, don't delete" (F-09 chờ quyết định) → KHÔNG xóa, chỉ dedup (hàm giờ là thin wrapper). Share flow (`session-share.ts`) vốn không dùng hàm này mà có private implementation riêng — nay cũng đi qua hàm chung.
+- **Verify (lệnh chạy thật):** typecheck 0; lint 0; session-export + session-share + bug-report **45/45**; interactive **328/328**; full suite **5292/0/4skipped** (số lượng không đổi — pure refactor); `npm run check` exit 0; audit:any 234 = baseline. 0 test sửa.
+- **GDPR còn lại:** G-03 audit trail (quyết định retention/PII) — item GDPR mở cuối cùng.
