@@ -645,3 +645,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** 2563 → 452; max-lines suppression bỏ (rule thật). 7 modules + chain Base ← ToolingPart ← StatePart. 4d-1 events / 4d-2 prompt+stats / 4e trim+orphan cleanup.
 - **Verify:** typecheck 0; session 1048/1048; full suite 5285/0; check exit 0; audit:any 306.
 - **Next (file cuối):** interactive-controller-base 2961 — cùng pattern; white-box survey trước; seam rule áp dụng; kỳ vọng ~5-6 slices.
+
+## Update (Iteration 131a - 2027-01-02) — interactive-controller-base split STARTED (TODO base-class task file 4/4, slice 1a)
+
+- **Done:** slice 1a — state part (52 fields + 3 module decls + deps ctor). Survey: call-graph + seam analysis + max-lines-per-function violations. Kiến trúc 6 slices vào TODO.md.
+- **Verify:** typecheck 0; interactive 328/328; full suite 5285/0; check exit 0.
+- **Next:** slice 1b (methods → StatePart) → slice 2 (flat transcript) → slice 3 (InputPart) → slice 4-5 (flat session-mgmt + commands) → slice 6 (trim + updateSetting + bỏ suppression). Pattern + bugs codify trong AGENT_METRICS 131a.

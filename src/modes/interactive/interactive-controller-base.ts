@@ -25,10 +25,9 @@ import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
 import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
 import type { TextContent, ThinkingContent } from '../../llm/types.js';
-import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
+import { getGitInfo } from '../../runtime/footer-data-provider.js';
 import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
-import { createMermaidMarkdownTransformer } from './renderers/mermaid.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
 import { clearCrashLog } from '../../session/crash-log.js';
@@ -51,7 +50,6 @@ import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from 
 import { convertSessionMessagePure } from './interactive-pure-helpers.js';
 import { buildFreshTranscriptItem } from './interactive-transcript-builders.js';
 import { statusChanged } from './interactive-status-helpers.js';
-import { ProgramStatusReporter } from './utils/program-status.js';
 import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
@@ -225,14 +223,6 @@ export interface InteractiveControllerOptions {
   themeProvider?: () => ThemeLike | undefined;
 }
 
-/**
- * Terminal dự phòng khi chưa có terminal thật (test, mode headless).
- * Mọi thao tác đều no-op nên báo cáo trạng thái không bao giờ ném lỗi.
- */
-const fallbackTerminal: ControllerTerminal = {
-  setProgramStatus: () => {},
-};
-
 /** Loại hộp thoại ứng với từng overlay, cho báo cáo "blocked" (OSC 7501). */
 const OVERLAY_BLOCKED_STATUS: Partial<Record<OverlayRequest['kind'], BlockedStatus>> = {
   model: { kind: 'question', message: 'Chọn mô hình' },
@@ -246,17 +236,6 @@ const OVERLAY_BLOCKED_STATUS: Partial<Record<OverlayRequest['kind'], BlockedStat
   fork: { kind: 'question', message: 'Fork phiên' },
   trust: { kind: 'permission', message: 'Tin tưởng dự án' },
 };
-
-/** Chủ đề mặc định không tô màu (dùng khi test/Web không cung cấp themeProvider). */
-const DEFAULT_THEME: ThemeLike = {
-  fg: (_token: string, text: string) => text,
-  bg: (_token: string, text: string) => text,
-  bold: (text: string) => text,
-  getThinkingBorderColor: () => (text: string) => text,
-  getBashModeBorderColor: () => (text: string) => text,
-  appearance: 'dark',
-};
-
 
 const MSG_ID_PREVIEW_LEN = 8;
 const MSG_ECHO_WINDOW_MS = 5000;
@@ -275,83 +254,28 @@ const TOAST_DEFAULT_DURATION_MS = 3000;
 const MAX_THINKING_IN_MEMORY_CHARS = 100_000;
 const CHANGELOG_PREVIEW_LINES = 40;
 
-
 const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 8;
 const DEFAULT_IMAGE_WIDTH_CELLS = 60;
 const KEEP_ALIVE_INTERVAL_MS = 2 ** 30;
 
-/** Trả về theme hiện tại (DEFAULT_THEME nếu provider không set hoặc trả undefined). */
-function currentTheme(themeProvider: (() => ThemeLike | undefined) | undefined): ThemeLike {
-  return themeProvider?.() ?? DEFAULT_THEME;
-}
+// Iteration 131 slice 1a: instance fields + module theme/terminal constants →
+// interactive-controller-state-part.ts (InteractiveControllerStatePart).
+// Pattern iter 128/130: instance members trên instance → white-box test `as any`
+// không vỡ. Methods stay in Base (slice 1b).
+import { InteractiveControllerStatePart, fallbackTerminal } from "./interactive-controller-state-part.js";
 
-export class InteractiveControllerBase {
-  private runtime: AgentSessionRuntimeInterface;
-  /** Đọc env/cwd — mặc định Node; Web/test inject khác. */
-  private readonly env: EnvReader;
-  /** File/đường dẫn — mặc định Node; Web/test inject khác. */
-  private readonly fs: FileSystemAdapter;
-  /** Hành vi nền tảng — mặc định Node; Ink override editor/theme. */
-  private readonly platform: PlatformAdapter;
-  /** Ink wiring cho /theme; undefined = applyTheme no-op. */
-  private readonly themeApplier?: (name: string) => void | Promise<void>;
-  /** Cung cấp ThemeLike để tô màu; undefined → dùng DEFAULT_THEME (không tô màu). */
-  private readonly themeProvider?: () => ThemeLike | undefined;
-  private messages: ChatMessage[] = [];
-  private status: RuntimeStatus;
-  private modal: ModalState = { type: 'none' };
-  private toasts: ToastItem[] = [];
-
-  /**
-   * Cache getTranscript(): messages không đổi thì trả về CÙNG MỘT tham chiếu
-   * mảng — view so sánh bằng === nên React bail-out, không re-render,
-   * không parse lại markdown toàn bộ transcript mỗi 50ms (nguyên nhân nháy
-   * khi transcript dài, tham khảo pi-mono contentChanged flag).
-   */
-  private transcriptCache: TranscriptItem[] | null = null;
-  /**
-   * Cache TranscriptItem theo VỊ TRÍ trong messages (push-only nên vị trí ổn định):
-   * key theo id sẽ đụng độ khi có bug trùng id (hai bash cùng millisecond),
-   * nên đối chiếu thêm id của message để từ chối cache lệch vị trí.
-   */
-  private transcriptItemCache = new Map<string, TranscriptItem>();
-  /** Các message id vừa bị mutate — chỉ những dòng này được rebuild. */
-  private dirtyMessageIds = new Set<string>();
-  /** Cache getStatus(): không đổi thì trả về cùng tham chiếu (App không setStatus thừa). */
-  private statusCache: RuntimeStatus | null = null;
-
-  private onMessageCallback: ((messages: ChatMessage[]) => void) | null = null;
-  private onStatusChangeCallback: ((status: RuntimeStatus) => void) | null = null;
-  private onToastCallback: ((toast: ToastItem, removed?: boolean) => void) | null = null;
-  private onModalCallback: ((modal: ModalState) => void) | null = null;
-  private onShutdownCallback: (() => void) | undefined;
-  private onOverlayRequestCallback: ((request: OverlayRequest) => void) | null = null;
-  private onOverlayCloseCallback: (() => void) | null = null;
-  private onIndicatorCallback: ((state: IndicatorState) => void) | null = null;
-  private onEditorClear: (() => void) | undefined;
-  private onEditorRead: (() => string) | undefined;
-  private _unsub: (() => void) | undefined;
-
-  /** Lịch sử tin nhắn đã gửi (mới nhất trước), dùng cho mũi tên lên/xuống. */
-  private history: string[] = [];
-  /** id -> message đang stream, để cập nhật nội dung liên tục thay vì nhảy một lần. */
-  private streamingId: string | undefined;
-  /** id -> tool execution đang chạy, hiển thị trong transcript. */
-  private pendingToolIds = new Set<string>();
-  /**
-   * Pha hiện tại của lượt chạy: 'working' (đang sinh text/tool) hay
-   * 'reasoning' (đang nghĩ). Dẫn xuất từ các content block của
-   * message_update; dùng để hiển thị trạng thái live trên status row.
-   */
-  private phase: 'working' | 'reasoning' = 'working';
+export class InteractiveControllerBase extends InteractiveControllerStatePart {
 
   constructor(options: InteractiveControllerOptions) {
+    // env/fs/platform/theme readonly gán trong StatePart ctor (deps).
+    super({
+      env: options.env ?? nodeEnv,
+      fs: options.fs ?? nodeFs,
+      platform: options.platform ?? nodePlatform,
+      themeApplier: options.themeApplier,
+      themeProvider: options.themeProvider,
+    });
     this.runtime = options.runtime;
-    this.env = options.env ?? nodeEnv;
-    this.fs = options.fs ?? nodeFs;
-    this.platform = options.platform ?? nodePlatform;
-    this.themeApplier = options.themeApplier;
-    this.themeProvider = options.themeProvider;
     this.status = {
       model: 'unknown',
       tokens: '0/0',
@@ -371,9 +295,6 @@ export class InteractiveControllerBase {
     // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
     this.initFooterData();
   }
-
-  /** Provider dữ liệu footer (git/extension/session) — backend-only. */
-  private readonly footerProvider = new DefaultFooterDataProvider();
 
   /**
    * Nạp thông tin git cho footer. Backend đọc git (spawnSync) — Web UI không
@@ -772,9 +693,6 @@ export class InteractiveControllerBase {
     return parts.join("\n\n");
   }
 
-  /** map id -> thinking để getTranscript() dựng lại đúng khối. */
-  private thinkingById = new Map<string, string>();
-
   /** Gán thinking cho một message id. */
   private attachThinking(id: string, thinking: string): void {
     if (!thinking) return;
@@ -793,10 +711,6 @@ export class InteractiveControllerBase {
     this.dirtyMessageIds.add(id);
     this.emitMessages();
   }
-
-  /** Bộ đếm tăng đơn điệu: id phải duy nhất ngay cả trong cùng millisecond
-   * (trùng key = React omit child = tin nhắn mất tích trên màn hình). */
-  private msgSeq = 0;
 
   /** Thêm tin nhắn trợ lý rỗng, trả về id để stream cập nhật. */
   private addAssistantMessage(text: string): string {
@@ -1280,7 +1194,6 @@ export class InteractiveControllerBase {
     return buildAllSettingRows(this.runtime.settings);
   }
 
-
   /** Detach from the old session and attach to the current one. */
   private resubscribeToRuntime(): void {
     const previous = this._unsub as (() => void) | undefined;
@@ -1506,28 +1419,6 @@ export class InteractiveControllerBase {
   // ai xử lý. Gom về controller — nơi duy nhất cả app thật và test đều dùng.
   // ============================================================================
 
-  private lastSigintTime = 0;
-  private lastEscapeTime = 0;
-  /** Phạm vi danh sách phiên (backend giữ trạng thái — UI không lọc cwd). */
-  private sessionScope: SessionScope = 'current';
-  /** Lần đọc danh sách phiên gần nhất có lỗi không (tránh mở overlay rỗng). */
-  private lastSessionListFailed = false;
-  private toolsExpanded = false;
-  private bashMode = false;
-  private compactionQueue: Array<{ text: string; mode: 'steer' | 'followUp' }> = [];
-
-  /**
-   * Báo cáo trạng thái lên terminal qua OSC 7501 (pi-mono ProgramStatusReporter).
-   * Terminal không hỗ trợ thì ghi bị bỏ qua, không ảnh hưởng luồng chính.
-   */
-  private readonly programStatus = new ProgramStatusReporter(
-    () => this.terminal,
-    () => (this.runtime.sessionManager as { getSessionName?: () => string | undefined } | undefined)?.getSessionName?.(),
-  );
-
-  /** Terminal mà app (Ink/HTTP) gắn vào; mặc định là no-op fallback. */
-  private terminal: ControllerTerminal = fallbackTerminal;
-
   /**
    * Gắn terminal thật để báo cáo trạng thái OSC 7501 hoạt động.
    * View (interactive-app) gọi một lần sau khi khởi tạo Terminal.
@@ -1540,33 +1431,6 @@ export class InteractiveControllerBase {
       // best-effort
     }
   }
-
-  /** Mermaid markdown transformer (pi-mono style). */
-  private readonly mermaidMarkdownTransformer: MarkdownTransformer = createMermaidMarkdownTransformer({
-    getMode: () => (this.runtime.session?.settingsManager?.getMermaidRenderingMode?.() ?? 'off'),
-    theme: {
-      border: currentTheme(this.themeProvider).fg('border', '│'),
-      text: currentTheme(this.themeProvider).fg('text', 'text'),
-      edge: currentTheme(this.themeProvider).fg('accent', 'edge'),
-      title: currentTheme(this.themeProvider).bold(currentTheme(this.themeProvider).fg('mdHeading', 'title')),
-    },
-  });
-
-  /** Hook cho view: tạm dừng / tiếp tục đường vào terminal (Ctrl+Z). */
-  onSuspend?: () => void;
-  onResume?: () => void;
-  /** Hook cho view: đặt/chèn text ô nhập, đọc vị trí con trỏ. */
-  onEditorSetText?: (text: string) => void;
-  onEditorInsert?: (text: string) => void;
-  private getEditorCursor?: () => number;
-  /** Ô nhập đang ở chế độ bash (dòng bắt đầu bằng "!"). */
-  onBashModeChange?: (bash: boolean) => void;
-  /** Hàng đợi đổi → view cập nhật dock. */
-  onQueueChange?: (queue: { steering: string[]; followUp: string[] }) => void;
-  /** Tool expansion state changed (Ctrl+T). */
-  onToolsExpandedChange?: (expanded: boolean) => void;
-  /** Thinking block visibility state changed. */
-  onThinkingBlockChange?: (hidden: boolean) => void;
 
   /**
    * Phiên đang stream?

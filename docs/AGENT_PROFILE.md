@@ -496,3 +496,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Dòng "free" cuối cùng khi code đã tối thiểu:** types module-level (-24), trivial JSDoc one-liner delegates (-39), banners (-25), blank collapse — đủ đưa 643 → 452 mà không đụng public docs có nội dung.
 - **Matcher v3 (final, codify):** paren-aware body_line + curly count TỪ sig_idx (param object braces trên sig line) + seen-gate. 3 phiên bản mới đúng — test range bằng assert lines[e] == "  }" trước khi apply.
 - **Verification:** session 1048/1048; full suite 5285/0; check exit 0; max-lines rule thật chạy trên base 452 dòng.
+
+## Update (Iteration 131a - 2027-01-02) — interactive-controller slice 1a + 2 extraction bugs
+
+- **EXTRACTION RULES (codify — bắt buộc cho 1b-6):** (1) search fields/methods CHỈ trong class body (sau `export class X {`) — interface members cùng indent 2 không modifier sẽ match trước (đã phá InteractiveControllerOptions → cascade main.ts); (2) decl extraction = header-line exact + depth-balanced end scan — KHÔNG optional comment group lazy-spanning (`(?:/\*\*[\s\S]*?\*/\n)?` capture vượt qua nhiều decls → module functions lọt file sai); (3) assert range trước xóa (no function/interface/const leakage); (4) slice nhỏ + verify từng bước — mega-script compound-fail (291 → 86 → 0 errors qua 3 phiên).
+- **Type cycle handling:** type defined bởi base nhưng cần ở part → type-only import từ base (erased runtime, no value cycle) — chấp nhận có ghi chú, tránh move type lớn giữa chừng.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0.

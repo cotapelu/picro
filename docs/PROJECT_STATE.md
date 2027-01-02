@@ -484,3 +484,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 130g: **agent-session-base.ts 2563 → 452 — TODO split task file 3/4 HOÀN TẤT, `eslint-disable max-lines` ĐÃ BỎ** (rule thật chạy, 452 ≤ 500). Logic toàn bộ sang 7 modules: helpers 490 / state-part 497 / tooling-part 491 / tree 300 / compaction 369 / events 247 / prompt 147 + types/parseSkillBlock chuyển đi; base còn facade + ctor + deps-bag wiring. Seam rule (iter 130f) áp dụng nhất quán ở events/prompt. Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (425 files); audit:any 306. Còn file cuối: interactive-controller-base 2961.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131a (slice 1a, file cuối): interactive-controller-base.ts 2961 → **2825** — tách `interactive-controller-state-part.ts` (218: 52 fields + DEFAULT_THEME/currentTheme/fallbackTerminal + deps ctor). Survey xong: seam chỉ scopedModels ×1; commands internal → flat-module-able; 1 max-lines-per-function violation (updateSetting). Kiến trúc 6 slices ghi trong TODO.md. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (426 files); audit:any 306.*
