@@ -677,3 +677,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** G-01/G-02 đã harden từ 0b22f7f (docs chưa reconcile — pattern F-13). Phần còn thiếu của G-01 ("verify file không tái xuất hiện sau unlink") fix: `deleteSession()` existsSync check → throw "erasure incomplete" (TOCTOU race). +1 test session-manager (44/44). Phụ lục GDPR-AUDIT.md + AUDIT.md status cập nhật; G-03/G-04/G-05 LOW vẫn mở.
 - **Verify:** typecheck 0; lint 0; session-manager 44/44; full suite + check — xem AGENT_METRICS iter 135.
 - **Next:** G-03 (P2), G-04/G-05 (P3); F-06/F-19/F-31/F-09/F-10 chờ quyết định user.
+
+## Update (Iteration 136 - 2027-01-02) — G-03 phần 1: cảnh báo erasure-scope /delete
+
+- **Done:** toast 'warning' sau /delete thành công (bản export/share vẫn chứa dữ liệu — xóa thủ công). HTTP/RPC không có delete path → 1 chỗ sửa. +2 assertion tests. G-03 audit trail: 3 options ghi phụ lục, chờ quyết định retention/PII.
+- **Verify:** typecheck 0; lint 0; interactive 328/328; full suite 5290/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** G-03 audit trail (quyết định), G-04/G-05 (P3); F-06/F-19/F-31/F-09/F-10 chờ user.

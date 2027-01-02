@@ -557,3 +557,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 135: **GDPR G-01/G-02 reconciliation** — đối chiếu tại HEAD: cả 2 đã harden từ `0b22f7f` (guard isStreaming + confirmExportOverwrite + mode 0o600) nhưng docs chưa reconcile → phụ lục GDPR-AUDIT.md + AUDIT.md status. **G-01 phần còn thiếu fix:** `deleteSession()` verify `existsSync` sau unlink (erasure incomplete → throw) +1 test (44/44). G-03/G-04/G-05 vẫn mở (LOW P2/P3).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 136: **G-03 phần 1 FIXED** — `/delete` thành công cảnh báo "các bản đã export/share vẫn chứa dữ liệu" (toast warning, handleDelete). Scope survey: HTTP/RPC không có delete path. Tests mở rộng 2 (328/328 interactive; full 5290/0). G-03 audit trail mở (3 options trong GDPR-AUDIT.md — cần quyết định retention); G-04/G-05 P3.*

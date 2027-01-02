@@ -2723,3 +2723,10 @@ management, and OOM safeguards all ported and working.
 - **TDD note:** test fail lần đầu vì regex `/recreated after deletion/` ≠ message thực "recreated **right** after deletion" — sửa regex `/erasure incomplete/` (bắt đúng lỗi mình, không phải lỗi code).
 - **Verification (lệnh chạy thật):** typecheck exit 0; lint 2 file session exit 0; session-manager suite **44/44** (+1); session+interactive **1377/1377**; full suite **5290 pass / 0 fail / 4 skipped** (5289→5290); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
 - **Còn lại:** G-03/G-04/G-05 (GDPR LOW — P2/P3); F-06/F-19/F-31/F-09/F-10 chờ quyết định user.
+
+### Iteration 136 (2027-01-02) — G-03 phần 1: cảnh báo erasure-scope khi /delete thành công
+
+- **Done:** `handleDelete` (interactive-commands-session.ts) thêm toast `'warning'` sau thành công: "các bản đã export hoặc share trước đó vẫn chứa dữ liệu — xóa thủ công nếu cần" (đề xuất tối thiểu của GDPR audit; không dò tự động được vì /export path tùy ý + /share gist remote). Khảo sát scope: HTTP/RPC mode KHÔNG có delete path → chỉ 1 chỗ sửa. Tests: mở rộng 2 test hiện có (success → warning có 'export'; decline → không warning) — suite không đổi số lượng (328/328).
+- **G-03 phần 2 (audit trail) — mở, ghi 3 options vào GDPR-AUDIT.md phụ lục** (structured log / file chuyên dụng / event-recorder) — cần quyết định retention/PII, không safe default rõ ràng.
+- **Verification (lệnh chạy thật):** typecheck exit 0; lint 2 file exit 0; interactive **328/328**; full suite **5290 pass / 0 fail / 4 skipped**; `npm run check` exit 0; audit:any **234 = baseline**. 0 test mới (mở rộng assertion), 0 test cũ sửa hành vi.
+- **Còn lại:** G-03 audit trail (quyết định), G-04/G-05 (P3, mỗi cái 2 hướng sửa); F-06/F-19/F-31/F-09/F-10 chờ user.

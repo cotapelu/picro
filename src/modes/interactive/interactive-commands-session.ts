@@ -93,6 +93,14 @@ export async function handleDelete(deps: CommandDeps): Promise<void> {
       }
       resetAfterDelete(deps, );
       deps.addToast(`Đã xóa phiên "${sessionId}".`, 'success');
+      // G-03 (GDPR — đề xuất tối thiểu của audit): erasure chỉ chạm file session
+      // đang giữ — các bản đã export (/export ra path tùy ý) hoặc share (gist)
+      // trước đó VẪN chứa dữ liệu; không dò tự động hết được (path tùy ý +
+      // remote) nên cảnh báo user xóa thủ công nếu cần.
+      deps.addToast(
+        'Lưu ý: các bản đã export hoặc share trước đó vẫn chứa dữ liệu của phiên này — xóa thủ công nếu cần.',
+        'warning',
+      );
     } catch (err: any) {
       deps.addToast(`Xóa phiên thất bại: ${err?.message || String(err)}`, 'error');
     }

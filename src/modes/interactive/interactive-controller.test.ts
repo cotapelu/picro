@@ -313,6 +313,8 @@ describe('InteractiveController', () => {
 
       expect(deleted).toBe(true);
       expect(toasts.some((t) => t.message.includes('Đã xóa phiên'))).toBe(true);
+      // G-03 (GDPR): cảnh báo các bản export/share trước đó vẫn chứa dữ liệu.
+      expect(toasts.some((t) => t.type === 'warning' && t.message.includes('export'))).toBe(true);
       controller.dispose();
     });
 
@@ -330,6 +332,8 @@ describe('InteractiveController', () => {
 
       expect(deleted).toBe(false);
       expect(toasts.some((t) => t.message.includes('Đã hủy xóa phiên'))).toBe(true);
+      // G-03: hủy thì không có cảnh báo erasure-scope.
+      expect(toasts.some((t) => t.type === 'warning')).toBe(false);
       controller.dispose();
     });
 
