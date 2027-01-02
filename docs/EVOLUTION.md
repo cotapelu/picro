@@ -22,7 +22,7 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 ## In Progress
 
 - **Print Mode Enhancements**: Consider streaming response or full conversation output.
-- **God Object Refactor**: `session-manager.ts` bước 1 hoàn tất (tách 3 utility mã hóa, -45 lines). `interactive-controller.ts` ~2907 lines, **đã tách xong phụ thuộc tui/ink** (getTheme, ProgramStatusReporter di chuyển sang neutral types + program-status.ts), nhưng vẫn có `eslint-disable` toàn file — cần tiếp tục giảm complexity. `agent-loop.ts` 1770 lines cần xem xét.
+- ~~**God Object Refactor**~~: ✅ **COMPLETE (Iteration 132, 2027-01-02)** — 4/4 file: agent-base 1043→367, agent-loop-base 1866→461, agent-session-base 2563→452, interactive-controller-base 2961→497; toàn bộ suppression max-lines/max-lines-per-function/no-empty-function đã bỏ. Chi tiết: `## Update (Iteration 132...)` cuối file + `docs/AGENT_METRICS.md` Iteration 128-132.
 
 ## Planned
 
@@ -651,3 +651,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** slice 1a — state part (52 fields + 3 module decls + deps ctor). Survey: call-graph + seam analysis + max-lines-per-function violations. Kiến trúc 6 slices vào TODO.md.
 - **Verify:** typecheck 0; interactive 328/328; full suite 5285/0; check exit 0.
 - **Next:** slice 1b (methods → StatePart) → slice 2 (flat transcript) → slice 3 (InputPart) → slice 4-5 (flat session-mgmt + commands) → slice 6 (trim + updateSetting + bỏ suppression). Pattern + bugs codify trong AGENT_METRICS 131a.
+
+## Update (Iteration 132 - 2027-01-02) — interactive-controller-base ENDGAME: GOD OBJECT REFACTOR COMPLETE (file 4/4)
+
+- **Done:** slices 131b→131n (StatePart methods, flat status/transcript-ops/transcript-handlers/session-mgmt/commands-{session,config,io}/deps, routing, types, commandDispatch + sessionEventHandlers builders, meta getters) rồi **slice 7 endgame**: 7a `interactive-setting-setters.ts` (bảng 24 setter); 7b move methods XUỐNG class cha verbatim không deps-bag (applyTheme private→protected + shutdownViaHook → InputPart 387; setTerminal → StatePart 496) + xóa 21 dead markers + no-empty-function → comment thân hàm; 7c ctor 131 → 4 `wire*Deps` methods. Base **653 → 497 ≤ 500**, bỏ hết 3 suppression — rule thật chạy.
+- **Rule mới codify:** move method XUỐNG class cha cùng hierarchy = verbatim, `this.X` giữ nguyên, không cần deps-bag/interface; move LÊN là bất khả (parent không thấy member của child) — handleEscape/queueFollowUp ở lại Base vì gọi runCommand/sendMessage. Public-method extraction có delegate overhead ~30-40%.
+- **Verify:** typecheck 0; `vp lint src/modes/interactive/` exit 0; interactive+web 356/356; full suite **5285 pass / 0 fail / 4 skipped**; `npm run check` exit 0 (440 files, 0 warnings); audit:any **234 = baseline**. 0 test sửa. Commit `a75ee4c`.
+- **Tiếp theo:** TODO lint/code-size hết việc mục tiêu → backlog chuyển sang AUDIT.md findings mở (F-06 lock cross-process cần quyết định merge policy; F-19 extensions API stub; F-31 exportToHtml/Jsonl + mermaid; F-30 trackedPids sweep; F-34/F-35 informational).

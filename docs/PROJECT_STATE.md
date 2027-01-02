@@ -6,7 +6,7 @@
 **Tech Stack:** TypeScript, Node.js, Ink TUI (raw-mode TTY only)  
 **Architecture:** Session-based agent runtime với LLM providers, tools, và interactive TUI.
 
-## Current State (as of 2026-12-15, post evolution round 37 — Web UI unification hoàn tất)
+## Current State (as of 2027-01-02, post Iteration 132 — God Object refactor COMPLETE)
 
 ### Components
 
@@ -53,12 +53,13 @@
 12. ✅ OSC52 clipboard — pure functions + `PlatformAdapter.copyToClipboard` fallback chain (clipboardy → native → OSC52) with 21 tests total
 13. ✅ Alt-screen search pure logic — `highlightSearch(lines, query)` combining `buildCorpus`+`searchCorpus`, 10 tests
 
-### Metrics (post lint/config hardening — 2026-12-15)
+### Metrics (post Iteration 132 — 2027-01-02)
 
 - Build: ✅ Pass (`npm run build` = tsc + copy-assets)
-- Tests: ✅ 5213 pass | 0 fail (279 test files)
+- Tests: ✅ 5285 pass | 0 fail | 4 skipped (286 test files)
 - Typecheck: ✅ `npm run typecheck` (tsrs --noEmit) — **0 errors**
-- Lint: ✅ `npm run check` — **0 errors** (giảm từ 2814), warnings chỉ còn `any`/non-null ở một số file legacy
+- Lint: ✅ `npm run check` — **0 errors / 0 warnings** (440 files); audit:any baseline 234
+- God Object refactor: ✅ COMPLETE — agent-base 367 / agent-loop-base 461 / agent-session-base 452 / interactive-controller-base 497, **0 suppression** max-lines/max-lines-per-function/no-empty-function (iter 128-132)
   - Tất cả rule native oxlint bật lên `error`, không còn eslint plugin
 - Security: ✅ 0 high/critical vulns (6 moderate remain in test deps)
 - Coverage: ✅ Statements 94.3%, Branches 88.84% (≥80% gate ✅), Functions 92.4%, Lines 95.1%
@@ -540,3 +541,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131n (slice 6d): interactive-controller-base.ts 684 → **653** — 5 metadata getters → `interactive-meta.ts` (79) + 5 delegates. Delegate overhead ~30-40% cho public-method extraction. audit:any baseline 239→234. Endgame còn: auth trio + updateSetting split + shutdownViaHook + trim → bỏ suppression (base cần <500, sát mép).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 132 (ENDGAME): interactive-controller-base 653 → **497**, bỏ hết 3 suppression (max-lines / max-lines-per-function / no-empty-function) — **God Object refactor COMPLETE 4/4** (agent-base 367 · agent-loop-base 461 · agent-session-base 452 · interactive-controller-base 497). Slice 7a `interactive-setting-setters.ts`; 7b move methods xuống class cha verbatim (applyTheme+shutdownViaHook → InputPart, setTerminal → StatePart) + xóa 21 dead markers; 7c ctor 131 → 4 `wire*Deps` methods. Verify: typecheck 0; full suite **5285/0/4skipped**; `npm run check` exit 0 (440 files, 0 warnings); audit:any **234 = baseline**. 0 test sửa. Commit `a75ee4c`. TODO lint/code-size hết việc mục tiêu → backlog sang AUDIT.md (F-06/F-19/F-30/F-31 mở).*
