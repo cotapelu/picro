@@ -18,6 +18,7 @@
 import type { Model } from "../llm/index.js";
 import type { ThinkingLevel, ToolDefinition } from "../agent/types.js";
 import type { AgentTool } from "./agent-types.js";
+import { executeBash as executeBashCommand } from "../tools/bash-tool.js";
 import { AgentSessionStatePart } from "./agent-session-state-part.js";
 import {
   buildSessionSystemPrompt,
@@ -430,5 +431,61 @@ export class AgentSessionToolingPart extends AgentSessionStatePart {
    */
   protected _convertAgentEventToExtensionEvent(event: any): any {
     return convertAgentEventToExtensionEvent(event, { model: this._model, agentHistory: this._agentState.history });
+  }
+
+  recordBashResult(command: string, output: string, exitCode: number, cancelled: boolean, truncated: boolean, fullOutputPath?: string, options?: { excludeFromContext?: boolean }): void {
+    const bashMessage = {
+      role: "inappExecution" as const,
+      command,
+      output,
+      exitCode,
+      cancelled,
+      truncated,
+      fullOutputPath,
+      timestamp: Date.now(),
+      excludeFromContext: options?.excludeFromContext,
+    };
+
+    if (this.isStreaming) {
+      this._pendingBashMessages.push(bashMessage);
+    } else {
+      this._agentState.history.push(bashMessage);
+      this.sessionManager.appendMessage(bashMessage as any);
+    }
+  }
+
+  abortBash(): void {
+    this._bashAbortController?.abort();
+  }
+
+  protected _flushPendingBashMessages(): void {
+    if (this._pendingBashMessages.length === 0) return;
+
+    for (const bashMessage of this._pendingBashMessages) {
+      this._agentState.history.push(bashMessage);
+      this.sessionManager?.appendMessage(bashMessage);
+    }
+
+    this._pendingBashMessages = [];
+  }
+
+  async executeBash(command: string, options?: { cwd?: string; timeout?: number; excludeFromContext?: boolean }): Promise<{ output: string; exitCode: number; cancelled?: boolean; truncated?: boolean; fullOutputPath?: string }> {
+    const cwd = options?.cwd || this._cwd;
+    const controller = new AbortController();
+    this._bashAbortController = controller;
+    try {
+      const result = await executeBashCommand(command, cwd, {
+        timeout: options?.timeout,
+        signal: controller.signal,
+      });
+      return {
+        output: result.output,
+        exitCode: result.exitCode ?? 1,
+        cancelled: result.aborted,
+        truncated: result.truncated,
+      };
+    } finally {
+      this._bashAbortController = undefined;
+    }
   }
 }

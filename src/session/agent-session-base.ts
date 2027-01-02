@@ -37,6 +37,7 @@ import { AgentSessionToolingPart } from "./agent-session-tooling-part.js";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../runtime/auth-guidance.js";
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "./model-registry.js";
+import { PerformanceTracker } from "../runtime/performance-tracker.js";
 
 // Backward compatible alias
 import type { SessionManager, BranchSummaryEntry, SessionTreeNode, SessionEntry } from "../session/session-manager.js";
@@ -51,7 +52,6 @@ import {
 } from "../session/compaction.js";
 import { isContextOverflow } from "../agent/pi-ai-shim.js";
 import { collectEntriesForBranchSummary, generateBranchSummary, type CollectEntriesResult } from "../session/branch-summarization.js";
-import { executeBash as executeBashCommand } from "../tools/bash-tool.js";
 
 // Re-export types
 export type { AgentSessionEventListener, AgentSessionConfig } from "./agent-session-types.js";
@@ -70,7 +70,6 @@ export type {
 } from "./agent-session-types.js";
 
 import type { SessionStats } from "./agent-session-types.js";
-import { isRetryableLLMError } from "../agent/retry-policy.js";
 // Iteration 130: pure helpers + constants moved to agent-session-helpers.ts
 // (behavior-preserving; class delegates — pattern iter 128/129).
 import {
@@ -79,14 +78,11 @@ import {
   getUserMessageText,
   extractUserMessageText,
   findLastAssistantInMessages,
-  isStreamRetryExhausted,
-  stripStreamRetryMarker,
   mapMessageAndTurnEvents,
   mapAgentStartEndEvents,
   mapToolExecutionEvents,
   mapErrorEvent,
   mapMemoryRetrieveEvent,
-  emitQueueUpdateTo,
 } from "./agent-session-helpers.js";
 
 // ============================================================================
@@ -204,6 +200,30 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   private _createEmitterAndSubscribeAgent(): void {
     // Subscribe to agent events for internal handling
     this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
+  }
+
+  getPerformanceStats(): {
+    sampleCount: number;
+    timeSpanMS: number;
+    avgCpuUserMS: number;
+    avgCpuSystemMS: number;
+    avgRSSMB: number;
+    avgHeapUsedMB: number;
+    peakRSSMB: number;
+    peakHeapUsedMB: number;
+  } | null {
+    if (!this._performanceTracker) return null;
+    return this._performanceTracker.getStats();
+  }
+
+  stopPerformanceTracking(): void {
+    this._performanceTracker?.stop();
+  }
+
+  protected _maybeCreatePerformanceTracker(): void {
+    if (this._enablePerformanceTracking) {
+      this._performanceTracker = new PerformanceTracker({ autoStart: true });
+    }
   }
 
   // =========================================================================
@@ -362,77 +382,18 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   /**
    * Queue a steering message (injected during next turn).
    */
-  async steer(text: string, images?: any[]): Promise<void> {
-    await this._queueSteer(text, images);
-  }
 
   /**
    * Queue a follow-up message (runs after agent stops).
    */
-  async followUp(text: string, images?: any[]): Promise<void> {
-    await this._queueFollowUp(text, images);
-  }
 
   /**
    * Send a custom message to the session.
    */
-  async sendCustomMessage<T = unknown>(
-    message: {
-      customType: string;
-      content: any;
-      display?: string;
-      details?: T;
-    },
-    options?: {
-      triggerTurn?: boolean;
-      deliverAs?: "steer" | "followUp" | "nextTurn";
-    }
-  ): Promise<void> {
-    const customMsg = {
-      role: "custom" as const,
-      customType: message.customType,
-      content: message.content,
-      display: message.display,
-      details: message.details,
-      timestamp: Date.now(),
-    };
-
-    if (options?.deliverAs === "nextTurn") {
-      this._pendingNextTurnMessages.push(customMsg);
-    } else if (this.isStreaming) {
-      const turn: ConversationTurn = {
-        role: "user",
-        content: [{ type: "text", text: JSON.stringify(customMsg) }],
-        timestamp: Date.now(),
-      };
-
-      if (options?.deliverAs === "followUp") {
-        this.agent.followUp(turn);
-      } else {
-        this.agent.steer(turn);
-      }
-    } else if (options?.triggerTurn) {
-      await this.agent.run(JSON.stringify(customMsg));
-    } else {
-      // Just add to history
-      const state = this._agentState;
-      state.history.push(customMsg as any);
-    }
-  }
 
   /**
    * Clear all queued messages and return them.
    */
-  clearQueue(): { steering: string[]; followUp: string[] } {
-    const steering = [...this._steeringMessages];
-    const followUp = [...this._followUpMessages];
-
-    this._steeringMessages = [];
-    this._followUpMessages = [];
-    this.agent.clearAllQueues();
-
-    return { steering, followUp };
-  }
 
   // =========================================================================
   // Event Subscription
@@ -555,14 +516,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   /**
    * Abort any pending retry.
    */
-  abortRetry(): void {
-    this._retryAborted = true;
-    if (this._retryAbortController) {
-      this._retryAbortController.abort();
-      this._retryAbortController = undefined;
-    }
-    this._resolveRetry();
-  }
 
   /**
    * Abort any ongoing compaction (manual or auto).
@@ -575,11 +528,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   /**
    * Wait for any pending retry to complete.
    */
-  async waitForRetry(): Promise<void> {
-    if (this._retryPromise) {
-      await this._retryPromise;
-    }
-  }
 
   // =========================================================================
   // Bash Execution
@@ -590,48 +538,15 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * Distinct from the LLM `bash` tool call (that goes through toolResult).
    * Used by executeBash and by extensions.
    */
-  recordBashResult(command: string, output: string, exitCode: number, cancelled: boolean, truncated: boolean, fullOutputPath?: string, options?: { excludeFromContext?: boolean }): void {
-    const bashMessage = {
-      role: "inappExecution" as const,
-      command,
-      output,
-      exitCode,
-      cancelled,
-      truncated,
-      fullOutputPath,
-      timestamp: Date.now(),
-      excludeFromContext: options?.excludeFromContext,
-    };
-
-    if (this.isStreaming) {
-      this._pendingBashMessages.push(bashMessage);
-    } else {
-      this._agentState.history.push(bashMessage);
-      this.sessionManager.appendMessage(bashMessage as any);
-    }
-  }
 
   /**
    * Cancel running bash command.
    */
-  abortBash(): void {
-    this._bashAbortController?.abort();
-  }
 
   /**
    * Flush pending bash messages to agent state and session.
    * Called after agent turn completes to maintain proper message ordering.
    */
-  private _flushPendingBashMessages(): void {
-    if (this._pendingBashMessages.length === 0) return;
-
-    for (const bashMessage of this._pendingBashMessages) {
-      this._agentState.history.push(bashMessage);
-      this.sessionManager?.appendMessage(bashMessage);
-    }
-
-    this._pendingBashMessages = [];
-  }
 
   // =========================================================================
   // Session Management
@@ -646,25 +561,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * neither exists on Agent — so it always returned {output:'', exitCode:1}
    * and `!cmd` was silently broken. abortBash() now cancels the live command.
    */
-  async executeBash(command: string, options?: { cwd?: string; timeout?: number; excludeFromContext?: boolean }): Promise<{ output: string; exitCode: number; cancelled?: boolean; truncated?: boolean; fullOutputPath?: string }> {
-    const cwd = options?.cwd || this._cwd;
-    const controller = new AbortController();
-    this._bashAbortController = controller;
-    try {
-      const result = await executeBashCommand(command, cwd, {
-        timeout: options?.timeout,
-        signal: controller.signal,
-      });
-      return {
-        output: result.output,
-        exitCode: result.exitCode ?? 1,
-        cancelled: result.aborted,
-        truncated: result.truncated,
-      };
-    } finally {
-      this._bashAbortController = undefined;
-    }
-  }
 
   /**
    * Export session to HTML.
@@ -1015,64 +911,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
     return findLastAssistantInMessages(messages);
   }
 
-  private async _queueSteer(text: string, images?: any[]): Promise<void> {
-    // Congestion control: evict oldest if exceeding max size
-    if (this._maxSteeringQueueSize && this._maxSteeringQueueSize > 0) {
-      while (this._steeringMessages.length >= this._maxSteeringQueueSize) {
-        this._steeringMessages.shift();
-      }
-    }
-    this._steeringMessages.push(text);
-    this._emitQueueUpdate();
-
-    const content: any[] = [{ type: "text", text }];
-    if (images) {
-      content.push(...images);
-    }
-
-    const turn: ConversationTurn = {
-      id: randomUUID(),
-      role: "user",
-      content,
-      timestamp: Date.now(),
-    };
-
-    this.agent.steer(turn);
-  }
-
-  private async _queueFollowUp(text: string, images?: any[]): Promise<void> {
-    // Congestion control: evict oldest if exceeding max size
-    if (this._maxFollowUpQueueSize && this._maxFollowUpQueueSize > 0) {
-      while (this._followUpMessages.length >= this._maxFollowUpQueueSize) {
-        this._followUpMessages.shift();
-      }
-    }
-    this._followUpMessages.push(text);
-    this._emitQueueUpdate();
-
-    const content: any[] = [{ type: "text", text }];
-    if (images) {
-      content.push(...images);
-    }
-
-    const turn: ConversationTurn = {
-      id: randomUUID(),
-      role: "user",
-      content,
-      timestamp: Date.now(),
-    };
-
-    this.agent.followUp(turn);
-  }
-
-  private _emitQueueUpdate(): void {
-    emitQueueUpdateTo({
-      eventListeners: this._eventListeners,
-      steeringMessages: this._steeringMessages,
-      followUpMessages: this._followUpMessages,
-    });
-  }
-
   private _handleAgentEvent = (event: any): void => {
     // Sync agent state to session state
     this._agentState = this.agent.getState();
@@ -1157,11 +995,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   private _reconnectToAgent(): void {
     if (this._unsubscribeAgent) return; // Already connected
     this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
-  }
-
-  private _createRetryPromiseForAgentEnd(_event: any): void {
-    // Session-level retry is disabled — agent-loop is the single retry layer.
-    return;
   }
 
   private async _processAgentEvent(event: any): Promise<void> {
@@ -1302,47 +1135,10 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * Check if error has already been retried at stream level (AgentLoop).
    * Prevents double-retry between Layer 1 (stream) and Layer 2 (turn).
    */
-  private _isStreamRetryExhausted(errorMessage: string): boolean {
-    return isStreamRetryExhausted(errorMessage);
-  }
 
   /**
    * Extract the original error message without the stream retry marker.
    */
-  private _stripStreamRetryMarker(errorMessage: string): string {
-    return stripStreamRetryMarker(errorMessage);
-  }
-
-  private _isRetryableError(message: any): boolean {
-    if (!message?.errorMessage) return false;
-
-    // Don't retry if stream-level retries were already exhausted
-    if (this._isStreamRetryExhausted(message.errorMessage)) {
-      return false;
-    }
-
-    // Use shared retry policy for consistent error classification
-    const originalError = this._stripStreamRetryMarker(message.errorMessage);
-    const err: any = new Error(originalError);
-    // Preserve status/code from original message if available
-    if (message.status) err.status = message.status;
-    if (message.code) err.code = message.code;
-
-    return isRetryableLLMError(err);
-  }
-
-  private async _handleRetryableError(_message: any): Promise<boolean> {
-    // Session-level retry is disabled — agent-loop is the single retry layer.
-    return false;
-  }
-
-  private _resolveRetry(): void {
-    if (this._retryResolve) {
-      this._retryResolve();
-      this._retryResolve = undefined;
-      this._retryPromise = undefined;
-    }
-  }
 
   // =========================================================================
   // Agent state accessors (circumvent strict typing)

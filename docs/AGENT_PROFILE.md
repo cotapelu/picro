@@ -475,3 +475,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Footgun (codify):** helper function trùng tên với import phải alias — nếu không thành **infinite recursion im lặng** (self-call). Typecheck chỉ bắt được khi tình cờ unused. Rule: đặt tên helper khác tên import, hoặc alias import.
 - **Matcher rule (refreshing iter 129):** depth-matching chỉ set `seen` khi depth crossing 0→1; balanced braces trong params (`{ x?: boolean }`) giữ depth=0 → không được tính.
 - **Verification:** session 1048/1048; full suite 5285/0; check exit 0.
+
+## Update (Iteration 130d - 2027-01-02) — agent-session slice 4a + matcher bug
+
+- **Matcher rule (CRITICAL, codify):** brace-counting method matcher PHẢI paren-aware: đi qua paren depth tới khi về 0; dòng đầu tiên có paren==0 + chứa `{` = body-opening brace; rồi đếm curly tới 0. Seen-on-depth-0→1terminate SỚM khi param object multi-line đóng trên dòng riêng (sendCustomMessage: 546 syntax errors). thoát nạn ngẫu nhiên khi `}): Promise<void> {` đóng param + mở body cùng dòng (bindExtensions slice 3).
+- **Workflow validated:** refs-analysis per-method TRƯỚC khi chia cluster quyết định move-strategy: cluster self-contained-trong-StatePart-members (queue/retry/bash) → move trực tiếp không deps-bag; chỉ cluster có cross-edge thật (events/compaction/prompt) mới cần flat module + deps-bag.
+- **Recovery:** script sinh code sai → `git checkout -- <files>` về HEAD sạch (chưa commit) — không mất work, slice 3 (đã commit) verify an toàn qua full file inspection.
+- **Verification:** session 1048/1048; full suite 5285/0; check exit 0.

@@ -19,10 +19,11 @@ import type { SettingsManager } from "../runtime/settings-manager.js";
 import type { ResourceLoader } from "../runtime/resource-loader.js";
 import type { ModelRegistry } from "./model-registry.js";
 import type { Model } from "../llm/index.js";
-import type { AgentRuntimeState, ThinkingLevel, ToolDefinition } from "../agent/types.js";
+import { randomUUID } from "node:crypto";
+import type { AgentRuntimeState, ThinkingLevel, ToolDefinition, ConversationTurn } from "../agent/types.js";
 import type { AgentTool } from "./agent-types.js";
-import { PerformanceTracker } from "../runtime/performance-tracker.js";
-import { DEFAULT_THINKING_LEVEL, type SessionEventListener } from "./agent-session-helpers.js";
+import { DEFAULT_THINKING_LEVEL, type SessionEventListener, emitQueueUpdateTo, isStreamRetryExhausted, stripStreamRetryMarker } from "./agent-session-helpers.js";
+import { isRetryableLLMError } from "../agent/retry-policy.js";
 
 /** 5 core deps readonly — gán trong constructor part (subclass không assign được readonly). */
 export interface AgentSessionCoreDeps {
@@ -40,7 +41,6 @@ export class AgentSessionStatePart {
   readonly settingsManager: SettingsManager;
   readonly resourceLoader: ResourceLoader;
   readonly modelRegistry: ModelRegistry;
-
 
   // Core dependencies
 
@@ -121,7 +121,6 @@ export class AgentSessionStatePart {
 
   // Last assistant message for auto-compaction check
   protected _lastAssistantMessage: any | undefined = undefined;
-
 
   constructor(deps: AgentSessionCoreDeps) {
     this.agent = deps.agent;
@@ -251,26 +250,10 @@ export class AgentSessionStatePart {
   /**
    * Get performance tracking statistics (if enabled)
    */
-  getPerformanceStats(): {
-    sampleCount: number;
-    timeSpanMS: number;
-    avgCpuUserMS: number;
-    avgCpuSystemMS: number;
-    avgRSSMB: number;
-    avgHeapUsedMB: number;
-    peakRSSMB: number;
-    peakHeapUsedMB: number;
-  } | null {
-    if (!this._performanceTracker) return null;
-    return this._performanceTracker.getStats();
-  }
 
   /**
    * Stop performance tracking and destroy internal tracker
    */
-  stopPerformanceTracking(): void {
-    this._performanceTracker?.stop();
-  }
 
   setAutoCompactionEnabled(enabled: boolean): void {
     this.settingsManager.setCompactionEnabled(enabled);
@@ -316,9 +299,183 @@ export class AgentSessionStatePart {
     }
   }
 
-  protected _maybeCreatePerformanceTracker(): void {
-    if (this._enablePerformanceTracking) {
-      this._performanceTracker = new PerformanceTracker({ autoStart: true });
+  async steer(text: string, images?: any[]): Promise<void> {
+    await this._queueSteer(text, images);
+  }
+
+  async followUp(text: string, images?: any[]): Promise<void> {
+    await this._queueFollowUp(text, images);
+  }
+
+  async sendCustomMessage<T = unknown>(
+    message: {
+      customType: string;
+      content: any;
+      display?: string;
+      details?: T;
+    },
+    options?: {
+      triggerTurn?: boolean;
+      deliverAs?: "steer" | "followUp" | "nextTurn";
+    }
+  ): Promise<void> {
+    const customMsg = {
+      role: "custom" as const,
+      customType: message.customType,
+      content: message.content,
+      display: message.display,
+      details: message.details,
+      timestamp: Date.now(),
+    };
+
+    if (options?.deliverAs === "nextTurn") {
+      this._pendingNextTurnMessages.push(customMsg);
+    } else if (this.isStreaming) {
+      const turn: ConversationTurn = {
+        role: "user",
+        content: [{ type: "text", text: JSON.stringify(customMsg) }],
+        timestamp: Date.now(),
+      };
+
+      if (options?.deliverAs === "followUp") {
+        this.agent.followUp(turn);
+      } else {
+        this.agent.steer(turn);
+      }
+    } else if (options?.triggerTurn) {
+      await this.agent.run(JSON.stringify(customMsg));
+    } else {
+      // Just add to history
+      const state = this._agentState;
+      state.history.push(customMsg as any);
+    }
+  }
+
+  clearQueue(): { steering: string[]; followUp: string[] } {
+    const steering = [...this._steeringMessages];
+    const followUp = [...this._followUpMessages];
+
+    this._steeringMessages = [];
+    this._followUpMessages = [];
+    this.agent.clearAllQueues();
+
+    return { steering, followUp };
+  }
+
+  protected async _queueSteer(text: string, images?: any[]): Promise<void> {
+    // Congestion control: evict oldest if exceeding max size
+    if (this._maxSteeringQueueSize && this._maxSteeringQueueSize > 0) {
+      while (this._steeringMessages.length >= this._maxSteeringQueueSize) {
+        this._steeringMessages.shift();
+      }
+    }
+    this._steeringMessages.push(text);
+    this._emitQueueUpdate();
+
+    const content: any[] = [{ type: "text", text }];
+    if (images) {
+      content.push(...images);
+    }
+
+    const turn: ConversationTurn = {
+      id: randomUUID(),
+      role: "user",
+      content,
+      timestamp: Date.now(),
+    };
+
+    this.agent.steer(turn);
+  }
+
+  protected async _queueFollowUp(text: string, images?: any[]): Promise<void> {
+    // Congestion control: evict oldest if exceeding max size
+    if (this._maxFollowUpQueueSize && this._maxFollowUpQueueSize > 0) {
+      while (this._followUpMessages.length >= this._maxFollowUpQueueSize) {
+        this._followUpMessages.shift();
+      }
+    }
+    this._followUpMessages.push(text);
+    this._emitQueueUpdate();
+
+    const content: any[] = [{ type: "text", text }];
+    if (images) {
+      content.push(...images);
+    }
+
+    const turn: ConversationTurn = {
+      id: randomUUID(),
+      role: "user",
+      content,
+      timestamp: Date.now(),
+    };
+
+    this.agent.followUp(turn);
+  }
+
+  protected _emitQueueUpdate(): void {
+    emitQueueUpdateTo({
+      eventListeners: this._eventListeners,
+      steeringMessages: this._steeringMessages,
+      followUpMessages: this._followUpMessages,
+    });
+  }
+
+  abortRetry(): void {
+    this._retryAborted = true;
+    if (this._retryAbortController) {
+      this._retryAbortController.abort();
+      this._retryAbortController = undefined;
+    }
+    this._resolveRetry();
+  }
+
+  async waitForRetry(): Promise<void> {
+    if (this._retryPromise) {
+      await this._retryPromise;
+    }
+  }
+
+  protected _createRetryPromiseForAgentEnd(_event: any): void {
+    // Session-level retry is disabled — agent-loop is the single retry layer.
+    return;
+  }
+
+  protected _isStreamRetryExhausted(errorMessage: string): boolean {
+    return isStreamRetryExhausted(errorMessage);
+  }
+
+  protected _stripStreamRetryMarker(errorMessage: string): string {
+    return stripStreamRetryMarker(errorMessage);
+  }
+
+  protected _isRetryableError(message: any): boolean {
+    if (!message?.errorMessage) return false;
+
+    // Don't retry if stream-level retries were already exhausted
+    if (this._isStreamRetryExhausted(message.errorMessage)) {
+      return false;
+    }
+
+    // Use shared retry policy for consistent error classification
+    const originalError = this._stripStreamRetryMarker(message.errorMessage);
+    const err: any = new Error(originalError);
+    // Preserve status/code from original message if available
+    if (message.status) err.status = message.status;
+    if (message.code) err.code = message.code;
+
+    return isRetryableLLMError(err);
+  }
+
+  protected async _handleRetryableError(_message: any): Promise<boolean> {
+    // Session-level retry is disabled — agent-loop is the single retry layer.
+    return false;
+  }
+
+  protected _resolveRetry(): void {
+    if (this._retryResolve) {
+      this._retryResolve();
+      this._retryResolve = undefined;
+      this._retryPromise = undefined;
     }
   }
 }
