@@ -245,7 +245,7 @@ export interface AgentSessionRuntimeInterface {
  *
  * Legacy aliases (agent:start, message:start, tool:call:start, etc.) are
  * accepted by `session.subscribe` even though they are not in this union —
- * the SESSION_EVENT_HANDLERS map in interactive-controller.ts handles both
+ * the sessionEventHandlers map in interactive-controller-base.ts handles both
  * naming conventions.
  */
 export type AgentSessionRuntimeEvent =

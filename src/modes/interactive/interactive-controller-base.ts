@@ -3,24 +3,23 @@
 // Controller orchestrator với ~30 public API method cho UI contract.
 // Tách pure helpers ra file riêng (interactive-*-helpers.ts) để giảm complexity của từng method.
 
-// TẮT theo-file 4 rule dưới đây — mỗi cái là pattern CỐ Ý của file này, có
+// TẮT theo-file 3 rule dưới đây — mỗi cái là pattern CỐ Ý của file này, có
 // kiểm chứng (rule vẫn bật nguyên trên toàn repo):
 //
-// 1. no-unused-private-class-members — FALSE POSITIVE: 46 handler private
-//    (handleAgentStart, handleTree, showHotkeys…) được dispatch qua 2 bảng
-//    static (SESSION_EVENT_HANDLERS ~dòng 455, COMMAND_DISPATCH ~dòng 2892)
-//    theo mẫu `self.handleX()` trong static initializer. oxlint không đếm tham
-//    chiếu qua binding `self` (chỉ thấy `this.X`) nên báo "unused" sai — TS +
-//    runtime chứng minh chúng sống: subscribeToSession()/runCommand() dispatch
-//    qua `handler(this, event)`. Đã thử XÓA 46 method → tsc fail tại các dòng
-//    dispatch (Property 'handleHistory' does not exist…) → khôi phục.
-// 2. max-lines / max-lines-per-function — base class CỐ Ý lớn (~2950 dòng):
+// 1. max-lines / max-lines-per-function — base class CỐ Ý lớn (~2950 dòng):
 //    sản phẩm của refactor(base 6/8) tách InteractiveController thành
 //    base+subclass; phần lớn logic nằm ở subclass. Chia nhỏ tiếp là một
 //    refactor task riêng, không phải lỗi của file này.
-// 3. no-empty-function — no-op CỐ Ý (fallbackTerminal mặc định, ignoreSigint…):
+// 2. no-empty-function — no-op CỐ Ý (fallbackTerminal mặc định, ignoreSigint…):
 //    callback rỗng để khớp interface / bỏ qua sự kiện có chủ đích.
-/* eslint-disable no-unused-private-class-members, max-lines, max-lines-per-function, no-empty-function */
+//
+// Ghi chú lịch sử: 2 dispatch table (sessionEventHandlers, commandDispatch)
+// từng là static + mẫu `self.handleX()` → oxlint không đếm tham chiếu qua
+// binding `self` nên báo 46 handler private "unused" (false positive — đã
+// chứng minh bằng thử xóa: tsc fail tại các dòng dispatch). nay đã đổi sang
+// instance property + closure `this` (oxlint nhận diện `this.X`) nên KHÔNG
+// cần suppress no-unused-private-class-members nữa.
+/* eslint-disable max-lines, max-lines-per-function, no-empty-function */
 
 import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
@@ -471,32 +470,35 @@ export class InteractiveControllerBase {
    * message/agent events (streaming output froze, isProcessing stayed stuck).
    */
   /** Map loại sự kiện session → handler xử lý (gộp cả hai naming convention). */
-  private static readonly SESSION_EVENT_HANDLERS: Record<string, (self: InteractiveControllerBase, event: AgentSessionRuntimeEvent) => void> = {
-    agent_start: (self, e) => self.handleAgentStart(e),
-    'agent:start': (self, e) => self.handleAgentStart(e),
-    agent_end: (self, e) => self.handleAgentEnd(e),
-    'agent:end': (self, e) => self.handleAgentEnd(e),
-    agent_settled: (self, e) => self.handleAgentSettled(e),
-    'agent:settled': (self, e) => self.handleAgentSettled(e),
-    message_start: (self, e) => self.handleMessageStart(e),
-    'message:start': (self, e) => self.handleMessageStart(e),
-    message_update: (self, e) => self.handleMessageUpdate(e),
-    'message:update': (self, e) => self.handleMessageUpdate(e),
-    message_end: (self, e) => self.handleMessageEnd(e),
-    'message:end': (self, e) => self.handleMessageEnd(e),
-    tool_execution_start: (self, e) => self.handleToolExecutionStart(e),
-    'tool:call:start': (self, e) => self.handleToolExecutionStart(e),
-    tool_execution_update: (self, e) => self.handleToolExecutionUpdate(e),
-    'tool:progress': (self, e) => self.handleToolExecutionUpdate(e),
-    tool_execution_end: (self, e) => self.handleToolExecutionEnd(e),
-    'tool:call:end': (self, e) => self.handleToolExecutionEnd(e),
-    'tool:error': (self, e) => self.handleToolError(e),
-    error: (self, e) => self.handleFatalError(e),
-    truncated_continue: (self, e) => self.handleTruncatedContinue(e),
-    compaction_start: (self, e) => self.handleCompactionStart(e),
-    compaction_end: (self, e) => self.handleCompactionEnd(e),
-    auto_retry_start: (self, e) => self.handleAutoRetryStart(e),
-    auto_retry_end: (self, e) => self.handleAutoRetryEnd(e),
+  // Instance table + closure `this` (thay cho static + tham số `self`):
+  // oxlint chỉ đếm tham chiếu `this.X`, nên mẫu cũ khiến 46 handler bị báo
+  // "unused" sai. Closure `this` giữ nguyên cấu trúc dispatch (complexity ~1).
+  private readonly sessionEventHandlers: Record<string, (event: AgentSessionRuntimeEvent) => void> = {
+    agent_start: (e) => this.handleAgentStart(e),
+    'agent:start': (e) => this.handleAgentStart(e),
+    agent_end: (e) => this.handleAgentEnd(e),
+    'agent:end': (e) => this.handleAgentEnd(e),
+    agent_settled: (e) => this.handleAgentSettled(e),
+    'agent:settled': (e) => this.handleAgentSettled(e),
+    message_start: (e) => this.handleMessageStart(e),
+    'message:start': (e) => this.handleMessageStart(e),
+    message_update: (e) => this.handleMessageUpdate(e),
+    'message:update': (e) => this.handleMessageUpdate(e),
+    message_end: (e) => this.handleMessageEnd(e),
+    'message:end': (e) => this.handleMessageEnd(e),
+    tool_execution_start: (e) => this.handleToolExecutionStart(e),
+    'tool:call:start': (e) => this.handleToolExecutionStart(e),
+    tool_execution_update: (e) => this.handleToolExecutionUpdate(e),
+    'tool:progress': (e) => this.handleToolExecutionUpdate(e),
+    tool_execution_end: (e) => this.handleToolExecutionEnd(e),
+    'tool:call:end': (e) => this.handleToolExecutionEnd(e),
+    'tool:error': (e) => this.handleToolError(e),
+    error: (e) => this.handleFatalError(e),
+    truncated_continue: (e) => this.handleTruncatedContinue(e),
+    compaction_start: (e) => this.handleCompactionStart(e),
+    compaction_end: (e) => this.handleCompactionEnd(e),
+    auto_retry_start: (e) => this.handleAutoRetryStart(e),
+    auto_retry_end: (e) => this.handleAutoRetryEnd(e),
     // queue_update: không cần xử lý.
   };
 
@@ -512,8 +514,8 @@ export class InteractiveControllerBase {
       } catch {
         // Báo cáo trạng thái là best-effort, không được phá luồng chính.
       }
-      const handler = InteractiveControllerBase.SESSION_EVENT_HANDLERS[event.type];
-      if (handler) handler(this, event);
+      const handler = this.sessionEventHandlers[event.type];
+      if (handler) handler(event);
     });
     this._unsub = unsub;
     return unsub;
@@ -2064,9 +2066,9 @@ export class InteractiveControllerBase {
   }
 
   async runCommand(commandId: string, args?: string): Promise<void> {
-    const handler = InteractiveControllerBase.COMMAND_DISPATCH[commandId];
+    const handler = this.commandDispatch[commandId];
     if (handler) {
-      await handler(this, args);
+      await handler(args);
       return;
     }
     this.addToast(`Command "/${commandId}" not yet implemented`, 'info');
@@ -2909,43 +2911,44 @@ export class InteractiveControllerBase {
   }
 
   // Command dispatch table (replaces 30+ case switch → complexity ~1).
-  private static readonly COMMAND_DISPATCH: Record<
+  // Instance property + closure `this` — xem ghi chú ở sessionEventHandlers.
+  private readonly commandDispatch: Record<
     string,
-    (self: InteractiveControllerBase, args?: string) => Promise<void> | void
+    (args?: string) => Promise<void> | void
   > = {
-    quit: (self) => self.handleQuitExit(),
-    exit: (self) => self.handleQuitExit(),
-    tree: (self) => self.handleTree(),
-    fork: (self) => self.handleFork(),
-    trust: (self) => self.handleTrust(),
-    login: (self) => self.handleLoginLogout('login'),
-    logout: (self) => self.handleLoginLogout('logout'),
-    name: (self, args) => self.handleNameCommand(args),
-    session: (self, args) => self.handleNameCommand(args),
-    hotkeys: (self) => self.showHotkeys(),
-    debug: (self) => self.showDebugInfo(),
-    export: (self, args) => self.handleExportCommand(args),
-    import: (self, args) => self.handleImportCommand(args),
-    compact: (self, args) => self.handleCompactCommand(args),
-    reload: (self) => self.handleReloadCommand(),
-    thinking: (self, args) => self.handleThinking(args),
-    help: (self) => self.handleHelp(),
-    copy: (self, args) => self.handleCopy(args),
-    clone: (self) => self.handleClone(),
-    delete: (self) => self.handleDelete(),
-    share: (self) => self.handleShareCommand(),
-    bug: (self, args) => self.handleBugReportCommand(args),
-    'scoped-models': (self) => self.handleScopedModels(),
-    changelog: (self) => self.handleChangelog(),
-    resume: (self) => self.handleResume(),
-    new: (self) => self.handleNew(),
-    settings: (self) => self.handleSettings(),
-    model: (self, args) => self.handleModel(args),
-    sessions: (self, args) => self.handleSessions(args),
-    clear: (self) => self.handleClear(),
-    history: (self) => self.handleHistory(),
-    theme: (self, args) => self.handleTheme(args),
-    tools: (self, args) => self.handleTools(args),
+    quit: () => this.handleQuitExit(),
+    exit: () => this.handleQuitExit(),
+    tree: () => this.handleTree(),
+    fork: () => this.handleFork(),
+    trust: () => this.handleTrust(),
+    login: () => this.handleLoginLogout('login'),
+    logout: () => this.handleLoginLogout('logout'),
+    name: (args) => this.handleNameCommand(args),
+    session: (args) => this.handleNameCommand(args),
+    hotkeys: () => this.showHotkeys(),
+    debug: () => this.showDebugInfo(),
+    export: (args) => this.handleExportCommand(args),
+    import: (args) => this.handleImportCommand(args),
+    compact: (args) => this.handleCompactCommand(args),
+    reload: () => this.handleReloadCommand(),
+    thinking: (args) => this.handleThinking(args),
+    help: () => this.handleHelp(),
+    copy: (args) => this.handleCopy(args),
+    clone: () => this.handleClone(),
+    delete: () => this.handleDelete(),
+    share: () => this.handleShareCommand(),
+    bug: (args) => this.handleBugReportCommand(args),
+    'scoped-models': () => this.handleScopedModels(),
+    changelog: () => this.handleChangelog(),
+    resume: () => this.handleResume(),
+    new: () => this.handleNew(),
+    settings: () => this.handleSettings(),
+    model: (args) => this.handleModel(args),
+    sessions: (args) => this.handleSessions(args),
+    clear: () => this.handleClear(),
+    history: () => this.handleHistory(),
+    theme: (args) => this.handleTheme(args),
+    tools: (args) => this.handleTools(args),
   };
 
   dispose(): void {
