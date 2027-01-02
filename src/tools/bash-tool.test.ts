@@ -1,6 +1,11 @@
 // bash-tool behavioral tests — spawn thật với lệnh ngắn, timeout/abort cấu hình sẵn.
 import { describe, it, expect } from 'vitest';
-import { createBashHandler, createBashToolDefinition, createBashTool, isBashToolResult } from './bash-tool.js';
+import { spawn } from 'child_process';
+import {
+  createBashHandler, createBashToolDefinition, createBashTool, isBashToolResult,
+  trackDetachedChildPid, untrackDetachedChildPid, sweepTrackedPids,
+  getTrackedPidCount, isPidTracked,
+} from './bash-tool.js';
 
 const CWD = process.cwd();
 
@@ -121,5 +126,38 @@ describe('createBashToolDefinition / createBashTool / isBashToolResult', () => {
     expect(isBashToolResult(42)).toBe(false);
     expect(isBashToolResult(null)).toBe(false);
     expect(isBashToolResult({ output: 'x' })).toBe(false);
+  });
+});
+
+// F-30 (AUDIT.md): trackedPids từng tăng vô hạn — detached child giữ pipe mở
+// không fire `close` nên pid nằm lại mãi. Sweep probe signal-0 evict pid chết.
+describe('sweepTrackedPids (F-30 trackedPids leak)', () => {
+  it('evicts a tracked pid whose process has exited', async () => {
+    const child = spawn('true');
+    const deadPid = child.pid;
+    expect(deadPid).toBeDefined();
+    await new Promise<void>((resolve) => child.on('close', () => resolve()));
+    trackDetachedChildPid(deadPid as number);
+    expect(isPidTracked(deadPid as number)).toBe(true);
+    sweepTrackedPids();
+    expect(isPidTracked(deadPid as number)).toBe(false);
+  });
+
+  it('keeps a live pid (self) across sweeps', () => {
+    trackDetachedChildPid(process.pid);
+    sweepTrackedPids();
+    expect(isPidTracked(process.pid)).toBe(true);
+    untrackDetachedChildPid(process.pid);
+    expect(isPidTracked(process.pid)).toBe(false);
+  });
+
+  it('does not accumulate tracked pids across repeated bash runs', async () => {
+    const handler = createBashHandler(CWD);
+    const before = getTrackedPidCount();
+    for (let i = 0; i < 5; i++) {
+      await handler({ command: 'true' }, {} as any);
+    }
+    // Mỗi child thoát + untrack đúng lúc close → set không phình theo số lần chạy.
+    expect(getTrackedPidCount()).toBe(before);
   });
 });

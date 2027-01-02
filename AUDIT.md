@@ -14,8 +14,8 @@
 
 | Nhóm | Số lượng | Mã |
 |------|----------|-----|
-| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 27 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-23, F-24, F-25, F-26, F-27, F-28, F-32, F-33, F-29 (superseded — code path đã xóa) |
-| 🟡 Đã fix một phần | 4 | F-06 (atomic write ✅, lock cross-process ❌), F-09 (tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel vẫn chết), F-10 (/metrics ✅; /health tĩnh, getLogger 0 caller, correlation ID chưa E2E), F-30 (histogram reservoir ✅; UndoStack cap 100 ✅ iter 127; trackedPids sweep ❌) |
+| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 28 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-23, F-24, F-25, F-26, F-27, F-28, F-30, F-32, F-33, F-29 (superseded — code path đã xóa) |
+| 🟡 Đã fix một phần | 3 | F-06 (atomic write ✅, lock cross-process ❌), F-09 (tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel vẫn chết), F-10 (/metrics ✅; /health tĩnh, getLogger 0 caller, correlation ID chưa E2E) |
 | ❌ Còn mở | 4 | F-19, F-31, F-34, F-35 |
 
 *(Sửa lỗi đếm của vòng 2: bảng vòng 2 ghi "17 fix / 16 còn mở" nhưng danh sách ID thực tế là 15 + 2 + 18 = 35 — khớp tổng số findings.)*
@@ -298,7 +298,9 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
   - **Verify (lệnh chạy thật):** `npx vp test run src/llm/providers/` → **116/116 pass** (gồm `regression-stream-cut-toolcall` + `regression-toolcall-longrun` vốn dùng `index: 0` — đi qua đường mới, không regression); `npm run typecheck` exit 0; `npm run check` exit 0 (audit:any **306 = baseline** — code mới dùng `unknown` + interface, không thêm `any`); `npm test` → **5279 pass / 0 fail / 4 skipped** (+5).
   - **Ghi chú:** smell gốc `event-stream.ts` `end()` resolve-thay-vì-reject khi có result lỗi — vẫn còn, đã guard tầng dưới bởi F-02 (ngoài phạm vi fix này, ghi nhận).
 
+- **F-30 — FIXED PHẦN trackedPids (2027-01-02, iteration 133):** `trackedPids` (bash-tool.ts) trước đây là write-only state tăng vô hạn: detached child giữ pipe stdio mở (daemon `setsid` spawn từ lệnh bash) không fire `close` → `releaseBashProcess` không chạy → pid nằm lại mãi. Nay: `sweepTrackedPids()` probe từng pid bằng signal-0 (`process.kill(pid, 0)` — ESRCH = chết → evict; EPERM = sống nhưng không phải con ta → giữ, bảo thủ) và được gọi ở đầu `spawnBashProcess` mỗi lần spawn — set chỉ chứa con thật sự sống, không timer, không giữ event loop. Kèm export `isPidTracked`/`getTrackedPidCount` cho test + observability. Tests: +3 trong `bash-tool.test.ts` (evict pid đã chết qua spawn thật, giữ pid sống self, không tích lũy qua 5 lần chạy bash). **Observation kèm (không sửa — ngoài phạm vi finding):** daemon setsid giữ pipe mở vẫn khiến promise `executeBash` treo sau timeout (killProcessTree chỉ giết được process group) — ứng viên finding mới nếu cần. **F-30 giờ xong cả 3 phần** (histogram reservoir + UndoStack cap iter 127 + trackedPids iter 133).
+
 ### Trạng thái findings sau phụ lục
 
-- **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22, F-23 (2027-01-02).
-- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28; thêm ứng viên attic: `_retryAttempt` dormant từ F-29); Nhóm C — F-19, F-30 (còn trackedPids sweep; histogram/UndoStack đã xong), F-31 (cần quyết định implement/gỡ), F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth). (F-13 đã sửa tại HEAD — xác nhận 2027-01-02; F-33 + UndoStack của F-30 đóng iteration 127; F-29 superseded iteration 127b.)
+- **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22, F-23, F-30 (trackedPids sweep — iteration 133; cả 3 phần xong) (2027-01-02).
+- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28; thêm ứng viên attic: `_retryAttempt` dormant từ F-29); Nhóm C — F-19, F-31 (cần quyết định implement/gỡ), F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth). (F-13 đã sửa tại HEAD — xác nhận 2027-01-02; F-33 + UndoStack của F-30 đóng iteration 127; trackedPids của F-30 đóng iteration 133; F-29 superseded iteration 127b.)

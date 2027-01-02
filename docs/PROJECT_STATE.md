@@ -545,3 +545,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 132 (ENDGAME): interactive-controller-base 653 → **497**, bỏ hết 3 suppression (max-lines / max-lines-per-function / no-empty-function) — **God Object refactor COMPLETE 4/4** (agent-base 367 · agent-loop-base 461 · agent-session-base 452 · interactive-controller-base 497). Slice 7a `interactive-setting-setters.ts`; 7b move methods xuống class cha verbatim (applyTheme+shutdownViaHook → InputPart, setTerminal → StatePart) + xóa 21 dead markers; 7c ctor 131 → 4 `wire*Deps` methods. Verify: typecheck 0; full suite **5285/0/4skipped**; `npm run check` exit 0 (440 files, 0 warnings); audit:any **234 = baseline**. 0 test sửa. Commit `a75ee4c`. TODO lint/code-size hết việc mục tiêu → backlog sang AUDIT.md (F-06/F-19/F-30/F-31 mở).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 133: **F-30 trackedPids sweep** (bash-tool.ts) — `sweepTrackedPids()` probe signal-0 evict pid chết, gọi mỗi spawn; +3 tests (evict/persist/no-accumulate). Full suite **5288/0/4skipped**; check exit 0; audit:any 234 = baseline. AUDIT.md: F-30 đóng cả 3 phần (28 fix / 3 partial / 4 open). Backlog còn lại cần quyết định: F-06 (merge policy), F-19, F-31, F-09/F-10.*

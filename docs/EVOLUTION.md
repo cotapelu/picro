@@ -658,3 +658,10 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Rule mới codify:** move method XUỐNG class cha cùng hierarchy = verbatim, `this.X` giữ nguyên, không cần deps-bag/interface; move LÊN là bất khả (parent không thấy member của child) — handleEscape/queueFollowUp ở lại Base vì gọi runCommand/sendMessage. Public-method extraction có delegate overhead ~30-40%.
 - **Verify:** typecheck 0; `vp lint src/modes/interactive/` exit 0; interactive+web 356/356; full suite **5285 pass / 0 fail / 4 skipped**; `npm run check` exit 0 (440 files, 0 warnings); audit:any **234 = baseline**. 0 test sửa. Commit `a75ee4c`.
 - **Tiếp theo:** TODO lint/code-size hết việc mục tiêu → backlog chuyển sang AUDIT.md findings mở (F-06 lock cross-process cần quyết định merge policy; F-19 extensions API stub; F-31 exportToHtml/Jsonl + mermaid; F-30 trackedPids sweep; F-34/F-35 informational).
+
+## Update (Iteration 133 - 2027-01-02) — F-30: trackedPids sweep (bash-tool resource leak)
+
+- **Done:** `sweepTrackedPids()` trong bash-tool.ts — probe signal-0 (`process.kill(pid, 0)`; ESRCH → evict, EPERM → giữ bảo thủ), gọi ở đầu `spawnBashProcess` mỗi spawn; set bounded bởi số con sống thật, không timer/event-loop handle. Export `isPidTracked`/`getTrackedPidCount` cho test/observability. +3 tests (bash-tool.test.ts).
+- **Observation:** daemon setsid giữ pipe mở vẫn treo promise `executeBash` sau timeout — ghi AUDIT PHỤ LỤC làm ứng viên finding mới (ngoài phạm vi fix).
+- **Verify:** typecheck 0; lint 0; bash-tool 34/34; full suite **5288/0/4skipped**; check exit 0; audit:any 234 = baseline. AUDIT.md: F-30 đóng (28 fix / 3 partial / 4 open).
+- **Next:** backlog AUDIT cần quyết định user — F-06 (chọn merge policy trước khi wire lock), F-19 (API thật vs validate-load), F-31 (implement vs gỡ), F-09/F-10 (wire vs attic).
