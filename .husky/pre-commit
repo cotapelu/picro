@@ -6,7 +6,17 @@ STAGED=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.tsx' | gr
 if [ -n "$STAGED" ]; then
   echo "[pre-commit] lint staged files..."
   # shellcheck disable=SC2086
-  npx vp lint $STAGED
+  LINT_OUT=$(npx vp lint $STAGED 2>&1) && LINT_EXIT=0 || LINT_EXIT=$?
+  if [ "$LINT_EXIT" -ne 0 ]; then
+    printf '%s\n' "$LINT_OUT"
+    # vp lint exit 1 khi TẤT CẢ file staged nằm trong ignorePatterns
+    # (vd commit chỉ sửa vite.config.ts) — "không có gì để lint" không
+    # phải lỗi lint thật; lỗi lint thật vẫn phải chặn commit.
+    case "$LINT_OUT" in
+      *"No files found to lint"*) : ;;
+      *) exit 1 ;;
+    esac
+  fi
 fi
 
 echo "[pre-commit] type-check..."
