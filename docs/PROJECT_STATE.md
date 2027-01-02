@@ -581,3 +581,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 141: **F-19 validate-option FIXED** — `createExtensionAPI` Proxy: member chưa gán → lỗi rõ ràng tại điểm dùng (thay "is not a function" misterious); member đã gán → nguyên văn (test cũ pass không sửa). +5 tests (extensions 113/113; full **5306/0**). AUDIT: 30/3/2/1 — còn mở: F-31, F-19 API thật, G-03 audit trail, F-09/F-10.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 142: **G-03 phần 2 FIXED — deletion audit trail** (`session-deletion-audit.ts`: dòng JSON metadata-only 0600 mỗi lần xóa thành công, best-effort + stderr warn; `PI_DELETION_AUDIT_FILE ?? ~/.pi/agent/deletion-audit.jsonl`; wiring deleteSession capture sessionId trước reset). **GDPR G-01…G-05 đóng toàn bộ.** F-31 survey: cả 3 sub-item cần quyết định user (ghi AUDIT.md). +4 tests (full **5310/0**).*

@@ -17,6 +17,8 @@ import {
 } from "./session-manager-helpers.js";
 // F-06 (AUDIT.md): lock cross-process per session file (append + rewrite).
 import { withSessionFileLock } from "./session-manager-lock.js";
+// G-03 (GDPR accountability): audit trail erasure session (best-effort).
+import { appendDeletionAuditEntry } from "./session-deletion-audit.js";
 import {
   findByLabel as searchFindByLabel,
   findByTypes as searchFindByTypes,
@@ -159,8 +161,7 @@ export class SessionManagerBase {
   protected _rewriteFile(): void {
     if (!this.persist || !this.sessionFile) return;
     const file = this.sessionFile;
-    // F-06: lock + merge disk∩memory (legacy/missing → memory nguyên văn —
-    // resolveSessionRewriteEntries; chống lost update từ memory cũ).
+    // F-06: lock + merge disk∩memory (legacy/missing → memory nguyên văn — resolveSessionRewriteEntries).
     withSessionFileLock(file, () => {
       ioRewriteJsonlFile(file, resolveSessionRewriteEntries(file, this.fileEntries));
     });
@@ -193,6 +194,7 @@ export class SessionManagerBase {
       throw new Error("Cannot delete an in-memory session (no file on disk)");
     }
     const file = this.sessionFile;
+    const deletedSessionId = this.sessionId; // capture trước newSession reset (G-03 audit)
     try {
       unlinkSync(file);
     } catch (err) {
@@ -211,13 +213,14 @@ export class SessionManagerBase {
         { cause: err },
       );
     }
-    // G-01 (GDPR): verify erasure — file tái xuất hiện sau unlink (race) → lỗi
-    // thay vì báo "đã xóa" sai kỳ vọng GDPR.
+    // G-01 (GDPR): verify erasure — file tái xuất hiện sau unlink (race) → lỗi, không báo "đã xóa" giả.
     if (existsSync(file)) {
       throw new Error(
         `Session file "${file}" was recreated right after deletion — erasure incomplete (concurrent write?)`,
       );
     }
+    // G-03 (GDPR accountability): audit trail erasure thành công — best-effort, metadata-only.
+    appendDeletionAuditEntry(deletedSessionId, file);
     return true;
   }
 

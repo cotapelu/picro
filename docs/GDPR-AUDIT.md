@@ -92,3 +92,11 @@
 - **Phát hiện khi reconcile:** `exportSessionToJsonl` có **0 production caller** (chỉ test) — dead code (thuộc F-09). Theo rule "mention, don't delete" (F-09 chờ quyết định) → KHÔNG xóa, chỉ dedup (hàm giờ là thin wrapper). Share flow (`session-share.ts`) vốn không dùng hàm này mà có private implementation riêng — nay cũng đi qua hàm chung.
 - **Verify (lệnh chạy thật):** typecheck 0; lint 0; session-export + session-share + bug-report **45/45**; interactive **328/328**; full suite **5292/0/4skipped** (số lượng không đổi — pure refactor); `npm run check` exit 0; audit:any 234 = baseline. 0 test sửa.
 - **GDPR còn lại:** G-03 audit trail (quyết định retention/PII) — item GDPR mở cuối cùng.
+
+### Update (iteration 142 — 2027-01-02): G-03 phần 2 — deletion audit trail (GDPR accountability)
+
+- **G-03 — ĐÓNG TOÀN PHẦN (iteration 142):** `session-deletion-audit.ts` — `appendDeletionAuditEntry(sessionId, sessionFile)` ghi một dòng JSON `{timestamp, sessionId, sessionFile, action:"delete"}` mỗi lần xóa thành công — **metadata-only** (data minimization, không nội dung session); mode 0600; **best-effort** (lỗi audit không block erasure — ý định tường minh của user; warn to stderr khi fail). Path: `PI_DELETION_AUDIT_FILE ?? ~/.pi/agent/deletion-audit.jsonl` (pattern crash-log.ts `PI_CRASH_LOG_DIR`). **Retention: vĩnh viễn** (một dòng mỗi lần xóa — rất nhỏ; judgment call có ghi chú + reversible).
+- **Wiring:** `deleteSession()` (session-manager-core.ts) — capture `sessionId` **trước** khi `newSession()` reset (dòng audit phải mang id phiên bị xóa, không phải id mới); chỉ ghi audit sau khi verify erasure G-01 pass (erasure thành công). HTTP/RPC mode không có delete path (xác nhận ở G-03 phần 1) → `/delete` TUI là đường duy nhất, coverage trọn vẹn.
+- **Known limitation (ghi trong module header):** edge G-04 (reset fail sau unlink) / G-01 (file tái xuất hiện) throw trước khi audit ghi → erasure edge-case không có trail; error message caller-side đã nói rõ sự thật, gap gần-bất-khả nên chấp nhận.
+- **Tests:** +4 `session-deletion-audit.test.ts` (unit: metadata-only + 0600 / best-effort + stderr warn; integration: sessionId đúng bị xóa + failed delete không ghi trail). session-manager suite **172/172**; full suite **5310/0/4skipped**.
+- **GDPR: TOÀN BỘ G-01…G-05 ĐÓNG** (G-03 = phần 1 cảnh báo iter 136 + phần 2 trail iter 142).

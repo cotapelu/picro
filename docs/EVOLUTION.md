@@ -713,3 +713,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** createExtensionAPI Proxy (member chưa gán → throw lỗi rõ; đã gán → nguyên văn — backward-compat test cũ; then/symbol guard). +5 tests. AUDIT: F-19 → 🟡 partial (API thật chờ surface decision).
 - **Verify:** typecheck 0; lint 0; extensions 113/113; full suite 5306/0/4skipped; check exit 0; audit:any 234 = baseline.
 - **Next:** F-31 (implement/gỡ); F-19 API thật; G-03 audit trail; F-09/F-10; HTTP ?token= + stdout-token.
+
+## Update (Iteration 142 - 2027-01-02) — G-03 phần 2: deletion audit trail (GDPR đóng toàn bộ)
+
+- **Done:** session-deletion-audit.ts (appendDeletionAuditEntry — metadata-only, 0600, best-effort + stderr warn, env override pattern crash-log). deleteSession capture sessionId trước reset; audit sau verify G-01. +4 tests. GDPR G-01-G-05 đóng toàn bộ. F-31 survey: 3 sub-item đều cần quyết định user (dead code / dependency / security surface).
+- **Verify:** typecheck 0; lint 0; session-manager 172/172; full suite 5310/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** F-31, F-19 API thật, F-09/F-10, HTTP ?token= + stdout-token — toàn bộ chờ quyết định user.

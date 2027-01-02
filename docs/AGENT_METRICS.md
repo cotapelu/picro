@@ -2769,3 +2769,10 @@ management, and OOM safeguards all ported and working.
 - **AUDIT.md:** F-19 → 🟡 partial (validate-option đóng; API thật + createCommandContext stub + context stub values còn mở — ghi rõ). Bảng: 30/3/2/1.
 - **Verification (lệnh chạy thật):** typecheck 0; lint 0; extensions **113/113** (+5, 0 test cũ sửa); full suite **5306 pass / 0 fail / 4 skipped** (5301→5306); `npm run check` exit 0; audit:any **234 = baseline**.
 - **Còn lại:** F-31 (implement/gỡ); F-19 API thật (surface); G-03 audit trail; F-09/F-10; HTTP `?token=` + stdout-token.
+
+### Iteration 142 (2027-01-02) — G-03 phần 2: deletion audit trail (GDPR đóng toàn bộ) + F-31 survey
+
+- **Done G-03 phần 2:** `session-deletion-audit.ts` — `appendDeletionAuditEntry(sessionId, sessionFile)` ghi một dòng JSON `{timestamp, sessionId, sessionFile, action:"delete"}` mỗi lần xóa thành công; metadata-only (data minimization); 0600; best-effort (lỗi audit không block erasure + warn stderr to). Path `PI_DELETION_AUDIT_FILE ?? ~/.pi/agent/deletion-audit.jsonl` (pattern crash-log.ts). Retention vĩnh viễn (judgment call, ghi chú + reversible). Wiring `deleteSession()`: capture sessionId **trước** newSession reset; chỉ ghi sau verify G-01. Edge G-04/G-01 throw trước audit → ghi nhận limitation (gap gần-bất-khả). +4 tests (unit metadata/0600 + best-effort/stderr; integration sessionId đúng + failed-delete không ghi). **GDPR G-01…G-05 đóng toàn bộ.**
+- **Done F-31 survey (không sửa code — ghi AUDIT.md):** (a) exportToHtml/Jsonl = 0 production caller → dead code (F-09 attic decision); (b) mermaid = dependency mới hay gỡ setting (sản phẩm); (c) pi install/remove = bật cài package npm = security surface (sản phẩm/security). Cả 3 chờ user.
+- **Verification (lệnh chạy thật):** typecheck 0; lint 0; session-manager suites **172/172** (+4); full suite **5310 pass / 0 fail / 4 skipped** (5306→5310); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
+- **Còn lại:** F-31, F-19 API thật, F-09/F-10, HTTP `?token=` + stdout-token — toàn bộ chờ quyết định user (survey iter 142 ghi rationale từng mục).
