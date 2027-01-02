@@ -3,6 +3,25 @@
 // Controller orchestrator với ~30 public API method cho UI contract.
 // Tách pure helpers ra file riêng (interactive-*-helpers.ts) để giảm complexity của từng method.
 
+// TẮT theo-file 4 rule dưới đây — mỗi cái là pattern CỐ Ý của file này, có
+// kiểm chứng (rule vẫn bật nguyên trên toàn repo):
+//
+// 1. no-unused-private-class-members — FALSE POSITIVE: 46 handler private
+//    (handleAgentStart, handleTree, showHotkeys…) được dispatch qua 2 bảng
+//    static (SESSION_EVENT_HANDLERS ~dòng 455, COMMAND_DISPATCH ~dòng 2892)
+//    theo mẫu `self.handleX()` trong static initializer. oxlint không đếm tham
+//    chiếu qua binding `self` (chỉ thấy `this.X`) nên báo "unused" sai — TS +
+//    runtime chứng minh chúng sống: subscribeToSession()/runCommand() dispatch
+//    qua `handler(this, event)`. Đã thử XÓA 46 method → tsc fail tại các dòng
+//    dispatch (Property 'handleHistory' does not exist…) → khôi phục.
+// 2. max-lines / max-lines-per-function — base class CỐ Ý lớn (~2950 dòng):
+//    sản phẩm của refactor(base 6/8) tách InteractiveController thành
+//    base+subclass; phần lớn logic nằm ở subclass. Chia nhỏ tiếp là một
+//    refactor task riêng, không phải lỗi của file này.
+// 3. no-empty-function — no-op CỐ Ý (fallbackTerminal mặc định, ignoreSigint…):
+//    callback rỗng để khớp interface / bỏ qua sự kiện có chủ đích.
+/* eslint-disable no-unused-private-class-members, max-lines, max-lines-per-function, no-empty-function */
+
 import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
 import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
