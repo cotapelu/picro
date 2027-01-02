@@ -38,6 +38,8 @@ import { AgentSessionToolingPart } from "./agent-session-tooling-part.js";
 import { navigateTreeTo, type NavigateTreeOptions, type NavigateTreeResult } from "./agent-session-tree.js";
 // Iteration 130f slice 4c: compaction → agent-session-compaction.ts (deps-bag functions).
 import { compactSession, checkCompaction, runAutoCompaction as runAutoCompactionModule, type CompactionDeps } from "./agent-session-compaction.js";
+// Iteration 130g slice 4d-1: agent event handling → agent-session-events.ts (deps-bag).
+import { handleAgentEvent, processAgentEvent, type AgentEventDeps } from "./agent-session-events.js";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../runtime/auth-guidance.js";
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "./model-registry.js";
@@ -74,11 +76,6 @@ import {
   getUserMessageText,
   extractUserMessageText,
   findLastAssistantInMessages,
-  mapMessageAndTurnEvents,
-  mapAgentStartEndEvents,
-  mapToolExecutionEvents,
-  mapErrorEvent,
-  mapMemoryRetrieveEvent,
 } from "./agent-session-helpers.js";
 
 // ============================================================================
@@ -126,6 +123,9 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   /** Iteration 130f slice 4c: compaction deps bag (gán trong _initFromConfig). */
   private _compactionDeps!: CompactionDeps;
 
+  /** Iteration 130g slice 4d-1: agent event deps bag (gán TRƯỚC _createEmitterAndSubscribeAgent). */
+  private _eventsDeps!: AgentEventDeps;
+
   /**
    * Create a new AgentSession.
    *
@@ -164,6 +164,9 @@ export class AgentSessionBase extends AgentSessionToolingPart {
     this._enablePerformanceTracking = config.enablePerformanceTracking ?? false;
     this._maybeCreatePerformanceTracker();
 
+    // Event deps PHẢI sẵn trước khi subscribe agent (event có thể tới ngay).
+    this._eventsDeps = this._buildEventsDeps();
+
     this._createEmitterAndSubscribeAgent();
 
     // Register tools
@@ -180,7 +183,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
     this._compactionDeps = this._buildCompactionDeps();
   }
 
-
   /** Iteration 130f slice 4c: compaction body → agent-session-compaction.ts (deps bag). */
   async compact(): Promise<void> {
     return compactSession(this._compactionDeps);
@@ -194,6 +196,41 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    *  white-box test seam (tests spy/replace session._runAutoCompaction ×16). */
   private async _runAutoCompaction(reason: 'overflow' | 'threshold', willRetry: boolean): Promise<void> {
     return runAutoCompactionModule(this._compactionDeps, reason, willRetry);
+  }
+
+  /** Iteration 130g slice 4d-1: event deps bag — mọi seam trỏ về instance. */
+  private _buildEventsDeps(): AgentEventDeps {
+    return {
+      emit: (event) => this._emit(event),
+      sessionManager: this.sessionManager,
+      syncAgentState: () => { this._agentState = this.agent.getState(); },
+      getExtensionRunner: () => this._extensionRunner,
+      convertAgentEventToExtensionEvent: (event) => this._convertAgentEventToExtensionEvent(event),
+      createRetryPromiseForAgentEnd: (event) => this._createRetryPromiseForAgentEnd(event),
+      emitQueueUpdate: () => this._emitQueueUpdate(),
+      getSteeringMessages: () => this._steeringMessages,
+      getFollowUpMessages: () => this._followUpMessages,
+      getOverflowRecoveryAttempted: () => this._overflowRecoveryAttempted,
+      setOverflowRecoveryAttempted: (v) => { this._overflowRecoveryAttempted = v; },
+      getLastAssistant: () => this._lastAssistantMessage,
+      setLastAssistant: (m) => { this._lastAssistantMessage = m; },
+      getRetryAttempt: () => this._retryAttempt,
+      setRetryAttempt: (v) => { this._retryAttempt = v; },
+      getCurrentRetryRequestId: () => this._currentRetryRequestId,
+      setCurrentRetryRequestId: (v) => { this._currentRetryRequestId = v; },
+      getCurrentRetryCircuitBreakerKey: () => this._currentRetryCircuitBreakerKey,
+      setCurrentRetryCircuitBreakerKey: (v) => { this._currentRetryCircuitBreakerKey = v; },
+      getRetryAborted: () => this._retryAborted,
+      setRetryAborted: (v) => { this._retryAborted = v; },
+      isRetryableError: (message) => this._isRetryableError(message),
+      handleRetryableError: (message) => this._handleRetryableError(message),
+      resolveRetry: () => this._resolveRetry(),
+      flushPendingBashMessages: () => this._flushPendingBashMessages(),
+      getPerformanceTrackingEnabled: () => this._enablePerformanceTracking,
+      getPerformanceTracker: () => this._performanceTracker,
+      getCompactionConfig: () => this._config.compaction,
+      checkCompaction: (message, skipAbortedCheck) => this._checkCompaction(message, skipAbortedCheck),
+    };
   }
 
   /** Iteration 130f slice 4c: compaction deps bag — getters vì _model/_agentState
@@ -224,7 +261,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
       runAutoCompaction: (reason, willRetry) => this._runAutoCompaction(reason, willRetry),
     };
   }
-
 
   private _createEmitterAndSubscribeAgent(): void {
     // Subscribe to agent events for internal handling
@@ -656,75 +692,11 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   }
 
   private _handleAgentEvent = (event: any): void => {
-    // Sync agent state to session state
-    this._agentState = this.agent.getState();
-
-    // Create retry promise synchronously
-    this._createRetryPromiseForAgentEnd(event);
-
-    // Emit to extension runner if available
-    if (this._extensionRunner) {
-      const extEvent = this._convertAgentEventToExtensionEvent(event);
-      if (extEvent) {
-        this._extensionRunner.emit(extEvent).catch(() => { /* fire-and-forget: lỗi thông báo extension không được phá luồng sự kiện chính */ });
-      }
-    }
-
-    this._forwardAgentEventToSessionListeners(event);
-    // Process event internally (uses colon event types)
-    void this._processAgentEvent(event);
+    // Iteration 130g slice 4d-1: body → agent-session-events.ts (deps bag,
+    // seam-preserving: syncAgentState/callbacks trỏ về instance).
+    handleAgentEvent(this._eventsDeps, event);
   };
 
-  private _forwardAgentEventToSessionListeners(event: any): void {
-    // Forward events to session listeners for UI (convert colon events to underscore)
-    if (
-      event.type === 'message:start' ||
-      event.type === 'message:end' ||
-      event.type === 'message:update' ||
-      event.type === 'agent:start' ||
-      event.type === 'agent:end' ||
-      event.type === 'turn:start' ||
-      event.type === 'turn:end' ||
-      event.type === 'tool:call:start' ||
-      event.type === 'tool:call:end' ||
-      event.type === 'tool:progress' ||
-      event.type === 'tool:error' ||
-      event.type === 'error' ||
-      event.type === 'memory:retrieve'
-    ) {
-      const converted: any = { timestamp: event.timestamp };
-      let type = event.type.replace(':', '_');
-
-      type = this._mapMessageAndTurnEvents(event, converted, type);
-      type = this._mapAgentStartEndEvents(event, converted, type);
-      type = this._mapToolExecutionEvents(event, converted, type);
-      type = this._mapErrorEvent(event, converted, type);
-      type = this._mapMemoryRetrieveEvent(event, converted, type);
-
-      converted.type = type;
-      this._emit(converted);
-    }
-  }
-
-  private _mapMessageAndTurnEvents(event: any, converted: any, type: string): string {
-    return mapMessageAndTurnEvents(event, converted, type);
-  }
-
-  private _mapAgentStartEndEvents(event: any, converted: any, type: string): string {
-    return mapAgentStartEndEvents(event, converted, type);
-  }
-
-  private _mapToolExecutionEvents(event: any, converted: any, type: string): string {
-    return mapToolExecutionEvents(event, converted, type);
-  }
-
-  private _mapErrorEvent(event: any, converted: any, type: string): string {
-    return mapErrorEvent(event, converted, type);
-  }
-
-  private _mapMemoryRetrieveEvent(event: any, converted: any, type: string): string {
-    return mapMemoryRetrieveEvent(event, converted, type);
-  }
   // =========================================================================
   // Agent Connection Management
   // =========================================================================
@@ -741,41 +713,10 @@ export class AgentSessionBase extends AgentSessionToolingPart {
     this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
   }
 
-  private async _processAgentEvent(event: any): Promise<void> {
-    // Reset retry abort flag when retry ends
-    if (event.type === 'auto_retry_end') {
-      this._retryAborted = false;
-    }
-
-    // Streaming runs emit `message`; non-streaming runs emit `turn`. Both name the
-    // same payload, and reading only `turn` dropped every streamed turn from
-    // persistence, auto-retry bookkeeping and queue draining.
-    const speaker: any = event.turn || event.message;
-
-    // When a user message starts, check queue and remove it
-    if (event.type === "message:start" && speaker?.role === "user") {
-      this._handleUserMessageQueueRemoval(speaker);
-    }
-
-    // Emit to listeners (skip colon events and raw error—already converted)
-    if (!event.type.includes(':') && event.type !== 'error') {
-      this._emit(event);
-    }
-
-    // Handle session persistence
-    if (event.type === "message:end" && speaker) {
-      this._handleMessageEndPersistence(speaker);
-    }
-
-    this._persistErrorEventForForensics(event);
-
-    // Check auto-retry and auto-compaction after agent completes
-    if (event.type === "agent:end" && this._lastAssistantMessage) {
-      const msg = this._lastAssistantMessage;
-      this._lastAssistantMessage = undefined;
-
-      await this._handleAgentEndCompleted(msg);
-    }
+  // protected (không private): class không còn gọi internally sau khi tách
+  // module, nhưng test white-box gọi trực tiếp (×45) — precedent iter 124.
+  protected async _processAgentEvent(event: any): Promise<void> {
+    return processAgentEvent(this._eventsDeps, event);
   }
 
   /**
@@ -787,91 +728,9 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * (no role), so they never leak into the LLM context. Best-effort: a
    * persistence failure must not break the event flow.
    */
-  private _persistErrorEventForForensics(event: any): void {
-    if (event.type !== "error" || typeof event.message !== "string" || event.message.length === 0) {
-      return;
-    }
-    try {
-      this.sessionManager.appendCustomEntry("agent_error", {
-        message: event.message,
-        round: event.round,
-        ...(typeof event.stack === "string" ? { stack: event.stack } : {}),
-      });
-    } catch {
-      // Best-effort: persistence failure must not break the event flow.
-    }
-  }
 
-  private _handleUserMessageQueueRemoval(speaker: any): void {
-    this._overflowRecoveryAttempted = false;
-    const messageText = this._getUserMessageText(speaker);
-    if (messageText) {
-      const steeringIndex = this._steeringMessages.indexOf(messageText);
-      if (steeringIndex !== -1) {
-        this._steeringMessages.splice(steeringIndex, 1);
-        this._emitQueueUpdate();
-      } else {
-        const followUpIndex = this._followUpMessages.indexOf(messageText);
-        if (followUpIndex !== -1) {
-          this._followUpMessages.splice(followUpIndex, 1);
-          this._emitQueueUpdate();
-        }
-      }
-    }
-  }
-
-  private _handleMessageEndPersistence(speaker: any): void {
-    if (speaker.role === "user" || speaker.role === "assistant" || speaker.role === "tool") {
-      this.sessionManager.appendMessage(speaker);
-    }
-
-    if (speaker.role === "assistant") {
-      this._lastAssistantMessage = speaker;
-      const assistantMsg = speaker;
-      if (assistantMsg.stopReason !== "error") {
-        this._overflowRecoveryAttempted = false;
-      }
-
-      if (assistantMsg.stopReason !== "error" && this._retryAttempt > 0) {
-        this._emit({
-          type: "auto_retry_end",
-          success: true,
-          attempt: this._retryAttempt,
-          requestId: this._currentRetryRequestId,
-          circuitBreakerKey: this._currentRetryCircuitBreakerKey,
-        });
-        this._retryAttempt = 0;
-        this._currentRetryRequestId = undefined;
-        this._currentRetryCircuitBreakerKey = undefined;
-      }
-    }
-  }
-
-  private async _handleAgentEndCompleted(message: any): Promise<void> {
-    if (this._isRetryableError(message)) {
-      const didRetry = await this._handleRetryableError(message);
-      if (didRetry) return;
-    }
-
-    this._resolveRetry();
-
-    // Flush any pending bash messages from streaming
-    this._flushPendingBashMessages();
-
-    // Record performance metrics if tracking enabled
-    if (this._enablePerformanceTracking && this._performanceTracker) {
-      this._performanceTracker.record();
-    }
-
-    // Auto-compaction if enabled (handles both overflow and threshold)
-    const compactionConfig = this._config.compaction ?? {};
-    const autoCompact = compactionConfig.autoCompact !== false; // default true
-    if (autoCompact && message) {
-      await this._checkCompaction(message, false);
-    }
-  }
-
-  private _getUserMessageText(message: any): string {
+  // protected: test white-box gọi trực tiếp (×8) — precedent iter 124.
+  protected _getUserMessageText(message: any): string {
     return getUserMessageText(message);
   }
 
