@@ -460,3 +460,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Breakpoint đã gặp:** thêm superclass giữa chừng → TS17009 (super() phải gọi trước `this` trong derived constructor) — 147 test fail tức thì; fix 1 dòng super(). Bài học: hierarchy change = chạy test NGAY slice đó, đừng gộp nhiều slice.
 - **Tooling note:** edit tool atomic-fail khi oldText lệch 1 token (thiếu `async`/frase comment) — verify text bằng sed/grep trước khi edit block dài; block >100 dòng nên dùng line-range deletion (sed -i bottom-up) thay vì text match.
 - **Verification:** agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.
+
+## Update (Iteration 129 - 2027-01-02) — agent-loop-base split 1866→461 (5 files)
+
+- **Pattern validated (file 3-4):** khi tổng nội dung class > capacity 3×500 (trừ overhead) → KHÔNG thêm lớp kế thừa thứ 3 (rule >2 levels) — tách FLAT module: pure functions + `deps`-bag functions (state mutate-in-place giữ reference semantics). Stream-event functions + initializeExecution đi đường này.
+- **Bẫy TS:** interface không khai báo protected member được → instance có protected method không gán được cho host-interface (TS2345). Thay thế: deps bag tường minh, hoặc làm method public, hoặc giữ orchestration ở class con.
+- **Tooling (quan trọng):** script sinh code phải validate bằng test GIỮA các slice — 2 lỗi lớn (brace-matching multi-line signature; quên wire extends) đều hiện ra <1 phút qua `npx vp test run src/agent/` (146 fail tức thì), không lan sang slice sau. `git checkout -- <file>` rollback slice nhanh khi file đã commit.
+- **Blank-line hygiene:** method xóa để lại vùng blank lớn + orphan JSDoc → collapse `\n{3,}` → `\n\n` sau mỗi batch xóa (giảm ~30 dòng "free" trong file này).
+- **Verification:** agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.

@@ -7,8 +7,6 @@
  * Thin subclass over AgentLoopBase (agent-loop-base.ts). Kept as separate class
  * for backward-compatible `export { AgentLoop }`.
  */
-/* eslint-disable complexity, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
-
 import { AgentLoopBase } from "./agent-loop-base.js";
 
 // Re-export for backward compatibility (index.ts imports from './agent-loop.js')

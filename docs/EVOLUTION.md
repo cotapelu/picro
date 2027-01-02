@@ -627,3 +627,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** agent-base.ts 1043 → 367 qua hierarchy AgentBase ← AgentRunPart ← AgentLlmPart + agent-helpers.ts (13 pure functions). Bỏ max-lines + complexity suppression trên agent-base. Pattern đã validate: instance members trên instance → white-box test không vỡ.
 - **Verify:** typecheck 0; agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.
 - **Next (cùng task):** agent-loop-base (1866) → agent-session-base (2563) → interactive-controller-base (2961) theo cùng pattern; ưu tiên dedup trước khi move; kiểm tra white-box access trước khi chọn composition.
+
+## Update (Iteration 129 - 2027-01-02) — agent-loop-base split (TODO base-class task, file 2/4)
+
+- **Done:** agent-loop-base.ts 1866 → 461 qua hierarchy AgentLoopBase ← AgentLoopStreamPart ← AgentLoopCorePart + 2 flat modules (agent-loop-helpers, agent-loop-stream-support). Pattern mới validated: class quá tightly coupled cho 3×500 → flat support module với deps-protocol function thay vì lớp kế thừa thứ 3.
+- **Verify:** typecheck 0; agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.
+- **Next (cùng task):** agent-session-base (2563) → interactive-controller-base (2961). white-box access agent-session cực nặng (_agentState ×63, _retryPromise ×25, ...) — khảo sát kỹ trước khi chọn inheritance vs flat module.
