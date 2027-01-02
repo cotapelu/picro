@@ -536,7 +536,7 @@ describe('HttpServer — WebSocket handshake auth (first-message auth, F-11)', (
    */
   const handshake = (
     port: number,
-    opts: { auth?: 'right' | 'wrong' | null; waitForClose?: boolean; graceMs?: number } = {},
+    opts: { auth?: 'right' | 'wrong' | null; waitForClose?: boolean; graceMs?: number; sendOnOpen?: (ws: NodeWebSocket) => void } = {},
   ): Promise<{ ws: NodeWebSocket; code: number | null; first: any }> =>
     new Promise((resolve) => {
       const { auth = 'right', waitForClose = false, graceMs = 4500 } = opts;
@@ -562,7 +562,9 @@ describe('HttpServer — WebSocket handshake auth (first-message auth, F-11)', (
       });
       ws.on('error', () => {});
       ws.on('open', () => {
-        if (auth === 'right') {
+        if (opts.sendOnOpen) {
+          opts.sendOnOpen(ws);
+        } else if (auth === 'right') {
           ws.send(JSON.stringify({ type: 'auth', token: TOKEN }));
         } else if (auth === 'wrong') {
           ws.send(JSON.stringify({ type: 'auth', token: 'WRONG' }));
@@ -592,6 +594,25 @@ describe('HttpServer — WebSocket handshake auth (first-message auth, F-11)', (
     const authOk = await next((m) => m.type === 'auth' && m.ok === true);
     expect(authOk.ok).toBe(true);
     ws.close();
+  });
+
+  it('client chưa auth gửi message KHÁC (không phải auth) → "Authentication required" + close 1008', { timeout: 10000 }, async () => {
+    const port = await startServer();
+    // Thuộc tính bảo mật cốt lõi (gate handleWebSocketAuth): mọi message từ
+    // client chưa auth đều bị từ chối + close — không action nào chạy được.
+    const { code, first } = await handshake(port, {
+      auth: null,
+      waitForClose: true,
+      graceMs: 9000,
+      sendOnOpen: (ws) => {
+        // Gửi một action thật (không phải auth) ngay khi mở kết nối.
+        ws.send(JSON.stringify({ type: 'get_status' }));
+      },
+    });
+    expect(first).toMatchObject({ type: 'auth', ok: false, error: 'Authentication required' });
+    expect(code).toBe(1008);
+    // Server còn sống sau khi từ chối.
+    expect((await getJson(port, '/health')).status).toBe(200);
   });
 
   it('n lần auth sai rồi auth đúng vẫn được (không hỏng trạng thái server)', { timeout: 15000 }, async () => {

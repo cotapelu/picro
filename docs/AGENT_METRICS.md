@@ -2730,3 +2730,11 @@ management, and OOM safeguards all ported and working.
 - **G-03 phần 2 (audit trail) — mở, ghi 3 options vào GDPR-AUDIT.md phụ lục** (structured log / file chuyên dụng / event-recorder) — cần quyết định retention/PII, không safe default rõ ràng.
 - **Verification (lệnh chạy thật):** typecheck exit 0; lint 2 file exit 0; interactive **328/328**; full suite **5290 pass / 0 fail / 4 skipped**; `npm run check` exit 0; audit:any **234 = baseline**. 0 test mới (mở rộng assertion), 0 test cũ sửa hành vi.
 - **Còn lại:** G-03 audit trail (quyết định), G-04/G-05 (P3, mỗi cái 2 hướng sửa); F-06/F-19/F-31/F-09/F-10 chờ user.
+
+### Iteration 137 (2027-01-02) — F-11 residual (WS first-message auth): verify + reconcile (lần 3 pattern F-13)
+
+- **Done reconciliation:** ghi chú residual "WS handshake vẫn ?token=" STALE — verify tại HEAD: server `handleUnauthWsConnection` KHÔNG nhận `?token=` ở handshake (mọi kết nối chờ first-message auth 5s → close 1008); gate `handleWebSocketAuth` chạy cho MỌI message (unauth gửi action → "Authentication required" + close, không action nào chạy); bridge dùng WS URL không token + gửi auth trên onopen. **Fix đã đủ từ trước — docs chưa reconcile (lần 3 sau F-13/G-01G-02).**
+- **Done test:** +1 test thuộc tính cốt lõi thiếu coverage: unauth client gửi `get_status` → `{auth, ok:false, "Authentication required"}` + close 1008 + server sống (mở rộng helper handshake với `sendOnOpen(ws)`). Pass ngay lần đầu (property đã có trong code — test chứng minh, không phải bugfix). http-server suite **92/92**.
+- **Ghi nhận không sửa:** stdout token (http/rpc) = accepted-by-design (kênh giao token duy nhất cho client ngoài, lý do trong code); HTTP `?token=` = nợ kỹ thuật có ghi nhận (bỏ = coordinated deprecation). Cả 2 = quyết định sản phẩm/vận hành.
+- **Verification (lệnh chạy thật):** typecheck exit 0; http-server.test.ts **92/92** (+1); full suite **5291 pass / 0 fail / 4 skipped** (5290→5291); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
+- **Còn lại:** G-03 audit trail, G-04/G-05; F-06/F-19/F-31/F-09/F-10; HTTP `?token=` deprecation + stdout-token distribution (quyết định).

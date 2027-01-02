@@ -561,3 +561,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 136: **G-03 phần 1 FIXED** — `/delete` thành công cảnh báo "các bản đã export/share vẫn chứa dữ liệu" (toast warning, handleDelete). Scope survey: HTTP/RPC không có delete path. Tests mở rộng 2 (328/328 interactive; full 5290/0). G-03 audit trail mở (3 options trong GDPR-AUDIT.md — cần quyết định retention); G-04/G-05 P3.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 137: **F-11 residual (WS first-message auth) VERIFIED FIXED** — reconciliation lần 3 (pattern F-13): server KHÔNG nhận `?token=` ở WS handshake; gate mọi message (unauth action → "Authentication required" + close 1008); bridge dùng URL không token. +1 test thuộc tính cốt lõi (92/92). Stdout token = accepted-by-design; HTTP `?token=` = nợ kỹ thuật (quyết định).*

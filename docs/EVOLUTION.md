@@ -683,3 +683,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** toast 'warning' sau /delete thành công (bản export/share vẫn chứa dữ liệu — xóa thủ công). HTTP/RPC không có delete path → 1 chỗ sửa. +2 assertion tests. G-03 audit trail: 3 options ghi phụ lục, chờ quyết định retention/PII.
 - **Verify:** typecheck 0; lint 0; interactive 328/328; full suite 5290/0/4skipped; check exit 0; audit:any 234 = baseline.
 - **Next:** G-03 audit trail (quyết định), G-04/G-05 (P3); F-06/F-19/F-31/F-09/F-10 chờ user.
+
+## Update (Iteration 137 - 2027-01-02) — F-11 residual WS first-message auth: verify + reconcile
+
+- **Done:** residual "WS handshake vẫn ?token=" STALE (lần 3 pattern F-13) — verify: handshake không nhận token URL; gate handleWebSocketAuth cho MỌI message; bridge URL không token + first-message auth. +1 test unauth-non-auth-message (92/92). Stdout token accepted-by-design; HTTP ?token= nợ kỹ thuật — cả 2 chờ quyết định.
+- **Verify:** typecheck 0; http-server 92/92; full suite + check — xem AGENT_METRICS iter 137.
+- **Next:** G-03 audit trail, G-04/G-05; F-06/F-19/F-31/F-09/F-10; HTTP ?token= deprecation + stdout-token distribution (quyết định).
