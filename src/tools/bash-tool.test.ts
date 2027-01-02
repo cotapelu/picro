@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawn } from 'child_process';
 import {
-  createBashHandler, createBashToolDefinition, createBashTool, isBashToolResult,
+  createBashHandler, createBashToolDefinition, createBashTool, isBashToolResult, executeBash,
   trackDetachedChildPid, untrackDetachedChildPid, sweepTrackedPids,
   getTrackedPidCount, isPidTracked,
 } from './bash-tool.js';
@@ -160,4 +160,20 @@ describe('sweepTrackedPids (F-30 trackedPids leak)', () => {
     // Mỗi child thoát + untrack đúng lúc close → set không phình theo số lần chạy.
     expect(getTrackedPidCount()).toBe(before);
   });
+});
+
+// F-new (AUDIT.md PHỤ LỤC): trước fix, executeBash chờ trọn đời daemon setsid
+// giữ pipe mở vì `close` chỉ fire khi stdio streams đóng — timeout không ràng
+// buộc được chờ. Nay: kill + grace POST_KILL_GRACE_MS rồi force-resolve.
+describe('executeBash post-kill grace (F-new)', () => {
+  it('bounds the wait after timeout when a setsid daemon holds the pipes open', async () => {
+    const t0 = Date.now();
+    const result = await executeBash('echo pre-daemon; setsid sleep 8 & exit 0', CWD, { timeout: 1 });
+    const elapsed = Date.now() - t0;
+    // timeout 1s + grace 2s ≈ 3s « 8s đời daemon — pre-fix chờ ~8s (close);
+    // assert < 6s phân biệt rõ hai đường, margin 2x cho CI chậm.
+    expect(elapsed).toBeLessThan(6000);
+    expect(result.details.timedOut).toBe(true);
+    expect(result.output).toContain('pre-daemon');
+  }, 15_000);
 });

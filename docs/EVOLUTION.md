@@ -665,3 +665,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Observation:** daemon setsid giữ pipe mở vẫn treo promise `executeBash` sau timeout — ghi AUDIT PHỤ LỤC làm ứng viên finding mới (ngoài phạm vi fix).
 - **Verify:** typecheck 0; lint 0; bash-tool 34/34; full suite **5288/0/4skipped**; check exit 0; audit:any 234 = baseline. AUDIT.md: F-30 đóng (28 fix / 3 partial / 4 open).
 - **Next:** backlog AUDIT cần quyết định user — F-06 (chọn merge policy trước khi wire lock), F-19 (API thật vs validate-load), F-31 (implement vs gỡ), F-09/F-10 (wire vs attic).
+
+## Update (Iteration 134 - 2027-01-02) — F-36: executeBash treo sau timeout (grace-resolve) + F-34/F-35 accepted
+
+- **Done:** F-36 — sau kill (timeout/abort) arm `POST_KILL_GRACE_MS=2000`; hết grace mà `close` chưa tới (daemon setsid giữ pipe mở) → force-resolve 128+signum, guard `settled`, PID giữ cho sweep. Repro 5017ms → 3010ms. Refactor lint-driven: `bash-pid-tracker.ts` (57) + `runBashChild(BashRunConfig)` (bash-tool 499). F-34/F-35 → ACCEPTED/informational theo chính kết luận audit.
+- **Verify:** typecheck 0; lint src/tools 0; bash-tool 35/35; full suite **5289/0/4skipped**; check exit 0; audit:any 234 = baseline. AUDIT.md: 29/3/2/2.
+- **Next:** F-06 (merge policy), F-19, F-31, F-09/F-10 — chờ quyết định user; không safe default cho merge policy semantics.

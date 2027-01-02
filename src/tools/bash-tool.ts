@@ -15,6 +15,9 @@ import { join } from "path";
 import { truncateHead } from '../utils/truncate.js';
 import { filterDangerousEnv } from '../utils/dangerous-env.js';
 import type { ToolDefinition, ToolHandler, ToolContext } from '../agent/index.js';
+// F-30: pid tracking → bash-pid-tracker.ts (iter 134); re-export giữ import surface cũ.
+import { trackDetachedChildPid, untrackDetachedChildPid, sweepTrackedPids } from "./bash-pid-tracker.js";
+export { trackDetachedChildPid, untrackDetachedChildPid, sweepTrackedPids, getTrackedPidCount, isPidTracked } from "./bash-pid-tracker.js";
 
 const RANDOM_STRING_RADIX = 36;
 const RANDOM_ID_START = 2;
@@ -40,6 +43,11 @@ const MS_PER_SECOND = 1000;
  */
 const MIN_TIMEOUT_SECONDS = 1;
 const MAX_TIMEOUT_SECONDS = 600;
+
+/** Grace sau kill trước force-resolve — F-new (AUDIT.md): daemon setsid giữ pipe
+ * mở chặn `close` (fire khi process thoát VÀ stdio streams đóng) → timeout không
+ * ràng buộc được chờ; hết grace → resolve bằng dữ liệu đã có. */
+const POST_KILL_GRACE_MS = 2000;
 
 /**
  * Maximum output size in bytes
@@ -97,55 +105,6 @@ function killProcessTree(pid: number): void {
   } catch {
     // Ignore errors
   }
-}
-
-/**
- * Track detached child PID.
- *
- * F-30 (AUDIT.md): set trước đây tăng vô hạn — một detached child giữ pipe
- * stdio mở (ví dụ daemon `setsid` do lệnh bash spawn ra) không bao giờ fire
- * `close` nên `releaseBashProcess` không chạy và pid nằm lại mãi mãi.
- * `sweepTrackedPids()` (gọi mỗi lần spawn) probe từng pid và eviction những
- * pid đã chết — set chỉ chứa các con thật sự còn sống.
- * track/untrack/sweep/count/isTracked export cho test + observability.
- */
-const trackedPids = new Set<number>();
-export function trackDetachedChildPid(pid: number): void {
-  trackedPids.add(pid);
-}
-export function untrackDetachedChildPid(pid: number): void {
-  trackedPids.delete(pid);
-}
-export function getTrackedPidCount(): number {
-  return trackedPids.size;
-}
-export function isPidTracked(pid: number): boolean {
-  return trackedPids.has(pid);
-}
-
-/** Signal-0 probe (không gửi tín hiệu): true = còn sống; EPERM (sống nhưng không phải con ta) cũng giữ — bảo thủ, không bao giờ đuổi pid sống. */
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    const code = typeof error === "object" && error !== null && "code" in error
-      ? String((error as Record<string, unknown>)["code"])
-      : undefined;
-    return code !== "ESRCH";
-  }
-}
-
-/** Evict các pid đã chết (ESRCH) khỏi trackedPids. Trả về số pid đã eviction. */
-export function sweepTrackedPids(): number {
-  let removed = 0;
-  for (const pid of trackedPids) {
-    if (!isPidAlive(pid)) {
-      trackedPids.delete(pid);
-      removed += 1;
-    }
-  }
-  return removed;
 }
 
 /**
@@ -212,6 +171,7 @@ interface BashRunContext {
   aborted: boolean;
   timedOut: boolean;
   timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  graceTimeoutHandle: ReturnType<typeof setTimeout> | undefined;
   tempFilePath: string | undefined;
 }
 
@@ -224,6 +184,7 @@ function createBashRunContext(maxBytes: number): BashRunContext {
     aborted: false,
     timedOut: false,
     timeoutHandle: undefined,
+    graceTimeoutHandle: undefined,
     tempFilePath: undefined,
   };
 }
@@ -269,23 +230,31 @@ function appendOutputChunk(ctx: BashRunContext, data: Buffer): void {
   }
 }
 
-function startBashTimeout(ctx: BashRunContext, timeoutSeconds: number, child: ChildProcess): void {
+/** Arm grace timer một lần — idempotent (timeout + abort cùng kill không arm hai lần). */
+function armPostKillGrace(ctx: BashRunContext, forceResolve: () => void): void {
+  if (ctx.graceTimeoutHandle) return;
+  ctx.graceTimeoutHandle = setTimeout(forceResolve, POST_KILL_GRACE_MS);
+}
+
+function startBashTimeout(ctx: BashRunContext, timeoutSeconds: number, child: ChildProcess, forceResolve: () => void): void {
   if (timeoutSeconds <= 0) return;
   ctx.timeoutHandle = setTimeout(() => {
     ctx.timedOut = true;
     if (child.pid) {
       killProcessTree(child.pid);
     }
+    armPostKillGrace(ctx, forceResolve);
   }, timeoutSeconds * MS_PER_SECOND);
 }
 
-function wireBashAbort(signal: AbortSignal | undefined, ctx: BashRunContext, child: ChildProcess): void {
+function wireBashAbort(signal: AbortSignal | undefined, ctx: BashRunContext, child: ChildProcess, forceResolve: () => void): void {
   if (!signal) return;
   const onAbort = (): void => {
     ctx.aborted = true;
     if (child.pid) {
       killProcessTree(child.pid);
     }
+    armPostKillGrace(ctx, forceResolve);
   };
   if (signal.aborted) {
     onAbort();
@@ -309,10 +278,13 @@ function spawnBashProcess(shell: string, args: string[], command: string, cwd: s
   return child;
 }
 
-/** Clear the timeout handle and untrack the PID (close/error paths). */
+/** Clear the timeout + grace handles and untrack the PID (close/error paths). */
 function releaseBashProcess(child: ChildProcess, ctx: BashRunContext): void {
   if (ctx.timeoutHandle) {
     clearTimeout(ctx.timeoutHandle);
+  }
+  if (ctx.graceTimeoutHandle) {
+    clearTimeout(ctx.graceTimeoutHandle);
   }
   if (child.pid) {
     untrackDetachedChildPid(child.pid);
@@ -360,34 +332,67 @@ export async function executeBash(
   } = {}
 ): Promise<BashRunResult> {
   const { shell, args } = getShellConfig();
-  const timeout = resolveBashTimeout(options.timeout);
-  const maxBytes = options.maxBytes ?? MAX_OUTPUT_BYTES;
-
   if (!existsSync(cwd)) {
     throw new Error(`Working directory does not exist: ${cwd}\nCannot execute bash commands.`);
   }
+  return runBashChild({
+    shell,
+    args,
+    command,
+    cwd,
+    maxBytes: options.maxBytes ?? MAX_OUTPUT_BYTES,
+    timeoutSeconds: resolveBashTimeout(options.timeout),
+    signal: options.signal,
+  });
+}
 
+/** Config đã resolve cho một lần chạy bash (extract để executeBash giữ ≤50 dòng — iter 134). */
+interface BashRunConfig {
+  shell: string;
+  args: string[];
+  command: string;
+  cwd: string;
+  maxBytes: number;
+  timeoutSeconds: number;
+  signal?: AbortSignal;
+}
+
+/** Promise body của một lần chạy bash: spawn + streams + timeout/abort + grace force-resolve. */
+function runBashChild(config: BashRunConfig): Promise<BashRunResult> {
+  const { shell, args, command, cwd, maxBytes, timeoutSeconds, signal } = config;
   return new Promise((resolve, reject) => {
-    const child = spawnBashProcess(shell, args, command, cwd);
     const ctx = createBashRunContext(maxBytes);
-    startBashTimeout(ctx, timeout, child);
+    let settled = false;
+    /** F-new (AUDIT.md): force-resolve khi hết grace mà `close` chưa tới — shell
+     * đã nhận SIGTERM nên báo 128+signum; PID giữ trong set cho sweep evict. */
+    const forceResolve = (): void => {
+      if (settled) return;
+      settled = true;
+      resolve(buildBashResult(ctx, null, "SIGTERM"));
+    };
+    const child = spawnBashProcess(shell, args, command, cwd);
+    startBashTimeout(ctx, timeoutSeconds, child, forceResolve);
 
     // Collect stdout + stderr
     child.stdout?.on("data", (data: Buffer) => appendOutputChunk(ctx, data));
     child.stderr?.on("data", (data: Buffer) => appendOutputChunk(ctx, data));
 
-    child.on("close", (code, signal) => {
+    child.on("close", (code, closeSignal) => {
       releaseBashProcess(child, ctx);
-      resolve(buildBashResult(ctx, code, signal));
+      if (settled) return;
+      settled = true;
+      resolve(buildBashResult(ctx, code, closeSignal));
     });
 
     child.on("error", (error) => {
       releaseBashProcess(child, ctx);
+      if (settled) return;
+      settled = true;
       reject(error);
     });
 
     // Handle abort signal
-    wireBashAbort(options.signal, ctx, child);
+    wireBashAbort(signal, ctx, child, forceResolve);
   });
 }
 

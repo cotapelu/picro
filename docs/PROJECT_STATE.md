@@ -549,3 +549,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 133: **F-30 trackedPids sweep** (bash-tool.ts) — `sweepTrackedPids()` probe signal-0 evict pid chết, gọi mỗi spawn; +3 tests (evict/persist/no-accumulate). Full suite **5288/0/4skipped**; check exit 0; audit:any 234 = baseline. AUDIT.md: F-30 đóng cả 3 phần (28 fix / 3 partial / 4 open). Backlog còn lại cần quyết định: F-06 (merge policy), F-19, F-31, F-09/F-10.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 134: **F-36 FIXED** — `executeBash` treo sau timeout khi daemon setsid giữ pipe mở (repro 5017ms → fix grace-resolve `POST_KILL_GRACE_MS=2000` → 3010ms, exitCode 143). Kèm extract `bash-pid-tracker.ts` (57) + `runBashChild` split (bash-tool 499 ≤ 500). **F-34/F-35 đóng ACCEPTED/informational.** AUDIT: 29 fix / 3 partial / 2 accepted / 2 open (F-19, F-31). Full suite **5289/0/4skipped**; check exit 0; audit:any 234 = baseline.*
