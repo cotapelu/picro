@@ -31,6 +31,8 @@ import {
   handleSessions, handleCompactCommand, handleReloadCommand,
 } from "./interactive-commands-session.js";
 import type { CommandDeps } from "./interactive-commands-deps.js";
+// Iteration 131 slice 5: message routing (slash/bash/regular) -> interactive-routing.ts.
+import { routeMessage, type RoutingDeps } from "./interactive-routing.js";
 // Iteration 131 slice 4b-2: config/model + IO/utility slash commands.
 import {
   handleThinking, handleScopedModels, handleChangelog, handleSettings, handleModel,
@@ -143,9 +145,6 @@ export interface InteractiveControllerOptions {
   themeProvider?: () => ThemeLike | undefined;
 }
 
-const BASH_PREVIEW_MAX_LEN = 60;
-const BASH_PREVIEW_HALF_LEN = 30;
-const BASH_PREVIEW_LAST_LEN = 29;
 const HISTORY_MAX_ENTRIES = 100;
 /** Số ký tự thinking tối đa giữ trong RAM trên một message.
  * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
@@ -168,9 +167,7 @@ import {
   handleCompactionEnd, handleAutoRetryStart, handleAutoRetryEnd,
   type TranscriptHandlerDeps
 } from "./interactive-transcript-handlers.js";
-import {
-  loadTranscriptFromSession, emitMessages, addUserMessage
-} from "./interactive-transcript-ops.js";
+import { loadTranscriptFromSession } from "./interactive-transcript-ops.js";
 import { fallbackTerminal } from "./interactive-controller-state-part.js";
 // Iteration 131 slice 4a: session management → interactive-session-mgmt.ts (deps-bag).
 import {
@@ -196,6 +193,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   /** Iteration 131 slice 2b-2: transcript handler deps bag (gán trong ctor trước subscribe). */
   private _handlerDeps!: TranscriptHandlerDeps;
+
+  /** Iteration 131 slice 5: message-routing deps bag (wiring trong ctor). */
+  private _routingDeps!: RoutingDeps;
 
   constructor(options: InteractiveControllerOptions) {
     // env/fs/platform/theme readonly gán trong StatePart ctor (deps).
@@ -287,6 +287,23 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       _transcriptDeps: this._transcriptDeps,
       _statusDeps: this._statusDeps,
       _sessionMgmtDeps: this._sessionMgmtDeps,
+    };
+    this._routingDeps = {
+      // runtime là getter: tests white-box reassign `controller.runtime` sau ctor
+      // (production stable) — routeMessage phải đọc runtime hiện hành, không phải
+      // bản capture lúc wiring (giống hành vi `this.runtime` pre-slice-5).
+      get runtime() { return cmdSelf.runtime; },
+      // messages cũng là getter: /clear (io module) reassign `this.messages = []`
+      // → bash plumbing phải thấy array hiện hành, không phải bản capture lúc wiring.
+      get messages() { return cmdSelf.messages; },
+      get history() { return cmdSelf.history; },
+      set history(v: string[]) { cmdSelf.history = v; },
+      addToast: (message, type) => this.addToast(message, type),
+      requestOverlay: (request) => this.requestOverlay(request),
+      _transcriptDeps: this._transcriptDeps,
+      runCommand: (commandId, args) => this.runCommand(commandId, args),
+      setBashMode: (bash) => this.setBashMode(bash),
+      dirtyMessageIds: this.dirtyMessageIds,
     };
     this._handlerDeps = {
       ...this._transcriptDeps,
@@ -603,151 +620,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
    * slash không bao giờ chạy và người dùng nhận lại câu trả lời vô nghĩa.
    */
   async sendMessage(text: string): Promise<void> {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-
-    if (trimmed.startsWith('/')) {
-      await this.handleSlashMessage(trimmed);
-      return;
-    }
-
-    if (trimmed.startsWith('!')) {
-      await this.handleBashMessage(trimmed);
-      return;
-    }
-
-    await this.handleRegularMessage(trimmed);
-  }
-
-  private async handleSlashMessage(trimmed: string): Promise<void> {
-    addUserMessage(this._transcriptDeps, trimmed);
-    const spaceIndex = trimmed.indexOf(' ');
-    const commandId = spaceIndex === -1 ? trimmed.slice(1) : trimmed.slice(1, spaceIndex);
-    const args = spaceIndex === -1 ? undefined : trimmed.slice(spaceIndex + 1).trim();
-    await this.runCommand(commandId, args);
-  }
-
-  private async handleBashMessage(trimmed: string): Promise<void> {
-    addUserMessage(this._transcriptDeps, trimmed);
-    const excludeFromContext = trimmed.startsWith('!!');
-    const command = excludeFromContext ? trimmed.slice(2).trim() : trimmed.slice(1).trim();
-    if (!command) {
-      this.addToast('Thiếu lệnh bash sau "!".', 'info');
-      return;
-    }
-    await this.runBashCommand(command, excludeFromContext);
-  }
-
-  private async handleRegularMessage(trimmed: string): Promise<void> {
-    addUserMessage(this._transcriptDeps, trimmed);
-    if (!this.history.includes(trimmed)) {
-      this.history = [trimmed, ...this.history].slice(0, 100);
-    }
-
-    if (!(await this.ensureModelConfigured())) return;
-    if (!(await this.ensureAuthConfigured())) return;
-
-    try {
-      await this.runtime.prompt(trimmed);
-    } catch (err: any) {
-      this.addToast(err.message || 'Unknown error', 'error');
-    }
-  }
-
-  private async ensureModelConfigured(): Promise<boolean> {
-    const session = this.runtime.session as any;
-    const currentModel = this.runtime.model ?? session?.model;
-    if (session && currentModel === undefined) {
-      this.addToast('Chưa có mô hình. Vui lòng chọn mô hình ở /model.', 'info');
-      this.requestOverlay({ kind: 'model', props: {} });
-      return false;
-    }
-    return true;
-  }
-
-  private async ensureAuthConfigured(): Promise<boolean> {
-    const session = this.runtime.session as any;
-    const currentModel = this.runtime.model ?? session?.model;
-    const authCheck = this.runtime.services?.modelRegistry?.hasConfiguredAuth;
-    if (typeof authCheck !== 'function' || !currentModel) return true;
-    const hasAuth = await authCheck.call(this.runtime.services.modelRegistry, currentModel);
-    if (!hasAuth) {
-      this.addToast('Chưa đăng nhập API key cho mô hình này. Vui lòng đăng nhập ở /login.', 'info');
-      this.requestOverlay({ kind: 'login', props: {} });
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Chạy lệnh bash từ chế độ tương tác ("!" / "!!").
-   * Kết quả được ghi vào session qua recordBashResult để xuất hiện trong
-   * transcript và (trừ khi excludeFromContext) vào ngữ cảnh mô hình.
-   */
-  private async runBashCommand(command: string, excludeFromContext: boolean): Promise<void> {
-    const toolId = `bash-${Date.now()}`;
-    this.pushBashToolMessage(toolId, command);
-    emitMessages(this._transcriptDeps);
-    try {
-      await this.executeBashCommand(command, excludeFromContext, toolId);
-    } catch (err: any) {
-      this.handleBashCommandError(toolId, err?.message || 'Lỗi không rõ');
-    }
-    this.setBashMode(false);
-  }
-
-  private async executeBashCommand(command: string, excludeFromContext: boolean, toolId: string): Promise<void> {
-    const session = this.runtime.session as any;
-    if (typeof session?.executeBash !== 'function') {
-      this.addToast('Phiên hiện tại không hỗ trợ chạy bash.', 'error');
-      return;
-    }
-    const result = await session.executeBash(command, { excludeFromContext });
-    session.recordBashResult?.(command, result.output, result.exitCode, result.cancelled ?? false, result.truncated ?? false, result.fullOutputPath, { excludeFromContext });
-    this.updateBashToolMessage(toolId, command, result.output || '(không có đầu ra)', (result.exitCode ?? 0) !== 0, false, result.durationMs);
-    emitMessages(this._transcriptDeps);
-  }
-
-  private handleBashCommandError(toolId: string, errorMessage: string): void {
-    const found = this.messages.find((m) => m.id === toolId);
-    if (found?.tool) {
-      found.tool = { ...found.tool, output: errorMessage, isError: true, partial: false };
-    }
-    emitMessages(this._transcriptDeps);
-  }
-
-  /** Push initial bash tool message (tách khỏi runBashCommand để giảm complexity). */
-  private pushBashToolMessage(toolId: string, command: string): void {
-    this.messages.push({
-      id: toolId,
-      role: 'tool',
-      content: `⚙ bash: ${command.length > BASH_PREVIEW_MAX_LEN ? `${command.slice(0, BASH_PREVIEW_HALF_LEN)}…${command.slice(-BASH_PREVIEW_LAST_LEN)}` : command}`,
-      timestamp: Date.now(),
-      tool: { name: 'bash', args: { command }, partial: true },
-    });
-  }
-
-  /** Cập nhật bash tool message sau khi chạy xong (tách khỏi runBashCommand để giảm complexity). */
-  private updateBashToolMessage(
-    toolId: string,
-    command: string,
-    output: string,
-    isError: boolean,
-    partial: boolean,
-    durationMs?: number,
-  ): void {
-    const found = this.messages.find((m) => m.id === toolId);
-    if (found) {
-      found.tool = {
-        name: 'bash',
-        args: { command },
-        output,
-        isError,
-        partial,
-        ...(durationMs !== undefined ? { durationMs } : {}),
-      };
-      this.dirtyMessageIds.add(toolId);
-    }
+    await routeMessage(this._routingDeps, text);
   }
 
   async runCommand(commandId: string, args?: string): Promise<void> {
