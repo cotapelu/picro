@@ -445,3 +445,35 @@ export function decryptSessionTextSecure(encrypted: string, password: string): s
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
 }
+
+/**
+ * F-06 (AUDIT.md): union-merge entries TRÊN ĐĨA với entries in-memory trước
+ * khi full rewrite — hai tiến trình ghi cùng một file: rewrite từ memory cũ
+ * làm mất các entry mà tiến trình khác append sau lần load cuối cùng (lost
+ * update, RED test session-manager.f06-lock.test.ts). Quy tắc: header ưu tiên
+ * trên đĩa; entries = thứ tự đĩa trước, rồi các entry chỉ-có-ở-memory
+ * (dedup theo id — entry bất biến nên trùng là giống nhau). Disk-only merge:
+ * in-memory state (leafId/labels) không đổi — entry của tiến trình khác chỉ
+ * hiện sau khi reload.
+ */
+export function mergeSessionEntries(diskEntries: FileEntry[], memoryEntries: FileEntry[]): FileEntry[] {
+  const diskHeader = diskEntries.find((e) => e.type === "session");
+  const memoryHeader = memoryEntries.find((e) => e.type === "session");
+  const header = diskHeader ?? memoryHeader;
+  const diskIds = new Set(diskEntries.map((e) => e.id));
+  const diskBody = diskEntries.filter((e) => e.type !== "session");
+  const memoryOnly = memoryEntries.filter((e) => e.type !== "session" && !diskIds.has(e.id));
+  return header ? [header, ...diskBody, ...memoryOnly] : [...diskBody, ...memoryOnly];
+}
+
+/**
+ * F-06 (AUDIT.md): nội dung rewrite của session file — union-merge disk∩memory
+ * khi đĩa ĐÃ current version; file legacy/missing → memory (đã migrate) nguyên
+ * văn: migrateToCurrentVersion mint id MỚI mỗi lần parse, re-parse đĩa rồi merge
+ * sẽ nhân đôi entry legacy (test branches: legacy-append).
+ */
+export function resolveSessionRewriteEntries(filePath: string, memoryEntries: FileEntry[]): FileEntry[] {
+  return readSessionVersionOnDisk(filePath) === CURRENT_SESSION_VERSION
+    ? mergeSessionEntries(loadEntriesFromFile(filePath), memoryEntries)
+    : memoryEntries;
+}

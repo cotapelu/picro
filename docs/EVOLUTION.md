@@ -701,3 +701,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** serializeSessionLines() chung cho 4 nơi (export/share/bug-report/dead exportSessionToJsonl). Byte-identical; 0 test sửa. exportSessionToJsonl = dead code → ứng viên attic F-09 (không xóa, chờ quyết định).
 - **Verify:** typecheck 0; lint 0; 45/45 + 328/328 + full 5292/0; check exit 0; audit:any 234 = baseline.
 - **Next:** G-03 audit trail (GDPR mở cuối — retention decision); F-06/F-19/F-31/F-09/F-10; HTTP ?token= + stdout-token.
+
+## Update (Iteration 140 - 2027-01-02) — F-06: session file cross-process lock + union-merge
+
+- **Done:** withSessionFileLock (proper-lockfile + retry trust-manager pattern) bao mọi write (append + rewrite); resolveSessionRewriteEntries merge disk∩memory theo id khi đĩa current (legacy → memory — bẫy migrate non-idempotent codify thành rule). TDD: RED lost-update → GREEN. +9 tests. AUDIT: 30/2/2/2.
+- **Verify:** typecheck 0; lint 0; session-manager 168/168; full suite 5301/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** G-03 audit trail (retention decision); F-19/F-31/F-09/F-10; HTTP ?token= + stdout-token.

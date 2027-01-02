@@ -573,3 +573,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 139: **G-05 FIXED** — `serializeSessionLines()` (session-export.ts) = nguồn duy nhất cho expression serialize JSONL từng lặp ở 4 nơi (/export, share, bug-report, exportSessionToJsonl dead). Pure refactor byte-identical; full suite 5292/0 không đổi số lượng. Phát hiện: `exportSessionToJsonl` 0 production caller → ứng viên attic F-09 (không xóa — chờ quyết định). **GDPR còn đúng 1 item mở: G-03 audit trail** (quyết định retention).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 140: **F-06 FIXED (L3, TDD)** — session file cross-process lock + union-merge: `withSessionFileLock` (proper-lockfile, pattern trust-manager) bao append + rewrite; rewrite merge disk∩memory theo id khi đĩa current version (legacy → memory nguyên văn — bẫy migrate mint id mới). RED test lost-update → GREEN. +9 tests (full suite **5301/0**). AUDIT: **30 fix / 2 partial / 2 accepted / 2 open (F-19, F-31)** — còn lại G-03 audit trail (retention decision).*

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any */
 /**
- * SessionManagerBase — state + hành vi instance của SessionManager.
- * Tách từ session-manager.ts theo phương án base class để giữ mỗi file dưới
- * ngưỡng max-lines. Public API vẫn là `SessionManager` (subclass, xem
- * session-manager.ts) — hành vi instance giữ nguyên từng dòng.
+ * SessionManagerBase — state + hành vi instance; public API là `SessionManager`
+ * (subclass — session-manager.ts). Tách base-class để giữ mỗi file < max-lines.
  */
 import { appendFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -13,9 +11,12 @@ import {
   createSessionId,
   migrateToCurrentVersion,
   loadEntriesFromFile,
+  resolveSessionRewriteEntries,
   readSessionVersionOnDisk,
   buildSessionContext,
 } from "./session-manager-helpers.js";
+// F-06 (AUDIT.md): lock cross-process per session file (append + rewrite).
+import { withSessionFileLock } from "./session-manager-lock.js";
 import {
   findByLabel as searchFindByLabel,
   findByTypes as searchFindByTypes,
@@ -94,6 +95,8 @@ export class SessionManagerBase {
       const header = this.fileEntries.find((e) => e.type === "session");
       this.sessionId = header?.id ?? createSessionId();
 
+      // parseSessionEntries đã migrate in-memory ⇒ so version TRÊN ĐĨA (nếu không
+      // file đĩa giữ version cũ, entry append sau có parentId trỏ id không tồn tại → đứt chain khi reload).
       if (migrateToCurrentVersion(this.fileEntries) || readSessionVersionOnDisk(this.sessionFile) < CURRENT_SESSION_VERSION) {
         this._rewriteFile();
       }
@@ -107,10 +110,6 @@ export class SessionManagerBase {
     }
   }
 
-      // parseSessionEntries đã migrate in-memory nên migrateToCurrentVersion
-      // không bao giờ trả true ở đây ⇒ file trên đĩa giữ version cũ VÀ thiếu
-      // id; entry append sau đó có parentId trỏ tới id không tồn tại trên đĩa
-      // ⇒ chain đứt khi load lại. Rewrite khi version trên đĩa < CURRENT.
   newSession(options?: { id?: string; parentSession?: string }): string | undefined {
     this.sessionId = options?.id ?? createSessionId();
     const timestamp = new Date().toISOString();
@@ -159,7 +158,12 @@ export class SessionManagerBase {
 
   protected _rewriteFile(): void {
     if (!this.persist || !this.sessionFile) return;
-    ioRewriteJsonlFile(this.sessionFile, this.fileEntries);
+    const file = this.sessionFile;
+    // F-06: lock + merge disk∩memory (legacy/missing → memory nguyên văn —
+    // resolveSessionRewriteEntries; chống lost update từ memory cũ).
+    withSessionFileLock(file, () => {
+      ioRewriteJsonlFile(file, resolveSessionRewriteEntries(file, this.fileEntries));
+    });
   }
 
   isPersisted(): boolean {
@@ -182,11 +186,8 @@ export class SessionManagerBase {
     return this.sessionFile;
   }
 
-  /**
-   * Xóa vĩnh viễn file session hiện tại (GDPR /delete). Sau khi xóa, reset về
-   * session in-memory mới trong cùng sessionDir. Nếu session không có file
-   * (in-memory) thì ném lỗi.
-   */
+  /** Xóa vĩnh viễn file session hiện tại (GDPR /delete) + reset về session in-memory mới cùng
+   * sessionDir; ném lỗi nếu session không có file (in-memory). */
   deleteSession(): boolean {
     if (!this.persist || !this.sessionFile) {
       throw new Error("Cannot delete an in-memory session (no file on disk)");
@@ -220,8 +221,6 @@ export class SessionManagerBase {
     return true;
   }
 
-    // Reset về session mới trong cùng sessionDir (không ghi file ngay — sẽ ghi
-    // khi có entry đầu tiên qua _persist).
   getLeafId(): string | null {
     return this.leafId;
   }
@@ -374,23 +373,21 @@ export class SessionManagerBase {
 
   private _persist(entry: SessionEntry): void {
     if (!this.persist || !this.sessionFile) return;
-
-
-    if (!this.flushed) {
-      for (const e of this.fileEntries) {
-        appendFileSync(this.sessionFile, `${JSON.stringify(e)}\n`);
+    const file = this.sessionFile;
+    // flushed=false → lần ghi đầu append toàn bộ history (chống mất user turn khi crash);
+    // F-06: lock quanh append — tuần tự hóa + chống append rơi vào inode cũ (rename).
+    withSessionFileLock(file, () => {
+      if (!this.flushed) {
+        for (const e of this.fileEntries) {
+          appendFileSync(file, `${JSON.stringify(e)}\n`);
+        }
+        this.flushed = true;
+      } else {
+        appendFileSync(file, `${JSON.stringify(entry)}\n`);
       }
-      this.flushed = true;
-    } else {
-      appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
-    }
+    });
   }
 
-    // Always flush, regardless of whether any assistant message exists yet.
-    // The previous "only flush once an assistant message is present" guard
-    // caused total data loss: if the process crashed before the first LLM
-    // response, every entry appended so far (including the first user turn)
-    // was never written to disk.
   getBranch(fromId?: string): SessionEntry[] {
     return branchWalkBranch(fromId ?? null, this.byId, this.leafId);
   }
