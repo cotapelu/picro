@@ -245,3 +245,42 @@ export function handleAutoRetryEnd(deps: TranscriptHandlerDeps, event: AgentSess
       deps.addToast(`Thử lại thất bại sau ${e.attempt ?? 1} lần: ${e.finalError || 'Không rõ'}`, 'error');
     }
   }
+
+export type SessionEventHandlersTable = Record<string, (event: AgentSessionRuntimeEvent) => void>;
+
+/**
+ * Build the session-event dispatch table — extracted from
+ * interactive-controller-base.ts (iteration 131 slice 6c — God Object split).
+ * Base assigns `this.sessionEventHandlers = buildSessionEventHandlers(this._handlerDeps)`
+ * in the ctor AFTER the _handlerDeps bag is wired (builder reads it immediately).
+ */
+export function buildSessionEventHandlers(deps: TranscriptHandlerDeps): SessionEventHandlersTable {
+  return {
+    agent_start: (e) => handleAgentStart(deps, e),
+    'agent:start': (e) => handleAgentStart(deps, e),
+    agent_end: (e) => handleAgentEnd(deps, e),
+    'agent:end': (e) => handleAgentEnd(deps, e),
+    agent_settled: (e) => handleAgentSettled(deps, e),
+    'agent:settled': (e) => handleAgentSettled(deps, e),
+    message_start: (e) => handleMessageStart(deps, e),
+    'message:start': (e) => handleMessageStart(deps, e),
+    message_update: (e) => handleMessageUpdate(deps, e),
+    'message:update': (e) => handleMessageUpdate(deps, e),
+    message_end: (e) => handleMessageEnd(deps, e),
+    'message:end': (e) => handleMessageEnd(deps, e),
+    tool_execution_start: (e) => handleToolExecutionStart(deps, e),
+    'tool:call:start': (e) => handleToolExecutionStart(deps, e),
+    tool_execution_update: (e) => handleToolExecutionUpdate(deps, e),
+    'tool:progress': (e) => handleToolExecutionUpdate(deps, e),
+    tool_execution_end: (e) => handleToolExecutionEnd(deps, e),
+    'tool:call:end': (e) => handleToolExecutionEnd(deps, e),
+    'tool:error': (e) => handleToolError(deps, e),
+    error: (e) => handleFatalError(deps, e),
+    truncated_continue: (e) => handleTruncatedContinue(deps, e),
+    compaction_start: (e) => handleCompactionStart(deps, e),
+    compaction_end: (e) => handleCompactionEnd(deps, e),
+    auto_retry_start: (e) => handleAutoRetryStart(deps, e),
+    auto_retry_end: (e) => handleAutoRetryEnd(deps, e),
+    // queue_update: không cần xử lý.
+  };
+}

@@ -61,12 +61,7 @@ const ESC_DOUBLE_TAP_MS = 500;
 // không vỡ. Methods stay in Base (slice 1b).
 // Iteration 131 slice 2b-1: transcript message ops → interactive-transcript-ops.ts (deps-bag).
 import {
-  handleAgentStart, handleAgentEnd, handleAgentSettled, handleMessageStart,
-  handleMessageUpdate, handleMessageEnd, handleToolExecutionStart,
-  handleToolExecutionUpdate, handleToolExecutionEnd, handleToolError,
-  handleFatalError, handleTruncatedContinue, handleCompactionStart,
-  handleCompactionEnd, handleAutoRetryStart, handleAutoRetryEnd,
-  type TranscriptHandlerDeps
+  buildSessionEventHandlers, type TranscriptHandlerDeps, type SessionEventHandlersTable,
 } from "./interactive-transcript-handlers.js";
 import { loadTranscriptFromSession } from "./interactive-transcript-ops.js";
 import { fallbackTerminal } from "./interactive-controller-state-part.js";
@@ -221,6 +216,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       getStreamingId: () => this.streamingId,
       setStreamingId: (id) => { this.streamingId = id; },
     };
+    // Iteration 131 slice 6c: gán SAU khi _handlerDeps đã wire — buildSessionEventHandlers
+    // đọc _handlerDeps NGAY tại dòng gán (BUILDER-CALL ORDERING RULE, AGENT_PROFILE).
+    this.sessionEventHandlers = buildSessionEventHandlers(this._handlerDeps);
 
     // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
     this.initFooterData();
@@ -256,36 +254,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
    */
   /** Map loại sự kiện session → handler xử lý (gộp cả hai naming convention). */
   // Instance table + closure `this` (thay cho static + tham số `self`):
-  // oxlint chỉ đếm tham chiếu `this.X`, nên mẫu cũ khiến 46 handler bị báo
-  // "unused" sai. Closure `this` giữ nguyên cấu trúc dispatch (complexity ~1).
-  private readonly sessionEventHandlers: Record<string, (event: AgentSessionRuntimeEvent) => void> = {
-    agent_start: (e) => handleAgentStart(this._handlerDeps, e),
-    'agent:start': (e) => handleAgentStart(this._handlerDeps, e),
-    agent_end: (e) => handleAgentEnd(this._handlerDeps, e),
-    'agent:end': (e) => handleAgentEnd(this._handlerDeps, e),
-    agent_settled: (e) => handleAgentSettled(this._handlerDeps, e),
-    'agent:settled': (e) => handleAgentSettled(this._handlerDeps, e),
-    message_start: (e) => handleMessageStart(this._handlerDeps, e),
-    'message:start': (e) => handleMessageStart(this._handlerDeps, e),
-    message_update: (e) => handleMessageUpdate(this._handlerDeps, e),
-    'message:update': (e) => handleMessageUpdate(this._handlerDeps, e),
-    message_end: (e) => handleMessageEnd(this._handlerDeps, e),
-    'message:end': (e) => handleMessageEnd(this._handlerDeps, e),
-    tool_execution_start: (e) => handleToolExecutionStart(this._handlerDeps, e),
-    'tool:call:start': (e) => handleToolExecutionStart(this._handlerDeps, e),
-    tool_execution_update: (e) => handleToolExecutionUpdate(this._handlerDeps, e),
-    'tool:progress': (e) => handleToolExecutionUpdate(this._handlerDeps, e),
-    tool_execution_end: (e) => handleToolExecutionEnd(this._handlerDeps, e),
-    'tool:call:end': (e) => handleToolExecutionEnd(this._handlerDeps, e),
-    'tool:error': (e) => handleToolError(this._handlerDeps, e),
-    error: (e) => handleFatalError(this._handlerDeps, e),
-    truncated_continue: (e) => handleTruncatedContinue(this._handlerDeps, e),
-    compaction_start: (e) => handleCompactionStart(this._handlerDeps, e),
-    compaction_end: (e) => handleCompactionEnd(this._handlerDeps, e),
-    auto_retry_start: (e) => handleAutoRetryStart(this._handlerDeps, e),
-    auto_retry_end: (e) => handleAutoRetryEnd(this._handlerDeps, e),
-    // queue_update: không cần xử lý.
-  };
+  private sessionEventHandlers!: SessionEventHandlersTable;
 
   private subscribeToSession(): (() => void) | undefined {
     const session: AgentSessionInterface | undefined = this.runtime.session as AgentSessionInterface;

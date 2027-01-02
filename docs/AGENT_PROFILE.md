@@ -578,3 +578,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Áp dụng slice 6 tới:** sessionEventHandlers → buildSessionEventHandlers(this._handlerDeps): gán PHẢI sau `this._handlerDeps = {` (line 210). _handlerDeps là deps bag cuối → gán ngay sau nó an toàn.
 - **Table-extraction pattern:** field `Record<string, handler>` với closures `() => fnX(this._deps, args)` → `buildX(deps)` trả `Record` với closures `() => fnX(deps, args)`; base import builder + gán trong ctor; import các fnX khỏi base (chuyển sang builder module). Base thường bỏ được ~15 dòng import funcs.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 239 (baseline, table không có any).
+
+## Update (Iteration 131m - 2027-01-02) — slice 6c: BUILDER-CALL ORDERING RULE áp dụng thành công
+
+- **RULE 6b xác nhận hoạt động:** slice 6c (sessionEventHandlers → buildSessionEventHandlers) đặt lời gán SAU `_handlerDeps` wire ngay (anchor footer comment) → typecheck 0 + 328/328 **lần đầu** (khác 6b mắc bẫy 113-fail vì đặt gán trước _cmdDeps wire). Bài học: luôn grep line-number `this._deps = {` SO SÁN với dòng gán builder-call TRƯỚC khi viết.
+- **Callback-vs-subscribe timing:** subscribeToSession đăng ký `session.subscribe(callback)` — callback đọc `this.sessionEventHandlers` lúc EVENT FIRE (runtime), không phải lúc subscribe → field gán sau ctor-wire (nhưng trước events fire) an toàn dù subscribeToRuntime gọi sớm hơn trong ctor.
+- **Table-extraction reuse:** cùng pattern 6b — field `Record<string, handler>` lazy closures → builder `buildX(deps)`; base bỏ import các handler funcs (chuyển sang builder module); giữ type deps (TranscriptHandlerDeps) nếu field còn tham chiếu.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 239.
