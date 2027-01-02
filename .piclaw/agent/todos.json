@@ -36,7 +36,26 @@
       "id": "task-7",
       "content": "Chạy npm run check đầy đủ + typecheck + test xác nhận, báo cáo phân loại rule-sai vs code-sai",
       "status": "completed"
+    },
+    {
+      "id": "task-8",
+      "content": "Commit staged ci.yml + Makefile (audit:any gate wiring)",
+      "status": "completed",
+      "notes": "Leftover from 2bb9378; pre-commit hook sẽ verify"
+    },
+    {
+      "id": "task-9",
+      "content": "F-23: sửa openai-compatible stream tool-call accumulation (tc.index + incremental parse)",
+      "status": "completed",
+      "notes": "Commit 9324720. RED 5/5 → GREEN; full suite 5279/0; check exit 0; audit:any 306=baseline"
+    },
+    {
+      "id": "task-10",
+      "content": "F-33 + F-30 UndoStack cap + F-13/F-29 audit reconciliation",
+      "status": "pending",
+      "notes": "Commit 0006f0a + eb90e09. full suite 5285/0",
+      "details": "realpath trust canonicalization + guard empty; UndoStack cap 100; AUDIT.md reconciled F-13 (verified fixed at HEAD) + F-29 (superseded)"
     }
   ],
-  "nextId": 8
+  "nextId": 11
 }
