@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.039, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.029, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -3561,7 +3561,7 @@ export const MODELS = {
 			input: ["text"],
 			cost: { input: 0.029, output: 0.03, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
-			maxTokens: 128000
+			maxTokens: 104857
 		} satisfies Model<"openai-completions">,
 		"mistralai/mistral-nemo:tee": {
 			id: "mistralai/mistral-nemo:tee",
