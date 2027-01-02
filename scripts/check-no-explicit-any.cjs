@@ -17,7 +17,7 @@
 
 const { execFileSync } = require('node:child_process');
 
-const ANY_BASELINE = 306;
+const ANY_BASELINE = 305;
 
 const IGNORE_PATTERNS = [
   '**/*.test.ts',

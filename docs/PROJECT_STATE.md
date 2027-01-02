@@ -488,3 +488,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131a (slice 1a, file cuối): interactive-controller-base.ts 2961 → **2825** — tách `interactive-controller-state-part.ts` (218: 52 fields + DEFAULT_THEME/currentTheme/fallbackTerminal + deps ctor). Survey xong: seam chỉ scopedModels ×1; commands internal → flat-module-able; 1 max-lines-per-function violation (updateSetting). Kiến trúc 6 slices ghi trong TODO.md. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (426 files); audit:any 306.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131b (slice 1b, file cuối): interactive-controller-base.ts 2825 → **2591**; `interactive-controller-state-part.ts` 218 → **453 <500** (20 methods + 3 module decls). Status group 13 methods giữ base — quyết định InputPart-vs-flat-module đặt ở slice 3. audit:any baseline 306→305. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (426 files).*

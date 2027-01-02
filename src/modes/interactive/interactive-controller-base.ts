@@ -23,10 +23,8 @@
 
 import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
-import type { BlockedStatus, ControllerTerminal, FooterData, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SettingRow, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike, TranscriptItem } from './types.js';
+import type { ControllerTerminal, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike } from './types.js';
 import type { TextContent, ThinkingContent } from '../../llm/types.js';
-import { getGitInfo } from '../../runtime/footer-data-provider.js';
-import { nodePathSuggestions } from './utils/path-suggest.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
@@ -45,11 +43,8 @@ import {
   buildToolsStatus,
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
-import { buildAllSettingRows } from './interactive-setting-rows.js';
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
 import { convertSessionMessagePure } from './interactive-pure-helpers.js';
-import { buildFreshTranscriptItem } from './interactive-transcript-builders.js';
-import { statusChanged } from './interactive-status-helpers.js';
 import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
@@ -88,28 +83,6 @@ function formatToolCall(name: string, args: unknown): string {
     pick(['pattern', 'query']) ??
     pick(['url']);
   return detail ? `⚙ ${name}: ${truncateMiddle(detail)}` : `⚙ ${name}`;
-}
-
-/** Ánh xạ loại overlay sang loại modal cũ (giữ tương thích getModal()). */
-function modalTypeForOverlay(kind: OverlayRequest['kind']): ModalState['type'] {
-  switch (kind) {
-    case 'model':
-      return 'model-selector';
-    case 'session':
-      return 'session-selector';
-    case 'settings':
-      return 'settings';
-    case 'theme':
-      return 'theme-selector';
-    case 'thinking':
-      return 'thinking';
-    case 'help':
-      return 'help';
-    case 'login':
-      return 'login';
-    default:
-      return 'none';
-  }
 }
 
 const TRUNCATE_MIDDLE_MAX = 60;
@@ -223,20 +196,6 @@ export interface InteractiveControllerOptions {
   themeProvider?: () => ThemeLike | undefined;
 }
 
-/** Loại hộp thoại ứng với từng overlay, cho báo cáo "blocked" (OSC 7501). */
-const OVERLAY_BLOCKED_STATUS: Partial<Record<OverlayRequest['kind'], BlockedStatus>> = {
-  model: { kind: 'question', message: 'Chọn mô hình' },
-  session: { kind: 'question', message: 'Mở lại phiên' },
-  settings: { kind: 'question', message: 'Cài đặt' },
-  theme: { kind: 'question', message: 'Chọn chủ đề' },
-  thinking: { kind: 'question', message: 'Cấp độ suy nghĩ' },
-  help: { kind: 'question', message: 'Trợ giúp' },
-  login: { kind: 'auth', message: 'Đăng nhập' },
-  tree: { kind: 'question', message: 'Cây phiên' },
-  fork: { kind: 'question', message: 'Fork phiên' },
-  trust: { kind: 'permission', message: 'Tin tưởng dự án' },
-};
-
 const MSG_ID_PREVIEW_LEN = 8;
 const MSG_ECHO_WINDOW_MS = 5000;
 const TOOL_PREVIEW_MAX_LEN = 80;
@@ -246,8 +205,6 @@ const BASH_PREVIEW_LAST_LEN = 29;
 const HISTORY_MAX_ENTRIES = 100;
 const CTRL_C_DOUBLE_TAP_MS = 500;
 const ESC_DOUBLE_TAP_MS = 500;
-const TOAST_DEFAULT_DURATION_MS = 3000;
-
 /** Số ký tự thinking tối đa giữ trong RAM trên một message.
  * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
  * mà không làm tràn bộ nhớ Ink TUI. */
@@ -294,28 +251,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     this.loadTranscriptFromSession();
     // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
     this.initFooterData();
-  }
-
-  /**
-   * Nạp thông tin git cho footer. Backend đọc git (spawnSync) — Web UI không
-   * cần và không được đụng Node trực tiếp.
-   */
-  private initFooterData(): void {
-    void getGitInfo(this.runtime.cwd || this.env.cwd())
-      .then((info) => this.footerProvider.setGitInfo(info ?? undefined))
-      .catch(() => {
-        // Không có git hoặc git lỗi: bỏ qua, footer không hiện nhánh.
-      });
-  }
-
-  /** Snapshot footer cho view (contract `getFooterData`). */
-  getFooterData(): FooterData {
-    return this.footerProvider.getData();
-  }
-
-  /** Đăng ký nghe footer thay đổi; trả về hàm hủy (contract `onFooterDataChange`). */
-  onFooterDataChange(callback: (data: FooterData) => void): () => void {
-    return this.footerProvider.onChange(callback);
   }
 
   /**
@@ -1129,11 +1064,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
   }
 
-  /** Registry mô hình (qua services hoặc runtime — tương thích cả 2 shape). */
-  private authRegistry(): any {
-    return (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
-  }
-
   /** Danh sách provider + đã có key chưa (contract `getAuthProviders`). */
   getAuthProviders(): Array<{ id: string; name: string; hasKey: boolean }> {
     const registry = this.authRegistry();
@@ -1172,28 +1102,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
   }
 
-  /** Gợi ý đường dẫn (contract `getPathSuggestions`) — backend quét fs. */
-  async getPathSuggestions(prefix: string): Promise<Array<{ value: string; label: string }>> {
-    return nodePathSuggestions(this.runtime.cwd || this.env.cwd(), prefix);
-  }
-
-  /** Lấy cwd hiện tại cho autocomplete basePath (Web không có process.cwd). */
-  getCwd(): string {
-    return this.runtime.cwd || this.env.cwd();
-  }
-
-  /** Dựng các dòng cài đặt cho bảng /settings. */
-  /**
-   * Các dòng cài đặt cho bảng /settings.
-   *
-   * Đọc từ SettingsManager thật (hàng chục mục như pi-mono SettingsList) thay vì
-   * hai dòng hardcode: nếu không, bảng settings chỉ trạng thái trang trí và
-   * người dùng không tinh chinh được hành vi agent.
-   */
-  private buildSettingRows(): SettingRow[] {
-    return buildAllSettingRows(this.runtime.settings);
-  }
-
   /** Detach from the old session and attach to the current one. */
   private resubscribeToRuntime(): void {
     const previous = this._unsub as (() => void) | undefined;
@@ -1217,73 +1125,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   // ============================================================================
   // Public API for UI
   // ============================================================================
-
-  getMessages(): ChatMessage[] {
-    return [...this.messages];
-  }
-
-  getStatus(): RuntimeStatus {
-    const next: RuntimeStatus = { ...this.status };
-    const cached = this.statusCache;
-    // Cùng nội dung → trả về cùng tham chiếu: App.setStatus() bail-out,
-    // không re-render mỗi 50ms tick khi không có gì thay đổi.
-    if (!cached || statusChanged(cached, next)) {
-      this.statusCache = next;
-      return next;
-    }
-    return cached;
-  }
-
-  getModal(): ModalState {
-    return { ...this.modal };
-  }
-
-  getToasts(): ToastItem[] {
-    return [...this.toasts];
-  }
-
-  /** Lịch sử tin nhắn đã gửi (mới nhất trước) cho editor. */
-  getHistory(): readonly string[] {
-    return [...this.history];
-  }
-
-  /**
-   * Dựng transcript đầy đủ cho tầng view.
-   *
-   * Mỗi tin nhắn trong controller được biến thành TranscriptItem có kind rõ
-   * ràng (user / assistant+thinking / tool / bash / summary / system), để
-   * Transcript render đúng kiểu từng loại thay vì mọi thứ là một dòng chữ.
-   */
-  getTranscript(): TranscriptItem[] {
-    if (this.transcriptCache) return this.transcriptCache;
-    const items: TranscriptItem[] = [];
-    this.messages.forEach((message, index) => {
-      const item = this.buildTranscriptItem(message, index);
-      if (item) items.push(item);
-    });
-    this.transcriptCache = items;
-    return items;
-  }
-
-  /**
-   * Trả về TranscriptItem cho một message, TÁI SỬ DỤNG tham chiếu cũ khi
-   * message không thay đổi (pi-mono: component giữ nguyên khi output không đổi).
-   * Chỉ message được đánh dấu dirty mới được build lại.
-   */
-  private buildTranscriptItem(message: ChatMessage, index: number): TranscriptItem | null {
-    const key = String(index);
-    const cached = this.transcriptItemCache.get(key);
-    if (cached && cached.id === message.id && !this.dirtyMessageIds.has(message.id)) return cached;
-    const item = buildFreshTranscriptItem(message, index, this.thinkingById);
-    if (!item) {
-      this.transcriptItemCache.delete(key);
-      this.dirtyMessageIds.delete(message.id);
-      return null;
-    }
-    this.transcriptItemCache.set(key, item);
-    this.dirtyMessageIds.delete(message.id);
-    return item;
-  }
 
   /** Cập nhật một cài đặt (bảng settings của view). */
   /**
@@ -1349,24 +1190,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   }
 
   /**
-   * Yêu cầu view mở một cửa sổ phụ (thay thế ô nhập).
-   *
-   * Cũng phản chiếu vào ModalState để getModal() vẫn trả đúng loại — nhiều nơi
-   * (và test) vẫn đọc modal, và pi-mono dùng showSelector() thay cho editor.
-   */
-  requestOverlay(request: OverlayRequest): void {
-    this.onOverlayRequestCallback?.(request);
-    this.setModal({ type: modalTypeForOverlay(request.kind), props: request.props ?? {} });
-    // Hộp thoại đang chờ người dùng -> báo "blocked" (OSC 7501).
-    const blocked = OVERLAY_BLOCKED_STATUS[request.kind];
-    try {
-      this.programStatus.setBlocked(request.kind, blocked);
-    } catch {
-      // best-effort
-    }
-  }
-
-  /**
    * Xóa nội dung ô nhập (Ctrl+C lần đầu).
    * View giữ ref tới Editor; controller chỉ phát tín hiệu để view thực hiện.
    */
@@ -1397,17 +1220,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     this.onEditorSetText = hooks.setText;
     this.onEditorInsert = hooks.insert;
     this.getEditorCursor = hooks.cursor;
-  }
-
-  /** Yêu cầu view đóng cửa sổ phụ. */
-  closeOverlay(): void {
-    this.onOverlayCloseCallback?.();
-    this.setModal({ type: 'none' });
-    try {
-      this.programStatus.setBlocked('overlay', undefined);
-    } catch {
-      // best-effort
-    }
   }
 
   // ============================================================================
@@ -2397,40 +2209,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     this.emitMessages();
   }
 
-  private addToast(message: string, type: ToastItem['type'] = 'info'): void {
-    const toast: ToastItem = {
-      id: `toast-${Date.now()}`,
-      message,
-      type,
-      createdAt: Date.now(),
-    };
-    this.toasts.push(toast);
-    this.onToastCallback?.(toast, false);
-
-    // Auto remove after duration. The view is told explicitly which toast went
-    // away: emitting the same object without that flag made views that keep a
-    // list append it a second time and never shrink, so the list grew by two
-    // entries per toast for the whole session.
-    setTimeout(() => {
-      this.toasts = this.toasts.filter((t) => t.id !== toast.id);
-      this.onToastCallback?.(toast, true);
-    }, toast.duration || TOAST_DEFAULT_DURATION_MS);
-  }
-
-  /** Copy text ra clipboard, báo kết quả (pi-mono handleCopyCommand). */
-  private async copyText(text: string, okMessage: string): Promise<void> {
-    if (!text.trim()) {
-      this.addToast('Không có nội dung để copy.', 'info');
-      return;
-    }
-    try {
-      const ok = await this.platform.copyToClipboard(text);
-      this.addToast(ok ? okMessage : 'Clipboard không khả dụng trên máy này.', ok ? 'success' : 'warning');
-    } catch (error) {
-      this.addToast(`Copy thất bại: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
-    }
-  }
-
   /** Thoát an toàn: nhờ chủ app dừng terminal rồi mới exit.
    *
    * pi-mono dùng shutdownHandler của session thay vì thoát trần, để
@@ -2705,11 +2483,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
   }
 
-  private setModal(modal: ModalState): void {
-    this.modal = modal;
-    this.onModalCallback?.(this.modal);
-  }
-
   // ============================================================================
   // Cleanup
   // ============================================================================
@@ -2815,11 +2588,4 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     tools: (args) => this.handleTools(args),
   };
 
-  dispose(): void {
-    const unsub = this._unsub as (() => void) | undefined;
-    if (typeof unsub === 'function') {
-      unsub();
-    }
-    this._unsub = undefined;
-  }
 }

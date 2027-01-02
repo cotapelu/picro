@@ -502,3 +502,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **EXTRACTION RULES (codify — bắt buộc cho 1b-6):** (1) search fields/methods CHỈ trong class body (sau `export class X {`) — interface members cùng indent 2 không modifier sẽ match trước (đã phá InteractiveControllerOptions → cascade main.ts); (2) decl extraction = header-line exact + depth-balanced end scan — KHÔNG optional comment group lazy-spanning (`(?:/\*\*[\s\S]*?\*/\n)?` capture vượt qua nhiều decls → module functions lọt file sai); (3) assert range trước xóa (no function/interface/const leakage); (4) slice nhỏ + verify từng bước — mega-script compound-fail (291 → 86 → 0 errors qua 3 phiên).
 - **Type cycle handling:** type defined bởi base nhưng cần ở part → type-only import từ base (erased runtime, no value cycle) — chấp nhận có ghi chú, tránh move type lớn giữa chừng.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0.
+
+## Update (Iteration 131b - 2027-01-02) — slice 1b + assert rule
+
+- **SEG ASSERT RULE (codify — sửa 2 lần/phiên):** when checking a captured range for over-capture, use `seg.count("\nfunction ") <= 1` / `seg.count("\nconst ") <= 1` — NOT `"\nfunction " not in seg`: the declaration ITSELF lives inside seg when the range starts at its doc comment (`/** ... */\nconst X ...`). <= 1 allows the declaration itself; >= 2 means over-capture.
+- **Module function dependency check:** methods moving to a part may CALL module-level functions of base (modalTypeForOverlay) — grep call graph for module-function refs BEFORE moving; missing ones = runtime ReferenceError (29 tests fail instantly — test suite catches it fast).
+- **StatePart capacity rule:** khi cluster không vừa 1 part (218 fields + 33 methods ≈ 600 > 500) → chia theo cohesion: state kernel (getters/toast/overlay/utilities/footer) vào part; computation group (status) để quyết định sau khi biết size part kế (InputPart) — đừng ép vào cho chật.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 305 (baseline lowered — lock gain).
