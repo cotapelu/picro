@@ -29,12 +29,14 @@ import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-r
 import { shareSession } from '../../session/session-share.js';
 import { clearCrashLog } from '../../session/crash-log.js';
 import {
-  buildTreeOverlayRequest,
-  buildForkOverlayRequest,
-  buildTrustOverlayRequest,
   buildHelpOverlayRequest,
   buildHistoryText
 } from './slash-command-helpers.js';
+// Iteration 131 slice 4b-1: session-domain slash commands → interactive-commands-session.ts.
+import {
+  handleTree, handleFork, handleTrust, handleResume, handleNew, handleDelete,
+  handleSessions, handleCompactCommand, handleReloadCommand, type CommandDeps,
+} from "./interactive-commands-session.js";
 import {
   buildThemeOverlayRequest,
   buildThemeApply,
@@ -177,7 +179,7 @@ import { fallbackTerminal } from "./interactive-controller-state-part.js";
 // Iteration 131 slice 4a: session management → interactive-session-mgmt.ts (deps-bag).
 import {
   getSessions, getSessionTree, setSessionScope, navigateTree, fork,
-  openSessionSelector, type SessionMgmtDeps,
+  type SessionMgmtDeps,
 } from "./interactive-session-mgmt.js";
 import { nodePlatform, type PlatformAdapter } from "./utils/platform.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
@@ -194,6 +196,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   /** Iteration 131 slice 4a: session-mgmt deps bag (wiring trong ctor). */
   private _sessionMgmtDeps!: SessionMgmtDeps;
+
+  /** Iteration 131 slice 4b-1: slash-command deps bag (wiring trong ctor). */
+  private _cmdDeps!: CommandDeps;
 
   /** Iteration 131 slice 2b-2: transcript handler deps bag (gán trong ctor trước subscribe). */
   private _handlerDeps!: TranscriptHandlerDeps;
@@ -260,6 +265,26 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       getOnMessageCallback: () => this.onMessageCallback,
     };
     loadTranscriptFromSession(this._transcriptDeps);
+    // Iteration 131 slice 4b-1: slash-command deps bag. messages/history bị
+    // reassign trong commands (handleNew/handleReload) → getter+setter; runtime/
+    // platform/deps bags stable → by-value; callbacks → arrow (lazy).
+    const cmdSelf = this;
+    this._cmdDeps = {
+      runtime: this.runtime,
+      platform: this.platform,
+      get messages() { return cmdSelf.messages; },
+      set messages(v: ChatMessage[]) { cmdSelf.messages = v; },
+      get history() { return cmdSelf.history; },
+      set history(v: string[]) { cmdSelf.history = v; },
+      get onMessageCallback() { return cmdSelf.onMessageCallback; },
+      addToast: (message, type) => this.addToast(message, type),
+      requestOverlay: (request) => this.requestOverlay(request),
+      isStreaming: () => this.isStreaming(),
+      resubscribeToRuntime: () => this.resubscribeToRuntime(),
+      _transcriptDeps: this._transcriptDeps,
+      _statusDeps: this._statusDeps,
+      _sessionMgmtDeps: this._sessionMgmtDeps,
+    };
     this._handlerDeps = {
       ...this._transcriptDeps,
       status: this.status,
@@ -739,36 +764,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   // ─── tree ────────────────────────────────────────────────────────────────
 
-  private async handleTree(): Promise<void> {
-    const request = buildTreeOverlayRequest(
-      (this.runtime as any).getTree?.(),
-      (this.runtime as any).getLeafId?.() ?? null
-    );
-    if (!request) {
-      this.addToast('Phiên chưa có mục nào.', 'info');
-      return;
-    }
-    this.requestOverlay(request);
-  }
-
   // ─── fork ────────────────────────────────────────────────────────────────
 
-  private async handleFork(): Promise<void> {
-    const request = buildForkOverlayRequest(
-      (this.runtime as any).getUserMessagesForForking?.() ?? []
-    );
-    if (!request) {
-      this.addToast('Không có tin nhắn người dùng để fork.', 'info');
-      return;
-    }
-    this.requestOverlay(request);
-  }
-
   // ─── trust ───────────────────────────────────────────────────────────────
-
-  private async handleTrust(): Promise<void> {
-    this.requestOverlay(buildTrustOverlayRequest());
-  }
 
   // ─── login / logout ──────────────────────────────────────────────────────
 
@@ -843,81 +841,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   // ─── delete ──────────────────────────────────────────────────────────────
 
-  private async handleDelete(): Promise<void> {
-    // G-01 (GDPR): từ chối xóa khi phiên đang stream — append kế tiếp qua
-    // _persist sẽ tái tạo file vừa unlink ⇒ erasure không đạt kỳ vọng.
-    if (this.isStreaming()) {
-      this.addToast(
-        'Không thể xóa phiên khi agent đang xử lý. Dừng/Ctrl-C trước rồi thử lại.',
-        'error',
-      );
-      return;
-    }
-    const sessionFile = this.getSessionFilePath();
-    if (!sessionFile) {
-      this.addToast('Phiên hiện tại không có tệp trên đĩa (in-memory).', 'info');
-      return;
-    }
-    const sessionId = this.getSessionId() ?? sessionFile;
-    const confirmed = await this.confirmDeleteSession(sessionId);
-    if (!confirmed) {
-      this.addToast('Đã hủy xóa phiên.', 'info');
-      return;
-    }
-    try {
-      const ok = await this.deleteSession();
-      if (!ok) {
-        this.addToast('Không thể xóa phiên.', 'error');
-        return;
-      }
-      this.resetAfterDelete();
-      this.addToast(`Đã xóa phiên "${sessionId}".`, 'success');
-    } catch (err: any) {
-      this.addToast(`Xóa phiên thất bại: ${err?.message || String(err)}`, 'error');
-    }
-  }
-
-  /** Xác nhận xóa phiên qua platform (tách khỏi handleDelete để giảm complexity). */
-  private async confirmDeleteSession(sessionId: string): Promise<boolean> {
-    const confirmed = await this.platform?.confirm?.(
-      `XÓA VĨNH VIẢN phiên "${sessionId}"? File JSONL sẽ bị xóa không khôi phục được. (y/N)`,
-    );
-    return Boolean(confirmed);
-  }
-
-  /** Reset trạng thái controller sau khi xóa phiên (tách khỏi handleDelete). */
-  private resetAfterDelete(): void {
-    this.messages = [];
-    resetTranscriptCaches(this._transcriptDeps);
-    this.onMessageCallback?.(this.messages);
-    this.history = [];
-    this.resubscribeToRuntime();
-  }
-
-  /** Lấy đường dẫn file phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
-  private getSessionFilePath(): string | undefined {
-    const sessionManager = this.runtime.sessionManager as {
-      getSessionFile?: () => string | undefined;
-    } | undefined;
-    return sessionManager?.getSessionFile?.();
-  }
-
-  /** Lấy ID phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
-  private getSessionId(): string | undefined {
-    const sessionManager = this.runtime.sessionManager as {
-      getSessionId?: () => string;
-    } | undefined;
-    return sessionManager?.getSessionId?.();
-  }
-
-  /** Xóa phiên hiện tại (tách khỏi handleDelete để giảm complexity). */
-  private deleteSession(): boolean | undefined {
-    const sessionManager = this.runtime.sessionManager as {
-      deleteSession?: () => boolean;
-    } | undefined;
-    return sessionManager?.deleteSession?.();
-  }
-
   // ─── scoped-models ───────────────────────────────────────────────────────
 
   private async handleScopedModels(): Promise<void> {
@@ -953,24 +876,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   // ─── resume ──────────────────────────────────────────────────────────────
 
-  private async handleResume(): Promise<void> {
-    await openSessionSelector(this._sessionMgmtDeps);
-  }
-
   // ─── new ─────────────────────────────────────────────────────────────────
-
-  private async handleNew(): Promise<void> {
-    const result = await this.runtime.newSession();
-    if (result.cancelled) {
-      this.addToast('New session cancelled', 'info');
-      return;
-    }
-    this.messages = [];
-    resetTranscriptCaches(this._transcriptDeps);
-    this.onMessageCallback?.(this.messages);
-    this.resubscribeToRuntime();
-    this.addToast('New session created', 'success');
-  }
 
   // ─── settings ────────────────────────────────────────────────────────────
 
@@ -1046,77 +952,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   }
 
   // ─── sessions ────────────────────────────────────────────────────────────
-
-  private resolveSessionManagerView(): { entries: any[]; currentId: string; currentCwd: string } {
-    const sessionMgr = this.runtime.sessionManager as {
-      getEntries?: () => any[];
-      getSessionId?: () => string;
-      getCwd?: () => string;
-    } | undefined;
-    return {
-      entries: sessionMgr?.getEntries?.() || [],
-      currentId: sessionMgr?.getSessionId?.() || '',
-      currentCwd: sessionMgr?.getCwd?.() || this.runtime.cwd,
-    };
-  }
-
-  private async handleSessions(args?: string): Promise<void> {
-    const { entries, currentId, currentCwd } = this.resolveSessionManagerView();
-
-    if (!args) {
-      this.addToast(this.formatSessionList(entries, currentId, currentCwd), 'info');
-      return;
-    }
-
-    const targetId = args.trim();
-    const target = await this.findTargetSession(targetId);
-    if (!target) {
-      this.addToast(`Session not found: ${targetId}`, 'error');
-      return;
-    }
-
-    await this.switchToSession(target);
-  }
-
-  /** Format session list message (tách khỏi handleSessions để giảm complexity). */
-  private formatSessionList(entries: any[], currentId: string, currentCwd: string): string {
-    let msg = 'Sessions:\n';
-    for (const entry of entries) {
-      const marker = entry.id === currentId ? ' (current)' : '';
-      msg += `  • ${entry.id}${marker}\n`;
-    }
-    msg += `\nCurrent cwd: ${currentCwd}`;
-    msg += '\nUsage: /sessions <session-id> to switch';
-    return msg;
-  }
-
-  /** Tìm session mục tiêu (tách khỏi handleSessions để giảm complexity). */
-  private async findTargetSession(targetId: string): Promise<any | undefined> {
-    const sessions = typeof this.runtime.listSessions === 'function'
-      ? await this.runtime.listSessions()
-      : [];
-    return sessions.find(
-      (s: any) => s.id === targetId || s.id.startsWith(targetId),
-    );
-  }
-
-  /** Chuyển sang session mục tiêu (tách khỏi handleSessions để giảm complexity). */
-  private async switchToSession(target: any): Promise<void> {
-    const sessionFile = target.path;
-    if (sessionFile && this.runtime.switchSession) {
-      const result = await this.runtime.switchSession(sessionFile);
-      if (result?.cancelled) {
-        this.addToast('Session switch cancelled', 'info');
-      } else {
-        loadTranscriptFromSession(this._transcriptDeps);
-        this.resubscribeToRuntime();
-        refreshStatusFromSession(this._statusDeps);
-        this.addToast(`Switched to session: ${target.id}`, 'success');
-      }
-    } else {
-      this.addToast('Session switch not supported', 'error');
-    }
-  }
 
   // ─── clear ───────────────────────────────────────────────────────────────
 
@@ -1371,38 +1206,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     });
   }
 
-  /** /compact [ngữ cảnh] — nén ngữ cảnh ngay. */
-  private async handleCompactCommand(args?: string): Promise<void> {
-    const session = this.runtime.session as any;
-    if (typeof session?.compact !== 'function') {
-      this.addToast('Phiên hiện tại không hỗ trợ nén ngữ cảnh.', 'error');
-      return;
-    }
-    try {
-      await session.compact(args ? { customInstructions: args } : undefined);
-      loadTranscriptFromSession(this._transcriptDeps);
-      this.addToast('Compaction completed', 'success');
-    } catch (error) {
-      this.addToast(`Nén ngữ cảnh thất bại: ${error instanceof Error ? error.message : String(error)}`, 'error');
-    }
-  }
-
-  /** /reload — nạp lại tài nguyên (skills, extensions, themes…). */
-  private async handleReloadCommand(): Promise<void> {
-    const session = this.runtime.session as any;
-    if (typeof session?.reload === 'function') {
-      try {
-        await session.reload();
-        this.addToast('Đã nạp lại tài nguyên.', 'success');
-        return;
-      } catch (error) {
-        this.addToast(`Nạp lại thất bại: ${error instanceof Error ? error.message : String(error)}`, 'error');
-        return;
-      }
-    }
-    this.addToast('Phiên hiện tại không hỗ trợ nạp lại.', 'error');
-  }
-
   /**
    * Áp chủ đề qua hệ thống theme thật.
    *
@@ -1505,9 +1308,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   > = {
     quit: () => this.handleQuitExit(),
     exit: () => this.handleQuitExit(),
-    tree: () => this.handleTree(),
-    fork: () => this.handleFork(),
-    trust: () => this.handleTrust(),
+    tree: () => handleTree(this._cmdDeps),
+    fork: () => handleFork(this._cmdDeps),
+    trust: () => handleTrust(this._cmdDeps),
     login: () => this.handleLoginLogout('login'),
     logout: () => this.handleLoginLogout('logout'),
     name: (args) => this.handleNameCommand(args),
@@ -1516,22 +1319,22 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     debug: () => this.showDebugInfo(),
     export: (args) => this.handleExportCommand(args),
     import: (args) => this.handleImportCommand(args),
-    compact: (args) => this.handleCompactCommand(args),
-    reload: () => this.handleReloadCommand(),
+    compact: (args) => handleCompactCommand(this._cmdDeps, args),
+    reload: () => handleReloadCommand(this._cmdDeps),
     thinking: (args) => this.handleThinking(args),
     help: () => this.handleHelp(),
     copy: (args) => this.handleCopy(args),
     clone: () => this.handleClone(),
-    delete: () => this.handleDelete(),
+    delete: () => handleDelete(this._cmdDeps),
     share: () => this.handleShareCommand(),
     bug: (args) => this.handleBugReportCommand(args),
     'scoped-models': () => this.handleScopedModels(),
     changelog: () => this.handleChangelog(),
-    resume: () => this.handleResume(),
-    new: () => this.handleNew(),
+    resume: () => handleResume(this._cmdDeps),
+    new: () => handleNew(this._cmdDeps),
     settings: () => this.handleSettings(),
     model: (args) => this.handleModel(args),
-    sessions: (args) => this.handleSessions(args),
+    sessions: (args) => handleSessions(this._cmdDeps, args),
     clear: () => this.handleClear(),
     history: () => this.handleHistory(),
     theme: (args) => this.handleTheme(args),

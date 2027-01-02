@@ -512,3 +512,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131g (slice 4a): interactive-controller-base.ts 1681 → **1567** — session-mgmt (8 methods) → `interactive-session-mgmt.ts` (190, flat + SessionMgmtDeps 9); auth trio giữ base (authRegistry ở StatePart); 5 delegates giữ API. audit:any baseline 288→287. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (431 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131h (slice 4b-1): interactive-controller-base.ts 1567 → **1369** — 18 session-domain slash commands → `interactive-commands-session.ts` (265, flat + CommandDeps 12; messages/history getter+setter). 9 dispatch entries rewire. audit:any baseline 287→275. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (432 files).*

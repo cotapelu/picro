@@ -545,3 +545,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **DELEGATE ARG-RULE:** delegate call args chỉ lấy TÊN param (strip type annotations/default values) — `entryId: string` → `entryId`. Multi-line sigs: capture full sig + params text, sinh call từ tên.
 - **AUTH CLUSTER COHESION:** getAuthProviders/setApiKey/removeApiKey giữ base vì authRegistry (StatePart, slice 1a) là `this.` call — flat-module sẽ cần deps entry cho nó; giữ cluster liền mạch đơn giản hơn. Cluster boundary theo shared deps, không chỉ theo domain name.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 287 (baseline lowered).
+
+## Update (Iteration 131h - 2027-01-02) — slice 4b-1 session commands + signature/mutable-field rules
+
+- **FUNC-SIGNATURE REWRITE RULE (codify):** khi chuyển method→function, signature rewrite phải thay `  [modifiers] NAME(` → `export [async] function NAME(deps: CommandDeps, ` — regex prefix-only (không duplicate `NAME(`). Sai cách trước: thay cả prefix rồi giữ `NAME(` gốc → `function NAME(deps, NAME(`. Handle 2 case: no-arg `(deps):` và arg `(deps, PARAMS):`.
+- **DEPS-BAG SCOPE RULE:** CommandDeps chỉ liệt kê đúng members mà cluster hiện tại dùng (12), KHÔNG widen trước cho cluster tương lai — wiring base phải provide đủ, thiếu → typecheck. Cluster sau (config/io) thêm members dần. Tránh "interface trước, dùng sau" gây mismatch.
+- **MUTABLE-FIELD GETTER/SETTER (nhắc lại có tiền đề — apply lần nữa):** field bị reassign TRONG cluster extracted (messages/history trong handleNew/handleReload) PHẢI là getter+setter trong deps (set → gán về instance); field read-only (onMessageCallback) getter; field stable (runtime/platform/deps bags) by-value. Xác định bằng `grep "this.X = "` ngoài ctor.
+- **CROSS-MODULE CALLS:** commands gọi module khác (openSessionSelector/resetTranscriptCaches/refreshStatusFromSession/build*OverlayRequest) → import trực tiếp + deps bag chứa sub-bags (_transcriptDeps/_statusDeps/_sessionMgmtDeps). Không cần extra callback entries.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 275 (baseline lowered, −12).
