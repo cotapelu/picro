@@ -2493,3 +2493,9 @@ management, and OOM safeguards all ported and working.
 - **F-13 reconcile:** AUDIT.md tự mâu thuẫn (header/bảng: đã sửa; §4 body + danh sách Nhóm C + status section: còn mở; không có ghi nhận phụ lục). Verify code tại HEAD: cả 2 busy-wait đã là `Atomics.wait` có kiểm soát (settings-storage.ts:84, trust-manager.ts:91) — đúng tiêu chí đề xuất của finding. Thêm ghi nhận phụ lục + bỏ F-13 khỏi danh sách còn mở. Ghi nhận trung thực: Atomics.wait vẫn block thread (hết CPU spin) — full async lock là enhancement, không đổi severity.
 - **Verification (lệnh chạy thật):** `npx vp test run src/runtime/trust-manager.test.ts src/ui-shared/fuzzy/UndoStack.test.ts` → 69/69 pass; lint 4 file = 0; typecheck exit 0; `npm test` → **5285 pass / 0 fail / 4 skipped** (+6 vs 5279).
 - **Lesson:** (1) `realpathSync('')` không throw mà trả cwd — canonicalize input external phải guard empty trước; (2) audit doc tự mâu thuẫn là tín hiệu cần reconcile với code thay vì tin một phía — verify từng finding tại HEAD trước khi xếp thứ tự xử lý.
+
+### Iteration 127b (2027-01-02) — F-29 supersession verified (docs-only)
+
+- **Verify tại HEAD (grep + đọc code, không sửa code):** F-29 (2 vết: `_retryAttempt--` cap không fire + retry non-streaming) KHÔNG còn tồn tại — session-level retry đã bỏ (`_handleRetryableError` trả false, comment "agent-loop is the single retry layer", agent-session-base.ts:2046); retry streaming có cap trong agent-loop (`streamAttempt < maxStreamRetries`, agent-loop-base.ts:966/829).
+- **Quan sát:** `_retryAttempt` + nhánh emit auto_retry_end success dormant — production 0 nơi increment (chỉ test qua `as any`) → ứng viên attic thuộc quyết định dead-code F-09/F-10 (chờ user).
+- **Action:** AUDIT.md — F-29 moved to fixed (superseded), còn mở 4; header + status section cập nhật. Không đổi code/test.
