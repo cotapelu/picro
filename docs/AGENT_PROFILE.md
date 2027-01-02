@@ -509,3 +509,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Module function dependency check:** methods moving to a part may CALL module-level functions of base (modalTypeForOverlay) — grep call graph for module-function refs BEFORE moving; missing ones = runtime ReferenceError (29 tests fail instantly — test suite catches it fast).
 - **StatePart capacity rule:** khi cluster không vừa 1 part (218 fields + 33 methods ≈ 600 > 500) → chia theo cohesion: state kernel (getters/toast/overlay/utilities/footer) vào part; computation group (status) để quyết định sau khi biết size part kế (InputPart) — đừng ép vào cho chật.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 305 (baseline lowered — lock gain).
+
+## Update (Iteration 131c - 2027-01-02) — slice 2a + ordering bug
+
+- **ORDERING RULE (codify — 307 test fail):** khi script vừa replace call sites vừa search-insert wiring dựa trên cùng một string pattern: replace call sites TRƯỚC làm mất pattern → search-insert fail silent. Solution: chèn wiring TRƯỚC (dùng anchor khác), hoặc search-insert dùng text ĐÃ replace, hoặc assert wiring đã chèn (đếm occurrences sau khi chèn).
+- **Typecheck pass ≠ runtime OK:** `private _statusDeps!: StatusDeps` definite-assignment khiến typecheck xanh trong khi runtime undefined → 307 test fail. Wiring phải được verify bằng TEST, không chỉ typecheck.
+- **Import-prune regex:** xóa import theo tên có thể giết cả dòng nhiều tên (tên khác vẫn dùng) → prune từng tên một cách an toàn (chỉ xóa cả dòng khi TẤT CẢ tên trong dòng đều unused) hoặc xóa tên khỏi dòng rồi mới xét dòng rỗng.
+- **Stable-object deps pattern:** field gán 1 lần trong ctor, không reassign (runtime/status) → truyền object trực tiếp + mutate-in-place an toàn (không cần getter); field mutate sau ctor (callbacks/phase) → getter/seter trong deps.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 296 (baseline lowered).

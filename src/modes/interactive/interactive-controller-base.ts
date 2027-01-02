@@ -29,7 +29,6 @@ import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
 import { clearCrashLog } from '../../session/crash-log.js';
-import { formatContextPercent, formatTokensUsage, formatContextUsageLine } from '../../utils/context-usage.js';
 import {
   buildTreeOverlayRequest,
   buildForkOverlayRequest,
@@ -219,9 +218,18 @@ const KEEP_ALIVE_INTERVAL_MS = 2 ** 30;
 // interactive-controller-state-part.ts (InteractiveControllerStatePart).
 // Pattern iter 128/130: instance members trên instance → white-box test `as any`
 // không vỡ. Methods stay in Base (slice 1b).
+import { formatContextUsageLine } from '../../utils/context-usage.js';
 import { InteractiveControllerStatePart, fallbackTerminal } from "./interactive-controller-state-part.js";
+// Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
+import {
+  refreshStatusFromSession, setIsProcessing, emitIndicator, setPhase, detectPhase,
+  getCurrentThinkingLevel, getAvailableThinkingLevels, type StatusDeps,
+} from "./interactive-status.js";
 
 export class InteractiveControllerBase extends InteractiveControllerStatePart {
+
+  /** Iteration 131 slice 2a: status deps bag (gán trong ctor sau status init). */
+  private _statusDeps!: StatusDeps;
 
   constructor(options: InteractiveControllerOptions) {
     // env/fs/platform/theme readonly gán trong StatePart ctor (deps).
@@ -243,7 +251,15 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     // Đọc model/context NGAY từ phiên: bản cũ chỉ cập nhật ở agent_end nên cho
     // tới khi xong lượt đầu tiên footer luôn hiện "unknown" (pi-mono: footer
     // đọc this.session.model mỗi lần render).
-    this.refreshStatusFromSession();
+    this._statusDeps = {
+      runtime: this.runtime,
+      status: this.status,
+      getOnStatusChange: () => this.onStatusChangeCallback,
+      getOnIndicator: () => this.onIndicatorCallback,
+      getPhase: () => this.phase,
+      setPhase: (phase) => { this.phase = phase; },
+    };
+    refreshStatusFromSession(this._statusDeps);
 
     this.subscribeToRuntime();
     // Nạp lại hội thoại của phiên hiện tại: nếu không, phiên được resume sẽ hiện
@@ -380,32 +396,32 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   /* ==================== Session event handlers ==================== */
 
   private handleAgentStart(_event: AgentSessionRuntimeEvent): void {
-    this.setIsProcessing(true);
+    setIsProcessing(this._statusDeps, true);
     this.phase = 'working';
-    this.emitIndicator({ kind: 'working', message: 'Working' });
+    emitIndicator(this._statusDeps, { kind: 'working', message: 'Working' });
     this.pendingToolIds.clear();
     this.streamingId = undefined;
   }
 
   private handleAgentEnd(_event: AgentSessionRuntimeEvent): void {
-    this.setIsProcessing(false);
+    setIsProcessing(this._statusDeps, false);
     this.phase = 'working';
-    this.emitIndicator({ kind: 'none' });
+    emitIndicator(this._statusDeps, { kind: 'none' });
     this.closeOrphanToolRows('agent run ended before the tool finished');
     this.streamingId = undefined;
-    this.refreshStatusFromSession();
+    refreshStatusFromSession(this._statusDeps);
   }
 
   private handleAgentSettled(_event: AgentSessionRuntimeEvent): void {
-    this.setIsProcessing(false);
+    setIsProcessing(this._statusDeps, false);
     this.phase = 'working';
-    this.emitIndicator({ kind: 'none' });
+    emitIndicator(this._statusDeps, { kind: 'none' });
   }
 
   private handleMessageStart(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'message_start') return;
     const e = event as { type: 'message_start'; message: { role: string; id?: string } };
-    this.setIsProcessing(true);
+    setIsProcessing(this._statusDeps, true);
     const role = e.message?.role;
     if (role === 'user') {
       const text = this.textOfMessage(e.message);
@@ -424,7 +440,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     if (event.type !== 'message_update') return;
     const e = event as { type: 'message_update'; message: { role: string; content?: unknown[] } };
     if (e.message?.role !== 'assistant') return;
-    this.setPhase(this.detectPhase(e.message?.content));
+    setPhase(this._statusDeps, detectPhase(e.message?.content));
     this.handleAssistantUpdate(e.message);
   }
 
@@ -452,7 +468,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   private handleMessageEnd(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'message_end') return;
     const e = event as { type: 'message_end'; message: { role: string; stopReason?: string } };
-    this.setIsProcessing(false);
+    setIsProcessing(this._statusDeps, false);
     const role = e.message?.role;
     if (role !== undefined && role !== 'assistant') return;
     const text = this.textOfMessage(e.message);
@@ -499,8 +515,8 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   private handleToolExecutionStart(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'tool_execution_start') return;
     const e = event as { type: 'tool_execution_start'; toolCallId: string; toolName: string; args?: unknown };
-    this.setIsProcessing(true);
-    this.setPhase('working');
+    setIsProcessing(this._statusDeps, true);
+    setPhase(this._statusDeps, 'working');
     this.ensureToolMessage(e.toolCallId, e.toolName, e.args);
   }
 
@@ -537,8 +553,8 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     const message = typeof e.message === 'string' ? e.message
       : typeof e.error === 'string' ? e.error
       : String(e.message ?? e.error ?? 'Lỗi không rõ');
-    this.setIsProcessing(false);
-    this.emitIndicator({ kind: 'none' });
+    setIsProcessing(this._statusDeps, false);
+    emitIndicator(this._statusDeps, { kind: 'none' });
     this.closeOrphanToolRows('stream error / aborted');
     if (message.trim()) {
       this.addSystemMessage(`⚠ ${message}`);
@@ -558,13 +574,13 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   private handleCompactionStart(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'compaction_start') return;
     const e = event as { type: 'compaction_start'; reason?: string };
-    this.emitIndicator({ kind: 'compaction', reason: e.reason });
+    emitIndicator(this._statusDeps, { kind: 'compaction', reason: e.reason });
   }
 
   private handleCompactionEnd(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'compaction_end') return;
     const e = event as { type: 'compaction_end'; aborted?: boolean; reason?: string; errorMessage?: string; result?: { tokensBefore?: number } };
-    this.emitIndicator({ kind: 'none' });
+    emitIndicator(this._statusDeps, { kind: 'none' });
     if (e.aborted) {
       this.addToast(e.reason === 'manual' ? 'Đã hủy nén ngữ cảnh' : 'Tự động nén bị hủy', 'info');
     } else if (e.errorMessage) {
@@ -579,7 +595,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   private handleAutoRetryStart(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'auto_retry_start') return;
     const e = event as { type: 'auto_retry_start'; attempt?: number; maxAttempts?: number; delayMs?: number };
-    this.emitIndicator({
+    emitIndicator(this._statusDeps, {
       kind: 'retry',
       attempt: e.attempt ?? 1,
       maxAttempts: e.maxAttempts ?? 1,
@@ -591,7 +607,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     if (event.type !== 'auto_retry_end') return;
     const e = event as { type: 'auto_retry_end'; success?: boolean; attempt?: number; finalError?: string };
     // Retry finished (success or not): back to normal working state.
-    this.emitIndicator({ kind: 'working', message: 'Working' });
+    emitIndicator(this._statusDeps, { kind: 'working', message: 'Working' });
     if (e.success === false) {
       this.addToast(`Thử lại thất bại sau ${e.attempt ?? 1} lần: ${e.finalError || 'Không rõ'}`, 'error');
     }
@@ -785,125 +801,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
         partial: options === undefined,
       };
     }
-  }
-
-  /** Phát trạng thái chỉ báo cho view. */
-  private emitIndicator(state: IndicatorState): void {
-    this.onIndicatorCallback?.(state);
-  }
-
-  /**
-   * Xác định pha hiện tại từ các content block của assistant message.
-   * Block cuối cùng quyết định: thinking → Reasoning, text/toolCall → Working.
-   */
-  private detectPhase(content: unknown): 'working' | 'reasoning' {
-    if (!Array.isArray(content)) return 'working';
-    for (let i = content.length - 1; i >= 0; i--) {
-      const block = content[i];
-      if (!block || typeof block !== 'object') continue;
-      const type = (block as { type?: string }).type;
-      if (type === 'thinking') return 'reasoning';
-      if (type === 'text' || type === 'toolCall') return 'working';
-    }
-    return 'working';
-  }
-
-  /**
-   * Cập nhật pha hiện tại.
-   * - Cho 'working': luôn phát lại để clear trạng thái 'Retrying...' sau retry.
-   * - Cho 'reasoning': chỉ phát khi pha thay đổi (tránh spam khi thinking blocks nối tiếp).
-   */
-  private setPhase(phase: 'working' | 'reasoning'): void {
-    const shouldEmit = phase === 'working' || this.phase !== phase;
-    this.phase = phase;
-    if (shouldEmit) {
-      this.emitIndicator(
-        phase === 'reasoning'
-          ? { kind: 'reasoning', message: 'Reasoning' }
-          : { kind: 'working', message: 'Working' },
-      );
-    }
-  }
-
-  /** Cấp độ suy nghĩ đang áp dụng của phiên. */
-  private getCurrentThinkingLevel(): string {
-    const session = this.runtime.session as any;
-    return session?.thinkingLevel ?? 'off';
-  }
-
-  /** Các cấp độ suy nghĩ mô hình hiện tại hỗ trợ. */
-  private getAvailableThinkingLevels(): string[] {
-    const session = this.runtime.session as any;
-    if (typeof session?.getAvailableThinkingLevels === 'function') {
-      return session.getAvailableThinkingLevels();
-    }
-    return ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
-  }
-
-  /** Cập nhật status (model/tokens) từ session sau khi đổi model/thinking. */
-  private refreshStatusFromSession(): void {
-    const session = this.runtime.session as any;
-    this.applyModelInfo(session);
-    this.applySessionName();
-    this.applyContextUsage();
-    this.applySessionStats();
-    this.onStatusChangeCallback?.(this.status);
-  }
-
-  private applyModelInfo(session: any): void {
-    const model = session?.model;
-    this.status.model = model ? `${model.provider}/${model.id}` : this.status.model;
-    this.status.thinkingLevel = session?.thinkingLevel ?? this.status.thinkingLevel ?? 'off';
-    const routed = session?.routedModel;
-    this.status.routedModel = routed?.model
-      ? `${routed.model.provider}/${routed.model.id}`
-      : undefined;
-  }
-
-  private applySessionName(): void {
-    const sessionManager = this.runtime.sessionManager as {
-      getSessionName?: () => string;
-    } | undefined;
-    this.status.sessionName =
-      sessionManager?.getSessionName?.() ?? this.status.sessionName;
-  }
-
-  private applyContextUsage(): void {
-    const usage =
-      (this.runtime as any).getActualContextUsage?.() ??
-      (this.runtime as any).getContextUsage?.() ??
-      (this.runtime.session as any)?.getContextUsage?.();
-    if (!usage) return;
-    this.status.contextPercent = formatContextPercent(usage.percent);
-    this.status.tokens = formatTokensUsage(usage);
-  }
-
-  private applySessionStats(): void {
-    const stats = (this.runtime as any).getSessionStats?.();
-    if (!stats) return;
-    this.status.usage = this.buildUsageStats(stats);
-  }
-
-  /** Dựng usage stats từ session stats (tách khỏi applySessionStats để giảm complexity). */
-  private buildUsageStats(stats: any): RuntimeStatus['usage'] {
-    const tokens = stats.tokens ?? {};
-    const latest = (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0);
-    return {
-      input: tokens.input ?? 0,
-      output: tokens.output ?? 0,
-      cacheRead: tokens.cacheRead ?? 0,
-      cacheWrite: tokens.cacheWrite ?? 0,
-      cost: stats.cost ?? 0,
-      cacheHitPercent: this.calculateCacheHitPercent(tokens, latest),
-    };
-  }
-
-  private calculateCacheHitPercent(
-    tokens: Record<string, unknown>,
-    latest: number,
-  ): number | undefined {
-    const cacheRead = tokens['cacheRead'] ?? 0;
-    return latest > 0 ? (Number(cacheRead) / latest) * 100 : undefined;
   }
 
   /** Mở SessionSelector với cây phiên đã xử lý sẵn. */
@@ -1117,11 +1014,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
   }
 
-  private setIsProcessing(processing: boolean): void {
-    this.status.isProcessing = processing;
-    this.onStatusChangeCallback?.(this.status);
-  }
-
   // ============================================================================
   // Public API for UI
   // ============================================================================
@@ -1185,7 +1077,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
     apply();
     // thinking/theme đổi cả hành vi phiên: làm mới trạng thái hiển thị.
-    this.refreshStatusFromSession();
+    refreshStatusFromSession(this._statusDeps);
     this.addToast(`Đã cập nhật: ${id} = ${value}`, 'success');
   }
 
@@ -1404,7 +1296,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
         this.addToast('Chỉ có một mô hình', 'info');
         return;
       }
-      this.refreshStatusFromSession();
+      refreshStatusFromSession(this._statusDeps);
       this.announceModelCycle(result);
     } catch (error: any) {
       this.addToast(error?.message || 'Không đổi được mô hình', 'error');
@@ -1431,7 +1323,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       this.addToast('Mô hình hiện tại không hỗ trợ suy nghĩ', 'info');
       return;
     }
-    this.refreshStatusFromSession();
+    refreshStatusFromSession(this._statusDeps);
     this.addToast(`Cấp độ suy nghĩ: ${next}`, 'success');
   }
 
@@ -1454,7 +1346,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     settings?.setHideThinkingBlock?.(next);
     this.addToast(`Khối thinking: ${next ? 'đã ẩn' : 'đã hiện'}`, 'info');
     this.onThinkingBlockChange?.(next);
-    this.refreshStatusFromSession();
+    refreshStatusFromSession(this._statusDeps);
   }
 
   getThinkingBlockHidden(): boolean {
@@ -1539,7 +1431,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   /** Nạp lại transcript từ phiên hiện tại (sau chuyển phiên / fork / nén). */
   loadTranscript(): void {
     this.loadTranscriptFromSession();
-    this.refreshStatusFromSession();
+    refreshStatusFromSession(this._statusDeps);
     this.onQueueChange?.(this.getQueue());
   }
 
@@ -1804,15 +1696,15 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     const valid = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
     if (args && valid.includes(args)) {
       this.runtime.setThinkingLevel(args as any);
-      this.refreshStatusFromSession();
+      refreshStatusFromSession(this._statusDeps);
       this.addToast(`Cấp độ suy nghĩ: ${args}`, 'success');
       return;
     }
     this.requestOverlay({
       kind: 'thinking',
       props: {
-        current: this.getCurrentThinkingLevel(),
-        levels: this.getAvailableThinkingLevels(),
+        current: getCurrentThinkingLevel(this._statusDeps),
+        levels: getAvailableThinkingLevels(this._statusDeps),
       },
     });
   }
@@ -2022,7 +1914,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
     const ok = await this.setModelOnSession(session, match);
     if (!ok) return;
-    this.refreshStatusFromSession();
+    refreshStatusFromSession(this._statusDeps);
     this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
     this.loadTranscript();
   }
@@ -2129,7 +2021,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       } else {
         this.loadTranscriptFromSession();
         this.resubscribeToRuntime();
-        this.refreshStatusFromSession();
+        refreshStatusFromSession(this._statusDeps);
         this.addToast(`Switched to session: ${target.id}`, 'success');
       }
     } else {

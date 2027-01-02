@@ -492,3 +492,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131b (slice 1b, file cuối): interactive-controller-base.ts 2825 → **2591**; `interactive-controller-state-part.ts` 218 → **453 <500** (20 methods + 3 module decls). Status group 13 methods giữ base — quyết định InputPart-vs-flat-module đặt ở slice 3. audit:any baseline 306→305. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (426 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131c (slice 2a, file cuối): interactive-controller-base.ts 2591 → **2483** — status group (13 methods) → flat `interactive-status.ts` (153, StatusDeps 6 entries — runtime/status stable objects pass-through). Status group quyết định flat-module (không InputPart — tránh ép gate slice 3). audit:any baseline 305→296. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (427 files).*
