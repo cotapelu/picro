@@ -472,3 +472,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 130b (slice 2/5): agent-session-base.ts 2393 → **2128** — tách `agent-session-state-part.ts` (324: 5 core deps readonly qua ctor + ~45 fields + 23 getters/_agentState/_emit/performance); constructor → super(deps) + `_initFromConfig`. Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (420 files); audit:any 306.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 130c (slice 3/5): agent-session-base.ts 2128 → **1731** — tách `agent-session-tooling-part.ts` (433: 27 methods tools + models/thinking + extensions; chain Base ← ToolingPart ← StatePart; refs-analysis ZERO Base-only refs). Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (421 files); audit:any 306. Còn: slice 4 (events/compaction/tree flat modules — deps-bag ~15-20 member/cluster, rủi ro cao nhất) + slice 5 (base surgery).*
