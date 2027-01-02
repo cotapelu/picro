@@ -23,6 +23,7 @@ function createSession(overrides = {}) {
   };
   const sessionManager = {
     appendMessage: vi.fn(),
+    appendCustomEntry: vi.fn(),
     appendModelChange: vi.fn(),
     appendThinkingLevelChange: vi.fn(),
     getLeafId: vi.fn().mockReturnValue('leaf'),
@@ -71,6 +72,51 @@ function createSession(overrides = {}) {
 }
 
 describe('AgentSession event handling', () => {
+  describe('error event persistence (post-mortem forensics)', () => {
+    it('persists error events as agent_error custom entries', async () => {
+      const session = createSession();
+      await session._processAgentEvent({
+        type: 'error',
+        timestamp: 1,
+        round: 3,
+        message: 'Stream ended without a finish_reason',
+      });
+      expect(session.sessionManager.appendCustomEntry).toHaveBeenCalledWith(
+        'agent_error',
+        { message: 'Stream ended without a finish_reason', round: 3 },
+      );
+    });
+
+    it('includes stack when present', async () => {
+      const session = createSession();
+      await session._processAgentEvent({
+        type: 'error',
+        timestamp: 1,
+        message: 'boom',
+        stack: 'Error: boom\n    at x',
+      });
+      const call = (session.sessionManager.appendCustomEntry as any).mock.calls[0];
+      expect(call[1].stack).toContain('Error: boom');
+    });
+
+    it('does not persist non-error events or empty messages', async () => {
+      const session = createSession();
+      await session._processAgentEvent({ type: 'message:end', message: { role: 'user' } });
+      await session._processAgentEvent({ type: 'error', timestamp: 1, message: '' });
+      expect(session.sessionManager.appendCustomEntry).not.toHaveBeenCalled();
+    });
+
+    it('survives persistence failure without breaking the event flow', async () => {
+      const session = createSession();
+      (session.sessionManager.appendCustomEntry as any).mockImplementation(() => {
+        throw new Error('disk full');
+      });
+      await expect(
+        session._processAgentEvent({ type: 'error', timestamp: 1, message: 'x' }),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   describe('auto_retry_end', () => {
     it('resets _retryAborted', async () => {
       const session = createSession();

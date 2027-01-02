@@ -1883,12 +1883,38 @@ export class AgentSessionBase {
       this._handleMessageEndPersistence(speaker);
     }
 
+    this._persistErrorEventForForensics(event);
+
     // Check auto-retry and auto-compaction after agent completes
     if (event.type === "agent:end" && this._lastAssistantMessage) {
       const msg = this._lastAssistantMessage;
       this._lastAssistantMessage = undefined;
 
       await this._handleAgentEndCompleted(msg);
+    }
+  }
+
+  /**
+   * Persist error events for post-mortem forensics: session files used to hold
+   * only messages, so a run that died on a provider/stream error left no trace
+   * to diagnose (2027-01-02 stream-cut incident: the session ended at the
+   * errored assistant message with no record of why the run stopped). Custom
+   * entries are skipped by appendMessageToList + convertSessionMessageToLlm
+   * (no role), so they never leak into the LLM context. Best-effort: a
+   * persistence failure must not break the event flow.
+   */
+  private _persistErrorEventForForensics(event: any): void {
+    if (event.type !== "error" || typeof event.message !== "string" || event.message.length === 0) {
+      return;
+    }
+    try {
+      this.sessionManager.appendCustomEntry("agent_error", {
+        message: event.message,
+        round: event.round,
+        ...(typeof event.stack === "string" ? { stack: event.stack } : {}),
+      });
+    } catch {
+      // Best-effort: persistence failure must not break the event flow.
     }
   }
 

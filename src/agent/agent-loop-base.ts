@@ -53,6 +53,39 @@ function isGuardedStopReason(value: unknown): value is GuardedStopReason {
 }
 
 /**
+ * Wording lỗi khi tool call bị fail vì response không kết thúc bình thường:
+ * summary (thông báo trên màn hình) + detail (lý do per-tool). streamCutEarly
+ * = provider đóng stream sớm (không finish_reason) — lỗi transient, phân biệt
+ * với provider error thực sự để thông báo chính xác. Pure function.
+ */
+function truncatedToolCallFailureText(
+  stopReason: "length" | "error" | "aborted",
+  streamCutEarly: boolean,
+): { summary: string; detail: string } {
+  if (stopReason === "length") {
+    return {
+      summary: `[ERROR] Agent Turn - model hit the output token limit while reasoning - lower the thinking level (/thinking) or split the request into smaller steps`,
+      detail: "the response hit the output token limit, so its arguments may be truncated",
+    };
+  }
+  if (stopReason === "aborted") {
+    return {
+      summary: `[ERROR] Agent Turn - the request was aborted while streaming the response - the tool call(s) below were NOT executed.`,
+      detail: "the response was aborted, so its arguments may be incomplete",
+    };
+  }
+  return streamCutEarly
+    ? {
+        summary: `[ERROR] Agent Turn - the provider closed the stream early (transient) - the tool call(s) below were NOT executed because their arguments were incomplete. The round is retried automatically; if it persists, check provider status.`,
+        detail: "the provider closed the stream before the response finished, so its arguments may be incomplete",
+      }
+    : {
+        summary: `[ERROR] Agent Turn - provider errored while streaming the response - the tool call(s) below were NOT executed because their arguments may be incomplete. Retry, or check provider status if it persists.`,
+        detail: "the response ended with a provider error, so its arguments may be incomplete",
+      };
+}
+
+/**
  * Manages the agent execution loop.
  * Separated from Agent class for cleaner architecture.
  */
@@ -1315,28 +1348,17 @@ export class AgentLoopBase {
     toolCalls: any[],
     emit: (event: any) => Promise<void>,
     stopReason: "length" | "error" | "aborted" = "length",
+    streamCutEarly = false,
   ): Promise<{ messages: any[]; terminate: boolean }> {
     const messages: any[] = [];
     // Surface the failure reason itself as well as the per-tool failure, so a run
     // that only does this never ends without an explanation on screen.
-    const summary =
-      stopReason === "length"
-        ? `[ERROR] Agent Turn - model hit the output token limit while reasoning - ` +
-          `lower the thinking level (/thinking) or split the request into smaller steps`
-        : stopReason === "error"
-          ? `[ERROR] Agent Turn - provider errored while streaming the response - the tool call(s) below were NOT executed because their arguments may be incomplete. Retry, or check provider status if it persists.`
-          : `[ERROR] Agent Turn - the request was aborted while streaming the response - the tool call(s) below were NOT executed.`;
+    const { summary, detail } = truncatedToolCallFailureText(stopReason, streamCutEarly);
     await emit({
       type: "error",
       timestamp: Date.now(),
       message: summary,
     });
-    const detail =
-      stopReason === "length"
-        ? "the response hit the output token limit, so its arguments may be truncated"
-        : stopReason === "error"
-          ? "the response ended with a provider error, so its arguments may be incomplete"
-          : "the response was aborted, so its arguments may be incomplete";
     for (const toolCall of toolCalls) {
       await emit({
         type: "tool_execution_start",
@@ -1526,10 +1548,14 @@ export class AgentLoopBase {
     const stopReason = isStreaming ? finalMessage?.stopReason : response?.stopReason;
     const guardedStopReason = isGuardedStopReason(stopReason) ? stopReason : undefined;
     if (guardedStopReason !== undefined && toolCalls.length > 0) {
+      const streamCutEarly =
+        (finalMessage as any)?._streamCutEarly === true ||
+        (response as any)?._streamCutEarly === true;
       const result = await this.failToolCallsFromTruncatedMessage(
         toolCalls,
         this.emitter.emit.bind(this.emitter),
         guardedStopReason,
+        streamCutEarly,
       );
       // Add failed tool results to state
       for (const msg of result.messages) {
