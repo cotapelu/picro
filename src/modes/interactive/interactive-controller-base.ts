@@ -24,7 +24,6 @@
 import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
 import type { ControllerTerminal, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike } from './types.js';
-import type { TextContent, ThinkingContent } from '../../llm/types.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
@@ -43,7 +42,6 @@ import {
   buildToolsToggle,
 } from './interactive-theme-tools-helpers.js';
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
-import { convertSessionMessagePure } from './interactive-pure-helpers.js';
 import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
@@ -51,48 +49,10 @@ import { nodeEnv, type EnvReader } from './utils/env.js';
 import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
 import { nodePlatform, type ExternalEditorResult, type PlatformAdapter } from './utils/platform.js';
 
-type ChatMessageRaw = { role?: unknown; content?: unknown; timestamp?: unknown; stopReason?: unknown };
 
-/** Gộp text từ kết quả tool (chuỗi hoặc mảng block). */
-function textOfToolResult(result: unknown): string {
-  if (typeof result === 'string') return result;
-  if (!result || typeof result !== 'object') return '';
-  const content = (result as { content?: unknown }).content ?? result;
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((c): c is { type?: unknown; text?: unknown } => c?.type === 'text')
-    .map((c: { text?: unknown }) => (typeof c?.text === 'string' ? c.text : ''))
-    .join('\n');
-}
 
-/** Mô tả gọn một tool call cho transcript. */
-function formatToolCall(name: string, args: unknown): string {
-  const record = (args ?? {}) as Record<string, unknown>;
-  const pick = (keys: string[]): string | undefined => {
-    for (const key of keys) {
-      const value = record[key];
-      if (typeof value === 'string' && value.trim()) return value.trim();
-    }
-    return undefined;
-  };
-  const detail =
-    pick(['command', 'cmd']) ??
-    pick(['path', 'file_path', 'filePath']) ??
-    pick(['pattern', 'query']) ??
-    pick(['url']);
-  return detail ? `⚙ ${name}: ${truncateMiddle(detail)}` : `⚙ ${name}`;
-}
 
-const TRUNCATE_MIDDLE_MAX = 60;
 
-/** Cắt giữa chuỗi dài để vừa một dòng transcript. */
-function truncateMiddle(text: string, max = TRUNCATE_MIDDLE_MAX): string {
-  const flat = text.replace(/[\n\t]+/g, ' ').trim();
-  if (flat.length <= max) return flat;
-  const half = Math.floor((max - 1) / 2);
-  return `${flat.slice(0, half)}…${flat.slice(flat.length - half)}`;
-}
 
 /** Bao quanh tham số shell nếu cần (dùng khi dán đường dẫn ở bash mode). */
 function quoteShellArg(value: string): string {
@@ -195,9 +155,7 @@ export interface InteractiveControllerOptions {
   themeProvider?: () => ThemeLike | undefined;
 }
 
-const MSG_ID_PREVIEW_LEN = 8;
 const MSG_ECHO_WINDOW_MS = 5000;
-const TOOL_PREVIEW_MAX_LEN = 80;
 const BASH_PREVIEW_MAX_LEN = 60;
 const BASH_PREVIEW_HALF_LEN = 30;
 const BASH_PREVIEW_LAST_LEN = 29;
@@ -207,7 +165,6 @@ const ESC_DOUBLE_TAP_MS = 500;
 /** Số ký tự thinking tối đa giữ trong RAM trên một message.
  * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
  * mà không làm tràn bộ nhớ Ink TUI. */
-const MAX_THINKING_IN_MEMORY_CHARS = 100_000;
 const CHANGELOG_PREVIEW_LINES = 40;
 
 const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 8;
@@ -219,6 +176,13 @@ const KEEP_ALIVE_INTERVAL_MS = 2 ** 30;
 // Pattern iter 128/130: instance members trên instance → white-box test `as any`
 // không vỡ. Methods stay in Base (slice 1b).
 import { formatContextUsageLine } from '../../utils/context-usage.js';
+// Iteration 131 slice 2b-1: transcript message ops → interactive-transcript-ops.ts (deps-bag).
+import {
+  loadTranscriptFromSession, emitMessages, resetTranscriptCaches, addUserMessage,
+  addAssistantMessage, addSystemMessage, updateMessage, attachThinking,
+  ensureToolCallMessages, ensureToolMessage, closeOrphanToolRows, updateToolMessage,
+  textOfMessage, thinkingOfMessage, findLastAssistantId, type TranscriptDeps,
+} from "./interactive-transcript-ops.js";
 import { InteractiveControllerStatePart, fallbackTerminal } from "./interactive-controller-state-part.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
 import {
@@ -227,6 +191,9 @@ import {
 } from "./interactive-status.js";
 
 export class InteractiveControllerBase extends InteractiveControllerStatePart {
+
+  /** Iteration 131 slice 2b-1: transcript deps bag (gán trong ctor trước loadTranscriptFromSession). */
+  private _transcriptDeps!: TranscriptDeps;
 
   /** Iteration 131 slice 2a: status deps bag (gán trong ctor sau status init). */
   private _statusDeps!: StatusDeps;
@@ -264,53 +231,26 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     this.subscribeToRuntime();
     // Nạp lại hội thoại của phiên hiện tại: nếu không, phiên được resume sẽ hiện
     // transcript RỖNG dù session đã có message (pi-mono: renderInitialMessages).
-    this.loadTranscriptFromSession();
+    this._transcriptDeps = {
+      runtime: this.runtime,
+      getMessages: () => this.messages,
+      setMessages: (m) => { this.messages = m; },
+      getTranscriptCache: () => this.transcriptCache,
+      setTranscriptCache: (c) => { this.transcriptCache = c; },
+      transcriptItemCache: this.transcriptItemCache,
+      dirtyMessageIds: this.dirtyMessageIds,
+      pendingToolIds: this.pendingToolIds,
+      thinkingById: this.thinkingById,
+      getMsgSeq: () => this.msgSeq,
+      setMsgSeq: (n) => { this.msgSeq = n; },
+      nextMsgSeq: () => ++this.msgSeq,
+      getHistory: () => this.history,
+      setHistory: (h) => { this.history = h; },
+      getOnMessageCallback: () => this.onMessageCallback,
+    };
+    loadTranscriptFromSession(this._transcriptDeps);
     // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
     this.initFooterData();
-  }
-
-  /**
-   * Đọc tin nhắn của phiên hiện tại vào transcript.
-   * Gọi khi khởi tạo và sau mỗi lần chuyển/tạo phiên.
-   */
-  private loadTranscriptFromSession(): void {
-    const session = this.runtime.session;
-    const raw = this.resolveSessionMessages(session);
-    const loaded: ChatMessage[] = [];
-    for (const message of raw) {
-      const converted = this.convertSessionMessage(message, loaded.length);
-      if (converted) loaded.push(converted);
-    }
-    this.messages = loaded;
-    this.resetTranscriptCaches();
-    this.emitMessages();
-    this.history = this.buildUserHistory(loaded);
-  }
-
-  private resolveSessionMessages(session: { messages?: unknown; state?: { messages?: unknown } }): ChatMessageRaw[] {
-    const raw = Array.isArray(session?.messages)
-      ? session.messages
-      : Array.isArray(session?.state?.messages)
-        ? session.state.messages
-        : [];
-    return raw as ChatMessageRaw[];
-  }
-
-  private convertSessionMessage(message: unknown, index: number): ChatMessage | null {
-    return convertSessionMessagePure(message, index, MSG_ID_PREVIEW_LEN);
-  }
-
-  private buildUserHistory(loaded: ChatMessage[]): string[] {
-    return loaded
-      .filter((m) => m.role === 'user')
-      .map((m) => m.content)
-      .reverse();
-  }
-
-  /** Phát lại danh sách tin nhắn cho view. */
-  private emitMessages(): void {
-    this.transcriptCache = null;
-    this.onMessageCallback?.(this.messages);
   }
 
   // ============================================================================
@@ -407,7 +347,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     setIsProcessing(this._statusDeps, false);
     this.phase = 'working';
     emitIndicator(this._statusDeps, { kind: 'none' });
-    this.closeOrphanToolRows('agent run ended before the tool finished');
+    closeOrphanToolRows(this._transcriptDeps, 'agent run ended before the tool finished');
     this.streamingId = undefined;
     refreshStatusFromSession(this._statusDeps);
   }
@@ -424,14 +364,14 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     setIsProcessing(this._statusDeps, true);
     const role = e.message?.role;
     if (role === 'user') {
-      const text = this.textOfMessage(e.message);
+      const text = textOfMessage(e.message);
       const last = this.messages[this.messages.length - 1];
       const isEcho =
         last?.role === 'user' && last.content === text && Date.now() - last.timestamp < MSG_ECHO_WINDOW_MS;
-      if (!isEcho) this.addUserMessage(text);
+      if (!isEcho) addUserMessage(this._transcriptDeps, text);
     } else if (role === 'assistant') {
       this.phase = 'working';
-      const id = this.addAssistantMessage('');
+      const id = addAssistantMessage(this._transcriptDeps, '');
       this.streamingId = id;
     }
   }
@@ -447,22 +387,11 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   /** Xử lý cập nhật assistant message (tách khỏi handleMessageUpdate để giảm complexity). */
   private handleAssistantUpdate(message: { role: string; content?: unknown[] }): void {
     const id = this.streamingId;
-    const thinking = this.thinkingOfMessage(message);
-    if (thinking && id) this.attachThinking(id, thinking);
+    const thinking = thinkingOfMessage(message);
+    if (thinking && id) attachThinking(this._transcriptDeps, id, thinking);
     if (!id) return;
-    this.updateMessage(id, this.textOfMessage(message));
-    this.ensureToolCallMessages(message);
-  }
-
-  private ensureToolCallMessages(message: { role: string; content?: unknown[] }): void {
-    for (const rawContent of message?.content ?? []) {
-      const content = rawContent as { type?: unknown; id?: string; name?: string; arguments?: unknown } | undefined;
-      if (content?.type === 'toolCall') {
-        if (content.id && typeof content.name === 'string') {
-          this.ensureToolMessage(content.id, content.name, content.arguments);
-        }
-      }
-    }
+    updateMessage(this._transcriptDeps, id, textOfMessage(message));
+    ensureToolCallMessages(this._transcriptDeps, message);
   }
 
   private handleMessageEnd(event: AgentSessionRuntimeEvent): void {
@@ -471,14 +400,14 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     setIsProcessing(this._statusDeps, false);
     const role = e.message?.role;
     if (role !== undefined && role !== 'assistant') return;
-    const text = this.textOfMessage(e.message);
-    const thinking = this.thinkingOfMessage(e.message);
+    const text = textOfMessage(e.message);
+    const thinking = thinkingOfMessage(e.message);
     if (this.streamingId) {
-      if (thinking) this.attachThinking(this.streamingId, thinking);
-      this.updateMessage(this.streamingId, text);
+      if (thinking) attachThinking(this._transcriptDeps, this.streamingId, thinking);
+      updateMessage(this._transcriptDeps, this.streamingId, text);
     } else if (text.trim()) {
-      const id = this.addAssistantMessage(text);
-      if (thinking) this.attachThinking(id, thinking);
+      const id = addAssistantMessage(this._transcriptDeps, text);
+      if (thinking) attachThinking(this._transcriptDeps, id, thinking);
     }
     this.handleMessageEndStopReason(e.message);
     this.streamingId = undefined;
@@ -491,7 +420,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       this.updateAssistantStopReason(stopReason);
     }
     if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
-      this.closeOrphanToolRows('model output was cut off before execution');
+      closeOrphanToolRows(this._transcriptDeps, 'model output was cut off before execution');
     }
     if (stopReason === 'error' && message?.errorMessage) {
       this.addToast(message.errorMessage, 'error');
@@ -500,7 +429,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
 
   /** Cập nhật stopReason cho assistant message cuối (tách từ handleMessageEndStopReason). */
   private updateAssistantStopReason(stopReason: string): void {
-    const targetId = this.streamingId ?? this.findLastAssistantId();
+    const targetId = this.streamingId ?? findLastAssistantId(this.messages);
     if (!targetId) return;
     const found = this.messages.find((m) => m.id === targetId);
     if (found && found.stopReason !== stopReason) {
@@ -508,7 +437,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       this.dirtyMessageIds.add(found.id);
       // updateMessage() ở trên có thể no-op (text không đổi) nên phải
       // emit riêng để invalidate cache transcript.
-      this.emitMessages();
+      emitMessages(this._transcriptDeps);
     }
   }
 
@@ -517,19 +446,19 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     const e = event as { type: 'tool_execution_start'; toolCallId: string; toolName: string; args?: unknown };
     setIsProcessing(this._statusDeps, true);
     setPhase(this._statusDeps, 'working');
-    this.ensureToolMessage(e.toolCallId, e.toolName, e.args);
+    ensureToolMessage(this._transcriptDeps, e.toolCallId, e.toolName, e.args);
   }
 
   private handleToolExecutionUpdate(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'tool_execution_update') return;
     const e = event as { type: 'tool_execution_update'; toolCallId: string; partialResult?: unknown; partial?: unknown };
-    this.updateToolMessage(e.toolCallId, e.partialResult ?? e.partial);
+    updateToolMessage(this._transcriptDeps, e.toolCallId, e.partialResult ?? e.partial);
   }
 
   private handleToolExecutionEnd(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'tool_execution_end') return;
     const e = event as { type: 'tool_execution_end'; toolCallId: string; result: unknown; isError?: boolean; durationMs?: number };
-    this.updateToolMessage(e.toolCallId, e.result, {
+    updateToolMessage(this._transcriptDeps, e.toolCallId, e.result, {
       isError: e.isError,
       durationMs: e.durationMs,
     });
@@ -539,7 +468,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   private handleToolError(event: AgentSessionRuntimeEvent): void {
     if (event.type !== 'tool:error') return;
     const e = event as { type: 'tool:error'; toolCallId: string; errorMessage?: string };
-    this.updateToolMessage(
+    updateToolMessage(this._transcriptDeps, 
       e.toolCallId,
       { content: [{ type: 'text', text: e.errorMessage }] },
       { isError: true },
@@ -555,9 +484,9 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       : String(e.message ?? e.error ?? 'Lỗi không rõ');
     setIsProcessing(this._statusDeps, false);
     emitIndicator(this._statusDeps, { kind: 'none' });
-    this.closeOrphanToolRows('stream error / aborted');
+    closeOrphanToolRows(this._transcriptDeps, 'stream error / aborted');
     if (message.trim()) {
-      this.addSystemMessage(`⚠ ${message}`);
+      addSystemMessage(this._transcriptDeps, `⚠ ${message}`);
       this.addToast(message, 'error');
     }
   }
@@ -589,7 +518,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       this.addToast(`Đã nén ngữ cảnh (${e.result.tokensBefore?.toLocaleString?.() ?? '?'} token)`, 'success');
     }
     // Sau khi nén, transcript bị thay thế: nạp lại từ session.
-    this.loadTranscriptFromSession();
+    loadTranscriptFromSession(this._transcriptDeps);
   }
 
   private handleAutoRetryStart(event: AgentSessionRuntimeEvent): void {
@@ -610,196 +539,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     emitIndicator(this._statusDeps, { kind: 'working', message: 'Working' });
     if (e.success === false) {
       this.addToast(`Thử lại thất bại sau ${e.attempt ?? 1} lần: ${e.finalError || 'Không rõ'}`, 'error');
-    }
-  }
-
-  /** Gộp text từ một message (chuỗi hoặc mảng block). */
-  private textOfMessage(message: { role: string; content?: string | unknown[] }): string {
-    const content = message?.content;
-    if (typeof content === 'string') return content;
-    if (!Array.isArray(content)) return '';
-    return content
-      .filter((c): c is TextContent => typeof c === 'object' && c !== null && 'type' in c && c.type === 'text')
-      .map((c) => c.text ?? '')
-      .join('\n');
-  }
-
-  /** Gộp thinking từ một message (mảng block). */
-  private thinkingOfMessage(message: { role: string; content?: string | unknown[] }): string {
-    const content = message?.content;
-    if (!Array.isArray(content)) return "";
-    const parts: string[] = [];
-    for (const block of content) {
-      if (
-        typeof block === 'object' &&
-        block !== null &&
-        'type' in block &&
-        block.type === 'thinking' &&
-        typeof (block as ThinkingContent).thinking === 'string' &&
-        (block as ThinkingContent).thinking.trim()
-      ) {
-        parts.push((block as ThinkingContent).thinking.trim());
-      }
-    }
-    return parts.join("\n\n");
-  }
-
-  /** Gán thinking cho một message id. */
-  private attachThinking(id: string, thinking: string): void {
-    if (!thinking) return;
-    // Giữ bộ nhớ bounded: khi thinking quá lớn, nén phần đầu, giữ phần cuối.
-    if (thinking.length > MAX_THINKING_IN_MEMORY_CHARS) {
-      thinking = thinking.slice(-MAX_THINKING_IN_MEMORY_CHARS);
-    }
-    // Không đổi thì khỏi báo view; nhưng MỖI lần reasoning đổi phải báo, nếu
-    // không khối thinking sẽ không hiện lúc stream: với model lý luận, thinking
-    // đến trước và text sau, `textOfMessage` lúc đó vẫn rỗng nên `updateMessage`
-    // no-op → không có `emitMessages()` → App không refresh → chẳng thấy gì.
-    if (this.thinkingById.get(id) === thinking) return;
-    this.thinkingById.set(id, thinking);
-    // Item assistant đọc thinking từ thinkingById → phải đánh dấu dirty
-    // để buildTranscriptItem rebuild dòng này.
-    this.dirtyMessageIds.add(id);
-    this.emitMessages();
-  }
-
-  /** Thêm tin nhắn trợ lý rỗng, trả về id để stream cập nhật. */
-  private addAssistantMessage(text: string): string {
-    const id = `msg-${Date.now()}-${++this.msgSeq}`;
-    this.messages.push({ id, role: 'assistant', content: text, timestamp: Date.now() });
-    this.emitMessages();
-    return id;
-  }
-
-  /** Id của message trợ lý cuối cùng (fallback khi streamingId đã mất). */
-  private findLastAssistantId(): string | undefined {
-    for (let i = this.messages.length - 1; i >= 0; i--) {
-      const m = this.messages[i];
-      if (m?.role === 'assistant') return m.id;
-    }
-    return undefined;
-  }
-
-  /** Cập nhật nội dung một message theo id. */
-  private updateMessage(id: string, text: string): void {
-    const found = this.messages.find((m) => m.id === id);
-    if (!found) return;
-    if (found.content === text) return;
-    found.content = text;
-    this.dirtyMessageIds.add(found.id);
-    this.emitMessages();
-  }
-
-  /** Xóa cache transcript khi mảng messages bị thay thế toàn bộ. */
-  private resetTranscriptCaches(): void {
-    this.transcriptCache = null;
-    this.transcriptItemCache.clear();
-    this.dirtyMessageIds.clear();
-  }
-
-  /** Đảm bảo có một message mô tả tool call (một lần mỗi toolCallId). */
-  private ensureToolMessage(toolCallId: string, toolName: string, args: unknown): string {
-    const existing = this.messages.find((m) => m.id === `tool-${toolCallId}`);
-    if (existing) {
-      // Tham số streaming có thể đến thêm: cập nhật nếu phong phú hơn.
-      if (existing.tool && args && Object.keys(args).length > Object.keys(existing.tool.args ?? {}).length) {
-        existing.tool.args = args as Record<string, unknown>;
-        this.dirtyMessageIds.add(existing.id);
-        this.emitMessages();
-      }
-      return toolCallId;
-    }
-    this.pendingToolIds.add(toolCallId);
-    this.messages.push({
-      id: `tool-${toolCallId}`,
-      role: 'tool',
-      content: formatToolCall(toolName, args),
-      timestamp: Date.now(),
-      tool: { name: toolName, args: (args ?? {}) as Record<string, unknown>, partial: true },
-    });
-    this.emitMessages();
-    return toolCallId;
-  }
-
-  /**
-   * Đóng mọi tool row đang pending (không bao giờ nhận được tool_execution_end)
-   * thành lỗi. Dùng khi dòng stream bị cắt (abort/error/truncation) — nếu không,
-   * row ○ treo vĩnh viễn và người dùng tưởng agent vẫn đang chạy.
-   */
-  private closeOrphanToolRows(reason: string): void {
-    if (this.pendingToolIds.size === 0) return;
-    for (const id of [...this.pendingToolIds]) {
-      this.updateToolMessage(
-        id,
-        { content: [{ type: 'text', text: `Tool call abandoned: ${reason}` }] },
-        { isError: true },
-      );
-    }
-    this.pendingToolIds.clear();
-  }
-
-  /** Ghi một dòng hệ thống vào transcript (lỗi/termination không biến mất như toast). */
-  private addSystemMessage(text: string): void {
-    this.messages.push({
-      id: `sys-${Date.now()}-${this.messages.length}`,
-      role: 'system',
-      content: text,
-      timestamp: Date.now(),
-    });
-    this.emitMessages();
-  }
-
-  /** Cập nhật kết quả tool call vào message tương ứng. */
-  private updateToolMessage(
-    toolCallId: string,
-    result: any,
-    options?: { isError?: boolean; durationMs?: number },
-  ): void {
-    const found = this.messages.find((m) => m.id === `tool-${toolCallId}`);
-    if (!found) return;
-    const isError = options?.isError ?? false;
-    const text = textOfToolResult(result);
-    const summary = this.buildToolSummary(found, text, isError);
-    this.applyToolResult(found, text, isError, options);
-    if (found.content === summary) return;
-    found.content = summary;
-    this.emitMessages();
-  }
-
-  /** Dựng chuỗi tóm tắt hiển thị cho tool result (dùng cho view cũ). */
-  private buildToolSummary(
-    found: ChatMessage,
-    text: string,
-    isError: boolean,
-  ): string {
-    if (text) {
-      return `${isError ? '✗' : '✓'} ${truncateMiddle(text, TOOL_PREVIEW_MAX_LEN)}`;
-    }
-    return formatToolCall(found.tool?.name ?? 'tool', found.tool?.args);
-  }
-
-  /** Áp dụng kết quả tool vào struct `found.tool`. */
-  private applyToolResult(
-    found: ChatMessage,
-    text: string,
-    isError: boolean,
-    options?: { isError?: boolean; durationMs?: number },
-  ): void {
-    this.dirtyMessageIds.add(found.id);
-    if (found.tool) {
-      found.tool.output = text || found.tool.output || '';
-      found.tool.isError = isError;
-      found.tool.partial = options === undefined ? (found.tool.partial ?? true) : false;
-      if (options?.durationMs !== undefined) found.tool.durationMs = options.durationMs;
-    } else {
-      found.tool = {
-        name: 'tool',
-        args: {},
-        output: text,
-        isError,
-        durationMs: options?.durationMs,
-        partial: options === undefined,
-      };
     }
   }
 
@@ -1430,7 +1169,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
 
   /** Nạp lại transcript từ phiên hiện tại (sau chuyển phiên / fork / nén). */
   loadTranscript(): void {
-    this.loadTranscriptFromSession();
+    loadTranscriptFromSession(this._transcriptDeps);
     refreshStatusFromSession(this._statusDeps);
     this.onQueueChange?.(this.getQueue());
   }
@@ -1503,7 +1242,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   }
 
   private async handleSlashMessage(trimmed: string): Promise<void> {
-    this.addUserMessage(trimmed);
+    addUserMessage(this._transcriptDeps, trimmed);
     const spaceIndex = trimmed.indexOf(' ');
     const commandId = spaceIndex === -1 ? trimmed.slice(1) : trimmed.slice(1, spaceIndex);
     const args = spaceIndex === -1 ? undefined : trimmed.slice(spaceIndex + 1).trim();
@@ -1511,7 +1250,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   }
 
   private async handleBashMessage(trimmed: string): Promise<void> {
-    this.addUserMessage(trimmed);
+    addUserMessage(this._transcriptDeps, trimmed);
     const excludeFromContext = trimmed.startsWith('!!');
     const command = excludeFromContext ? trimmed.slice(2).trim() : trimmed.slice(1).trim();
     if (!command) {
@@ -1522,7 +1261,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   }
 
   private async handleRegularMessage(trimmed: string): Promise<void> {
-    this.addUserMessage(trimmed);
+    addUserMessage(this._transcriptDeps, trimmed);
     if (!this.history.includes(trimmed)) {
       this.history = [trimmed, ...this.history].slice(0, 100);
     }
@@ -1570,7 +1309,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   private async runBashCommand(command: string, excludeFromContext: boolean): Promise<void> {
     const toolId = `bash-${Date.now()}`;
     this.pushBashToolMessage(toolId, command);
-    this.emitMessages();
+    emitMessages(this._transcriptDeps);
     try {
       await this.executeBashCommand(command, excludeFromContext, toolId);
     } catch (err: any) {
@@ -1588,7 +1327,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     const result = await session.executeBash(command, { excludeFromContext });
     session.recordBashResult?.(command, result.output, result.exitCode, result.cancelled ?? false, result.truncated ?? false, result.fullOutputPath, { excludeFromContext });
     this.updateBashToolMessage(toolId, command, result.output || '(không có đầu ra)', (result.exitCode ?? 0) !== 0, false, result.durationMs);
-    this.emitMessages();
+    emitMessages(this._transcriptDeps);
   }
 
   private handleBashCommandError(toolId: string, errorMessage: string): void {
@@ -1596,7 +1335,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     if (found?.tool) {
       found.tool = { ...found.tool, output: errorMessage, isError: true, partial: false };
     }
-    this.emitMessages();
+    emitMessages(this._transcriptDeps);
   }
 
   /** Push initial bash tool message (tách khỏi runBashCommand để giảm complexity). */
@@ -1799,7 +1538,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   /** Reset trạng thái controller sau khi xóa phiên (tách khỏi handleDelete). */
   private resetAfterDelete(): void {
     this.messages = [];
-    this.resetTranscriptCaches();
+    resetTranscriptCaches(this._transcriptDeps);
     this.onMessageCallback?.(this.messages);
     this.history = [];
     this.resubscribeToRuntime();
@@ -1877,7 +1616,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       return;
     }
     this.messages = [];
-    this.resetTranscriptCaches();
+    resetTranscriptCaches(this._transcriptDeps);
     this.onMessageCallback?.(this.messages);
     this.resubscribeToRuntime();
     this.addToast('New session created', 'success');
@@ -2019,7 +1758,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       if (result?.cancelled) {
         this.addToast('Session switch cancelled', 'info');
       } else {
-        this.loadTranscriptFromSession();
+        loadTranscriptFromSession(this._transcriptDeps);
         this.resubscribeToRuntime();
         refreshStatusFromSession(this._statusDeps);
         this.addToast(`Switched to session: ${target.id}`, 'success');
@@ -2033,7 +1772,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
 
   private async handleClear(): Promise<void> {
     this.messages = [];
-    this.resetTranscriptCaches();
+    resetTranscriptCaches(this._transcriptDeps);
     this.onMessageCallback?.(this.messages);
     this.addToast('Screen cleared', 'info');
   }
@@ -2088,18 +1827,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   // ============================================================================
   // Internal helpers
   // ============================================================================
-
-  private addUserMessage(text: string): void {
-    const message: ChatMessage = {
-      // msgSeq: cùng millisecond vẫn duy nhất id (trùng key = mất tin trên UI).
-      id: `msg-${Date.now()}-${++this.msgSeq}`,
-      role: 'user',
-      content: text,
-      timestamp: Date.now(),
-    };
-    this.messages.push(message);
-    this.emitMessages();
-  }
 
   /** Thoát an toàn: nhờ chủ app dừng terminal rồi mới exit.
    *
@@ -2252,7 +1979,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       this.addToast('Nhập phiên bị hủy.', 'info');
       return;
     }
-    this.loadTranscriptFromSession();
+    loadTranscriptFromSession(this._transcriptDeps);
     this.resubscribeToRuntime();
     this.addToast(`Đã nhập phiên từ: ${path}`, 'success');
   }
@@ -2322,7 +2049,7 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
     try {
       await session.compact(args ? { customInstructions: args } : undefined);
-      this.loadTranscriptFromSession();
+      loadTranscriptFromSession(this._transcriptDeps);
       this.addToast('Compaction completed', 'success');
     } catch (error) {
       this.addToast(`Nén ngữ cảnh thất bại: ${error instanceof Error ? error.message : String(error)}`, 'error');

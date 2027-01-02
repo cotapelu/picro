@@ -517,3 +517,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Import-prune regex:** xóa import theo tên có thể giết cả dòng nhiều tên (tên khác vẫn dùng) → prune từng tên một cách an toàn (chỉ xóa cả dòng khi TẤT CẢ tên trong dòng đều unused) hoặc xóa tên khỏi dòng rồi mới xét dòng rỗng.
 - **Stable-object deps pattern:** field gán 1 lần trong ctor, không reassign (runtime/status) → truyền object trực tiếp + mutate-in-place an toàn (không cần getter); field mutate sau ctor (callbacks/phase) → getter/seter trong deps.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 296 (baseline lowered).
+
+## Update (Iteration 131d - 2027-01-02) — slice 2b-1 + module-level deps rule
+
+- **MODULE-LEVEL DEPS RULE (codify):** khi extract method sang flat module, method tham chiếu BOTH `this.X` VÀ module-level identifiers của base (helper functions/constants/types — e.g. truncateMiddle, TRUNCATE_MIDDLE_MAX, ChatMessageRaw) — những identifier này KHÔNG hiện trong `this.X` refs analysis. Phải grep identifier references TRƯỚC khi extract và move theo ops, nếu không TS2304/TS2357 hàng loạt.
+- **Prefix-increment semantics:** `++this.msgSeq` (prefix) dùng GIÁ TRỊ MỚI trong expression — chuyển sang deps phải qua helper trả giá trị (`nextMsgSeq: () => ++this.msgSeq`), KHÔNG phải `setMsgSeq(getMsgSeq()+1)` (void → expression thành undefined). Postfix `this.msgSeq++` cũng vậy (trả giá trị CŨ) — kiểm tra context dùng trước khi chuyển.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 295 (baseline lowered).

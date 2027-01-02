@@ -496,3 +496,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131c (slice 2a, file cuối): interactive-controller-base.ts 2591 → **2483** — status group (13 methods) → flat `interactive-status.ts` (153, StatusDeps 6 entries — runtime/status stable objects pass-through). Status group quyết định flat-module (không InputPart — tránh ép gate slice 3). audit:any baseline 305→296. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (427 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131d (slice 2b-1, file cuối): interactive-controller-base.ts 2483 → **2210** — 20 transcript message ops → flat `interactive-transcript-ops.ts` (342, TranscriptDeps 15 entries + nextMsgSeq semantics). Module-level helpers/constants move theo ops. audit:any baseline 296→295. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (428 files).*
