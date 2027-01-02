@@ -538,3 +538,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Inheritance vs flat-module (nhắc lại có tiền đề):** part kế thừa (`extends StatePart`) → `this.X` chạy nguyên văn, KHÔNG cần deps-bag conversion — nhanh và ít bug hơn flat module cho cluster có nhiều field references. deps-bag chỉ cần cho flat module (2a/2b) hoặc khi cluster không vừa part.
 - **Deps-bag field visibility:** `_statusDeps`/`_transcriptDeps` wiring ở Base ctor nhưng InputPart (parent của Base) đọc → field decls phải ở StatePart (protected), wiring giữ Base. Parts hierarchy = field visibility hierarchy.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 288 (baseline lowered).
+
+## Update (Iteration 131g - 2027-01-02) — slice 4a session-mgmt + deps-detection rule
+
+- **DEPS-DETECTION RULE (codify — getSessionTree bug):** `needs_deps` phải là `name not in PURE`, KHÔNG check `"deps." in body` — functions chỉ TRUYỀN deps làm arg (getSessionTree → getSessions(deps, scope)) không có `deps.` (chấm) → miss deps insertion → signature sai. Refs regex cũng chỉ bắt `this.X` — module-level calls (buildSessionTree) phải track riêng (grep tên hàm đã dùng).
+- **DELEGATE ARG-RULE:** delegate call args chỉ lấy TÊN param (strip type annotations/default values) — `entryId: string` → `entryId`. Multi-line sigs: capture full sig + params text, sinh call từ tên.
+- **AUTH CLUSTER COHESION:** getAuthProviders/setApiKey/removeApiKey giữ base vì authRegistry (StatePart, slice 1a) là `this.` call — flat-module sẽ cần deps entry cho nó; giữ cluster liền mạch đơn giản hơn. Cluster boundary theo shared deps, không chỉ theo domain name.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 287 (baseline lowered).

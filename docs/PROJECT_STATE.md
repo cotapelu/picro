@@ -508,3 +508,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131f (slice 3, file cuối): interactive-controller-base.ts 2017 → **1681** — keyboard/queue/callbacks/editor ops (32 methods) → `interactive-controller-input-part.ts` (349, extends StatePart — inheritance không deps-bag); shutdown → StatePart; deps-bag field decls → StatePart protected. handleEscape/queueFollowUp giữ Base (slice 4-5). audit:any baseline 295→288. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (430 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131g (slice 4a): interactive-controller-base.ts 1681 → **1567** — session-mgmt (8 methods) → `interactive-session-mgmt.ts` (190, flat + SessionMgmtDeps 9); auth trio giữ base (authRegistry ở StatePart); 5 delegates giữ API. audit:any baseline 288→287. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (431 files).*

@@ -42,7 +42,6 @@ import {
   buildToolsToggle
 } from './interactive-theme-tools-helpers.js';
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
-import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv, type EnvReader } from './utils/env.js';
@@ -175,6 +174,11 @@ import {
   loadTranscriptFromSession, emitMessages, resetTranscriptCaches, addUserMessage
 } from "./interactive-transcript-ops.js";
 import { fallbackTerminal } from "./interactive-controller-state-part.js";
+// Iteration 131 slice 4a: session management → interactive-session-mgmt.ts (deps-bag).
+import {
+  getSessions, getSessionTree, setSessionScope, navigateTree, fork,
+  openSessionSelector, type SessionMgmtDeps,
+} from "./interactive-session-mgmt.js";
 import { nodePlatform, type PlatformAdapter } from "./utils/platform.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
 import {
@@ -188,10 +192,11 @@ import { InteractiveControllerInputPart } from "./interactive-controller-input-p
 
 export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
+  /** Iteration 131 slice 4a: session-mgmt deps bag (wiring trong ctor). */
+  private _sessionMgmtDeps!: SessionMgmtDeps;
+
   /** Iteration 131 slice 2b-2: transcript handler deps bag (gán trong ctor trước subscribe). */
   private _handlerDeps!: TranscriptHandlerDeps;
-
-
 
   constructor(options: InteractiveControllerOptions) {
     // env/fs/platform/theme readonly gán trong StatePart ctor (deps).
@@ -223,6 +228,17 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     };
     refreshStatusFromSession(this._statusDeps);
 
+    this._sessionMgmtDeps = {
+      runtime: this.runtime,
+      env: this.env,
+      addToast: (message, type) => this.addToast(message, type),
+      requestOverlay: (request) => this.requestOverlay(request),
+      getLastSessionListFailed: () => this.lastSessionListFailed,
+      setLastSessionListFailed: (v) => { this.lastSessionListFailed = v; },
+      getSessionScope: () => this.sessionScope,
+      setSessionScope: (s) => { this.sessionScope = s; },
+      loadTranscript: () => this.loadTranscript(),
+    };
     this.subscribeToRuntime();
     // Nạp lại hội thoại của phiên hiện tại: nếu không, phiên được resume sẽ hiện
     // transcript RỖNG dù session đã có message (pi-mono: renderInitialMessages).
@@ -342,163 +358,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   /* ==================== Session event handlers ==================== */
 
-  /** Mở SessionSelector với cây phiên đã xử lý sẵn. */
-  private async openSessionSelector(): Promise<void> {
-    const tree = await this.getSessionTree(this.sessionScope);
-    if (tree.flatNodes.length === 0 && this.lastSessionListFailed) return;
-    this.requestOverlay({
-      kind: 'session',
-      props: {
-        sessions: tree.flatNodes.map((n) => n.session),
-        sessionTree: tree,
-        scope: this.sessionScope,
-      },
-    });
-  }
-
-  /**
-   * Danh sách phiên theo phạm vi — backend lọc theo cwd và chuẩn hóa kiểu
-   * (modified: Date → ms) để cả HTTP bridge đều serialize được. Web/UI KHÔNG
-   * được tự lọc (trước đây UI tự đọc thư mục làm việc — không chạy được trên Web).
-   * Lỗi: toast + trả về [] (contract không trả undefined).
-   */
-  async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
-    let raw: Array<{ id: string; path: string; cwd: string; modified?: Date; name?: string; firstMessage?: string; parentSessionPath?: string; messageCount?: number }>;
-    try {
-      raw = typeof this.runtime.listSessions === 'function' ? await this.runtime.listSessions() : [];
-      this.lastSessionListFailed = false;
-    } catch (err: any) {
-      this.lastSessionListFailed = true;
-      this.addToast(`Không đọc được danh sách phiên: ${err?.message || 'lỗi'}`, 'error');
-      return [];
-    }
-    const sessions: SessionInfo[] = raw.map((s) => ({
-      id: s.id,
-      name: s.name,
-      cwd: s.cwd,
-      modified: s.modified ? new Date(s.modified).getTime() : undefined,
-      path: s.path,
-      parentSessionPath: s.parentSessionPath,
-      messageCount: s.messageCount,
-      firstMessage: s.firstMessage,
-    }));
-    if (scope === 'current') {
-      const cwd = this.runtime.cwd || this.env.cwd();
-      return sessions.filter((s) => s.cwd && s.cwd === cwd);
-    }
-    return sessions;
-  }
-
 // buildSessionTree & flattenSessionTree đã tách ra utils/interactive-session-tree-helpers.ts
-
-  /**
-   * Lọc và sắp xếp các phiên (chế độ phẳng).
-   */
-  private filterAndSortSessions(
-    sessions: SessionInfo[],
-    query: string,
-    sortMode: SessionSortMode,
-    nameFilter: SessionNameFilter,
-  ): SessionInfo[] {
-    const trimmed = query.trim();
-
-    const nameFiltered = nameFilter === "all" ? sessions : sessions.filter((s) => s.name && s.name.trim().length > 0);
-
-    if (sortMode === "threaded" && !trimmed) {
-      // Threaded mode without search: show tree structure (handled separately)
-      return nameFiltered;
-    }
-
-    if (trimmed) {
-      // Tìm kiếm mờ cho tất cả các chế độ sắp xếp khi có truy vấn
-      // Sử dụng fuzzyFilter từ ui-shared (cần import)
-      const filtered = this.fuzzyFilterSessions(nameFiltered, trimmed);
-      return filtered;
-    }
-
-    // Không có truy vấn: sắp xếp theo chế độ
-    const sorted = [...nameFiltered];
-    switch (sortMode) {
-      case "recent":
-        sorted.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
-        break;
-      case "relevance":
-        // Default: modified desc
-        sorted.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
-        break;
-      default:
-        sorted.sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
-    }
-    return sorted;
-  }
-
-  /**
-   * Tìm kiếm mờ sessions - dùng fuzzyFilter logic đơn giản (không phụ thuộc ui-shared).
-   */
-  private fuzzyFilterSessions(sessions: SessionInfo[], query: string): SessionInfo[] {
-    const lowerQuery = query.toLowerCase();
-    return sessions.filter((session) => {
-      const namePart = session.name ? `${session.name} ` : "";
-      const searchText = `${namePart}${session.id} ${session.cwd ?? ""} ${session.firstMessage ?? ""}`.toLowerCase();
-      // Simple contains check - for full fuzzy, would need ui-shared
-      return searchText.includes(lowerQuery);
-    });
-  }
-
-  /**
-   * Lấy cây phiên đã xử lý sẵn cho UI (threaded mode).
-   * Backend lo toàn bộ: build tree, flatten, filter, sort.
-   */
-  async getSessionTree(
-    scope: SessionScope,
-    query: string = "",
-    sortMode: SessionSortMode = "threaded",
-    nameFilter: SessionNameFilter = "all",
-  ): Promise<SessionTreeResult> {
-    const sessions = await this.getSessions(scope);
-
-    if (sortMode === "threaded" && !query.trim()) {
-      const roots = buildSessionTree(sessions);
-      const flatNodes = flattenSessionTree(roots);
-      return { roots, flatNodes };
-    }
-
-    const filtered = this.filterAndSortSessions(sessions, query, sortMode, nameFilter);
-    // Chế độ phẳng: bọc mỗi session vào FlatSessionNode
-    const flatNodes = filtered.map((session) => ({
-      session,
-      depth: 0,
-      isLast: true,
-      ancestorContinues: [],
-    }));
-    return { roots: [], flatNodes };
-  }
-
-  /** Đổi phạm vi danh sách phiên (contract `setSessionScope`). */
-  async setSessionScope(scope: SessionScope): Promise<void> {
-    this.sessionScope = scope;
-    await this.openSessionSelector();
-  }
-
-  /** Điều hướng cây phiên (contract `navigateTree`) — Ink gọi runtime trực tiếp, Web qua contract. */
-  async navigateTree(entryId: string): Promise<void> {
-    const rt = this.runtime as unknown as { navigateTree?(id: string): Promise<{ cancelled: boolean }> };
-    if (typeof rt.navigateTree !== "function") return;
-    const result = await rt.navigateTree(entryId);
-    if (!result.cancelled) {
-      this.loadTranscript();
-    }
-  }
-
-  /** Fork phiên tại tin nhắn (contract `fork`). */
-  async fork(entryId: string): Promise<void> {
-    const rt = this.runtime as unknown as { fork?(id: string): Promise<{ cancelled: boolean }> };
-    if (typeof rt.fork !== "function") return;
-    const result = await rt.fork(entryId);
-    if (!result.cancelled) {
-      this.loadTranscript();
-    }
-  }
 
   /** Danh sách provider + đã có key chưa (contract `getAuthProviders`). */
   getAuthProviders(): Array<{ id: string; name: string; hasKey: boolean }> {
@@ -1094,7 +954,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   // ─── resume ──────────────────────────────────────────────────────────────
 
   private async handleResume(): Promise<void> {
-    await this.openSessionSelector();
+    await openSessionSelector(this._sessionMgmtDeps);
   }
 
   // ─── new ─────────────────────────────────────────────────────────────────
@@ -1677,5 +1537,30 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     theme: (args) => this.handleTheme(args),
     tools: (args) => this.handleTools(args),
   };
+
+  async fork(entryId: string): Promise<void> {
+    return fork(this._sessionMgmtDeps, entryId);
+  }
+
+  async getSessionTree(
+    scope: SessionScope,
+    query: string = "",
+    sortMode: SessionSortMode = "threaded",
+    nameFilter: SessionNameFilter = "all",
+  ): Promise<SessionTreeResult> {
+    return getSessionTree(this._sessionMgmtDeps, scope, query, sortMode, nameFilter);
+  }
+
+  async getSessions(scope: SessionScope): Promise<SessionInfo[]> {
+    return getSessions(this._sessionMgmtDeps, scope);
+  }
+
+  async navigateTree(entryId: string): Promise<void> {
+    return navigateTree(this._sessionMgmtDeps, entryId);
+  }
+
+  async setSessionScope(scope: SessionScope): Promise<void> {
+    return setSessionScope(this._sessionMgmtDeps, scope);
+  }
 
 }
