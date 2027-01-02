@@ -449,3 +449,32 @@ export function computeLastAssistantText(messages: any[]): string | undefined {
   }
   return undefined;
 }
+
+/** Parse a skill block from message text (moved từ agent-session-base — iter 130g 4e). */
+/**
+ * Parse a skill block from message text.
+ */
+export function parseSkillBlock(text: string): {
+  name: string;
+  location: string;
+  content: string;
+  userMessage: string | undefined;
+} | null {
+  const match = text.match(
+    /^<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>(?:\n\n([\s\S]+))?$/
+  );
+
+  if (!match) return null;
+
+  const name = match[1];
+  const location = match[2];
+  const content = match[3];
+  if (name === undefined || location === undefined || content === undefined) return null;
+
+  return {
+    name,
+    location,
+    content,
+    userMessage: match[4]?.trim() || undefined,
+  };
+}

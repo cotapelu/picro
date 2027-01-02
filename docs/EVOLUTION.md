@@ -639,3 +639,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** slice 1 — agent-session-helpers.ts (13 pure + 5 parameterized functions + 3 constants); base 2563→2393. Khảo sát refs hoàn tất; kiến trúc 5 slice + cluster inventory ghi trong TODO.md.
 - **Verify:** typecheck 0; session 1048/1048; full suite 5285/0; check exit 0.
 - **Next:** slice 2 StatePart (~430) → slice 3 ToolingPart (~470) → slice 4 flat compaction/tree/events modules → slice 5 base surgery + bỏ suppression. white-box inventory đã có trong TODO.md (không cần survey lại).
+
+## Update (Iteration 130g - 2027-01-02) — agent-session-base split COMPLETE (TODO base-class task file 3/4)
+
+- **Done:** 2563 → 452; max-lines suppression bỏ (rule thật). 7 modules + chain Base ← ToolingPart ← StatePart. 4d-1 events / 4d-2 prompt+stats / 4e trim+orphan cleanup.
+- **Verify:** typecheck 0; session 1048/1048; full suite 5285/0; check exit 0; audit:any 306.
+- **Next (file cuối):** interactive-controller-base 2961 — cùng pattern; white-box survey trước; seam rule áp dụng; kỳ vọng ~5-6 slices.

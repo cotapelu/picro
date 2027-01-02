@@ -212,3 +212,33 @@ export interface CompactionResult {
  * Listener function for agent session events
  */
 export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
+
+/** Input config của AgentSession constructor (moved từ agent-session-base — iter 130g 4e). */
+export type AgentSessionInitConfig = {
+  agent: import("../agent/agent.js").Agent;
+  sessionManager: import("./session-manager.js").SessionManager;
+  settingsManager: import("../runtime/settings-manager.js").SettingsManager;
+  cwd: string;
+  scopedModels?: Array<{ model: import("../llm/index.js").Model; thinkingLevel?: import("../agent/types.js").ThinkingLevel }>;
+  resourceLoader: import("../runtime/resource-loader.js").ResourceLoader;
+  customTools?: import("../agent/types.js").ToolDefinition[];
+  modelRegistry: import("./model-registry.js").ModelRegistry;
+  initialActiveToolNames?: string[];
+  allowedToolNames?: string[];
+  extensionRunner?: any;
+  maxSteeringQueueSize?: number;
+  maxFollowUpQueueSize?: number;
+  enablePerformanceTracking?: boolean;
+};
+
+/** Thống kê performance tracker (moved từ agent-session-base — iter 130g 4e). */
+export type PerformanceStats = {
+  sampleCount: number;
+  timeSpanMS: number;
+  avgCpuUserMS: number;
+  avgCpuSystemMS: number;
+  avgRSSMB: number;
+  avgHeapUsedMB: number;
+  peakRSSMB: number;
+  peakHeapUsedMB: number;
+};

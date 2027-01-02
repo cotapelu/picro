@@ -478,4 +478,20 @@ export class AgentSessionStatePart {
       this._retryPromise = undefined;
     }
   }
+
+  /**
+   * Dispose the session and clean up resources.
+   */
+  dispose(): void {
+    if (this._unsubscribeAgent) {
+      this._unsubscribeAgent();
+      this._unsubscribeAgent = undefined;
+    }
+
+    this._eventListeners = [];
+    this.abortRetry();
+    this._compactionAbortController?.abort();
+    this._autoCompactionAbortController?.abort();
+    this._branchSummaryAbortController?.abort();
+  }
 }

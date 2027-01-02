@@ -489,3 +489,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Narrowing rule:** property narrowing (`this._model` trong `&&` chain, sau assignment) KHÔNG survive thay bằng getter call (`deps.getModel()`) / deps setter — dùng local var + guard tường minh khi transform.
 - **Script hygiene:** def-line rewrite phải sinh `export [async] function NAME(` — KHÔNG `export private/public` (invalid); method không modifier (public implicit) phải handle riêng; kiểm tra `deps:` param duplication sau fix pass.
 - **Verification:** session 1048/1048; full suite 5285/0; check exit 0.
+
+## Update (Iteration 130g - 2027-01-02) — agent-session-base COMPLETE 2563→452
+
+- **Orphan JSDoc check (codify):** mọi surgery xóa method phải quét JSDoc mồ côi sau khi xóa — walkback dừng ở blank line để lại doc chết (21 blocks ở đây). Detector: JSDoc block có next-non-blank-line KHÔNG phải member signature = orphan → xóa.
+- **Dòng "free" cuối cùng khi code đã tối thiểu:** types module-level (-24), trivial JSDoc one-liner delegates (-39), banners (-25), blank collapse — đủ đưa 643 → 452 mà không đụng public docs có nội dung.
+- **Matcher v3 (final, codify):** paren-aware body_line + curly count TỪ sig_idx (param object braces trên sig line) + seen-gate. 3 phiên bản mới đúng — test range bằng assert lines[e] == "  }" trước khi apply.
+- **Verification:** session 1048/1048; full suite 5285/0; check exit 0; max-lines rule thật chạy trên base 452 dòng.

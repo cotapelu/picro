@@ -480,3 +480,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 130f (slice 4c/5): agent-session-base.ts 1297 → **1050** — compaction (11 methods) → `agent-session-compaction.ts` (369, deps-bag 21 entries). SEAM BUG fixed: tests spy `session._runAutoCompaction` (×16) — module call phải qua instance delegate + deps callback (refs-analysis không bắt được seam; test fail bắt được). Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (423 files); audit:any 306. Còn 4d/4e: events (~180, nhiều seams nhất) + prompt (~96) + getSessionStats (~49) → base ~400 + bỏ suppression.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 130g: **agent-session-base.ts 2563 → 452 — TODO split task file 3/4 HOÀN TẤT, `eslint-disable max-lines` ĐÃ BỎ** (rule thật chạy, 452 ≤ 500). Logic toàn bộ sang 7 modules: helpers 490 / state-part 497 / tooling-part 491 / tree 300 / compaction 369 / events 247 / prompt 147 + types/parseSkillBlock chuyển đi; base còn facade + ctor + deps-bag wiring. Seam rule (iter 130f) áp dụng nhất quán ở events/prompt. Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (425 files); audit:any 306. Còn file cuối: interactive-controller-base 2961.*
