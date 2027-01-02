@@ -689,3 +689,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** residual "WS handshake vẫn ?token=" STALE (lần 3 pattern F-13) — verify: handshake không nhận token URL; gate handleWebSocketAuth cho MỌI message; bridge URL không token + first-message auth. +1 test unauth-non-auth-message (92/92). Stdout token accepted-by-design; HTTP ?token= nợ kỹ thuật — cả 2 chờ quyết định.
 - **Verify:** typecheck 0; http-server 92/92; full suite + check — xem AGENT_METRICS iter 137.
 - **Next:** G-03 audit trail, G-04/G-05; F-06/F-19/F-31/F-09/F-10; HTTP ?token= deprecation + stdout-token distribution (quyết định).
+
+## Update (Iteration 138 - 2027-01-02) — G-04: zombie-guard deleteSession
+
+- **Done:** try/catch quanh newSession() trong deleteSession — reset fail sau unlink không còn để manager state cũ tái tạo file (zombie). Lỗi ngữ cảnh đầy đủ + cause. +1 test. Lint-driven: file 510 → 500 (nén comment iter này, xóa comment mồ côi God-Object split).
+- **Verify:** typecheck 0; lint 0; session-manager 45/45; full suite 5292/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** G-03 audit trail + G-05 (quyết định); F-06/F-19/F-31/F-09/F-10; HTTP ?token= + stdout-token (quyết định). Lưu ý: session-manager-core.ts sát mép max-lines 500.

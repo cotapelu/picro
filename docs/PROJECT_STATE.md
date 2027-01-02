@@ -565,3 +565,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 137: **F-11 residual (WS first-message auth) VERIFIED FIXED** — reconciliation lần 3 (pattern F-13): server KHÔNG nhận `?token=` ở WS handshake; gate mọi message (unauth action → "Authentication required" + close 1008); bridge dùng URL không token. +1 test thuộc tính cốt lõi (92/92). Stdout token = accepted-by-design; HTTP `?token=` = nợ kỹ thuật (quyết định).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 138: **G-04 FIXED** — `deleteSession()` zombie-guard: newSession() throw sau unlink → lỗi ngữ cảnh đầy đủ thay vì manager state cũ hồi sinh file (append tái tạo id cũ). +1 test (45/45). File session-manager-core đúng 500 (lint-driven trim: nén comment iter này + xóa comment mồ côi). Full suite **5292/0/4skipped**; check exit 0. G-05 còn mở (chốt shape output).*

@@ -2738,3 +2738,10 @@ management, and OOM safeguards all ported and working.
 - **Ghi nhận không sửa:** stdout token (http/rpc) = accepted-by-design (kênh giao token duy nhất cho client ngoài, lý do trong code); HTTP `?token=` = nợ kỹ thuật có ghi nhận (bỏ = coordinated deprecation). Cả 2 = quyết định sản phẩm/vận hành.
 - **Verification (lệnh chạy thật):** typecheck exit 0; http-server.test.ts **92/92** (+1); full suite **5291 pass / 0 fail / 4 skipped** (5290→5291); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
 - **Còn lại:** G-03 audit trail, G-04/G-05; F-06/F-19/F-31/F-09/F-10; HTTP `?token=` deprecation + stdout-token distribution (quyết định).
+
+### Iteration 138 (2027-01-02) — G-04: zombie-guard cho deleteSession (nhánh lỗi tường minh)
+
+- **Done:** `deleteSession()` bọc `newSession()` trong try/catch — trước fix: newSession throw sau unlink thành công → manager giữ state cũ, append kế tiếp tái tạo file với id cũ (zombie session sau "xóa" — erasure thành công nhưng dữ liệu hồi sinh). Nay throw lỗi ngữ cảnh đầy đủ ("deleted but resetting the manager failed — do not reuse this manager" + cause). Chọn hướng "xử lý nhánh lỗi tường minh" (an toàn hơn đảo thứ tự unlink/reset — cả 2 phương án audit đều chấp nhận). +1 test (spy newSession throw → lỗi ngữ cảnh + file đã mất). session-manager 45/45.
+- **Lint-driven trim (file 510 → đúng 500):** nén comment G-04/G-01 của chính iter này; xóa 1 comment mồ côi từ God-Object split ("Ghi lại file để import..." trên getHeader — mô tả sai chỗ); gộp 2 double-blank. Comment "Reset về session mới..." còn lại giữ nguyên (còn ngữ cảnh). **File giờ sát mép 500 — edit kế tiếp phải trim kèm hoặc tách module.**
+- **Verification (lệnh chạy thật):** typecheck exit 0; lint exit 0; session-manager **45/45** (+1); full suite **5292 pass / 0 fail / 4 skipped** (5291→5292); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
+- **Còn lại:** G-03 audit trail (quyết định retention), G-05 (P3, chốt shape output); F-06/F-19/F-31/F-09/F-10; HTTP `?token=` + stdout-token (quyết định).

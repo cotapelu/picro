@@ -593,5 +593,31 @@ describe('SessionManager - advanced scenarios', () => {
       expect(() => manager.deleteSession()).toThrow(/erasure incomplete/);
       vi.restoreAllMocks();
     });
+
+    it('throws with explicit context when the post-unlink reset fails (G-04 zombie guard)', () => {
+      const dir = tempPath('sessions4');
+      mkdirSync(dir, { recursive: true });
+      const path = join(dir, 'test-g04.jsonl');
+      const header: SessionHeader = {
+        type: 'session',
+        version: 4,
+        id: 'g04-zombie',
+        timestamp: new Date().toISOString(),
+        cwd: '/cwd',
+      };
+      writeSessionFile(path, header);
+      const manager = SessionManager.open(path, dir, '/cwd');
+
+      // Mô phỏng cửa sổ hiếm audit G-04 chỉ ra: newSession() throw sau khi
+      // unlink đã thành công.
+      vi.spyOn(manager, 'newSession').mockImplementation(() => {
+        throw new Error('reset boom');
+      });
+
+      expect(() => manager.deleteSession()).toThrow(/deleted but resetting the manager failed/);
+      // Erasure vẫn thành công — file đã mất; lỗi chỉ cảnh báo manager state cũ.
+      expect(existsSync(path)).toBe(false);
+      vi.restoreAllMocks();
+    });
   });
 });

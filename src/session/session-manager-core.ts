@@ -200,11 +200,18 @@ export class SessionManagerBase {
         { cause: err },
       );
     }
-    this.newSession();
-    // G-01 (GDPR — phần còn thiếu của hardening 0b22f7f): verify erasure. Nếu
-    // file tái xuất hiện ngay sau unlink (prompt/append race — TOCTOU dù đã có
-    // guard isStreaming ở tầng command), ném lỗi thay vì báo "đã xóa" sai kỳ
-    // vọng GDPR erasure.
+    try {
+      this.newSession();
+    } catch (err) {
+      // G-04 (GDPR): unlink thành công nhưng reset fail ⇒ manager giữ state cũ;
+      // append kế tiếp tái tạo file với id cũ (zombie). Caller không tái sử dụng.
+      throw new Error(
+        `Session file "${file}" was deleted but resetting the manager failed — do not reuse this manager (append would recreate the file). ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
+      );
+    }
+    // G-01 (GDPR): verify erasure — file tái xuất hiện sau unlink (race) → lỗi
+    // thay vì báo "đã xóa" sai kỳ vọng GDPR.
     if (existsSync(file)) {
       throw new Error(
         `Session file "${file}" was recreated right after deletion — erasure incomplete (concurrent write?)`,
@@ -396,7 +403,6 @@ export class SessionManagerBase {
     return branchFindLatestCompactionEntry(branch);
   }
 
-
   // ============================================================================
   // Session Export/Import
   // ============================================================================
@@ -418,7 +424,6 @@ export class SessionManagerBase {
     );
   }
 
-    // Ghi lại file để import trở thành phiên bản lưu được (không chỉ đọc).
   getHeader(): SessionHeader | null {
     const h = this.fileEntries.find((e) => e.type === "session");
     return h ?? null;
@@ -467,7 +472,6 @@ export class SessionManagerBase {
     this._appendEntry(entry);
     return entry.id;
   }
-
 
   // ============================================================================
   // Search & Filtering
