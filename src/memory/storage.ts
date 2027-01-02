@@ -80,7 +80,7 @@ export class MemoryStore {
     await this.save();
   }
 
-  async addMemory(id: string, content: string, embedding?: Buffer, metadata?: Record<string, any>): Promise<void> {
+  async addMemory(id: string, content: string, _embedding?: Buffer, metadata?: Record<string, any>): Promise<void> {
     const now = new Date().toISOString();
     const mem = {
       id,
@@ -234,7 +234,7 @@ export class MemoryStorage {
     if (!mem) return;
     
     const newContent = content || mem.content;
-    const newMetadata = { ...mem.metadata, ...metadata, version: (mem.metadata?.version || 0) + 1 };
+    const newMetadata = { ...mem.metadata, ...metadata, version: (mem.metadata?.["version"] || 0) + 1 };
     const newHash = memoryHash(newContent, newMetadata);
     
     await this._store.updateMemory(id, newContent, { ...newMetadata, hash: newHash });

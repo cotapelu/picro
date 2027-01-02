@@ -27,7 +27,8 @@ function scorePositions(textLower: string, positions: readonly number[]): number
       consecutive = 0;
       if (lastIndex >= 0) score += (i - lastIndex - 1) * 2;
     }
-    if (i === 0 || /[\s\-_./:]/.test(textLower[i - 1])) score -= 10;
+    const prevCh = textLower[i - 1];
+    if (i === 0 || (prevCh !== undefined && /[\s\-_./:]/.test(prevCh))) score -= 10;
     score += i * POSITION_SCORE_FACTOR;
     lastIndex = i;
   }
@@ -41,7 +42,9 @@ function matchQuery(query: string, textLower: string): FuzzyMatch {
   const positions: number[] = [];
   let last = -1;
   for (let i = 0; i < query.length; i++) {
-    const idx = textLower.indexOf(query[i], last + 1);
+    const qChar = query[i];
+    if (qChar === undefined) return { matches: false, score: 0 };
+    const idx = textLower.indexOf(qChar, last + 1);
     if (idx === -1) return { matches: false, score: 0 };
     positions.push(idx);
     last = idx;
@@ -71,11 +74,11 @@ function trySwappedQuery(q: string, t: string): FuzzyMatch | null {
 function swappedQueryOf(q: string): string {
   const alphaNum = /^(?<letters>[a-z]+)(?<digits>[0-9]+)$/.exec(q);
   if (alphaNum?.groups) {
-    return joinSwapGroups(alphaNum.groups.digits, alphaNum.groups.letters);
+    return joinSwapGroups(alphaNum['groups']['digits'], alphaNum.groups["letters"]);
   }
   const numAlpha = /^(?<digits>[0-9]+)(?<letters>[a-z]+)$/.exec(q);
   if (numAlpha?.groups) {
-    return joinSwapGroups(numAlpha.groups.letters, numAlpha.groups.digits);
+    return joinSwapGroups(numAlpha['groups']['letters'], numAlpha.groups["digits"]);
   }
   return "";
 }

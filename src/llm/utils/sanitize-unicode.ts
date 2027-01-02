@@ -26,7 +26,9 @@ export function sanitizeSurrogates(input: string): string {
         const nextCode = input.charCodeAt(i + 1);
         if (nextCode >= LOW_SURROGATE_LOW && nextCode <= LOW_SURROGATE_HIGH) {
           // Cặp hợp lệ: giữ cả hai ký tự
-          output.push(input[i], input[i + 1]);
+          const first = input[i];
+          const second = input[i + 1];
+          if (first !== undefined && second !== undefined) output.push(first, second);
           i += 2;
           continue;
         }
@@ -43,7 +45,8 @@ export function sanitizeSurrogates(input: string): string {
     } 
     // Ký tự thường: giữ lại
     else {
-      output.push(input[i]);
+      const ch = input[i];
+      if (ch !== undefined) output.push(ch);
       i += 1;
     }
   }

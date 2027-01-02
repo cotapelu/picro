@@ -13,7 +13,11 @@ export type KeyboardProtocolNegotiation =
 /** Đọc chuỗi đàm phán giao thức bàn phím. */
 export function parseKeyboardProtocolNegotiation(sequence: string): KeyboardProtocolNegotiation | undefined {
   const kitty = /^\x1b\[\?(\d+)u$/.exec(sequence);
-  if (kitty) return { type: "kitty-flags", flags: Number.parseInt(kitty[1], 10) };
+  if (kitty) {
+    const flagsRaw = kitty[1];
+    if (flagsRaw === undefined) return undefined;
+    return { type: "kitty-flags", flags: Number.parseInt(flagsRaw, 10) };
+  }
   if (/^\x1b\[\?[\d;]*c$/.test(sequence)) return { type: "device-attributes" };
   return undefined;
 }

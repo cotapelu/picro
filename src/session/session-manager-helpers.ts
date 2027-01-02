@@ -26,9 +26,7 @@ import { join } from "node:path";
 import type {
   SessionEntry,
   FileEntry,
-  SessionHeader,
   SessionInfo,
-  SessionContext,
   CompactionEntry,
 } from "./session-manager-types.js";
 
@@ -380,7 +378,8 @@ export function encryptSessionText(text: string, password: string): string {
   const key = hashSessionPassword(password);
   const result: number[] = [];
   for (let i = 0; i < text.length; i++) {
-    result.push(text.charCodeAt(i) ^ key[i % key.length]);
+    const k = key[i % key.length] ?? 0;
+    result.push(text.charCodeAt(i) ^ k);
   }
   return Buffer.from(result).toString('base64');
 }
@@ -395,7 +394,9 @@ export function decryptSessionText(encrypted: string, password: string): string 
   const buffer = Buffer.from(encrypted, 'base64');
   let result = '';
   for (let i = 0; i < buffer.length; i++) {
-    result += String.fromCharCode(buffer[i] ^ key[i % key.length]);
+    const b = buffer[i] ?? 0;
+    const k = key[i % key.length] ?? 0;
+    result += String.fromCharCode(b ^ k);
   }
   return result;
 }

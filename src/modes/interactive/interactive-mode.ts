@@ -248,7 +248,7 @@ export class InteractiveMode {
       return;
     }
     if (event.type === "error") {
-      const message = typeof event.message === "string" ? event.message : "Lỗi";
+      const message = typeof event['message'] === "string" ? event['message'] : "Lỗi";
       this.showError(message);
     }
   }

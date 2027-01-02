@@ -69,7 +69,7 @@ export class LatexParser {
         result += this.parseScripts(ch);
         continue;
       }
-      if (/\s/.test(ch)) {
+      if (ch !== undefined && /\s/.test(ch)) {
         result += " ";
         this.position++;
         continue;
@@ -114,13 +114,21 @@ export class LatexParser {
     }
     let command: string;
     const first = this.source[this.position];
+    if (first === undefined) {
+      this.supported = false;
+      return "";
+    }
     if (first === "\n" || first === "\r") {
       this.position++;
       return " ";
     }
     if (/[A-Za-z]/.test(first)) {
       const start = this.position;
-      while (this.position < this.source.length && /[A-Za-z]/.test(this.source[this.position])) this.position++;
+      while (this.position < this.source.length) {
+        const ch = this.source[this.position];
+        if (ch === undefined || !/[A-Za-z]/.test(ch)) break;
+        this.position++;
+      }
       command = this.source.slice(start, this.position);
     } else {
       command = first;
@@ -233,7 +241,11 @@ export class LatexParser {
   }
 
   private parseArgument(): string {
-    while (this.position < this.source.length && /\s/.test(this.source[this.position])) this.position++;
+    while (this.position < this.source.length) {
+      const ws = this.source[this.position];
+      if (ws === undefined || !/\s/.test(ws)) break;
+      this.position++;
+    }
     if (this.position >= this.source.length) {
       this.supported = false;
       return "";
@@ -245,11 +257,19 @@ export class LatexParser {
     if (this.source[this.position] === "\\") return this.parseCommand();
     const ch = this.source[this.position];
     this.position++;
+    if (ch === undefined) {
+      this.supported = false;
+      return "";
+    }
     return ch;
   }
 
   private parseOptional(): string | undefined {
-    while (this.position < this.source.length && /[ \t]/.test(this.source[this.position])) this.position++;
+    while (this.position < this.source.length) {
+      const ws = this.source[this.position];
+      if (ws === undefined || !/[ \t]/.test(ws)) break;
+      this.position++;
+    }
     if (this.source[this.position] !== "[") return undefined;
     const end = this.source.indexOf("]", this.position + 1);
     if (end < 0) {
@@ -262,7 +282,11 @@ export class LatexParser {
   }
 
   private readRawGroup(): string | undefined {
-    while (this.position < this.source.length && /[ \t]/.test(this.source[this.position])) this.position++;
+    while (this.position < this.source.length) {
+      const ws = this.source[this.position];
+      if (ws === undefined || !/[ \t]/.test(ws)) break;
+      this.position++;
+    }
     if (this.source[this.position] !== "{") {
       this.supported = false;
       return undefined;

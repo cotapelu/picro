@@ -271,7 +271,8 @@ function handleActionsFilterCycle(
   if (hit("app.tree.filter.cycleForward")) {
     const modes: FilterMode[] = ["default", "no-tools", "user-only", "labeled-only", "all"];
     const idx = modes.indexOf(filterMode);
-    setFilterMode(modes[(idx + 1) % modes.length]);
+    const nextMode = modes[(idx + 1) % modes.length];
+    if (nextMode !== undefined) setFilterMode(nextMode);
     setFolded(new Set<string>());
     return true;
   }

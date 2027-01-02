@@ -57,9 +57,9 @@ function toStringValue(value: unknown): string {
 }
 
 function formatToolCall(name: string, args: Record<string, unknown>): string {
-  const cmd = toStringValue(args.command).replace(/[\n\t]/g, " ").trim().slice(0, MAX_LINE_PREVIEW);
-  if (name === "bash") return `[bash: ${cmd}${toStringValue(args.command).length > MAX_LINE_PREVIEW ? "..." : ""}]`;
-  const path = toStringValue(args.path ?? args.file_path ?? ".");
+  const cmd = toStringValue(args['command']).replace(/[\n\t]/g, " ").trim().slice(0, MAX_LINE_PREVIEW);
+  if (name === "bash") return `[bash: ${cmd}${toStringValue(args['command']).length > MAX_LINE_PREVIEW ? "..." : ""}]`;
+  const path = toStringValue(args['path'] ?? args['file_path'] ?? ".");
   return `[${name}: ${path}]`;
 }
 

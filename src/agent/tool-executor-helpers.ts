@@ -417,7 +417,7 @@ export async function emitToolCallEnd(
   emitter: EventEmitter | undefined,
   metadata: ToolExecutionMetadata,
   result: ToolResult,
-  isError: boolean,
+  _isError: boolean,
   round?: number,
 ): Promise<void> {
   await emitter?.emit({

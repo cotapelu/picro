@@ -29,7 +29,8 @@ class ApiRegistry {
     const key = this.makeKey(model, apiKey);
 
     if (this.clients.has(key)) {
-      this.stats[key].lastUsed = Date.now();
+      const stats = this.stats[key];
+      if (stats !== undefined) stats.lastUsed = Date.now();
       const client = this.clients.get(key);
       if (client === undefined) {
         throw new Error(`Client ${key} not found`);

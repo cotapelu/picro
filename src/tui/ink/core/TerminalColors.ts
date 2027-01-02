@@ -86,9 +86,13 @@ function rgbFromChannels(
 export function parseOscColorResponse(data: string): { target: OscColorTarget; rgb: RgbColor | undefined } | undefined {
   const match = data.match(OSC_COLOR_RESPONSE_PATTERN);
   if (!match) return undefined;
+  const targetGroup = match[1];
+  const indexGroup = match[2];
+  const valueGroup = match[3];
+  if (targetGroup === undefined || indexGroup === undefined || valueGroup === undefined) return undefined;
   const target: OscColorTarget =
-    match[1] === "10" ? "foreground" : match[1] === "11" ? "background" : Number.parseInt(match[2], 10);
-  return { target, rgb: parseOscColorValue(match[3]) };
+    targetGroup === "10" ? "foreground" : targetGroup === "11" ? "background" : Number.parseInt(indexGroup, 10);
+  return { target, rgb: parseOscColorValue(valueGroup) };
 }
 
 /** Đọc báo cáo chủ đề sáng/tối từ terminal. */

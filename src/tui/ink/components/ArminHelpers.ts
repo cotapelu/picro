@@ -34,7 +34,9 @@ export function isArminPixel(x: number, y: number): boolean {
   if (y >= HEIGHT) return false;
   const byteIndex = y * BYTES_PER_ROW + Math.floor(x / BIT_WIDTH);
   const bitIndex = x % BIT_WIDTH;
-  return ((ARMIN_BITS[byteIndex] >> bitIndex) & 1) === 0;
+  const byte = ARMIN_BITS[byteIndex];
+  if (byte === undefined) return false;
+  return ((byte >> bitIndex) & 1) === 0;
 }
 
 function getChar(x: number, row: number): string {
@@ -67,7 +69,11 @@ function createShuffledPositions(): Array<[number, number]> {
   }
   for (let i = positions.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [positions[i], positions[j]] = [positions[j], positions[i]];
+    const a = positions[i];
+    const b = positions[j];
+    if (a === undefined || b === undefined) continue;
+    positions[i] = b;
+    positions[j] = a;
   }
   return positions;
 }
@@ -118,7 +124,8 @@ function createRainDrops(): Array<{ y: number; settled: number }> {
 
 function findTargetRow(final: string[][], x: number, dropSettled: number): number {
   for (let row = DISPLAY_HEIGHT - 1 - dropSettled; row >= 0; row--) {
-    if (final[row][x] !== " ") return row;
+    const cell = final[row]?.[x];
+    if (cell !== " ") return row;
   }
   return -1;
 }
@@ -136,7 +143,8 @@ function processRainDrop(
     if (targetRow >= 0 && drop.y >= targetRow) {
       return { y: -Math.floor(Math.random() * ARMIN_RAIN_DROP_RESET_OFFSET) - 1, settled: DISPLAY_HEIGHT - targetRow };
     }
-    grid[drop.y][x] = "▓";
+    const gridRow = grid[drop.y];
+    if (gridRow !== undefined) gridRow[x] = "▓";
   }
   return drop;
 }
@@ -148,8 +156,12 @@ function settleRainDrops(
   grid: string[][],
 ): void {
   const drop = drops[x];
+  if (drop === undefined) return;
   for (let row = DISPLAY_HEIGHT - 1; row >= DISPLAY_HEIGHT - drop.settled; row--) {
-    if (row >= 0) grid[row][x] = final[row][x];
+    if (row < 0) continue;
+    const gridRow = grid[row];
+    const cell = final[row]?.[x];
+    if (gridRow !== undefined && cell !== undefined) gridRow[x] = cell;
   }
 }
 
@@ -159,7 +171,9 @@ export function tickTypewriter(state: EffectState, current: string[][], final: s
     const row = Math.floor(pos / WIDTH);
     const x = pos % WIDTH;
     if (row >= DISPLAY_HEIGHT) return true;
-    current[row][x] = final[row][x];
+    const currentRow = current[row];
+    const cell = final[row]?.[x];
+    if (currentRow !== undefined && cell !== undefined) currentRow[x] = cell;
     state.pos = pos + 1;
   }
   return false;
@@ -168,7 +182,12 @@ export function tickTypewriter(state: EffectState, current: string[][], final: s
 export function tickScanline(state: EffectState, current: string[][], final: string[][]): boolean {
   const row = state.row ?? 0;
   if (row >= DISPLAY_HEIGHT) return true;
-  for (let x = 0; x < WIDTH; x++) current[row][x] = final[row][x];
+  const currentRow = current[row];
+  if (currentRow === undefined) return true;
+  for (let x = 0; x < WIDTH; x++) {
+    const cell = final[row]?.[x];
+    if (cell !== undefined) currentRow[x] = cell;
+  }
   state.row = row + 1;
   return false;
 }
@@ -180,11 +199,16 @@ export function tickRain(state: EffectState, current: string[][], final: string[
   let allSettled = true;
   for (let x = 0; x < WIDTH; x++) {
     settleRainDrops(drops, x, final, grid);
-    if (drops[x].settled >= DISPLAY_HEIGHT) continue;
+    const drop = drops[x];
+    if (drop === undefined) continue;
+    if (drop.settled >= DISPLAY_HEIGHT) continue;
     allSettled = false;
-    drops[x] = processRainDrop(drops[x], x, final, grid);
+    drops[x] = processRainDrop(drop, x, final, grid);
   }
-  for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = grid[r];
+  for (let r = 0; r < DISPLAY_HEIGHT; r++) {
+    const gridRow = grid[r];
+    if (gridRow !== undefined) current[r] = gridRow;
+  }
   return allSettled;
 }
 
@@ -198,8 +222,12 @@ export function tickFadeOrDissolve(
   const idx = state.idx ?? 0;
   for (let i = 0; i < charsPerFrame; i++) {
     if (idx >= positions.length) return true;
-    const [row, x] = positions[idx];
-    current[row][x] = final[row][x];
+    const position = positions[idx];
+    if (position === undefined) return true;
+    const [row, x] = position;
+    const currentRow = current[row];
+    const cell = final[row]?.[x];
+    if (currentRow !== undefined && cell !== undefined) currentRow[x] = cell;
     state.idx = idx + 1;
   }
   return false;
@@ -212,9 +240,18 @@ export function tickCrt(state: EffectState, current: string[][], final: string[]
   const top = midRow - expansion;
   const bottom = midRow + expansion;
   for (let row = Math.max(0, top); row <= Math.min(DISPLAY_HEIGHT - 1, bottom); row++) {
-    for (let x = 0; x < WIDTH; x++) grid[row][x] = final[row][x];
+    const gridRow = grid[row];
+    const finalRow = final[row];
+    if (gridRow === undefined || finalRow === undefined) continue;
+    for (let x = 0; x < WIDTH; x++) {
+      const cell = finalRow[x];
+      if (cell !== undefined) gridRow[x] = cell;
+    }
   }
-  for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = grid[r];
+  for (let r = 0; r < DISPLAY_HEIGHT; r++) {
+    const gridRow = grid[r];
+    if (gridRow !== undefined) current[r] = gridRow;
+  }
   state.expansion = expansion + 1;
   return expansion > DISPLAY_HEIGHT;
 }
@@ -228,13 +265,16 @@ export function tickGlitch(state: EffectState, current: string[][], final: strin
   const phase = state.phase ?? 0;
   if (phase < ARMIN_CRT_GLITCH_FRAMES) {
     for (let r = 0; r < DISPLAY_HEIGHT; r++) {
+      const finalRow = final[r];
+      if (finalRow === undefined) continue;
       const offset = Math.floor(Math.random() * (ARMIN_GLITCH_SHIFT_RANGE * 2 + 1)) - ARMIN_GLITCH_SHIFT_RANGE;
-      const row = [...final[r]];
+      const row = [...finalRow];
       if (Math.random() < ARMIN_GLITCH_SWAP_PROBABILITY) {
         current[r] = shiftRow(row, offset);
       } else if (Math.random() < ARMIN_GLITCH_ROW_SWAP_PROBABILITY) {
         const swapRow = Math.floor(Math.random() * DISPLAY_HEIGHT);
-        current[r] = [...final[swapRow]];
+        const swappedRow = final[swapRow];
+        if (swappedRow !== undefined) current[r] = [...swappedRow];
       } else {
         current[r] = row;
       }
@@ -242,7 +282,10 @@ export function tickGlitch(state: EffectState, current: string[][], final: strin
     state.phase = phase + 1;
     return false;
   }
-  for (let r = 0; r < DISPLAY_HEIGHT; r++) current[r] = [...final[r]];
+  for (let r = 0; r < DISPLAY_HEIGHT; r++) {
+    const finalRow = final[r];
+    if (finalRow !== undefined) current[r] = [...finalRow];
+  }
   return true;
 }
 

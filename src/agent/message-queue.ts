@@ -64,6 +64,7 @@ export class MessageQueue {
     }
     const turn = this.storage[this.head];
     this.head++;
+    if (turn === undefined) return null;
     return turn;
   }
 

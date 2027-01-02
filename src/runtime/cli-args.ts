@@ -125,8 +125,10 @@ function handleListFlag(arg: string, args: string[], i: number, result: Args): {
   };
   const key = listFlags[arg];
   if (key && i + 1 < args.length) {
+    const next = args[++i];
+    if (next === undefined) return null;
     const arr = (result as unknown as Record<string, unknown>)[key] as string[] ?? [];
-    arr.push(args[++i]);
+    arr.push(next);
     (result as unknown as Record<string, unknown>)[key] = arr;
     return { i, handled: true };
   }
@@ -136,6 +138,7 @@ function handleListFlag(arg: string, args: string[], i: number, result: Args): {
 function handleModelsFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if (argIs("--models", args, i) && i + 1 < args.length) {
     const modelsValue = args[++i];
+    if (modelsValue === undefined) return null;
     const modelsArray = modelsValue.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
     result.models = result.models ?? [];
     result.models.push(...modelsArray);
@@ -150,7 +153,9 @@ function argIs(expected: string, args: string[], i: number): boolean {
 
 function handleToolsFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if ((argIs("--tools", args, i) || argIs("-t", args, i)) && i + 1 < args.length) {
-    result.tools = args[++i]
+    const toolsValue = args[++i];
+    if (toolsValue === undefined) return null;
+    result.tools = toolsValue
       .split(",")
       .map((s) => s.trim())
       .filter((name) => name.length > 0);
@@ -162,6 +167,7 @@ function handleToolsFlag(args: string[], i: number, result: Args): { i: number; 
 function handleThinkingFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if (argIs("--thinking", args, i) && i + 1 < args.length) {
     const level = args[++i];
+    if (level === undefined) return null;
     if (isValidThinkingLevel(level)) {
       result.thinking = level;
     } else {
@@ -174,7 +180,9 @@ function handleThinkingFlag(args: string[], i: number, result: Args): { i: numbe
 
 function handlePortFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if (argIs("--port", args, i) && i + 1 < args.length) {
-    const port = Number.parseInt(args[++i], 10);
+    const rawPort = args[++i];
+    if (rawPort === undefined) return null;
+    const port = Number.parseInt(rawPort, 10);
     if (Number.isInteger(port) && port >= 0 && port <= MAX_PORT_NUMBER) {
       result.port = port;
     } else {
@@ -201,8 +209,10 @@ function handleModeFlag(args: string[], i: number, result: Args): { i: number; h
 
 function handleExtensionFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if ((argIs("--extension", args, i) || argIs("-e", args, i)) && i + 1 < args.length) {
+    const extValue = args[++i];
+    if (extValue === undefined) return null;
     result.extensions = result.extensions ?? [];
-    result.extensions.push(args[++i]);
+    result.extensions.push(extValue);
     return { i, handled: true };
   }
   if (argIs("--extension", args, i) || argIs("-e", args, i)) {
@@ -214,7 +224,8 @@ function handleExtensionFlag(args: string[], i: number, result: Args): { i: numb
 
 function handleListModelsFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   if (argIs("--list-models", args, i)) {
-    if (i + 1 < args.length && !args[i + 1].startsWith("-") && !args[i + 1].startsWith("@")) {
+    const nextArg = args[i + 1];
+    if (i + 1 < args.length && nextArg !== undefined && !nextArg.startsWith("-") && !nextArg.startsWith("@")) {
       result.listModels = args[++i];
     } else {
       result.listModels = true;
@@ -224,7 +235,7 @@ function handleListModelsFlag(args: string[], i: number, result: Args): { i: num
   return null;
 }
 
-function handleSpecialFlag(arg: string, args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
+function handleSpecialFlag(args: string[], i: number, result: Args): { i: number; handled: boolean } | null {
   const r = handleModelsFlag(args, i, result);
   if (r) return r;
   const r2 = handleToolsFlag(args, i, result);
@@ -248,13 +259,14 @@ function processSingleArg(
   result: Args,
 ): { i: number; handled: boolean } {
   const arg = args[i];
+  if (arg === undefined) return { i, handled: false };
 
   if (handleBooleanFlag(arg, result)) return { i, handled: true };
   const r1 = handleValueFlag(arg, args, i, result);
   if (r1 !== null) return r1;
   const r2 = handleListFlag(arg, args, i, result);
   if (r2 !== null) return r2;
-  const r3 = handleSpecialFlag(arg, args, i, result);
+  const r3 = handleSpecialFlag(args, i, result);
   if (r3 !== null) return r3;
 
   if (arg.startsWith("@")) {

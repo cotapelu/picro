@@ -11,7 +11,7 @@ export const SettingsSelector: React.FC<{
     if (!row.values || row.values.length === 0) return;
     const idx = row.values.indexOf(row.value);
     const next = row.values[(idx + 1) % row.values.length];
-    bridge.updateSetting?.(row.id, next);
+    if (next !== undefined) bridge.updateSetting?.(row.id, next);
   };
 
   return (

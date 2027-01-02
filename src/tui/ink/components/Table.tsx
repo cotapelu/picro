@@ -41,10 +41,12 @@ function computeColumnWidths(
 ): number[] {
   const minWidths = columns.map((c) => Math.max(c.name.length, c.width ?? 0));
   const dataWidths = columns.map((_, ci) => {
-    const key = columns[ci].key;
+    const col = columns[ci];
+    if (col === undefined) return 0;
+    const key = col.key;
     return Math.max(...data.map((row) => String(row[key] ?? "").length), 0);
   });
-  const combined = columns.map((_, ci) => Math.max(minWidths[ci], dataWidths[ci] ?? 0));
+  const combined = columns.map((_, ci) => Math.max(minWidths[ci] ?? 0, dataWidths[ci] ?? 0));
 
   const totalMin = combined.reduce((a, b) => a + b, 0);
   const padding = columns.length * 2;
@@ -111,7 +113,7 @@ function renderHeaderRow(
       {columns.map((col, ci) => {
         const rendered = headerRenderer ? headerRenderer(col) : col.name;
         const text = typeof rendered === "string" ? rendered : String(rendered ?? col.name);
-        const formatted = formatCell(text, colWidths[ci], col.alignment ?? "left");
+        const formatted = formatCell(text, colWidths[ci] ?? 0, col.alignment ?? "left");
         return (
           <React.Fragment key={`th-${ci}`}>
             <Text bold>{fg("accent", formatted)}</Text>
@@ -139,7 +141,7 @@ function renderBodyRow(
         const value = String(rawValue);
         const rendered = cellRenderer
           ? cellRenderer(ri, col.key, value)
-          : formatCell(value, colWidths[ci], col.alignment ?? "left");
+          : formatCell(value, colWidths[ci] ?? 0, col.alignment ?? "left");
         return (
           <React.Fragment key={`cell-${ri}-${ci}`}>
             <Text>{rendered}</Text>

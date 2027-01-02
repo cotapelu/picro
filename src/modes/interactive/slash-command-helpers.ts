@@ -54,7 +54,7 @@ export function buildForkOverlayRequest(
 function hasEntryId(x: unknown): x is { entryId: string } {
   if (x === null || typeof x !== 'object') return false;
   const record = x as Record<string, unknown>;
-  return typeof record.entryId === 'string';
+  return typeof record['entryId'] === 'string';
 }
 
 /**

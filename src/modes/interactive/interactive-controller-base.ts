@@ -1032,7 +1032,7 @@ export class InteractiveControllerBase {
     tokens: Record<string, unknown>,
     latest: number,
   ): number | undefined {
-    const cacheRead = tokens.cacheRead ?? 0;
+    const cacheRead = tokens['cacheRead'] ?? 0;
     return latest > 0 ? (Number(cacheRead) / latest) * 100 : undefined;
   }
 
@@ -2490,6 +2490,7 @@ export class InteractiveControllerBase {
     }
     const parts = args.split(' ');
     const action = parts[0];
+    if (action === undefined) return;
     const toolName = parts.slice(1).join(' ');
     const result = buildToolsToggle(action, toolName, settings);
     this.addToast(result.message, result.success ? 'success' : 'error');

@@ -39,14 +39,18 @@ function parseWideRanges(table: string): Array<[number, number]> {
   for (const line of table.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    const [lo, hi] = trimmed.split(" ")[0].split("-");
-    ranges.push([Number.parseInt(lo), Number.parseInt(hi)]);
+    const rangePart = trimmed.split(" ")[0];
+    if (rangePart === undefined) continue;
+    const [lo, hi] = rangePart.split("-");
+    const loNum = lo === undefined ? NaN : Number.parseInt(lo);
+    const hiNum = hi === undefined ? NaN : Number.parseInt(hi);
+    if (Number.isFinite(loNum) && Number.isFinite(hiNum)) ranges.push([loNum, hiNum]);
   }
   return ranges;
 }
 
 const WIDE_RANGES = parseWideRanges(WIDE_RANGE_TABLE);
-const MIN_WIDE_CP = WIDE_RANGES[0][0];
+const MIN_WIDE_CP = WIDE_RANGES[0]?.[0] ?? 0;
 
 const RI_LO = 0x1f1e6; // Regional indicator A
 const RI_HI = 0x1f1ff; // Regional indicator Z

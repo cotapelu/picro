@@ -2,46 +2,11 @@
   "items": [
     {
       "id": "task-1",
-      "content": "Batch 1: file nhỏ (1-3 any) — ~50 files",
-      "status": "in_progress"
-    },
-    {
-      "id": "task-2",
-      "content": "Batch 2: agent-session-interfaces + interactive-mode residual any (12+3)",
-      "status": "in_progress"
-    },
-    {
-      "id": "task-3",
-      "content": "Fix TS6133 + TS18048 (unused vars/imports) - batch 1",
-      "status": "in_progress",
-      "notes": "Dễ nhất, chỉ cần xóa hoặc thêm _ prefix"
-    },
-    {
-      "id": "task-4",
-      "content": "Fix TS4111 (index signature) trong system-theme.ts (46 lỗi)",
-      "status": "in_progress"
-    },
-    {
-      "id": "task-5",
-      "content": "Split Terminal.ts into terminal-utils.ts + terminal-base.ts + Terminal.ts (base class)",
+      "content": "cli-args.ts: narrow args[i] accesses (noUncheckedIndexedAccess)",
       "status": "completed",
-      "notes": "Next task from TODO.md NHÓM HOÃN - Terminal.ts (774 lines, class stateful)"
-    },
-    {
-      "id": "task-6",
-      "content": "Iteration 121: Split agent-session.ts (2530) into agent-session-base.ts + AgentSession extends AgentSessionBase",
-      "status": "completed"
-    },
-    {
-      "id": "task-7",
-      "content": "Iteration 122: Split interactive-controller.ts (2938) into interactive-controller-base.ts + InteractiveController extend",
-      "status": "completed"
-    },
-    {
-      "id": "task-8",
-      "content": "Iteration 123: Split Editor.tsx (1763 lines) into editor-base.ts + Editor.tsx thin component",
-      "status": "completed"
+      "details": "22 errors: TS2345/18048/2532/6133",
+      "notes": "cli-args.ts: 22→0 errors (child-5 hoàn thành trước khi timeout; đã verify)"
     }
   ],
-  "nextId": 9
+  "nextId": 2
 }

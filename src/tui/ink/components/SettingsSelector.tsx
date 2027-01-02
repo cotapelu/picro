@@ -92,7 +92,7 @@ const cycleValue = (row: SettingRow, onChange: (id: string, value: string) => vo
   if (row.values !== undefined && row.values !== null && row.values.length > 0) {
     const idx = row.values.indexOf(row.value);
     const next = row.values[(idx + 1) % row.values.length];
-    onChange(row.id, next);
+    if (next !== undefined) onChange(row.id, next);
   }
 };
 

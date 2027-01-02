@@ -136,7 +136,12 @@ export function handleReorder(
   const target = index + delta;
   if (index < 0 || target < 0 || target >= enabled.length) return;
   const next = [...enabled];
-  [next[index], next[target]] = [next[target], next[index]];
+  const a = next[index];
+  const b = next[target];
+  if (a !== undefined && b !== undefined) {
+    next[index] = b;
+    next[target] = a;
+  }
   update(next);
   setSelected(Math.max(0, Math.min(clamped + delta, filtered.length - 1)));
 }

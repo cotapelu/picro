@@ -293,7 +293,7 @@ export function getJpegDimensions(base64Data: string): ImageDimensions | null {
         continue;
       }
       const marker = buffer[offset + 1];
-      if (marker >= 0xc0 && marker <= 0xc2) {
+      if (marker !== undefined && marker >= 0xc0 && marker <= 0xc2) {
         return { heightPx: buffer.readUInt16BE(offset + 5), widthPx: buffer.readUInt16BE(offset + 7) };
       }
       if (offset + 3 >= buffer.length) return null;
@@ -343,9 +343,18 @@ export function getWebpDimensions(base64Data: string): ImageDimensions | null {
     }
     if (chunk === "VP8X") {
       if (buffer.length < 30) return null;
+      const b24 = buffer[24];
+      const b25 = buffer[25];
+      const b26 = buffer[26];
+      const b27 = buffer[27];
+      const b28 = buffer[28];
+      const b29 = buffer[29];
+      if (b24 === undefined || b25 === undefined || b26 === undefined || b27 === undefined || b28 === undefined || b29 === undefined) {
+        return null;
+      }
       return {
-        widthPx: (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16)) + 1,
-        heightPx: (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16)) + 1,
+        widthPx: (b24 | (b25 << 8) | (b26 << 16)) + 1,
+        heightPx: (b27 | (b28 << 8) | (b29 << 16)) + 1,
       };
     }
     return null;

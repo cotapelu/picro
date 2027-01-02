@@ -25,8 +25,9 @@ export function combineSignals(
     const controller = new AbortController();
     return controller.signal;
   }
-  if (validSignals.length === 1) {
-    return validSignals[0];
+  const only = validSignals[0];
+  if (validSignals.length === 1 && only !== undefined) {
+    return only;
   }
   const controller = new AbortController();
   const abort = () => controller.abort();

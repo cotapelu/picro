@@ -34,7 +34,7 @@ export function extractFileOpsFromMessage(message: AgentMessage, fileOps: FileOp
     if (block.type === "toolCall") {
       const args = block.arguments as Record<string, unknown> | undefined;
       if (!args) continue;
-      const path = typeof args.path === "string" ? args.path : undefined;
+      const path = typeof args['path'] === "string" ? args['path'] : undefined;
       if (!path) continue;
       switch (block.name) {
         case "read":
@@ -220,7 +220,9 @@ export function estimateContextUsage(messages: AgentMessage[]): {
   let usageTokens = 0;
 
   for (let i = messages.length - 1; i >= 0; i--) {
-    const usage = getAssistantUsage(messages[i]);
+    const msg = messages[i];
+    if (msg === undefined) continue;
+    const usage = getAssistantUsage(msg);
     if (usage) {
       lastUsageIndex = i;
       usageTokens = calculateContextTokens(usage);
@@ -264,12 +266,14 @@ export function findCutPoint(
   let accumulatedTokens = 0;
 
   for (let i = messages.length - 1; i >= 0; i--) {
-    const msgTokens = estimateTokens(messages[i]);
+    const msg = messages[i];
+    if (msg === undefined) continue;
+    const msgTokens = estimateTokens(msg);
     accumulatedTokens += msgTokens;
 
     if (accumulatedTokens >= keepRecentTokens) {
       // Found cut point
-      const isUserMessage = messages[i].role === "user";
+      const isUserMessage = msg.role === "user";
       return {
         firstKeptIndex: i,
         isSplitTurn: !isUserMessage,

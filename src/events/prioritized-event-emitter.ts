@@ -141,6 +141,7 @@ export class PrioritizedEventEmitter {
   async emit(event: AgentEvent): Promise<void> {
     const priority = this.getPriority(event.type);
     const queue = this.queues[priority];
+    if (queue === undefined) return;
 
     // Check buffer limits
     if (this.maxBufferSize > 0 && queue.length >= this.maxBufferSize) {
@@ -173,6 +174,7 @@ export class PrioritizedEventEmitter {
       // Process from highest to lowest priority
       for (let p = PRIORITY.CRITICAL; p >= PRIORITY.LOW; p--) {
         const queue = this.queues[p];
+        if (queue === undefined) continue;
         while (queue.length > 0) {
           const item = queue.shift();
           if (item === undefined) break;
@@ -246,11 +248,15 @@ export class PrioritizedEventEmitter {
    * Get current queue lengths per priority.
    */
   getQueueLengths(): { low: number; normal: number; high: number; critical: number } {
+    const low = this.queues[PRIORITY.LOW];
+    const normal = this.queues[PRIORITY.NORMAL];
+    const high = this.queues[PRIORITY.HIGH];
+    const critical = this.queues[PRIORITY.CRITICAL];
     return {
-      low: this.queues[PRIORITY.LOW].length,
-      normal: this.queues[PRIORITY.NORMAL].length,
-      high: this.queues[PRIORITY.HIGH].length,
-      critical: this.queues[PRIORITY.CRITICAL].length,
+      low: low === undefined ? 0 : low.length,
+      normal: normal === undefined ? 0 : normal.length,
+      high: high === undefined ? 0 : high.length,
+      critical: critical === undefined ? 0 : critical.length,
     };
   }
 

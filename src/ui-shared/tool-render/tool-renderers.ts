@@ -86,8 +86,8 @@ function textOf(result: ToolRenderers extends never ? never : { content: Array<{
 /** read: hiện đường dẫn + dải dòng. */
 const read: ToolRenderers = {
   renderCall: (args) => {
-    const filePath = str((args as Record<string, unknown>)?.path) ?? str((args as Record<string, unknown>)?.file_path) ?? "";
-    const range = lineRange((args as Record<string, unknown>)?.offset, (args as Record<string, unknown>)?.limit);
+    const filePath = str((args as Record<string, unknown>)?.["path"]) ?? str((args as Record<string, unknown>)?.["file_path"]) ?? "";
+    const range = lineRange((args as Record<string, unknown>)?.["offset"], (args as Record<string, unknown>)?.["limit"]);
     return formatToolCallWithArgs(`read ${filePath || ""}${range}`, undefined, undefined, false);
   },
 };
@@ -95,8 +95,8 @@ const read: ToolRenderers = {
 /** write: đường dẫn + số dòng nội dung. */
 const write: ToolRenderers = {
   renderCall: (args) => {
-    const filePath = str((args as Record<string, unknown>)?.path) ?? str((args as Record<string, unknown>)?.file_path) ?? "";
-    const content = str((args as Record<string, unknown>)?.content) ?? "";
+    const filePath = str((args as Record<string, unknown>)?.["path"]) ?? str((args as Record<string, unknown>)?.["file_path"]) ?? "";
+    const content = str((args as Record<string, unknown>)?.["content"]) ?? "";
     const lines = content ? content.split("\n").length : 0;
     return formatToolCallWithArgs(`write ${filePath || ""}${lines ? ` (${lines} lines)` : ""}`, undefined, undefined, false);
   },
@@ -122,7 +122,7 @@ const edit: ToolRenderers = {
 const bash: ToolRenderers = {
   renderCall: (args) => {
     const record = (args ?? {}) as Record<string, unknown>;
-    const command = str(record.command) ?? str(record.cmd) ?? "";
+    const command = str(record["command"]) ?? str(record["cmd"]) ?? "";
     return `$: ${command}`;
   },
 };
@@ -130,8 +130,8 @@ const bash: ToolRenderers = {
 /** Cờ hiển thị cho tool tìm kiếm (`-r`, `-a`). */
 function searchFlags(record: Record<string, unknown>): string {
   const flags: string[] = [];
-  if (record.recursive === true) flags.push("-r");
-  if (record.includeHidden === true) flags.push("-a");
+  if (record["recursive"] === true) flags.push("-r");
+  if (record["includeHidden"] === true) flags.push("-a");
   return flags.length > 0 ? ` ${flags.join(" ")}` : "";
 }
 

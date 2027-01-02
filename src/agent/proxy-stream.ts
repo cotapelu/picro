@@ -40,10 +40,10 @@ function extractProxyError(data: unknown, status: number, statusText: string): s
 /** Xử lý một dòng SSE 'data: ...', yield event nếu có. */
 function* processStreamLine(
   line: string,
-  decoder: TextDecoder,
-  buffer: string,
+  _decoder: TextDecoder,
+  _buffer: string,
   partial: AssistantTurn,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Generator<LLMStreamEvent, void, unknown> {
   if (!line.startsWith("data: ")) return;
   const data = line.slice(SSE_DATA_PREFIX_LEN).trim();
@@ -67,7 +67,7 @@ const STREAM_IDLE_TIMEOUT_MS = 60_000;
 /** Đợi đọc từ reader với giới hạn thời gian idle. Nếu quá thời gian mà không có dữ liệu, ném lỗi để dừng stream. */
 async function readWithIdleTimeout(
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  signal?: AbortSignal
+  _signal?: AbortSignal
 ): Promise<{ done: boolean; value: Uint8Array | null }> {
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const idlePromise = new Promise<never>((_resolve, reject) => {
@@ -255,13 +255,15 @@ type ProxyStreamEvent =
   | { type: 'error'; message: string };
 
 function ensureTextContent(partial: AssistantTurn): void {
-  if (partial.content.length === 0 || partial.content[0].type !== 'text') {
+  const first = partial.content[0];
+  if (partial.content.length === 0 || first === undefined || first.type !== 'text') {
     partial.content.unshift({ type: 'text', text: '' });
   }
 }
 
 function ensureThinkingContent(partial: AssistantTurn): void {
-  if (partial.content.length === 0 || partial.content[0].type !== 'thinking') {
+  const first = partial.content[0];
+  if (partial.content.length === 0 || first === undefined || first.type !== 'thinking') {
     partial.content.unshift({ type: 'thinking', thinking: '' });
   }
 }

@@ -16,7 +16,7 @@ export interface DynamicBorderProps {
   width?: number;
 }
 
-const defaultColor = theme.fgBorder as (text: string) => string;
+const defaultColor = theme['fgBorder'] as (text: string) => string;
 
 export const DynamicBorder: React.FC<DynamicBorderProps> = ({ color = defaultColor, width = DEFAULT_TERMINAL_WIDTH_80 }) => {
   return <Text>{color("─".repeat(Math.max(1, width)))}</Text>;

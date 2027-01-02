@@ -247,5 +247,6 @@ export function getRequiredEnvVars(provider: string): string[] {
     'google-vertex': ['GOOGLE_VERTEX_CREDENTIALS'],
   };
 
-  return required[provider] || [ENV_VAR_MAP[provider]].filter(Boolean);
+  const mapped = required[provider] ?? [ENV_VAR_MAP[provider]].filter((v): v is string => v !== undefined);
+  return mapped;
 }

@@ -141,7 +141,10 @@ async function getGitAheadBehind(cwd: string): Promise<{ ahead: number; behind: 
   if (!result || result.status !== 0 || !result.stdout) return { ahead: 0, behind: 0 };
   const parts = result.stdout.trim().split('\t');
   if (parts.length !== 2) return { ahead: 0, behind: 0 };
-  return { behind: parseInt(parts[0], 10) || 0, ahead: parseInt(parts[1], 10) || 0 };
+  const behindRaw = parts[0];
+  const aheadRaw = parts[1];
+  if (behindRaw === undefined || aheadRaw === undefined) return { ahead: 0, behind: 0 };
+  return { behind: parseInt(behindRaw, 10) || 0, ahead: parseInt(aheadRaw, 10) || 0 };
 }
 
 export async function getGitInfo(cwd: string = process.cwd()): Promise<GitInfo | null> {

@@ -25,7 +25,7 @@ function useArminAnimation(onComplete?: () => void) {
   const finalGridRef = useRef<string[][]>(buildFinalGrid());
   const currentGridRef = useRef<string[][]>(emptyGrid());
 
-  const effect = EFFECTS[effectIndex];
+  const effect = EFFECTS[effectIndex] ?? EFFECTS[0];
   const fps = getEffectFps(effect);
   const intervalMs = 1000 / fps;
 
@@ -36,7 +36,7 @@ function useArminAnimation(onComplete?: () => void) {
       onComplete?.();
     } else {
       setEffectIndex(nextIndex);
-      stateRef.current = createInitialState(EFFECTS[nextIndex]);
+      stateRef.current = createInitialState(EFFECTS[nextIndex] ?? EFFECTS[0]);
     }
   }, [effectIndex, onComplete]);
 

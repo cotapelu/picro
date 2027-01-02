@@ -95,8 +95,10 @@ export function osc52Decode(response: string): string | undefined {
 
   const match = response.match(/\x1b\]52;;([A-Za-z0-9+/=]+)(?:\x07|\x1b\\)/);
   if (!match) return undefined;
+  const b64 = match[1];
+  if (b64 === undefined) return undefined;
   try {
-    return Buffer.from(match[1], "base64").toString("utf8");
+    return Buffer.from(b64, "base64").toString("utf8");
   } catch {
     return undefined;
   }

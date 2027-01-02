@@ -112,6 +112,7 @@ function appendKeptEntriesBeforeCompaction(
   let foundFirstKept = false;
   for (let i = 0; i < compactionIdx; i++) {
     const entry = path[i];
+    if (entry === undefined) continue;
     if (entry.id === compaction.firstKeptEntryId) {
       foundFirstKept = true;
     }
@@ -123,7 +124,9 @@ function appendKeptEntriesBeforeCompaction(
 
 function appendPathEntries(path: SessionEntry[], start: number, end: number, messages: any[]): void {
   for (let i = start; i < end; i++) {
-    appendMessageToList(messages, path[i]);
+    const entry = path[i];
+    if (entry === undefined) continue;
+    appendMessageToList(messages, entry);
   }
 }
 

@@ -74,7 +74,11 @@ function pushLongToken(
 ): void {
   if (state.current) closeLine(wrapped, state, tracker);
   const broken = breakLongWord(token, width, tracker);
-  for (let i = 0; i < broken.length - 1; i++) wrapped.push(broken[i]);
+  for (let i = 0; i < broken.length - 1; i++) {
+    const piece = broken[i];
+    if (piece === undefined) continue;
+    wrapped.push(piece);
+  }
   state.current += broken[broken.length - 1];
   state.currentWidth = visibleWidth(state.current);
   trackText(token, tracker);

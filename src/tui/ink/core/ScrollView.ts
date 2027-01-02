@@ -142,7 +142,7 @@ export class ScrollView implements Component {
     const lines: string[] = [];
 
     for (let i = 0; i < viewportHeight; i++) {
-      const contentLine = i < visibleLines.length ? visibleLines[i] : "";
+      const contentLine = visibleLines[i] ?? "";
       const padded = this.padToWidth(contentLine, contentWidth);
       lines.push(padded + this.scrollbarCharAt(i, viewportHeight, trackStyle, thumbStyle));
     }
@@ -166,7 +166,7 @@ export class ScrollView implements Component {
     const contentLines = this.content.render(width);
     for (let i = 0; i < contentLines.length; i++) {
       this.lineCache.push({
-        content: contentLines[i],
+        content: contentLines[i] ?? "",
         component: this.content,
         componentIndex: 0,
         lineIndex: i,

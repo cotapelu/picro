@@ -64,7 +64,9 @@ export function resolveVarRefs(
   if (visited.has(value)) throw new Error(`Tham chiếu biến vòng lặp: ${value}`);
   if (!(value in vars)) throw new Error(`Không tìm thấy biến: ${value}`);
   visited.add(value);
-  return resolveVarRefs(vars[value], vars, visited);
+  const varValue = vars[value];
+  if (varValue === undefined) throw new Error(`Không tìm thấy biến: ${value}`);
+  return resolveVarRefs(varValue, vars, visited);
 }
 
 function resolveColors<T extends Record<string, ThemeColorValue>>(

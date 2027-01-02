@@ -88,8 +88,10 @@ export function findLatestCompactionEntry(
   branch: SessionEntry[]
 ): CompactionEntry | null {
   for (let i = branch.length - 1; i >= 0; i--) {
-    if (branch[i].type === "compaction") {
-      return branch[i] as CompactionEntry;
+    const entry = branch[i];
+    if (entry === undefined) continue;
+    if (entry.type === "compaction") {
+      return entry as CompactionEntry;
     }
   }
   return null;

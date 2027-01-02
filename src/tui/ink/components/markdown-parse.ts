@@ -30,7 +30,7 @@ export function tryCollectTable(
 ): { lines: string[]; endIndex: number } | null {
   const raw = lines[i];
   const next = lines[i + 1];
-  if (next === undefined || !raw.includes("|") || !isDelimiterRow(next)) {
+  if (raw === undefined || next === undefined || !raw.includes("|") || !isDelimiterRow(next)) {
     return null;
   }
   const collected = [raw, next];
@@ -40,7 +40,9 @@ export function tryCollectTable(
     (lines[j + 1] ?? "").includes("|") &&
     (lines[j + 1] ?? "").trim() !== ""
   ) {
-    collected.push(lines[j + 1]);
+    const l = lines[j + 1];
+    if (l === undefined) break;
+    collected.push(l);
     j++;
   }
   return { lines: collected, endIndex: j };
@@ -70,6 +72,7 @@ export function parseBlocks(source: string): Block[] {
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
+    if (raw === undefined) continue;
     // Dòng trống phân cách khối (bản cũ gộp mọi dòng vào một buffer làm sai thụt lùi).
     if (raw.trim() === "" && !state.inFence) {
       flushPending(state);
@@ -193,7 +196,9 @@ export function listDepth(indent: number, stack: number[]): number {
 export function parseListItem(raw: string, stack: number[], counters: number[]): ParsedListLine | undefined {
   const match = LIST_ITEM_RE.exec(raw);
   if (!match) return undefined;
-  const depth = listDepth(match[1].length, stack);
+  const indentGroup = match[1];
+  if (indentGroup === undefined) return undefined;
+  const depth = listDepth(indentGroup.length, stack);
   // Marker nằm trước nội dung: bullet/đánh số trước, cờ task theo sau (pi-mono).
   const task = match[5] !== undefined ? `[${match[5].toLowerCase() === "x" ? "x" : " "}] ` : "";
   if (match[3] !== undefined) {
@@ -222,7 +227,9 @@ export function splitTableRow(line: string): string[] {
  */
 export function renderTableBlock(rows: string[]): string[] {
   if (rows.length < 2) return rows;
-  const header = splitTableRow(rows[0]);
+  const firstRow = rows[0];
+  if (firstRow === undefined) return rows;
+  const header = splitTableRow(firstRow);
   const body = rows.slice(2).map(splitTableRow);
   const colCount = Math.max(header.length, ...body.map((r) => r.length));
   const widths = Array.from({ length: colCount }, (_, c) =>

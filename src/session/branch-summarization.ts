@@ -73,7 +73,7 @@ export function extractFileOpsFromMessage(message: AgentMessage, fileOps: FileOp
     if (block.type === "toolCall") {
       const args = block.arguments as Record<string, unknown> | undefined;
       if (!args) continue;
-      const path = typeof args.path === "string" ? args.path : undefined;
+      const path = typeof args['path'] === "string" ? args['path'] : undefined;
       if (!path) continue;
       switch (block.name) {
         case "read":
@@ -154,8 +154,10 @@ export function collectEntriesForBranchSummary(
 
   let commonAncestorId: string | null = null;
   for (let i = targetPath.length - 1; i >= 0; i--) {
-    if (oldPath.has(targetPath[i].id)) {
-      commonAncestorId = targetPath[i].id;
+    const targetEntry = targetPath[i];
+    if (targetEntry === undefined) continue;
+    if (oldPath.has(targetEntry.id)) {
+      commonAncestorId = targetEntry.id;
       break;
     }
   }
@@ -207,14 +209,16 @@ export function prepareBranchEntries(entries: SessionEntry[], tokenBudget: numbe
 
   // Walk from newest to oldest
   for (let i = entries.length - 1; i >= 0; i--) {
-    const message = getMessageFromEntry(entries[i]);
+    const entry = entries[i];
+    if (entry === undefined) continue;
+    const message = getMessageFromEntry(entry);
     if (!message) continue;
 
     extractFileOpsFromMessage(message, fileOps);
 
     const tokens = estimateTokens(message);
     if (tokenBudget > 0 && totalTokens + tokens > tokenBudget) {
-      if (entries[i].type === "compaction" || entries[i].type === "branch_summary") {
+      if (entry.type === "compaction" || entry.type === "branch_summary") {
         if (totalTokens < tokenBudget * TOKEN_BUDGET_FRACTION) {
           messages.unshift(message);
           totalTokens += tokens;

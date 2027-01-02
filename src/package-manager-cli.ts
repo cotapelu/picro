@@ -20,7 +20,7 @@ export function parsePackageCommand(args: string[]): { command: PackageCommand; 
   if (args.length === 0) return undefined;
 
   const cmd = args[0];
-  if (!isPackageCommand(cmd)) {
+  if (cmd === undefined || !isPackageCommand(cmd)) {
     return undefined;
   }
 
@@ -43,6 +43,7 @@ function parseArgs(args: string[]): { source?: string; local: boolean; help: boo
 
   for (let i = 1; i < args.length; i++) {
     const arg = args[i];
+    if (arg === undefined) continue;
     if (arg === "-h" || arg === "--help") {
       help = true;
       continue;

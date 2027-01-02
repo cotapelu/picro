@@ -159,7 +159,7 @@ export class PerformanceTracker {
     const peakHeap = Math.max(...this.samples.map(s => s.heapUsed));
     return {
       sampleCount: n,
-      timeSpanMS: last.timestamp - first.timestamp,
+      timeSpanMS: last !== undefined && first !== undefined ? last.timestamp - first.timestamp : 0,
       avgCpuUserMS: sum.cpuUser / n,
       avgCpuSystemMS: sum.cpuSystem / n,
       avgRSSMB: (sum.rss / n) / KILOBYTE / KILOBYTE,

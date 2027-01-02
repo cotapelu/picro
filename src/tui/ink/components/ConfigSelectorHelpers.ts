@@ -50,7 +50,9 @@ export const findFirstItemIndex = (filtered: FlatEntry[]): number =>
 export const findNextItem = (filtered: FlatEntry[], from: number, direction: 1 | -1): number => {
   let idx = from + direction;
   while (idx >= 0 && idx < filtered.length) {
-    if (filtered[idx].type === "item") return idx;
+    const entry = filtered[idx];
+    if (entry === undefined) break;
+    if (entry.type === "item") return idx;
     idx += direction;
   }
   return from;

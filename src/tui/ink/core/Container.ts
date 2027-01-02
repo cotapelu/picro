@@ -159,7 +159,9 @@ export class Container implements Component {
   handleInput(data: string): void {
     // Forward to focused child or last child
     for (let i = this.children.length - 1; i >= 0; i--) {
-      const { component } = this.children[i];
+      const child = this.children[i];
+      if (child === undefined) continue;
+      const { component } = child;
       if (component.handleInput) {
         component.handleInput(data);
         if (this.isFocused(component)) return;
@@ -263,8 +265,10 @@ export class HStack implements Component {
     let maxHeight = 0;
 
     for (let i = 0; i < this.children.length; i++) {
-      const { component } = this.children[i];
-      const w = childWidths[i];
+      const child = this.children[i];
+      if (child === undefined) continue;
+      const { component } = child;
+      const w = childWidths[i] ?? 0;
       const lines = component.render(w);
       childLines.push(lines);
       maxHeight = Math.max(maxHeight, lines.length);
@@ -276,7 +280,8 @@ export class HStack implements Component {
       let line = "";
       for (let i = 0; i < this.children.length; i++) {
         const w = childWidths[i];
-        const childLine = childLines[i][row] ?? "";
+        if (w === undefined) continue;
+        const childLine = childLines[i]?.[row] ?? "";
         const plainWidth = stripAnsiCodes(childLine).length;
         line += childLine + " ".repeat(Math.max(0, w - plainWidth));
       }

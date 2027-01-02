@@ -300,6 +300,7 @@ export class SessionManagerBase {
     const entries = this.getEntries();
     for (let i = entries.length - 1; i >= 0; i--) {
       const entry = entries[i];
+      if (entry === undefined) continue;
       if (entry.type === "session_info") {
         return entry.name?.trim();
       }

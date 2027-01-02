@@ -70,8 +70,10 @@ function computeColumnWidths(
 ): Record<string, number> {
   const widths: Record<string, number> = {};
   for (const key of Object.keys(headers)) {
+    const headerValue = headers[key];
+    if (headerValue === undefined) continue;
     widths[key] = Math.max(
-      headers[key].length,
+      headerValue.length,
       ...rows.map(r => r[key as keyof typeof r].length),
     );
   }
@@ -83,7 +85,12 @@ function formatTableRow(
   widths: Record<string, number>,
   keys: string[],
 ): string {
-  return keys.map(k => obj[k].padEnd(widths[k])).join("  ");
+  return keys.map(k => {
+    const value = obj[k];
+    const width = widths[k];
+    if (value === undefined || width === undefined) return "";
+    return value.padEnd(width);
+  }).join("  ");
 }
 
 export async function listModels(modelRegistry: ModelRegistry, searchPattern?: string): Promise<void> {

@@ -7,7 +7,7 @@
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { randomUUID } from "node:crypto";
-import { ConversationTurn, AgentRuntimeState, AgentConfig, AgentRunResult, LLMResponse, ToolCallData, ToolResult, ToolContext, LoopStrategy, AgentTool, StopReason, ToolTurn, AssistantTurn, SystemTurn, AgentContext, TextBlock, ImageBlock, ThinkingBlock, ToolCallBlock, ContentBlock, SuccessfulToolResult, FailedToolResult, SessionMetrics, createSessionMetrics } from "./types.js";
+import { ConversationTurn, AgentRuntimeState, AgentConfig, AgentRunResult, LLMResponse, ToolCallData, ToolResult, ToolContext, LoopStrategy, AgentTool, StopReason, ToolTurn, AssistantTurn, SystemTurn, AgentContext, SessionMetrics, createSessionMetrics } from "./types.js";
 import {
   getCurrentTools,
   getToolStateChanges,
@@ -34,8 +34,6 @@ import { MessageQueue } from "./message-queue.js";
 import { FollowUpManager } from "./follow-up-manager.js";
 import {
   combineSignals as pureCombineSignals,
-  getResultText as pureGetResultText,
-  turnsToText as pureTurnsToText,
   buildAssistantContent as pureBuildAssistantContent,
   buildToolContent as pureBuildToolContent,
 } from "./agent-loop-pure.js";
@@ -96,7 +94,6 @@ export class AgentLoopBase {
   private emitter: EventEmitter;
   private toolExecutor: ToolExecutor;
   private contextBuilder?: ContextBuilder | null;
-  private strategy: LoopStrategy;
   private abortController: AbortController | null = null;
   private tools: AgentTool[];
   private llmComplete: (
@@ -132,7 +129,7 @@ export class AgentLoopBase {
     emitter: EventEmitter,
     toolExecutor: ToolExecutor,
     contextBuilder: ContextBuilder | null,
-    strategy: LoopStrategy,
+    _strategy: LoopStrategy,
     llmComplete: (context: Context, options?: any) => Promise<LLMResponse>,
     llmStream: (context: Context, options?: any) => Promise<AsyncIterable<any>>,
     tools: AgentTool[] = [],
@@ -141,7 +138,6 @@ export class AgentLoopBase {
     this.emitter = emitter;
     this.toolExecutor = toolExecutor;
     this.contextBuilder = contextBuilder;
-    this.strategy = strategy;
     this.tools = tools;
     this.llmComplete = llmComplete;
     this.llmStream = llmStream;
@@ -1245,7 +1241,9 @@ export class AgentLoopBase {
   private declareToolChanges(context: AgentContext, pendingMessages: ConversationTurn[]): ConversationTurn[] {
     let systemIndex = -1;
     for (let i = pendingMessages.length - 1; i >= 0; i--) {
-      if (pendingMessages[i].role === "system") {
+      const msg = pendingMessages[i];
+      if (msg === undefined) continue;
+      if (msg.role === "system") {
         systemIndex = i;
         break;
       }
@@ -1487,7 +1485,9 @@ export class AgentLoopBase {
       const toRemove = new Set<number>();
       let removed = 0;
       for (let i = 0; i < this.state.history.length && removed < excess; i++) {
-        if (this.state.history[i].role === 'tool') {
+        const turn = this.state.history[i];
+        if (turn === undefined) continue;
+        if (turn.role === 'tool') {
           toRemove.add(i);
           removed++;
         }

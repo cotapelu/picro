@@ -135,7 +135,7 @@ export class HttpServer {
    * là credential one-time ngắn hạn (F-11 — xem consumeWebTicket).
    */
   private routeRequestAuth(req: http.IncomingMessage, res: http.ServerResponse): void {
-    const path = (req.url || "/").split("?")[0];
+    const path = (req.url || "/").split("?")[0] ?? "";
     const exempt = this.isAuthExemptRoute(req, path);
     if (!exempt && !this.auth.checkAuth(req)) {
       this.auth.sendUnauthorized(res);
@@ -394,7 +394,7 @@ export class HttpServer {
 
   /** Xử lý các loại tin nhắn WebSocket sau khi đã xác thực. */
   private async handleWebSocketMessageType(
-    ws: WebSocket,
+    _ws: WebSocket,
     msg: any,
     send: (obj: unknown) => void,
   ): Promise<void> {

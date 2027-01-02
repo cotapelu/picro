@@ -79,10 +79,14 @@ export function isX10MouseSequence(data: string): boolean {
 export function parseMouseEvent(data: string): MouseEvent | undefined {
   const sgr = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/.exec(data);
   if (sgr) {
+    const buttonRaw = sgr[1];
+    const xRaw = sgr[2];
+    const yRaw = sgr[3];
+    if (buttonRaw === undefined || xRaw === undefined || yRaw === undefined) return undefined;
     return fromSgrParts(
-      Number.parseInt(sgr[1], 10),
-      Number.parseInt(sgr[2], 10),
-      Number.parseInt(sgr[3], 10),
+      Number.parseInt(buttonRaw, 10),
+      Number.parseInt(xRaw, 10),
+      Number.parseInt(yRaw, 10),
       sgr[4] === "M",
     );
   }
@@ -90,9 +94,13 @@ export function parseMouseEvent(data: string): MouseEvent | undefined {
   const x10 = /^\x1b\[M([\s\S])([\s\S])([\s\S])$/.exec(data);
   if (x10) {
     // X10 mã hóa mỗi toạ độ thành một byte có giá trị 32 + toạ độ.
-    const button = x10[1].charCodeAt(0) - X10_MOUSE_OFFSET;
-    const x = x10[2].charCodeAt(0) - X10_MOUSE_OFFSET;
-    const y = x10[3].charCodeAt(0) - X10_MOUSE_OFFSET;
+    const btnChar = x10[1];
+    const xChar = x10[2];
+    const yChar = x10[3];
+    if (btnChar === undefined || xChar === undefined || yChar === undefined) return undefined;
+    const button = btnChar.charCodeAt(0) - X10_MOUSE_OFFSET;
+    const x = xChar.charCodeAt(0) - X10_MOUSE_OFFSET;
+    const y = yChar.charCodeAt(0) - X10_MOUSE_OFFSET;
     if (button < 0 || x < 0 || y < 0) return undefined;
     // X10 chỉ báo press (không phân biệt release/motion).
     return fromSgrParts(button, x, y, true);

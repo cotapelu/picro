@@ -42,6 +42,7 @@ export async function convertToPng(inputPath: string, outputPath: string): Promi
   for (const tool of tools) {
     try {
       const [cmd, ...args] = tool.split(" ");
+      if (cmd === undefined) continue;
       const result = spawnSync(cmd, args, { encoding: "utf-8" });
       if (result.status === 0) return;
     } catch {

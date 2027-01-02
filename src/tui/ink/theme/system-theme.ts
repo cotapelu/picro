@@ -66,7 +66,9 @@ function contrastRatio(a: Color, b: Color): number {
 /** Chọn màu bảng 16 màu gần nhất và đủ tương phản với nền. */
 function pickFromPalette(palette: RgbColor[] | undefined, base: Color, background: Color): Color {
   if (!palette || palette.length === 0) return base;
-  let best = palette[0];
+  const first = palette[0];
+  if (first === undefined) return base;
+  let best = first;
   let bestScore = -Infinity;
   for (const candidate of palette) {
     const color: Color = { kind: "rgb", ...candidate };
@@ -173,37 +175,37 @@ function deriveSystemThemeColors(colors: TerminalColors): SystemThemeDerived {
 }
 
 function applyForegroundTokens(out: Record<string, ThemeColorValue>, d: SystemThemeDerived): void {
-  out.text = colorToHex(d.foreground);
-  out.muted = colorToHex(d.muted);
-  out.dim = colorToHex(d.dim);
-  out.accent = colorToHex(d.accent);
-  out.border = colorToHex(d.border);
-  out.borderAccent = colorToHex(d.borderAccent);
-  out.borderMuted = colorToHex(d.borderMuted);
-  out.success = colorToHex(d.success);
-  out.error = colorToHex(d.error);
-  out.warning = colorToHex(d.warning);
-  out.thinkingText = colorToHex(d.thinkingText);
-  out.toolTitle = colorToHex(d.foreground);
-  out.toolOutput = colorToHex(d.foreground);
-  out.userMessageText = colorToHex(d.foreground);
-  out.customMessageText = colorToHex(d.foreground);
-  out.customMessageLabel = colorToHex(d.accent);
-  out.bashMode = colorToHex(d.accent);
-  out.mdHeading = colorToHex(d.accent);
-  out.mdLink = colorToHex(d.accent);
-  out.mdLinkUrl = colorToHex(d.dim);
-  out.mdCode = colorToHex(d.foreground);
-  out.mdCodeBlock = colorToHex(d.foreground);
-  out.mdCodeBlockBorder = colorToHex(d.border);
-  out.mdQuote = colorToHex(d.muted);
-  out.mdQuoteBorder = colorToHex(d.border);
-  out.mdHr = colorToHex(d.border);
-  out.mdListBullet = colorToHex(d.accent);
-  out.toolDiffAdded = colorToHex(d.success);
-  out.toolDiffRemoved = colorToHex(d.error);
-  out.toolDiffContext = colorToHex(d.muted);
-  out.searchMatchText = colorToHex(d.foreground);
+  out['text'] = colorToHex(d.foreground);
+  out['muted'] = colorToHex(d.muted);
+  out['dim'] = colorToHex(d.dim);
+  out['accent'] = colorToHex(d.accent);
+  out['border'] = colorToHex(d.border);
+  out['borderAccent'] = colorToHex(d.borderAccent);
+  out['borderMuted'] = colorToHex(d.borderMuted);
+  out['success'] = colorToHex(d.success);
+  out['error'] = colorToHex(d.error);
+  out['warning'] = colorToHex(d.warning);
+  out['thinkingText'] = colorToHex(d.thinkingText);
+  out['toolTitle'] = colorToHex(d.foreground);
+  out['toolOutput'] = colorToHex(d.foreground);
+  out['userMessageText'] = colorToHex(d.foreground);
+  out['customMessageText'] = colorToHex(d.foreground);
+  out['customMessageLabel'] = colorToHex(d.accent);
+  out['bashMode'] = colorToHex(d.accent);
+  out['mdHeading'] = colorToHex(d.accent);
+  out['mdLink'] = colorToHex(d.accent);
+  out['mdLinkUrl'] = colorToHex(d.dim);
+  out['mdCode'] = colorToHex(d.foreground);
+  out['mdCodeBlock'] = colorToHex(d.foreground);
+  out['mdCodeBlockBorder'] = colorToHex(d.border);
+  out['mdQuote'] = colorToHex(d.muted);
+  out['mdQuoteBorder'] = colorToHex(d.border);
+  out['mdHr'] = colorToHex(d.border);
+  out['mdListBullet'] = colorToHex(d.accent);
+  out['toolDiffAdded'] = colorToHex(d.success);
+  out['toolDiffRemoved'] = colorToHex(d.error);
+  out['toolDiffContext'] = colorToHex(d.muted);
+  out['searchMatchText'] = colorToHex(d.foreground);
 }
 
 function applySyntaxTokens(
@@ -214,21 +216,21 @@ function applySyntaxTokens(
   // Tô sáng cú pháp: lấy từ bảng màu nếu có, không thì theo vai trò.
   const paletteAt = (i: number, fallback: Color): Color =>
     palette[i] ? ({ kind: "rgb", ...palette[i] }) : fallback;
-  out.syntaxComment = colorToHex(d.muted);
-  out.syntaxKeyword = colorToHex(paletteAt(4, d.accent));
-  out.syntaxFunction = colorToHex(paletteAt(5, d.accent));
-  out.syntaxVariable = colorToHex(d.foreground);
-  out.syntaxString = colorToHex(paletteAt(2, d.success));
-  out.syntaxNumber = colorToHex(paletteAt(3, d.warning));
-  out.syntaxType = colorToHex(paletteAt(6, d.accent));
-  out.syntaxOperator = colorToHex(d.muted);
-  out.syntaxPunctuation = colorToHex(d.muted);
+  out['syntaxComment'] = colorToHex(d.muted);
+  out['syntaxKeyword'] = colorToHex(paletteAt(4, d.accent));
+  out['syntaxFunction'] = colorToHex(paletteAt(5, d.accent));
+  out['syntaxVariable'] = colorToHex(d.foreground);
+  out['syntaxString'] = colorToHex(paletteAt(2, d.success));
+  out['syntaxNumber'] = colorToHex(paletteAt(3, d.warning));
+  out['syntaxType'] = colorToHex(paletteAt(6, d.accent));
+  out['syntaxOperator'] = colorToHex(d.muted);
+  out['syntaxPunctuation'] = colorToHex(d.muted);
 }
 
 function applyThinkingTokens(out: Record<string, ThemeColorValue>, d: SystemThemeDerived): void {
   // Viền cấp độ suy nghĩ: nhấn dần theo mức.
   const thinkingRamp: TerminalTheme extends never ? never : Color[] = [d.dim, d.muted, d.accent, d.accent, d.success, d.warning, d.error];
-  const thinkingTokens: Array<[string, Color]> = [
+  const thinkingTokens: Array<[string, Color | undefined]> = [
     ["thinkingOff", thinkingRamp[0]],
     ["thinkingMinimal", thinkingRamp[1]],
     ["thinkingLow", thinkingRamp[2]],
@@ -236,16 +238,18 @@ function applyThinkingTokens(out: Record<string, ThemeColorValue>, d: SystemThem
     ["thinkingHigh", thinkingRamp[4]],
     ["thinkingXhigh", thinkingRamp[5]],
   ];
-  for (const [token, color] of thinkingTokens) out[token] = colorToHex(color);
+  for (const [token, color] of thinkingTokens) {
+    if (color !== undefined) out[token] = colorToHex(color);
+  }
 }
 
 function applyBackgroundTokens(out: Record<string, ThemeColorValue>, d: SystemThemeDerived): void {
-  out.selectedBg = colorToHex(d.selectedBg);
-  out.userMessageBg = colorToHex(d.userMessageBg);
-  out.customMessageBg = colorToHex(d.customMessageBg);
-  out.toolPendingBg = colorToHex(d.toolBg);
-  out.toolSuccessBg = colorToHex(d.toolBg);
-  out.toolErrorBg = colorToHex(blend(d.toolBg, d.error, 0.2));
+  out['selectedBg'] = colorToHex(d.selectedBg);
+  out['userMessageBg'] = colorToHex(d.userMessageBg);
+  out['customMessageBg'] = colorToHex(d.customMessageBg);
+  out['toolPendingBg'] = colorToHex(d.toolBg);
+  out['toolSuccessBg'] = colorToHex(d.toolBg);
+  out['toolErrorBg'] = colorToHex(blend(d.toolBg, d.error, 0.2));
 }
 
 export { SYSTEM_THEME_NAME as defaultThemeName };

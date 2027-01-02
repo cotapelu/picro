@@ -144,12 +144,10 @@ export class TuiAltScreen extends BaseTUI {
 
   handleInput(data: string): void {
     // Overlay gets first dibs
-    if (this.overlayStack.length > 0) {
-      const topOverlay = this.overlayStack[this.overlayStack.length - 1];
-      if (topOverlay.handleInput) {
-        topOverlay.handleInput(data);
-        return;
-      }
+    const topOverlay = this.overlayStack.length > 0 ? this.overlayStack[this.overlayStack.length - 1] : undefined;
+    if (topOverlay !== undefined && topOverlay.handleInput) {
+      topOverlay.handleInput(data);
+      return;
     }
 
     // Then layout root

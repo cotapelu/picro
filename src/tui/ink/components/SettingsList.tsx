@@ -261,7 +261,7 @@ function computeFilteredDisplay(items: SettingItem[], search: string): SettingIt
 
 function useSettingsListState(
   items: SettingItem[],
-  width: number,
+  _width: number,
   maxVisible: number,
   _onChange: (id: string, value: string) => void,
   _onCancel: () => void,

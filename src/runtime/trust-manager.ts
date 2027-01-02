@@ -80,7 +80,7 @@ function acquireTrustLockSync(path: string): () => void {
       return lockfile.lockSync(trustDir, { realpath: false, lockfilePath: `${path}.lock` });
     } catch (error) {
       const code = typeof error === "object" && error !== null && "code" in error
-        ? String((error as Record<string, unknown>).code)
+        ? String((error as Record<string, unknown>)['code'])
         : undefined;
       if (code !== "ELOCKED" || attempt === maxAttempts) {
         throw error;

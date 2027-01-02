@@ -190,7 +190,11 @@ function scanNumber(
   tokens: SyntaxToken[],
 ): { advance: number } {
   let j = i;
-  while (j < n && /[0-9a-fA-FxXoObB._]/.test(code[j])) j++;
+  while (j < n) {
+    const ch = code[j];
+    if (ch === undefined || !/[0-9a-fA-FxXoObB._]/.test(ch)) break;
+    j++;
+  }
   syntaxPush(tokens, "number", code.slice(i, j));
   return { advance: j - i };
 }
@@ -205,7 +209,11 @@ function scanIdentifier(
   tokens: SyntaxToken[],
 ): { advance: number } {
   let j = i;
-  while (j < n && /[A-Za-z0-9_$]/.test(code[j])) j++;
+  while (j < n) {
+    const ch = code[j];
+    if (ch === undefined || !/[A-Za-z0-9_$]/.test(ch)) break;
+    j++;
+  }
   const word = code.slice(i, j);
   const nextCh = code[j];
 
@@ -234,7 +242,8 @@ function scanOperator(
   i: number,
   tokens: SyntaxToken[],
 ): { advance: number } {
-  syntaxPush(tokens, "operator", code[i]);
+  const op = code[i];
+  if (op !== undefined) syntaxPush(tokens, "operator", op);
   return { advance: 1 };
 }
 
@@ -243,7 +252,8 @@ function scanPunctuation(
   i: number,
   tokens: SyntaxToken[],
 ): { advance: number } {
-  syntaxPush(tokens, "punctuation", code[i]);
+  const punct = code[i];
+  if (punct !== undefined) syntaxPush(tokens, "punctuation", punct);
   return { advance: 1 };
 }
 
@@ -257,6 +267,7 @@ function advanceOneToken(
   tokens: SyntaxToken[],
 ): number {
   const c = code[i];
+  if (c === undefined) return 1;
   if (c === '"' || c === "'" || c === "`") {
     return scanString(code, i, n, tokens).advance;
   }

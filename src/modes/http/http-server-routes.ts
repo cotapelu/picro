@@ -300,7 +300,7 @@ export async function handleHttpRequest(
 ): Promise<void> {
   const url = req.url || "/";
   const method = req.method || "GET";
-  const path = url.split("?")[0];
+  const path = url.split("?")[0] ?? "";
   const ctx: HttpRequestContext = { req, res, url, method, path };
 
   if (await dispatchRoute(ctx, deps)) return;

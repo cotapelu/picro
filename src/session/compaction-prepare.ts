@@ -64,6 +64,7 @@ export function findValidCutPoints(entries: SessionEntry[]): number[] {
   const cutPoints: number[] = [];
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
+    if (entry === undefined) continue;
     if (entry.type === "message") {
       const role = entry.message.role;
       if (role === "user" || role === "assistant") {
@@ -87,7 +88,9 @@ function collectMessagesWithIndices(entries: SessionEntry[]): {
   const entryIndices: number[] = []; // track which entries correspond to which message
 
   for (let i = 0; i < entries.length; i++) {
-    const msg = getMessageFromEntry(entries[i]);
+    const entry = entries[i];
+    if (entry === undefined) continue;
+    const msg = getMessageFromEntry(entry);
     if (msg) {
       messages.push(msg);
       entryIndices.push(i);
@@ -117,6 +120,7 @@ function buildTurnPrefixMessages(
 function findPreviousSummary(entries: SessionEntry[], fromIndex: number): string | undefined {
   for (let i = fromIndex - 1; i >= 0; i--) {
     const entry = entries[i];
+    if (entry === undefined) continue;
     if (entry.type === "compaction") {
       return entry.summary;
     }
@@ -133,6 +137,7 @@ function collectFileOps(
   // From previous compaction entries before the cut point
   for (let i = 0; i < firstKeptEntryIndex; i++) {
     const entry = entries[i];
+    if (entry === undefined) continue;
     if (entry.type === "compaction" && entry.details) {
       const details = entry.details as any;
       if (details.readFiles?.length) {
@@ -169,7 +174,9 @@ export function prepareCompaction(
   const cutPoint = findCutPoint(messages, settings.keepRecentTokens);
   const firstKeptMessageIndex = cutPoint.firstKeptIndex;
   const firstKeptEntryIndex = entryIndices[firstKeptMessageIndex];
+  if (firstKeptEntryIndex === undefined) return null;
   const firstKeptEntry = entries[firstKeptEntryIndex];
+  if (firstKeptEntry === undefined) return null;
   const firstKeptEntryId = firstKeptEntry.id;
 
   // Messages to summarize = all before first kept

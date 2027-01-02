@@ -91,15 +91,19 @@ export function flattenSessionTree(roots: readonly SessionTreeNode[]): FlatSessi
     result.push({ session: node.session, depth, isLast, ancestorContinues });
 
     for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i];
+      if (child === undefined) continue;
       const childIsLast = i === node.children.length - 1;
       // Chỉ hiển thị đường tiếp nối cho tổ tiên không phải gốc
       const continues = depth > 0 ? !isLast : false;
-      walk(node.children[i], depth + 1, [...ancestorContinues, continues], childIsLast);
+      walk(child, depth + 1, [...ancestorContinues, continues], childIsLast);
     }
   };
 
   for (let i = 0; i < roots.length; i++) {
-    walk(roots[i], 0, [], i === roots.length - 1);
+    const root = roots[i];
+    if (root === undefined) continue;
+    walk(root, 0, [], i === roots.length - 1);
   }
 
   return result;

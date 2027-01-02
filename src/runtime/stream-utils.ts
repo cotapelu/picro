@@ -47,12 +47,12 @@ export function mergeToolCalls(
 ): Map<string, any> {
   const map = new Map<string, any>();
   for (const tc of toolCalls) {
-    if (!tc.id) continue;
-    const existing = map.get(tc.id) || {};
-    map.set(tc.id, {
+    if (!tc["id"]) continue;
+    const existing = map.get(tc["id"]) || {};
+    map.set(tc["id"], {
       ...existing,
       ...tc,
-      arguments: { ...existing.arguments, ...tc.arguments },
+      arguments: { ...existing.arguments, ...tc["arguments"] },
     });
   }
   return map;

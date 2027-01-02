@@ -52,7 +52,9 @@ export class SettingsManager {
   private settings: Settings;
   private tracker = new ModifiedFieldsTracker();
   private globalSettingsLoadError: Error | null = null;
-  private projectSettingsLoadError: Error | null = null;
+  // Dormant state: production không đọc (saveProjectSettings chưa có caller),
+  // nhưng test white-box khóa hành vi — giữ ở mức protected.
+  protected projectSettingsLoadError: Error | null = null;
   private writeQueue: Promise<void> = Promise.resolve();
   private errors: SettingsError[];
   private changeListeners: Array<(scope: SettingsScope, fields: Set<keyof Settings>) => void> = [];
@@ -138,7 +140,7 @@ export class SettingsManager {
 
   private markModified(field: keyof Settings, nestedKey?: string): void { this.tracker.mark(field, nestedKey); }
 
-  private markProjectModified(field: keyof Settings, nestedKey?: string): void { this.tracker.markProject(field, nestedKey); }
+  protected markProjectModified(field: keyof Settings, nestedKey?: string): void { this.tracker.markProject(field, nestedKey); }
 
   /** Setter chuẩn cho field scope global: gán + đánh dấu modified + xếp hàng ghi. */
   private setGlobalField<K extends keyof Settings>(field: K, value: Settings[K]): void {
@@ -194,7 +196,7 @@ export class SettingsManager {
     });
   }
 
-  private saveProjectSettings(settings: Settings): void {
+  protected saveProjectSettings(settings: Settings): void {
     this.projectSettings = structuredClone(settings);
     this.settings = deepMergeSettings(this.globalSettings, this.projectSettings);
 

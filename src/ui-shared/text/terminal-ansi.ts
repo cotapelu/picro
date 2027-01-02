@@ -205,7 +205,8 @@ export class AnsiCodeTracker {
       else this.bg = ext.value;
       return i + ext.step;
     }
-    this.applySimpleSgr(Number.parseInt(parts[i], 10));
+    const codeRaw = parts[i];
+    if (codeRaw !== undefined) this.applySimpleSgr(Number.parseInt(codeRaw, 10));
     return i + 1;
   }
 
@@ -214,7 +215,9 @@ export class AnsiCodeTracker {
     parts: string[],
     i: number,
   ): { isFg: boolean; value: string; step: number } | null {
-    const code = Number.parseInt(parts[i], 10);
+    const codeRaw = parts[i];
+    if (codeRaw === undefined) return null;
+    const code = Number.parseInt(codeRaw, 10);
     if (code !== SGR_FG_EXT && code !== SGR_BG_EXT) return null;
     const isFg = code === SGR_FG_EXT;
     if (parts[i + 1] === "5" && parts[i + 2] !== undefined) {

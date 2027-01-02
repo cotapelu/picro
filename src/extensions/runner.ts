@@ -30,8 +30,6 @@ export class ExtensionRunner {
   private runtime: ExtensionRuntime;
   private handlers: Map<string, Set<ExtensionEventHandler>> = new Map();
   private _uiContext?: any;
-  private _commandContextActions?: any;
-  private _errorListener?: (error: any) => void;
 
   constructor(runtime?: ExtensionRuntime) {
     this.runtime = runtime ?? createExtensionRuntime();
@@ -214,18 +212,19 @@ export class ExtensionRunner {
     this._uiContext = uiContext;
   }
 
-  bindCommandContext(actions: any): void {
-    this._commandContextActions = actions;
+  bindCommandContext(_actions: any): void {
+    // Command context actions không được lưu trữ bởi runner (xem ghi chú trong class).
+    // Giữ method để tương thích caller; không có hành vi phụ.
   }
 
   bindCore(actions: any): void {
     Object.assign(this.runtime, actions);
   }
 
-  onError(handler: (error: any) => void): () => void {
-    // For simplicity store single; should support multiple
-    this._errorListener = handler;
-    return () => { this._errorListener = undefined; };
+  onError(_handler: (error: any) => void): () => void {
+    // Runner không phát error listener (emit chỉ log lỗi handler).
+    // Giữ API tương thích; không có hành vi phụ.
+    return () => {};
   }
 
   createContext(): any {

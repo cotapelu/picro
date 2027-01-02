@@ -49,7 +49,8 @@ function moveSelection(
     const next = Math.max(0, Math.min(THEME_OPTIONS.length - 1, themeIndex + delta));
     if (next !== themeIndex) {
       setThemeIndex(next);
-      onThemePreview(THEME_OPTIONS[next].value);
+      const option = THEME_OPTIONS[next];
+      if (option !== undefined) onThemePreview(option.value);
     }
   } else {
     setAnalyticsIndex((i) => Math.max(0, Math.min(ANALYTICS_OPTIONS.length - 1, i + delta)));
@@ -92,9 +93,12 @@ function handleFirstTimeSetupKey(
     if (step === "theme") {
       setStep("analytics");
     } else {
+      const themeOption = THEME_OPTIONS[themeIndex];
+      const analyticsOption = ANALYTICS_OPTIONS[analyticsIndex];
+      if (themeOption === undefined || analyticsOption === undefined) return;
       onSubmit({
-        theme: THEME_OPTIONS[themeIndex].value,
-        shareAnalytics: ANALYTICS_OPTIONS[analyticsIndex].value,
+        theme: themeOption.value,
+        shareAnalytics: analyticsOption.value,
       });
     }
     return;

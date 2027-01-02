@@ -18,7 +18,10 @@ export function parseToolLine(
   let durationMs: number | undefined;
   const durationMatch = /\((\d+)ms\)\s*$/.exec(text);
   if (durationMatch) {
-    durationMs = Number.parseInt(durationMatch[1], 10);
+    const durationRaw = durationMatch[1];
+    if (durationRaw !== undefined) {
+      durationMs = Number.parseInt(durationRaw, 10);
+    }
     text = text.slice(0, durationMatch.index).trim();
   }
   const colon = text.indexOf(":");

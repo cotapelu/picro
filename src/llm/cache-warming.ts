@@ -109,7 +109,7 @@ export class CacheWarmer {
    * Send a warm request to the provider
    * This is a minimal request that triggers prompt caching
    */
-  private async sendWarmRequest(model: Model, systemPrompt: string, signal?: AbortSignal): Promise<{ usage?: { totalTokens?: number; cost?: { total?: number } } }> {
+  private async sendWarmRequest(_model: Model, _systemPrompt: string, signal?: AbortSignal): Promise<{ usage?: { totalTokens?: number; cost?: { total?: number } } }> {
     // This is a placeholder - in a real implementation, this would call the provider API
     // with a minimal request that includes cache_control headers
     // For now, we simulate a successful response

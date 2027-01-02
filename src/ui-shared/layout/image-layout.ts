@@ -53,12 +53,14 @@ export function layoutImageBlock({ protocol, sequence, rows }: ImageBlockInput):
 
 /** True when the escape appears before any padding on the FIRST line. */
 export function isKittySequenceFirst(lines: ImageLine[]): boolean {
-  return lines.length > 0 && lines[0].isImageRow;
+  const first = lines[0];
+  return lines.length > 0 && first !== undefined && first.isImageRow;
 }
 
 /** True when the escape appears on the LAST line, after all padding. */
 export function isITerm2SequenceLast(lines: ImageLine[]): boolean {
-  return lines.length > 0 && lines[lines.length - 1].isImageRow;
+  const last = lines[lines.length - 1];
+  return lines.length > 0 && last !== undefined && last.isImageRow;
 }
 
 /** Rows that carry no image (pure padding). */

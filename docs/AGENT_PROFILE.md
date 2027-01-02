@@ -435,3 +435,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Fragile module (đã giảm):** `src/ui-shared/latex/Latex.ts` — `parseCommand` (90 dòng, 70 stmts) xong; các phase tách thành `resolveSimpleCommandToken`, `parseNotCommand`, `parseFractionCommand`, `parseRootCommand`, `parseBinomCommand`, `parseMathbbCommand`, `parseOversetCommand`, `parseUndersetCommand`, `parsePlainWrapperCommand`, `resolveCommandToken`.
 - **Remaining hotspots:** navigateTree (166) trong agent-session.ts; executeLoop (510 dòng) trong agent-loop.ts; file-level max-lines (~27 file >500 dòng).
 - **Verification:** typecheck 0 lỗi; lint Latex.ts sạch (chỉ còn file max-lines 727>500); test Latex 156/156 PASS.
+
+## Update (Iteration 124 - 2027-01-02) — Strict typecheck 505→0
+
+- **Weakness (mới, tự gây ra trong lần fix này):** thêm radix 10 vào `Number.parseInt` khi refactor `parseWideRanges` (terminal-width.ts) → phá hex table → 12 test fail. Bài học: không đổi cú pháp parse của code đang chạy chỉ để né lỗi type; chạy test NGAY sau mỗi batch fix (đã làm — test bắt được trước khi kịp lan).
+- **Fragile modules (phát hiện):** `agent-session-base.ts` và `settings-manager.ts` chứa nhiều write-only private member (`_retryAborted`, `saveProjectSettings`, ...) — dead-code từ HEAD, bị white-box test khóa qua `as any`. Đã chuyển sang `protected` để tương thích cả rule strict lẫn test. Nếu user muốn xóa hẳn dorman code + test tương ứng → cần quyết định product riêng.
+- **Verification:** typecheck exit 0; npm test 5265/0 fail (2 lần liên tiếp).

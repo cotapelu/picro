@@ -96,7 +96,9 @@ function findStartIdx(
   let startIdx = 0;
   let tokens = currentTokens;
   while (startIdx < messages.length - 1) {
-    const tokensIfRemoved = tokens - messageTokens[startIdx];
+    const tokensAtStart = messageTokens[startIdx];
+    if (tokensAtStart === undefined) break;
+    const tokensIfRemoved = tokens - tokensAtStart;
     if (tokensIfRemoved <= availableForMessages) {
       tokens = tokensIfRemoved;
       startIdx++;
@@ -108,7 +110,9 @@ function findStartIdx(
   // If still too large, drop more messages even if it leaves only one
   while (startIdx < messages.length && tokens > availableForMessages) {
     if (messages.length - startIdx <= 1) break; // Keep at least one message
-    tokens -= messageTokens[startIdx];
+    const tokensAtStart = messageTokens[startIdx];
+    if (tokensAtStart === undefined) break;
+    tokens -= tokensAtStart;
     startIdx++;
   }
 

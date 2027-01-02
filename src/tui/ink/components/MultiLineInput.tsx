@@ -58,11 +58,13 @@ function computeBackwardEdit(lines: string[], cursor: CursorPosition): { lines: 
   const next = [...lines];
   if (cursor.col > 0) {
     const current = next[cursor.line];
+    if (current === undefined) return { lines: next, mergedLineLength: 0 };
     next[cursor.line] = current.slice(0, cursor.col - 1) + current.slice(cursor.col);
     return { lines: next, mergedLineLength: 0 };
   }
   const prevLine = next[cursor.line - 1];
   const currentLine = next[cursor.line];
+  if (prevLine === undefined || currentLine === undefined) return { lines: next, mergedLineLength: 0 };
   next[cursor.line - 1] = prevLine + currentLine;
   next.splice(cursor.line, 1);
   return { lines: next, mergedLineLength: prevLine.length };
@@ -71,12 +73,15 @@ function computeBackwardEdit(lines: string[], cursor: CursorPosition): { lines: 
 function computeForwardEdit(lines: string[], cursor: CursorPosition): string[] {
   const next = [...lines];
   const current = next[cursor.line];
+  if (current === undefined) return next;
   if (cursor.col < current.length) {
     next[cursor.line] = current.slice(0, cursor.col) + current.slice(cursor.col + 1);
   } else if (cursor.line < next.length - 1) {
     const nextLine = next[cursor.line + 1];
-    next[cursor.line] = current + nextLine;
-    next.splice(cursor.line + 1, 1);
+    if (nextLine !== undefined) {
+      next[cursor.line] = current + nextLine;
+      next.splice(cursor.line + 1, 1);
+    }
   }
   return next;
 }
@@ -109,6 +114,7 @@ function computeMovedCursor(lines: string[], prev: CursorPosition, deltaLine: nu
 function computeNewlineInsert(lines: string[], cursor: CursorPosition): string[] {
   const next = [...lines];
   const current = next[cursor.line];
+  if (current === undefined) return next;
   const before = current.slice(0, cursor.col);
   const after = current.slice(cursor.col);
   next[cursor.line] = before;
@@ -121,11 +127,14 @@ function computePasteEdit(lines: string[], cursor: CursorPosition, pasteLines: s
   const current = next[cursor.line] ?? "";
   const before = current.slice(0, cursor.col);
   const after = current.slice(cursor.col);
-  const firstLine = before + pasteLines[0];
+  const firstPasted = pasteLines[0];
+  const firstLine = firstPasted === undefined ? before : before + firstPasted;
   const remainingLines = pasteLines.slice(1);
   next[cursor.line] = firstLine;
   for (let i = 0; i < remainingLines.length; i++) {
-    next.splice(cursor.line + 1 + i, 0, remainingLines[i]);
+    const l = remainingLines[i];
+    if (l === undefined) break;
+    next.splice(cursor.line + 1 + i, 0, l);
   }
   if (remainingLines.length > 0) {
     const lastPasteLine = cursor.line + remainingLines.length;
@@ -261,7 +270,7 @@ function useMultiLineInputDeletions(
   const deleteGraphemeForward = useCallback(() => {
     state.setLines((prev) => {
       const current = prev[cursor.line];
-      if (cursor.col < current.length) {
+      if (current !== undefined && cursor.col < current.length) {
         state.setCursor((p) => ({ line: p.line, col: p.col }));
       }
       return computeForwardEdit(prev, cursor);

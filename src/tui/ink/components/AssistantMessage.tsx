@@ -100,7 +100,7 @@ function extractThinkingParts(content: AssistantContent[], startIndex: number): 
   let i = startIndex;
   for (; i < content.length; i++) {
     const item = content[i];
-    if (item.type !== "thinking") break;
+    if (item === undefined || item.type !== "thinking") break;
     const thinking = item.thinking?.trim();
     if (thinking) thinkingParts.push(thinking);
   }
@@ -137,6 +137,7 @@ function buildContentBlocks(
 
   for (let i = 0; i < message.content.length; i++) {
     const content = message.content[i];
+    if (content === undefined) continue;
     if (content.type === "text" && content.text?.trim()) {
       const text = content.text.trim();
       blocks.push(<TextBlock key={`text-${i}`} text={text} width={width} transform={transform} outputPad={outputPad} index={i} />);

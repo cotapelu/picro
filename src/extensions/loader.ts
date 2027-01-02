@@ -119,7 +119,7 @@ function detectDuplicateName(
 export async function loadExtension(
   path: string,
   cwd: string,
-  eventBus: any,
+  _eventBus: any,
   runtime: ExtensionRuntime
 ): Promise<Extension | null> {
   const resolvedPath = resolve(cwd, path);
@@ -174,7 +174,11 @@ async function resolveExtensionLocation(resolvedPath: string): Promise<ResolvedE
       `(expected index.ts, index.js or package.json "pi.extensions")`
     );
   }
-  return { extensionPath: entries[0], extensionDir: resolvedPath };
+  const firstEntry = entries[0];
+  if (firstEntry === undefined) {
+    throw new Error(`No extension entry point found in ${resolvedPath}`);
+  }
+  return { extensionPath: firstEntry, extensionDir: resolvedPath };
 }
 
 async function loadExtensionModule(extensionPath: string): Promise<any> {
@@ -208,7 +212,7 @@ function createExtensionContext(extensionDir: string, cwd: string, path: string,
 export async function loadExtensionFromFactory(
   factory: ExtensionFactory,
   cwd: string,
-  eventBus: any,
+  _eventBus: any,
   runtime: ExtensionRuntime,
   path: string
 ): Promise<Extension> {

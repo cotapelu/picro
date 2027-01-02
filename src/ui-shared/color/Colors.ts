@@ -73,15 +73,20 @@ const CUBE_VALUES = [0, 95, 135, 175, 215, 255] as const;
 const GRAY_VALUES = Array.from({ length: 24 }, (_, i) => 8 + i * 10);
 
 export function indexedToRgbPublic(index: number): RgbColorValue {
-  if (index < 16) return { ...BASIC_COLORS[index], kind: "rgb" };
+  if (index < 16) {
+    const basic = BASIC_COLORS[index];
+    if (basic === undefined) throw new Error(`Màu indexed không hợp lệ: ${index}`);
+    return { ...basic, kind: "rgb" };
+  }
   if (index < 232) {
     const cube = index - 16;
-    return {
-      kind: "rgb",
-      r: CUBE_VALUES[Math.floor(cube / 36)],
-      g: CUBE_VALUES[Math.floor((cube % 36) / 6)],
-      b: CUBE_VALUES[cube % 6],
-    };
+    const r = CUBE_VALUES[Math.floor(cube / 36)];
+    const g = CUBE_VALUES[Math.floor((cube % 36) / 6)];
+    const b = CUBE_VALUES[cube % 6];
+    if (r === undefined || g === undefined || b === undefined) {
+      throw new Error(`Màu indexed không hợp lệ: ${index}`);
+    }
+    return { kind: "rgb", r, g, b };
   }
   const gray = 8 + (index - 232) * 10;
   return { kind: "rgb", r: gray, g: gray, b: gray };
@@ -166,7 +171,9 @@ function findClosest(values: readonly number[], target: number): number {
   let bestIndex = 0;
   let best = Infinity;
   for (let i = 0; i < values.length; i++) {
-    const distance = Math.abs(target - values[i]);
+    const v = values[i];
+    if (v === undefined) continue;
+    const distance = Math.abs(target - v);
     if (distance < best) {
       bestIndex = i;
       best = distance;
@@ -186,11 +193,18 @@ function rgbToAnsi256(color: RgbColorValue): number {
   const rIndex = findClosest(CUBE_VALUES, color.r);
   const gIndex = findClosest(CUBE_VALUES, color.g);
   const bIndex = findClosest(CUBE_VALUES, color.b);
-  const cube = { r: CUBE_VALUES[rIndex], g: CUBE_VALUES[gIndex], b: CUBE_VALUES[bIndex] };
+  const cubeR = CUBE_VALUES[rIndex];
+  const cubeG = CUBE_VALUES[gIndex];
+  const cubeB = CUBE_VALUES[bIndex];
+  if (cubeR === undefined || cubeG === undefined || cubeB === undefined) {
+    throw new Error("rgbToAnsi256: chỉ số cube không hợp lệ");
+  }
+  const cube = { r: cubeR, g: cubeG, b: cubeB };
   const cubeIndex = 16 + 36 * rIndex + 6 * gIndex + bIndex;
   const gray = Math.round(LINEAR_WEIGHT_RED * color.r + LINEAR_WEIGHT_GREEN * color.g + LINEAR_WEIGHT_BLUE * color.b);
   const grayIndex = findClosest(GRAY_VALUES, gray);
   const grayValue = GRAY_VALUES[grayIndex];
+  if (grayValue === undefined) throw new Error("rgbToAnsi256: chỉ số gray không hợp lệ");
   const spread = Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b);
   const grayColor: RgbColorValue = { kind: "rgb", r: grayValue, g: grayValue, b: grayValue };
   const cubeColor: RgbColorValue = { kind: "rgb", r: cube.r, g: cube.g, b: cube.b };

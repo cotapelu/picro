@@ -151,6 +151,7 @@ function areItemsEqual(prev: TranscriptItem[], next: TranscriptItem[]): boolean 
   for (let i = 0; i < prev.length; i++) {
     const a = prev[i];
     const b = next[i];
+    if (a === undefined || b === undefined) return false;
     if (a.id !== b.id) return false;
     if (a.kind !== b.kind) return false;
     if (a.text !== b.text) return false;

@@ -67,7 +67,11 @@ export class ReasoningMetadataCollector {
     if (this.field !== undefined) {
       return { kind: 'field', field: this.field };
     }
-    return { kind: 'field', field: REASONING_FIELDS[0] };
+    const fallbackField = REASONING_FIELDS[0];
+    if (fallbackField === undefined) {
+      throw new Error("REASONING_FIELDS không được rỗng");
+    }
+    return { kind: 'field', field: fallbackField };
   }
 
   reset(): void {

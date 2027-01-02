@@ -44,7 +44,10 @@ function extractPathPrefix(text: string): string | null {
 function stripWrappers(token: string): string {
   const openers = new Set(["(", "[", "{", "<", "`"]);
   let result = token;
-  while (result.length > 0 && openers.has(result[0]) && !result.includes(")" ) && !result.includes("]") && !result.includes("}") && !result.includes(">") && !result.includes("`", 1)) {
+  while (result.length > 0) {
+    const open = result[0];
+    if (open === undefined || !openers.has(open)) break;
+    if (result.includes(")") || result.includes("]") || result.includes("}") || result.includes(">") || result.includes("`", 1)) break;
     result = result.slice(1);
   }
   return result;

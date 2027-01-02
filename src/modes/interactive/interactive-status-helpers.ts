@@ -32,7 +32,7 @@ export function calculateCacheHitPercent(
   tokens: Record<string, unknown>,
   latest: number,
 ): number | undefined {
-  const cacheRead = tokens.cacheRead ?? 0;
+  const cacheRead = tokens['cacheRead'] ?? 0;
   return latest > 0 ? (Number(cacheRead) / latest) * 100 : undefined;
 }
 
@@ -52,7 +52,7 @@ export function buildUsageFromStats(stats: any): RuntimeStatus['usage'] {
 
 /** Sum the latest token counts from a stats record. */
 function latestTokenCount(tokens: Record<string, unknown>): number {
-  const cacheRead = typeof tokens.cacheRead === "number" ? tokens.cacheRead : 0;
-  const cacheWrite = typeof tokens.cacheWrite === "number" ? tokens.cacheWrite : 0;
+  const cacheRead = typeof tokens['cacheRead'] === "number" ? tokens['cacheRead'] : 0;
+  const cacheWrite = typeof tokens['cacheWrite'] === "number" ? tokens['cacheWrite'] : 0;
   return cacheRead + cacheWrite;
 }

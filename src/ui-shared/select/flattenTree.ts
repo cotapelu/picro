@@ -85,10 +85,14 @@ function computeContainsActive(roots: SessionTreeNode[], leafId: string | null):
     const node = pre.pop();
     if (!node) continue;
     all.push(node);
-    for (let i = node.children.length - 1; i >= 0; i--) pre.push(node.children[i]);
+    for (let i = node.children.length - 1; i >= 0; i--) {
+      const child = node.children[i];
+      if (child !== undefined) pre.push(child);
+    }
   }
   for (let i = all.length - 1; i >= 0; i--) {
     const node = all[i];
+    if (node === undefined) continue;
     let has = leafId !== null && node.entry.id === leafId;
     for (const child of node.children) if (containsActive.get(child) === true) has = true;
     containsActive.set(node, has);
@@ -115,9 +119,11 @@ function pushChildFrames(
   stack: StackItem[],
 ): void {
   for (let i = orderedChildren.length - 1; i >= 0; i--) {
+    const child = orderedChildren[i];
+    if (child === undefined) continue;
     const childIsLast = i === orderedChildren.length - 1;
     stack.push([
-      orderedChildren[i],
+      child,
       childIndent,
       multipleChildren,
       multipleChildren,
@@ -139,8 +145,10 @@ export function flattenTree(roots: SessionTreeNode[], leafId: string | null): Fl
   // Root chứa lá hoạt động lên trước.
   const orderedRoots = [...roots].sort((a, b) => Number(containsActive.get(b)) - Number(containsActive.get(a)));
   for (let i = orderedRoots.length - 1; i >= 0; i--) {
+    const root = orderedRoots[i];
+    if (root === undefined) continue;
     const isLast = i === orderedRoots.length - 1;
-    stack.push([orderedRoots[i], multipleRoots ? 1 : 0, multipleRoots, multipleRoots, isLast, [], multipleRoots]);
+    stack.push([root, multipleRoots ? 1 : 0, multipleRoots, multipleRoots, isLast, [], multipleRoots]);
   }
 
   while (stack.length > 0) {

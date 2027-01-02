@@ -31,7 +31,9 @@ export function parseKeyboardProtocolNegotiationSequence(
 ): KeyboardProtocolNegotiationSequence | undefined {
   const kittyFlags = sequence.match(/^\x1b\[\?(\d+)u$/);
   if (kittyFlags) {
-    return { type: "kitty-flags", flags: Number.parseInt(kittyFlags[1], 10) };
+    const flagsRaw = kittyFlags[1];
+    if (flagsRaw === undefined) return undefined;
+    return { type: "kitty-flags", flags: Number.parseInt(flagsRaw, 10) };
   }
   if (/^\x1b\[\?[\d;]*c$/.test(sequence)) {
     return { type: "device-attributes" };
@@ -158,11 +160,11 @@ export const DEFAULT_SSH_ESCAPE_TIMEOUT_MS = 100;
  * another byte, so high-latency transports need a longer reassembly window.
  */
 export function resolveEscapeTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
-  const configured = Number(env.PI_TUI_ESC_TIMEOUT);
+  const configured = Number(env['PI_TUI_ESC_TIMEOUT']);
   if (Number.isFinite(configured) && configured > 0) {
     return configured;
   }
-  if (env.SSH_CONNECTION || env.SSH_TTY) {
+  if (env['SSH_CONNECTION'] || env['SSH_TTY']) {
     return DEFAULT_SSH_ESCAPE_TIMEOUT_MS;
   }
   return DEFAULT_ESCAPE_TIMEOUT_MS;

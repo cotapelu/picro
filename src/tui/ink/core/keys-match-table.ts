@@ -158,7 +158,9 @@ function parseFunctionalKittySequence(func: RegExpExecArray | null): ParsedKitty
   // Functional keys: \x1b[<num>~ or \x1b[<num>;<mod>~ or \x1b[<num>;<mod>:<event>~
   if (!func) return null;
   {
-    const keyNum = Number.parseInt(func[1], 10);
+    const keyNumRaw = func[1];
+    if (keyNumRaw === undefined) return null;
+    const keyNum = Number.parseInt(keyNumRaw, 10);
     const mod = func[2] ? Number.parseInt(func[2], 10) : 1;
     const table: Record<number, number> = {
       2: FUNCTIONAL_CODEPOINTS.insert, 3: FUNCTIONAL_CODEPOINTS.delete,
@@ -189,7 +191,9 @@ export function parseKittySequence(data: string): ParsedKittySequence | null {
   // \x1b[<codepoint>::<base>;<mod>u (no shifted key, only base)
   const csi = /^\x1b\[(\d+)(?::(\d*))?(?::(\d+))?(?:;(\d+))?(?::(\d+))?u$/.exec(data);
   if (csi) {
-    const codepoint = Number.parseInt(csi[1], 10);
+    const codepointRaw = csi[1];
+    if (codepointRaw === undefined) return null;
+    const codepoint = Number.parseInt(codepointRaw, 10);
     const shifted = csi[2] && csi[2].length > 0 ? Number.parseInt(csi[2], 10) : undefined;
     const base = csi[3] ? Number.parseInt(csi[3], 10) : undefined;
     const mod = csi[4] ? Number.parseInt(csi[4], 10) : 1;
@@ -199,9 +203,14 @@ export function parseKittySequence(data: string): ParsedKittySequence | null {
   // Arrow keys with modifier: \x1b[1;<mod>A/B/C/D or \x1b[1;<mod>:<event>A/B/C/D
   const arrow = /^\x1b\[1;(\d+)(?::(\d+))?([ABCD])$/.exec(data);
   if (arrow) {
-    const mod = Number.parseInt(arrow[1], 10);
+    const modRaw = arrow[1];
+    const arrowKey = arrow[3];
+    if (modRaw === undefined || arrowKey === undefined) return null;
+    const mod = Number.parseInt(modRaw, 10);
     const codes: Record<string, number> = { A: -1, B: -2, C: -3, D: -4 };
-    return { codepoint: codes[arrow[3]], modifier: mod - 1, eventType: parseEventType(arrow[2]) };
+    const codepoint = codes[arrowKey];
+    if (codepoint === undefined) return null;
+    return { codepoint, modifier: mod - 1, eventType: parseEventType(arrow[2]) };
   }
 
   const func = /^\x1b\[(\d+)(?:;(\d+))?(?::(\d+))?~$/.exec(data);
@@ -211,7 +220,9 @@ export function parseKittySequence(data: string): ParsedKittySequence | null {
   // Home/End with modifier: \x1b[1;<mod>H/F or \x1b[1;<mod>:<event>H/F
   const homeEnd = /^\x1b\[1;(\d+)(?::(\d+))?([HF])$/.exec(data);
   if (homeEnd) {
-    const mod = Number.parseInt(homeEnd[1], 10);
+    const modRaw = homeEnd[1];
+    if (modRaw === undefined) return null;
+    const mod = Number.parseInt(modRaw, 10);
     const cp = homeEnd[3] === "H" ? FUNCTIONAL_CODEPOINTS.home : FUNCTIONAL_CODEPOINTS.end;
     return { codepoint: cp, modifier: mod - 1, eventType: parseEventType(homeEnd[2]) };
   }
@@ -221,8 +232,12 @@ export function parseKittySequence(data: string): ParsedKittySequence | null {
   const fkey = /^\x1b\[(?:1;(\d+)(?::(\d+))?)?([PQS])$/.exec(data);
   if (fkey) {
     const mod = fkey[1] ? Number.parseInt(fkey[1], 10) : 1;
+    const fkeyLetter = fkey[3];
+    if (fkeyLetter === undefined) return null;
     const table: Record<string, number> = { P: FUNCTIONAL_CODEPOINTS.f1, Q: FUNCTIONAL_CODEPOINTS.f2, S: FUNCTIONAL_CODEPOINTS.f4 };
-    return { codepoint: table[fkey[3]], modifier: mod - 1, eventType: parseEventType(fkey[2]) };
+    const codepoint = table[fkeyLetter];
+    if (codepoint === undefined) return null;
+    return { codepoint, modifier: mod - 1, eventType: parseEventType(fkey[2]) };
   }
 
   return null;
@@ -236,7 +251,10 @@ export interface ParsedModifyOtherKeys {
 export function parseModifyOtherKeys(data: string): ParsedModifyOtherKeys | null {
   const m = /^\x1b\[27;(\d+);(\d+)~$/.exec(data);
   if (!m) return null;
-  return { codepoint: Number.parseInt(m[2], 10), modifier: Number.parseInt(m[1], 10) - 1 };
+  const codeRaw = m[2];
+  const modRaw = m[1];
+  if (codeRaw === undefined || modRaw === undefined) return null;
+  return { codepoint: Number.parseInt(codeRaw, 10), modifier: Number.parseInt(modRaw, 10) - 1 };
 }
 
 export function matchesLegacy(data: string, sequences: readonly string[]): boolean {

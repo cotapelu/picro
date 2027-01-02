@@ -53,12 +53,15 @@ export function computeBM25(
 
   for (let i = 0; i < N; i++) {
     const lower = lowerContents[i];
+    const tfsRow = tfs[i];
+    if (lower === undefined || tfsRow === undefined) continue;
     for (let j = 0; j < queryTerms.length; j++) {
       const regex = termRegexes[j];
+      if (regex === undefined) continue;
       regex.lastIndex = 0;
       const matches = lower.match(regex);
       const tf = matches ? matches.length : 0;
-      tfs[i][j] = tf;
+      tfsRow[j] = tf;
       if (tf > 0) dfs[j]++;
     }
   }
@@ -86,14 +89,18 @@ function computeBm25DocScore(
   b: number,
 ): { doc: SearchDoc; bm25Score: number } {
   let bm25Score = 0;
-  for (let j = 0; j < queryTerms.length; j++) {
-    const tf = tfs[i][j];
-    const df = dfs[j];
-    if (df === 0) continue;
-    const idf = Math.log((N - df + BM25_IDF_SMOOTHING) / (df + BM25_IDF_SMOOTHING) + 1);
-    const numerator = tf * k1;
-    const denominator = tf + k1 * (1 - b + b * (docLen / avgDocLen));
-    bm25Score += idf * (numerator / denominator);
+  const tfsRow = tfs[i];
+  if (tfsRow !== undefined) {
+    for (let j = 0; j < queryTerms.length; j++) {
+      const tf = tfsRow[j];
+      const df = dfs[j];
+      if (tf === undefined || df === undefined) continue;
+      if (df === 0) continue;
+      const idf = Math.log((N - df + BM25_IDF_SMOOTHING) / (df + BM25_IDF_SMOOTHING) + 1);
+      const numerator = tf * k1;
+      const denominator = tf + k1 * (1 - b + b * (docLen / avgDocLen));
+      bm25Score += idf * (numerator / denominator);
+    }
   }
   return {
     doc: { idx: mem.id || i, role: 'memory', content: mem.content, timestamp: new Date(mem.created_at).getTime() },

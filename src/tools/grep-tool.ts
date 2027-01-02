@@ -50,7 +50,7 @@ function applyGrepLine(line: string, state: GrepLineState): void {
   if (!line.trim()) return;
   try {
     const event = JSON.parse(line) as Record<string, unknown>;
-    if (event.type === "match") {
+    if (event['type'] === "match") {
       applyGrepMatch(event, state);
     }
   } catch {
@@ -61,7 +61,7 @@ function applyGrepLine(line: string, state: GrepLineState): void {
 /** Apply a single ripgrep "match" event to the shared state. */
 function applyGrepMatch(event: Record<string, unknown>, state: GrepLineState): void {
   state.matchCount++;
-  const data = event.data as
+  const data = event['data'] as
     | { path?: { text?: string }; line_number?: number; lines?: { text?: string } }
     | undefined;
   const filePath = data?.path?.text;

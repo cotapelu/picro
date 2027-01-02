@@ -45,7 +45,8 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
       nodes.push(<em key={key}>{tok.slice(ITALIC_START_OFFSET, -ITALIC_END_OFFSET)}</em>);
     } else {
       const linkMatch = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(tok);
-      if (linkMatch && URL_SCHEME.test(linkMatch[2])) {
+      const linkHref = linkMatch?.[2];
+      if (linkMatch && linkHref !== undefined && URL_SCHEME.test(linkHref)) {
         nodes.push(
           <a key={key} href={linkMatch[2]} target="_blank" rel="noreferrer noopener" style={{ color: "#58a6ff" }}>
             {linkMatch[1]}
@@ -71,12 +72,16 @@ const codeBlock: React.CSSProperties = {
 };
 
 function renderCodeBlock(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
-  const line = lines[i];
-  const lang = line.trimStart().slice(3).trim();
+  const first = lines[i];
+  if (first === undefined) return { node: null, next: i + 1 };
+  const lang = first.trimStart().slice(3).trim();
   const buf: string[] = [];
   let j = i + 1;
-  while (j < lines.length && !lines[j].trimStart().startsWith("```")) {
-    buf.push(lines[j]);
+  while (j < lines.length) {
+    const l = lines[j];
+    if (l === undefined) break;
+    if (l.trimStart().startsWith("```")) break;
+    buf.push(l);
     j++;
   }
   j++; // closing fence
@@ -92,14 +97,18 @@ function renderCodeBlock(lines: string[], i: number, key: number): { node: React
 
 function renderHeading(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
   const line = lines[i];
+  if (line === undefined) return { node: null, next: i + 1 };
   const heading = /^(#{1,4})\s+(.*)$/.exec(line);
   if (!heading) return { node: null as any, next: i };
-  const level = heading[1].length;
+  const hashes = heading[1];
+  const headingText = heading[2];
+  if (hashes === undefined || headingText === undefined) return { node: null, next: i };
+  const level = hashes.length;
   const size = HEADING_BASE_SIZE - level * HEADING_SIZE_STEP;
   return {
     node: (
       <div key={`h${key}`} style={{ fontSize: `${size}em`, fontWeight: 600, margin: "10px 0 4px" }}>
-        {inline(heading[2], `h${key}`)}
+        {inline(headingText, `h${key}`)}
       </div>
     ),
     next: i + 1,
@@ -108,6 +117,7 @@ function renderHeading(lines: string[], i: number, key: number): { node: React.R
 
 function renderHR(lines: string[], i: number, key: number): { node: React.ReactNode | null; next: number } {
   const line = lines[i];
+  if (line === undefined) return { node: null, next: i + 1 };
   if (!/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) return { node: null, next: i };
   return {
     node: <hr key={`r${key}`} style={{ border: "none", borderTop: "1px solid #30363d", margin: "10px 0" }} />,
@@ -118,8 +128,11 @@ function renderHR(lines: string[], i: number, key: number): { node: React.ReactN
 function renderBlockquote(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
   const buf: string[] = [];
   let j = i;
-  while (j < lines.length && /^\s*>\s?/.test(lines[j])) {
-    buf.push(lines[j].replace(/^\s*>\s?/, ""));
+  while (j < lines.length) {
+    const l = lines[j];
+    if (l === undefined) break;
+    if (!/^\s*>\s?/.test(l)) break;
+    buf.push(l.replace(/^\s*>\s?/, ""));
     j++;
   }
   return {
@@ -134,11 +147,15 @@ function renderBlockquote(lines: string[], i: number, key: number): { node: Reac
 
 function renderList(lines: string[], i: number, key: number): { node: React.ReactNode; next: number } {
   const line = lines[i];
+  if (line === undefined) return { node: null, next: i + 1 };
   const ordered = /^\s*\d+\.\s/.test(line);
   const items: string[] = [];
   let j = i;
-  while (j < lines.length && /^\s*([-*+]\s|\d+\.\s)/.test(lines[j])) {
-    items.push(lines[j].replace(/^\s*([-*+]\s|\d+\.\s)/, ""));
+  while (j < lines.length) {
+    const l = lines[j];
+    if (l === undefined) break;
+    if (!/^\s*([-*+]\s|\d+\.\s)/.test(l)) break;
+    items.push(l.replace(/^\s*([-*+]\s|\d+\.\s)/, ""));
     j++;
   }
   return {
@@ -158,11 +175,15 @@ function renderList(lines: string[], i: number, key: number): { node: React.Reac
 
 function renderParagraph(lines: string[], i: number, key: number): { node: React.ReactNode | null; next: number } {
   const line = lines[i];
+  if (line === undefined) return { node: null, next: i + 1 };
   if (line.trim() === "") return { node: null, next: i + 1 };
   const buf: string[] = [];
   let j = i;
-  while (j < lines.length && lines[j].trim() !== "" && !/^(#{1,4}\s|```|\s*>\s?|\s*([-*+]\s|\d+\.\s))/.test(lines[j])) {
-    buf.push(lines[j]);
+  while (j < lines.length) {
+    const l = lines[j];
+    if (l === undefined) break;
+    if (l.trim() === "" || /^(#{1,4}\s|```|\s*>\s?|\s*([-*+]\s|\d+\.\s))/.test(l)) break;
+    buf.push(l);
     j++;
   }
   return {
@@ -181,6 +202,7 @@ function renderBlock(
   key: number,
 ): { nodes: React.ReactNode[]; next: number } {
   const line = lines[i];
+  if (line === undefined) return { nodes: [], next: i + 1 };
 
   if (line.trimStart().startsWith("```")) {
     const { node, next } = renderCodeBlock(lines, i, key);

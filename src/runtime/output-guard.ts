@@ -180,8 +180,10 @@ export function sanitizeOutput(
 /** Truncate lines longer than maxLineLength, appending the truncate indicator. */
 function applyLineTruncation(lines: string[], maxLineLength: number, truncateIndicator: string): void {
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i].length > maxLineLength) {
-      lines[i] = lines[i].slice(0, maxLineLength) + truncateIndicator;
+    const line = lines[i];
+    if (line === undefined) continue;
+    if (line.length > maxLineLength) {
+      lines[i] = line.slice(0, maxLineLength) + truncateIndicator;
     }
   }
 }

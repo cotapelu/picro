@@ -53,7 +53,7 @@ function downgradeUnsupportedImages(messages: Message[], model: Model): Message[
 }
 
 function normalizeToolId(rawId: string): string {
-  const baseId = rawId.split('|')[0];
+  const baseId = rawId.split('|')[0] ?? "";
   return baseId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, MAX_TOOL_ID_LENGTH);
 }
 

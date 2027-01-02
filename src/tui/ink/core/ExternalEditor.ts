@@ -36,6 +36,9 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
   try {
     writeFileSync(filePath, options.content, "utf-8");
     const [editor, ...editorArgs] = options.command.split(" ");
+    if (editor === undefined) {
+      return { status: "failed", message: `Không mở được editor: ${options.command}` };
+    }
     process.stdout.write(`Mở editor ngoài: ${options.command}\nPicro sẽ tiếp tục khi editor đóng.\n`);
 
     const exit = await new Promise<number | NodeJS.Signals | null>((resolve) => {

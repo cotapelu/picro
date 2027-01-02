@@ -32,7 +32,11 @@ function handleWordLikeBackward(
     return newCursor - last.segment.length;
   }
   const lastMatch = matches[matches.length - 1];
-  return newCursor - (last.segment.length - (lastMatch.index + lastMatch[0].length));
+  const matchedText = lastMatch?.[0];
+  if (lastMatch === undefined || matchedText === undefined) {
+    return newCursor - last.segment.length;
+  }
+  return newCursor - (last.segment.length - (lastMatch.index + matchedText.length));
 }
 
 function skipNonWordLikeBackward(

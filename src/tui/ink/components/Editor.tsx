@@ -16,7 +16,7 @@ import { theme, fg } from "../theme/index.js";
 import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
 import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
 import { findWordBackward, findWordForward } from "../../../ui-shared/fuzzy/WordNavigation.js";
-import { visibleWidth, wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
+import { visibleWidth } from "../../../ui-shared/text/TerminalText.js";
 import { isWhitespaceChar } from "../../../ui-shared/fuzzy/TextPredicates.js";
 import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
 import { decodePrintableKey } from "../core/Keys.js";
@@ -25,8 +25,6 @@ import { inkKeyId } from "../core/InkKeys.js";
 import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import type {
   AutocompleteItem,
-  AutocompleteProvider,
-  SlashCommand,
 } from "../core/Autocomplete.js";
 import { getKeybindings } from "../core/Keybindings.js";
 import { editInExternalEditor } from "../core/ExternalEditor.js";
@@ -44,12 +42,8 @@ import {
   MAX_HISTORY,
   PASTE_MAX_LINES,
   PASTE_MAX_CHARS,
-  graphemeSegmenter,
   segmentsOf,
   wordWrapLine,
-  closeOverflowingLine,
-  emitOversizedGrapheme,
-  buildGraphemeIndex,
   wrapLineIntoDisplay,
   providerCommands,
   type EditorProps,
@@ -58,7 +52,6 @@ import {
   type EditorSnapshot,
   type LayoutLine,
   type VisualLine,
-  type TextChunk,
   type EditorHandle,
 } from "./editor-base.js";
 
@@ -230,6 +223,7 @@ const EditorInner = React.forwardRef<EditorHandle, EditorProps>(
   const findVisualLineAt = useCallback((visual: VisualLine[], line: number, col: number): number => {
     for (let i = 0; i < visual.length; i++) {
       const vl = visual[i];
+      if (vl === undefined) continue;
       if (vl.logicalLine !== line) continue;
       const offset = col - vl.startCol;
       const isLast = i === visual.length - 1 || visual[i + 1]?.logicalLine !== vl.logicalLine;
@@ -367,11 +361,12 @@ const layoutText = useCallback(
         );
         return;
       }
+      const lastInserted = inserted[inserted.length - 1];
       const nextLines = [
         ...current.lines.slice(0, current.cursorLine),
         before + inserted[0],
         ...inserted.slice(1, -1),
-        inserted[inserted.length - 1] + after,
+        (lastInserted ?? "") + after,
         ...current.lines.slice(current.cursorLine + 1),
       ];
       setLines(
@@ -379,7 +374,7 @@ const layoutText = useCallback(
           ...current,
           lines: nextLines,
           cursorLine: current.cursorLine + inserted.length - 1,
-          cursorCol: inserted[inserted.length - 1].length,
+          cursorCol: lastInserted === undefined ? 0 : lastInserted.length,
         },
         { undo: false },
       );

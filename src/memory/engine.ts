@@ -446,7 +446,9 @@ export class MemoryEngine {
     if (times.length === 0) return 0;
     const sorted = [...times].sort((a, b) => a - b);
     const idx = Math.floor(sorted.length * P95_PERCENTILE);
-    return sorted[idx] || sorted[sorted.length - 1];
+    const p95 = sorted[idx];
+    const last = sorted[sorted.length - 1] ?? 0;
+    return p95 || last;
   }
 
   /** Get underlying storage for advanced operations */

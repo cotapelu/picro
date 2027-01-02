@@ -74,6 +74,7 @@ function isCompleteCsi(data: string): "complete" | "incomplete" {
   if (data.length < 3) return "incomplete";
   const payload = data.slice(2);
   const last = payload[payload.length - 1];
+  if (last === undefined) return "incomplete";
   const lastCode = last.charCodeAt(0);
   if (lastCode >= CSI_FINAL_BYTE_MIN && lastCode <= CSI_FINAL_BYTE_MAX) {
     if (payload.startsWith("<")) {
@@ -104,7 +105,9 @@ function parseUnmodifiedKittyPrintable(sequence: string): number | undefined {
   // Chỉ chấp nhận "unmodified": modifier 1 (không phím bổ trợ) hoặc lock mask 65/129.
   // Kitty báo caps/num lock trong bit 64/128.
   if (!Number.isFinite(modifier) || (modifier - 1) & ~(KITTY_CAPS_LOCK_BIT + KITTY_NUM_LOCK_BIT)) return undefined;
-  const cp = Number.parseInt(match[1], 10);
+  const cpRaw = match[1];
+  if (cpRaw === undefined) return undefined;
+  const cp = Number.parseInt(cpRaw, 10);
   return cp >= PRINTABLE_ASCII_MIN ? cp : undefined;
 }
 
@@ -126,7 +129,9 @@ function extractCompleteSequences(buffer: string): { sequences: string[]; remain
       // rendered as replacement characters.
       const codePoint = remaining.codePointAt(0);
       if (codePoint === undefined) {
-        sequences.push(remaining[0]);
+        const firstChar = remaining[0];
+        if (firstChar === undefined) break;
+        sequences.push(firstChar);
         pos += 1;
         continue;
       }

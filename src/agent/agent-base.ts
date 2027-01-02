@@ -269,9 +269,10 @@ export class AgentBase {
   }
 
   /**
-   * Convert agent's Tool metadata to llm's Tool format
+   * Convert agent's Tool metadata to llm's Tool format.
+   * Dormant: production không gọi trực tiếp, nhưng test white-box khóa hành vi.
    */
-  private _convertToolsToLlm(tools: AgentTool[]): Tool[] {
+  protected _convertToolsToLlm(tools: AgentTool[]): Tool[] {
     return tools.map((tool) => ({
       name: tool.name,
       description: tool.description || "",
@@ -962,7 +963,12 @@ export class AgentBase {
     return result;
   }
 
-  private resolveConfig(config?: Partial<AgentConfig>): AgentConfig {
+  /**
+   * Dormant: bản sao cũ của _resolveConfig (defaults khác biệt); production dùng
+   * _resolveConfig. Giữ ở mức protected vì test white-box khóa hành vi này —
+   * chưa xác định được bộ defaults nào là chuẩn nên không xóa/gộp.
+   */
+  protected resolveConfig(config?: Partial<AgentConfig>): AgentConfig {
     return {
       maxRounds: config?.maxRounds ?? 10,
       verbose: config?.verbose ?? false,

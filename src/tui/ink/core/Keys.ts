@@ -170,9 +170,12 @@ export function parseKey(data: string): string | undefined {
 export function decodeModifyOtherKeysPrintable(data: string): string | undefined {
   const m = /^\x1b\[27;(\d+);(\d+)~$/.exec(data);
   if (!m) return undefined;
-  const modifier = (Number.parseInt(m[1], 10) - 1) & ~LOCK_MASK;
+  const modRaw = m[1];
+  const codeRaw = m[2];
+  if (modRaw === undefined || codeRaw === undefined) return undefined;
+  const modifier = (Number.parseInt(modRaw, 10) - 1) & ~LOCK_MASK;
   if ((modifier & ~MODIFIERS.shift) !== 0) return undefined;
-  const codepoint = Number.parseInt(m[2], 10);
+  const codepoint = Number.parseInt(codeRaw, 10);
   if (!Number.isFinite(codepoint) || codepoint < 32) return undefined;
   try {
     return String.fromCodePoint(codepoint);

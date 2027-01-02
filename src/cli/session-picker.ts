@@ -47,7 +47,12 @@ export async function selectSession(
       if (num === 0) {
         resolve(null);
       } else if (num >= 1 && num <= sessions.length) {
-        resolve(sessions[num - 1].path);
+        const selected = sessions[num - 1];
+        if (selected !== undefined) {
+          resolve(selected.path);
+        } else {
+          resolve(null);
+        }
       } else {
         logger.info("Invalid selection.");
         resolve(null);

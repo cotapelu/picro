@@ -102,7 +102,7 @@ export function getSystemInfo(): SystemInfo {
     osRelease: release(),
     nodeVersion: version(),
     hostname: hostname(),
-    cpuModel: cpusInfo.length > 0 ? cpusInfo[0].model : 'Unknown',
+    cpuModel: cpusInfo[0]?.model ?? 'Unknown',
     cpuCores: cpusInfo.length,
     totalMemoryMB: Math.round(totalMem / KILOBYTE / KILOBYTE),
     freeMemoryMB: Math.round(freeMem / KILOBYTE / KILOBYTE),

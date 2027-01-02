@@ -2863,7 +2863,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 0.14, output: 0.4, cacheRead: 0.029, cacheWrite: 0 },
+			cost: { input: 0.14, output: 0.4, cacheRead: 0.039, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
@@ -3163,7 +3163,7 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: false,
 			input: ["text"],
-			cost: { input: 0.02, output: 0.04, cacheRead: 0, cacheWrite: 0 },
+			cost: { input: 0.05, output: 0.08, cacheRead: 0.025, cacheWrite: 0 },
 			contextWindow: 131072,
 			maxTokens: 4096
 		} satisfies Model<"openai-completions">,
@@ -3561,7 +3561,7 @@ export const MODELS = {
 			input: ["text"],
 			cost: { input: 0.029, output: 0.03, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 131072,
-			maxTokens: 104857
+			maxTokens: 128000
 		} satisfies Model<"openai-completions">,
 		"mistralai/mistral-nemo:tee": {
 			id: "mistralai/mistral-nemo:tee",
@@ -3745,7 +3745,7 @@ export const MODELS = {
 		} satisfies Model<"openai-completions">,
 		"moonshotai/kimi-k3.2-flash": {
 			id: "moonshotai/kimi-k3.2-flash",
-			name: "MoonshotAI: Kimi K3.2 Flash (new)",
+			name: "MoonshotAI: Kimi K3.2 Flash",
 			api: "openai-completions",
 			provider: "kilo",
 			baseUrl: "https://api.kilo.ai/api/gateway",
@@ -3814,6 +3814,18 @@ export const MODELS = {
 			cost: { input: 0.6, output: 2.4, cacheRead: 0.12, cacheWrite: 0 },
 			contextWindow: 262144,
 			maxTokens: 128000
+		} satisfies Model<"openai-completions">,
+		"nvidia/nemotron-3-ultra-550b-a55b:free": {
+			id: "nvidia/nemotron-3-ultra-550b-a55b:free",
+			name: "NVIDIA: Nemotron 3 Ultra (free)",
+			api: "openai-completions",
+			provider: "kilo",
+			baseUrl: "https://api.kilo.ai/api/gateway",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 1000000,
+			maxTokens: 65536
 		} satisfies Model<"openai-completions">,
 		"nvidia/nemotron-3.5-lightning": {
 			id: "nvidia/nemotron-3.5-lightning",
@@ -5205,7 +5217,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.15, output: 0.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 262144,
-			maxTokens: 16384
+			maxTokens: 32768
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3-vl-30b-a3b-instruct:tee": {
 			id: "qwen/qwen3-vl-30b-a3b-instruct:tee",
@@ -5361,7 +5373,7 @@ export const MODELS = {
 			input: ["text", "image"],
 			cost: { input: 0.6, output: 3.6, cacheRead: 0, cacheWrite: 0 },
 			contextWindow: 256000,
-			maxTokens: 81920
+			maxTokens: 235929
 		} satisfies Model<"openai-completions">,
 		"qwen/qwen3.6-27b:tee": {
 			id: "qwen/qwen3.6-27b:tee",
@@ -6799,9 +6811,9 @@ export const MODELS = {
 			baseUrl: "https://api.kilo.ai/api/gateway",
 			reasoning: true,
 			input: ["text", "image"],
-			cost: { input: 1.8, output: 5.75, cacheRead: 0.45, cacheWrite: 0 },
-			contextWindow: 1048576,
-			maxTokens: 943718
+			cost: { input: 1.4, output: 4.4, cacheRead: 0.25998, cacheWrite: 0 },
+			contextWindow: 262144,
+			maxTokens: 131072
 		} satisfies Model<"openai-completions">,
 	},
 	"nvidia": {

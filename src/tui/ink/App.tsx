@@ -17,7 +17,7 @@
 // AppProps, OverlayKind) giữ nguyên.
 /* eslint-disable complexity, @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any */
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { useWindowSize } from "ink";
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
 import type { InteractiveControllerLike } from "./controller-bridge.js";
@@ -69,7 +69,6 @@ export const App: React.FC<AppProps> = ({
     [rows],
   );
   const app = useAppState(controller, runtime, initialMessages);
-  const [scrollLines, setScrollLines] = useState(0);
 
   const overlayNode = useMemo(
     () =>

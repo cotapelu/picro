@@ -21,7 +21,12 @@ function parseDiffLine(line: string): ParsedLine | null {
   const m = /^([+-\s])(\s*\d*)\s(.*)$/.exec(line);
   if (!m) return null;
 
-  return { prefix: m[1], lineNum: m[2], content: m[3] };
+  const prefix = m[1];
+  const lineNum = m[2];
+  const content = m[3];
+  if (prefix === undefined || lineNum === undefined || content === undefined) return null;
+
+  return { prefix, lineNum, content };
 }
 
 function replaceTabs(text: string): string {
@@ -37,28 +42,52 @@ function wordDiff(oldText: string, newText: string): Array<{ value: string; remo
   const m = newWords.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => Array.from({ length: m + 1 }, () => 0));
   for (let i = n - 1; i >= 0; i--) {
+    const rowI = dp[i];
+    const rowI1 = dp[i + 1];
+    if (rowI === undefined || rowI1 === undefined) continue;
     for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = oldWords[i] === newWords[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      const diag = rowI1[j + 1];
+      const down = rowI1[j];
+      const right = rowI[j + 1];
+      if (diag === undefined || down === undefined || right === undefined) continue;
+      rowI[j] = oldWords[i] === newWords[j] ? diag + 1 : Math.max(down, right);
     }
   }
   const parts: Array<{ value: string; removed?: boolean; added?: boolean }> = [];
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (oldWords[i] === newWords[j]) {
-      parts.push({ value: oldWords[i] });
+    const oldWord = oldWords[i];
+    const newWord = newWords[j];
+    if (oldWord === undefined || newWord === undefined) break;
+    if (oldWord === newWord) {
+      parts.push({ value: oldWord });
       i++;
       j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      parts.push({ value: oldWords[i], removed: true });
+      continue;
+    }
+    const down = dp[i + 1]?.[j];
+    const right = dp[i]?.[j + 1];
+    if (down !== undefined && right !== undefined && down >= right) {
+      parts.push({ value: oldWord, removed: true });
       i++;
     } else {
-      parts.push({ value: newWords[j], added: true });
+      parts.push({ value: newWord, added: true });
       j++;
     }
   }
-  while (i < n) parts.push({ value: oldWords[i], removed: true });
-  while (j < m) parts.push({ value: newWords[j], added: true });
+  while (i < n) {
+    const oldWord = oldWords[i];
+    if (oldWord === undefined) break;
+    parts.push({ value: oldWord, removed: true });
+    i++;
+  }
+  while (j < m) {
+    const newWord = newWords[j];
+    if (newWord === undefined) break;
+    parts.push({ value: newWord, added: true });
+    j++;
+  }
   return parts;
 }
 
@@ -73,9 +102,10 @@ function renderIntraLine(oldContent: string, newContent: string, theme?: ThemeLi
   while (
     commonIndent < oldContent.length &&
     commonIndent < newContent.length &&
-    oldContent[commonIndent] === newContent[commonIndent] &&
-    /\s/.test(oldContent[commonIndent])
+    oldContent[commonIndent] === newContent[commonIndent]
   ) {
+    const ch = oldContent[commonIndent];
+    if (ch === undefined || !/\s/.test(ch)) break;
     commonIndent++;
   }
   const indent = oldContent.slice(0, commonIndent);
@@ -131,7 +161,9 @@ function collectDiffBlocks(
   const blocks: ParsedLine[] = [];
   let i = startIndex;
   while (i < lines.length) {
-    const p = parseDiffLine(lines[i]);
+    const line = lines[i];
+    if (line === undefined) break;
+    const p = parseDiffLine(line);
     if (!p || p.prefix !== prefix) break;
     blocks.push(p);
     i++;
@@ -150,9 +182,11 @@ export function renderDiff(diffText: string, _options: RenderDiffOptions = {}, t
   let i = 0;
 
   while (i < lines.length) {
-    const parsed = parseDiffLine(lines[i]);
+    const line = lines[i];
+    if (line === undefined) break;
+    const parsed = parseDiffLine(line);
     if (!parsed) {
-      result.push(t.fg("toolDiffContext", lines[i]));
+      result.push(t.fg("toolDiffContext", line));
       i++;
       continue;
     }
@@ -163,9 +197,9 @@ export function renderDiff(diffText: string, _options: RenderDiffOptions = {}, t
       const addedResult = collectDiffBlocks(lines, i, "+");
       i = addedResult.nextIndex;
 
-      if (removedResult.blocks.length === 1 && addedResult.blocks.length === 1) {
-        const r = removedResult.blocks[0];
-        const a = addedResult.blocks[0];
+      const r = removedResult.blocks[0];
+      const a = addedResult.blocks[0];
+      if (r !== undefined && a !== undefined && removedResult.blocks.length === 1 && addedResult.blocks.length === 1) {
         const intra = renderIntraLine(replaceTabs(r.content), replaceTabs(a.content), theme);
         result.push(t.fg("toolDiffRemoved", `-${r.lineNum} ${intra.removedLine}`));
         result.push(t.fg("toolDiffAdded", `+${a.lineNum} ${intra.addedLine}`));

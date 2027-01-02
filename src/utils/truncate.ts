@@ -109,7 +109,9 @@ function replaceUnpairedSurrogates(content: string): string {
 			if (i + 1 < content.length) {
 				const next = content.charCodeAt(i + 1);
 				if (next >= LOW_SURROGATE_START && next <= LOW_SURROGATE_END) {
-					output += content[i] + content[i + 1];
+					const first = content[i];
+					const second = content[i + 1];
+					if (first !== undefined && second !== undefined) output += first + second;
 					i++;
 					continue;
 				}
@@ -158,7 +160,8 @@ export function truncateHead(content: string, options: TruncationOptions = {}): 
 	}
 
 	// Check if first line alone exceeds byte limit
-	if (utf8ByteLength(lines[0]) > maxBytes) {
+	const firstLine = lines[0];
+	if (firstLine !== undefined && utf8ByteLength(firstLine) > maxBytes) {
 		return buildResult({
 			content: "",
 			truncated: true,
@@ -231,6 +234,7 @@ function collectHeadLines(
 
 	for (let i = 0; i < lines.length && i < maxLines; i++) {
 		const line = lines[i];
+		if (line === undefined) continue;
 		const lineBytes = utf8ByteLength(line) + (i > 0 ? 1 : 0); // +1 for newline
 
 		if (outputBytesCount + lineBytes > maxBytes) {
@@ -317,6 +321,7 @@ function collectTailLines(
 
 	for (let i = lines.length - 1; i >= 0 && outputLinesArr.length < maxLines; i--) {
 		const line = lines[i];
+		if (line === undefined) break;
 		const lineBytes = utf8ByteLength(line) + (outputLinesArr.length > 0 ? 1 : 0); // +1 for newline
 
 		if (outputBytesCount + lineBytes > maxBytes) {

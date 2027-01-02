@@ -2,24 +2,12 @@
 // Editor.tsx import từ file này để giữ component gọn nhẹ.
 // Không chứa React hook hoặc JSX.
 
-import { KillRing } from "../../../ui-shared/fuzzy/KillRing.js";
-import { UndoStack } from "../../../ui-shared/fuzzy/UndoStack.js";
-import { findWordBackward, findWordForward } from "../../../ui-shared/fuzzy/WordNavigation.js";
 import { visibleWidth, wrapTextWithAnsi } from "../../../ui-shared/text/TerminalText.js";
 import { isWhitespaceChar } from "../../../ui-shared/fuzzy/TextPredicates.js";
-import { parsePastePayload } from "../../../ui-shared/editor/parsePastePayload.js";
-import { decodePrintableKey } from "../core/Keys.js";
-import { isPrintableText, splitInputTokens } from "../core/input-chunk.js";
-import { inkKeyId } from "../core/InkKeys.js";
-import { fuzzyFilter } from "../../../ui-shared/fuzzy/Fuzzy.js";
 import type {
-  AutocompleteItem,
   AutocompleteProvider,
   SlashCommand,
 } from "../core/Autocomplete.js";
-import { getKeybindings } from "../core/Keybindings.js";
-import { editInExternalEditor } from "../core/ExternalEditor.js";
-import { readClipboardText, readClipboardImage } from "../../../utils/clipboard.js";
 import { getLogger } from '../../../observability/logger.js';
 
 export const DEFAULT_ROWS = 24;
@@ -142,8 +130,9 @@ export function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
-    const gWidth = visibleWidth(seg);
     const charIndex = graphemeIndex[i];
+    if (seg === undefined || charIndex === undefined) continue;
+    const gWidth = visibleWidth(seg);
     const isWs = isWhitespaceChar(seg);
 
     if (state.currentWidth + gWidth > maxWidth) {
@@ -209,9 +198,11 @@ export function emitOversizedGrapheme(
   const sub = wordWrapLine(seg, maxWidth);
   for (let j = 0; j < sub.length - 1; j++) {
     const sc = sub[j];
+    if (sc === undefined) continue;
     chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
   }
   const last = sub[sub.length - 1];
+  if (last === undefined) return charIndex + 1;
   state.currentWidth = visibleWidth(last.text);
   state.wrapOppIndex = -1;
   return charIndex + last.startIndex;

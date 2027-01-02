@@ -297,9 +297,9 @@ export function getThemeExportColors(themeName?: string): {
     };
 
     return {
-      pageBg: resolve(exportSection.pageBg),
-      cardBg: resolve(exportSection.cardBg),
-      infoBg: resolve(exportSection.infoBg),
+      pageBg: resolve(exportSection['pageBg']),
+      cardBg: resolve(exportSection['cardBg']),
+      infoBg: resolve(exportSection['infoBg']),
     };
   } catch {
     return {};

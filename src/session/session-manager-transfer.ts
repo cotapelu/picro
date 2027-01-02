@@ -60,16 +60,16 @@ export function decryptSessionData(
   wrapper: Record<string, unknown>,
   password?: string
 ): Record<string, unknown> {
-  const alg = wrapper.alg;
+  const alg = wrapper['alg'];
   const isEncrypted =
-    alg === "aes-256-gcm" || alg === "xor" || wrapper.encrypted || wrapper.v === 1;
+    alg === "aes-256-gcm" || alg === "xor" || wrapper['encrypted'] || wrapper['v'] === 1;
   if (!isEncrypted) {
     return wrapper;
   }
   if (!password) {
     throw new Error("Password required for encrypted session");
   }
-  if (typeof wrapper.data !== "string") {
+  if (typeof wrapper['data'] !== "string") {
     throw new Error("Failed to decrypt session: invalid password or corrupted data");
   }
   try {
@@ -77,8 +77,8 @@ export function decryptSessionData(
     // v1/không alg = XOR legacy (giữ tương thích ngược export cũ).
     const decrypted =
       alg === "aes-256-gcm"
-        ? decryptSessionTextSecure(wrapper.data, password)
-        : decryptSessionText(wrapper.data, password);
+        ? decryptSessionTextSecure(wrapper['data'], password)
+        : decryptSessionText(wrapper['data'], password);
     const parsed = JSON.parse(decrypted);
     if (
       typeof parsed !== "object" ||
@@ -105,14 +105,14 @@ export function validateAndBuildEntries(
   if (
     !sessionData ||
     typeof sessionData !== "object" ||
-    !sessionData.header
+    !sessionData['header']
   ) {
     throw new Error("Invalid session data: missing header");
   }
   const entries: FileEntry[] = [
-    sessionData.header as SessionHeader,
+    sessionData['header'] as SessionHeader,
   ];
-  entries.push(...((sessionData.entries as FileEntry[]) || []));
+  entries['push'](...((sessionData["entries"] as FileEntry[]) || []));
   return entries;
 }
 

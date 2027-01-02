@@ -41,14 +41,14 @@ export function deepMergeSettings(base: Settings, overrides: Settings): Settings
 export function migrateSettings(settings: Record<string, unknown>): Settings {
   // Migrate queueMode -> steeringMode
   if ("queueMode" in settings && !("steeringMode" in settings)) {
-    settings.steeringMode = settings.queueMode;
-    delete settings.queueMode;
+    settings['steeringMode'] = settings['queueMode'];
+    delete settings['queueMode'];
   }
 
   // Migrate legacy websockets boolean -> transport enum
-  if (!("transport" in settings) && typeof settings.websockets === "boolean") {
-    settings.transport = settings.websockets ? "websocket" : "sse";
-    delete settings.websockets;
+  if (!("transport" in settings) && typeof settings['websockets'] === "boolean") {
+    settings['transport'] = settings['websockets'] ? "websocket" : "sse";
+    delete settings['websockets'];
   }
 
   return settings;

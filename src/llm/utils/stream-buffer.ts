@@ -69,10 +69,14 @@ export class StreamBuffer {
     // Track latency for adaptive mode
     if (this.chunks.length > 1) {
       const lastIdx = this.chunks.length - 1;
-      const latency = this.chunks[lastIdx].timestamp - this.chunks[lastIdx - 1].timestamp;
-      this.totalLatency += latency;
-      this.chunkCount++;
-      this.avgLatency = this.totalLatency / this.chunkCount;
+      const last = this.chunks[lastIdx];
+      const prev = this.chunks[lastIdx - 1];
+      if (last !== undefined && prev !== undefined) {
+        const latency = last.timestamp - prev.timestamp;
+        this.totalLatency += latency;
+        this.chunkCount++;
+        this.avgLatency = this.totalLatency / this.chunkCount;
+      }
     }
 
     // Determine if should flush
@@ -197,7 +201,12 @@ export const providerBufferConfigs: Record<string, BufferConfig> = {
  * Get buffer config for provider
  */
 export function getProviderBufferConfig(provider: string): BufferConfig {
-  return providerBufferConfigs[provider.toLowerCase()] ?? providerBufferConfigs.default;
+  const fallback = providerBufferConfigs["default"];
+  const config = providerBufferConfigs[provider['toLowerCase']()] ?? fallback;
+  if (config === undefined) {
+    throw new Error(`Không có cấu hình buffer cho provider: ${provider}`);
+  }
+  return config;
 }
 
 /**

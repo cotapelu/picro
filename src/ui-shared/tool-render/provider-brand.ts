@@ -39,6 +39,7 @@ export function radiusShimmer(text: string, elapsedMs: number, theme?: ThemeLike
     const smooth = amount * amount * (SMOOTHSTEP_COEFFICIENT - 2 * amount);
     const from = RADIUS_COLORS[band];
     const to = RADIUS_COLORS[(band + 1) % RADIUS_COLORS.length];
+    if (from === undefined || to === undefined) break;
     result += foregroundAnsi(mixColors(from, to, smooth, "srgb"), mode) + char;
     index++;
   }

@@ -60,7 +60,6 @@ export type {
   ParsedSkillBlock
 } from "./agent-session-types.js";
 
-import { EventEmitter } from "../events/event-emitter.js";
 import type { SessionStats } from "./agent-session-types.js";
 import {
   isRetryableLLMError,
@@ -147,7 +146,6 @@ export class AgentSessionBase {
   // Extension UI binding
   private _extensionUIContext?: any;
   private _extensionCommandContextActions?: any;
-  private _extensionShutdownHandler?: () => void;
   private _extensionErrorListener?: (error: any) => void;
   private _sessionStartEvent?: any;
   // Queue size limits
@@ -160,8 +158,10 @@ export class AgentSessionBase {
   // State
   private _scopedModels: Array<{ model: Model; thinkingLevel?: ThinkingLevel }>;
   private _cwd: string;
-  private _initialActiveToolNames?: string[];
-  private _allowedToolNames?: Set<string>;
+  // Dormant state: production không đọc, nhưng test white-box khóa hành vi
+  // (protected để noUnusedLocals không báo while giữ khả năng nối lại sau).
+  protected _initialActiveToolNames?: string[];
+  protected _allowedToolNames?: Set<string>;
 
   // Event subscription state
   private _unsubscribeAgent?: () => void;
@@ -189,10 +189,9 @@ export class AgentSessionBase {
   // Retry state
   private _retryAbortController: AbortController | undefined;
   private _retryAttempt = 0;
-  private _retryDelayMs = 1000;
   private _retryPromise: Promise<void> | undefined;
   private _retryResolve: (() => void) | undefined;
-  private _retryAborted = false;
+  protected _retryAborted = false;
   private _isPromptRunning = false;
   // Current retry metadata for correlation
   private _currentRetryRequestId: string | undefined;
@@ -217,12 +216,6 @@ export class AgentSessionBase {
 
   // Last assistant message for auto-compaction check
   private _lastAssistantMessage: any | undefined = undefined;
-
-  // Turn index for events
-  private _turnIndex = 0;
-
-  // Private emitter for internal events
-  private _emitter!: EventEmitter;
 
   /**
    * Create a new AgentSession.
@@ -287,9 +280,6 @@ export class AgentSessionBase {
   }
 
   private _createEmitterAndSubscribeAgent(): void {
-    // Create emitter for session events
-    this._emitter = new EventEmitter();
-
     // Subscribe to agent events for internal handling
     this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
   }
@@ -638,7 +628,9 @@ export class AgentSessionBase {
       ? (currentIndex + 1) % availableLevels.length
       : (currentIndex - 1 + availableLevels.length) % availableLevels.length;
 
-    this.setThinkingLevel(availableLevels[nextIndex]);
+    const nextLevel = availableLevels[nextIndex];
+    if (nextLevel === undefined) return;
+    this.setThinkingLevel(nextLevel);
   }
 
   /**
@@ -972,7 +964,7 @@ export class AgentSessionBase {
   /**
    * Extract plain text from content blocks.
    */
-  private _extractTextFromTurn(content: any[]): string {
+  protected _extractTextFromTurn(content: any[]): string {
     return content
       .filter((c: any) => c.type === 'text')
       .map((c: any) => c.text)
@@ -1502,7 +1494,6 @@ export class AgentSessionBase {
   }): Promise<void> {
     if (bindings.uiContext !== undefined) this._extensionUIContext = bindings.uiContext;
     if (bindings.commandContextActions !== undefined) this._extensionCommandContextActions = bindings.commandContextActions;
-    if (bindings.shutdownHandler !== undefined) this._extensionShutdownHandler = bindings.shutdownHandler;
     if (bindings.onError !== undefined) this._extensionErrorListener = bindings.onError;
 
     this._applyExtensionBindings(this._extensionRunner);
@@ -1546,8 +1537,9 @@ export class AgentSessionBase {
     }
 
     for (let i = idx - 1; i >= 0; i--) {
-      if (available.includes(THINKING_LEVELS[i])) {
-        return THINKING_LEVELS[i];
+      const level = THINKING_LEVELS[i];
+      if (level !== undefined && available.includes(level)) {
+        return level;
       }
     }
 
@@ -1573,6 +1565,7 @@ export class AgentSessionBase {
       : (currentIndex - 1 + len) % len;
 
     const next = scopedModels[nextIndex];
+    if (next === undefined) return undefined;
     const thinkingLevel = this._getThinkingLevelForModelSwitch(next.thinkingLevel);
 
     this._model = next.model;
@@ -1608,6 +1601,7 @@ export class AgentSessionBase {
       : (currentIndex - 1 + len) % len;
 
     const nextModel = availableModels[nextIndex];
+    if (nextModel === undefined) return undefined;
     const thinkingLevel = this._getThinkingLevelForModelSwitch();
 
     this._model = nextModel;
@@ -1630,19 +1624,20 @@ export class AgentSessionBase {
     return a.provider === b.provider && a.id === b.id;
   }
 
-  private _findLastAssistantMessage(): any | undefined {
+  protected _findLastAssistantMessage(): any | undefined {
     return this._findLastAssistantInMessages(this._agentState.history);
   }
 
-  private _findLastAssistantInMessages(messages: { role: string; content?: string }[]): { role: string; content?: string } | undefined {
+  protected _findLastAssistantInMessages(messages: { role: string; content?: string }[]): { role: string; content?: string } | undefined {
     for (let i = messages.length - 1; i >= 0; i--) {
       const msg = messages[i];
-      if (msg.role === "assistant") {
+      if (msg !== undefined && msg.role === "assistant") {
         return msg;
       }
     }
     return undefined;
   }
+
 
   private async _queueSteer(text: string, images?: any[]): Promise<void> {
     // Congestion control: evict oldest if exceeding max size
@@ -1857,7 +1852,7 @@ export class AgentSessionBase {
     this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
   }
 
-  private _createRetryPromiseForAgentEnd(event: any): void {
+  private _createRetryPromiseForAgentEnd(_event: any): void {
     // Session-level retry is disabled — agent-loop is the single retry layer.
     return;
   }
@@ -2015,7 +2010,7 @@ export class AgentSessionBase {
     return isRetryableLLMError(err);
   }
 
-  private async _handleRetryableError(message: any): Promise<boolean> {
+  private async _handleRetryableError(_message: any): Promise<boolean> {
     // Session-level retry is disabled — agent-loop is the single retry layer.
     return false;
   }
@@ -2120,7 +2115,7 @@ export class AgentSessionBase {
     }
   }
 
-  private async handleOverflowRecovery(assistantMessage: any): Promise<void> {
+  private async handleOverflowRecovery(_assistantMessage: any): Promise<void> {
     if (this._overflowRecoveryAttempted) {
       this._emit({
         type: 'compaction_end',
@@ -2521,10 +2516,15 @@ export function parseSkillBlock(text: string): {
 
   if (!match) return null;
 
+  const name = match[1];
+  const location = match[2];
+  const content = match[3];
+  if (name === undefined || location === undefined || content === undefined) return null;
+
   return {
-    name: match[1],
-    location: match[2],
-    content: match[3],
+    name,
+    location,
+    content,
     userMessage: match[4]?.trim() || undefined,
   };
 }

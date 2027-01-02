@@ -220,6 +220,7 @@ export abstract class BaseTUI implements TUIInterface {
     if (event.type === "press" && event.button === "left") {
       for (let i = this.children.length - 1; i >= 0; i--) {
         const child = this.children[i];
+        if (child === undefined) continue;
         // Simple hit test - in reality would need layout info
         if (child.handleMouse) {
           const result = child.handleMouse(event);

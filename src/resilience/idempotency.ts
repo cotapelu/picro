@@ -50,7 +50,7 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
   private lock = new Map<string, Promise<void>>(); // per-key mutex for setIfAbsent
 
   // 24 hours in ms
-  private static readonly DEFAULT_TTL_MS = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
+//   private static readonly DEFAULT_TTL_MS = HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
   // 1 hour in ms
   private static readonly CLEANUP_INTERVAL_MS = MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
 

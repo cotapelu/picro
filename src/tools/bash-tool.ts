@@ -359,8 +359,8 @@ export function createBashHandler(cwd: string, options?: BashToolOptions): ToolH
   const maxBytes = options?.maxBytes ?? MAX_OUTPUT_BYTES;
   
   return async (args: Record<string, unknown>, context?: ToolContext) => {
-    const command = args.command as string;
-    const timeout = args.timeout as number | undefined;
+    const command = args['command'] as string;
+    const timeout = args['timeout'] as number | undefined;
     
     if (!command || typeof command !== "string") {
       throw new Error("command is required");

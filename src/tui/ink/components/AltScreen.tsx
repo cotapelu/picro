@@ -68,7 +68,9 @@ function handleAltScreenMouseEvent(data: string): boolean {
 function handleAltScreenWheelEvent(data: string): boolean {
   const match = /^\x1b\[<(\d+);(\d+);(\d+)[Mm]$/.exec(data);
   if (!match) return false;
-  const button = parseInt(match[1], 10);
+  const buttonRaw = match[1];
+  if (buttonRaw === undefined) return false;
+  const button = parseInt(buttonRaw, 10);
   if ((button & MOUSE_WHEEL_BUTTON_MASK) === 0) return false;
   const direction = button & 3;
   if (direction !== 0 && direction !== 1) return false;

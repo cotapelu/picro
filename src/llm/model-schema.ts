@@ -129,13 +129,13 @@ export function validateModel(model: Record<string, unknown>) {
   validateRequiredFields(model, errors);
 
   // reasoning
-  validateReasoning(model.reasoning, errors);
+  validateReasoning(model["reasoning"], errors);
 
   // input modalities
-  validateInputModalities(model.input, errors, warnings);
+  validateInputModalities(model["input"], errors, warnings);
 
   // cost
-  validateCost(model.cost, errors, warnings);
+  validateCost(model["cost"], errors, warnings);
 
   // contextWindow, maxTokens
   for (const field of ["contextWindow", "maxTokens"]) {
@@ -146,20 +146,20 @@ export function validateModel(model: Record<string, unknown>) {
   }
 
   // promptCache
-  validatePromptCache(model.promptCache, errors);
+  validatePromptCache(model["promptCache"], errors);
 
   // promptCacheRetention
-  if (model.promptCacheRetention !== undefined && !["short", "long"].includes(model.promptCacheRetention as string)) {
-    errors.push({ field: "promptCacheRetention", message: "must be 'short' or 'long'", value: model.promptCacheRetention });
+  if (model["promptCacheRetention"] !== undefined && !["short", "long"].includes(model["promptCacheRetention"] as string)) {
+    errors.push({ field: "promptCacheRetention", message: "must be 'short' or 'long'", value: model["promptCacheRetention"] });
   }
 
-  validateInputLimits(model.inputLimits, errors);
-  validateCostTiers(model.costTiers, errors);
-  validateSessionAffinityFormat(model.sessionAffinityFormat, errors);
-  validateThinkingBudgetField(model.thinkingBudgetField, errors);
-  validateThinkingLevelMap(model.thinkingLevelMap, errors, warnings);
-  validateCompat(model.compat, errors);
-  validateHeaders(model.headers, errors);
+  validateInputLimits(model["inputLimits"], errors);
+  validateCostTiers(model["costTiers"], errors);
+  validateSessionAffinityFormat(model["sessionAffinityFormat"], errors);
+  validateThinkingBudgetField(model["thinkingBudgetField"], errors);
+  validateThinkingLevelMap(model["thinkingLevelMap"], errors, warnings);
+  validateCompat(model["compat"], errors);
+  validateHeaders(model["headers"], errors);
 
   return { valid: errors.length === 0, errors, warnings };
 }
@@ -168,12 +168,12 @@ function validateInputLimits(limits: unknown, errors: { field: string; message: 
   if (limits !== undefined) {
     const l = limits as Record<string, unknown>;
     if (l && typeof l === "object") {
-      const maxReqVal = l.maxRequestBytes;
+      const maxReqVal = l["maxRequestBytes"];
       if (maxReqVal !== undefined && (typeof maxReqVal !== "number" || maxReqVal <= 0 || !Number.isFinite(maxReqVal))) {
         errors.push({ field: "inputLimits.maxRequestBytes", message: "must be a positive number", value: maxReqVal });
       }
-      if (l.images !== undefined) {
-        const imgLimits = l.images as Record<string, unknown>;
+      if (l["images"] !== undefined) {
+        const imgLimits = l["images"] as Record<string, unknown>;
         if (imgLimits && typeof imgLimits === "object") {
           for (const key of ["maxPerMessage", "maxPerRequest"]) {
             const val = imgLimits[key];
@@ -181,8 +181,8 @@ function validateInputLimits(limits: unknown, errors: { field: string; message: 
               errors.push({ field: `inputLimits.images.${key}`, message: "must be a positive integer", value: val });
             }
           }
-          if (imgLimits.resize !== undefined) {
-            const resize = imgLimits.resize as Record<string, unknown>;
+          if (imgLimits["resize"] !== undefined) {
+            const resize = imgLimits["resize"] as Record<string, unknown>;
             if (resize && typeof resize === "object") {
               for (const key of ["maxWidth", "maxHeight", "maxBytes"]) {
                 const val = resize[key];
@@ -190,7 +190,7 @@ function validateInputLimits(limits: unknown, errors: { field: string; message: 
                   errors.push({ field: `inputLimits.images.resize.${key}`, message: "must be a positive number", value: val });
                 }
               }
-              const q = resize.jpegQuality;
+              const q = resize["jpegQuality"];
               if (q !== undefined && typeof q === "number" && (!Number.isInteger(q) || q < 1 || q > 100)) {
                 errors.push({ field: "inputLimits.images.resize.jpegQuality", message: "must be integer 1-100", value: q });
               }
@@ -212,7 +212,7 @@ function validateCostTiers(tiers: unknown, errors: { field: string; message: str
         if (!tier || typeof tier !== "object") {
           errors.push({ field: `costTiers[${i}]`, message: "must be an object", value: tier });
         } else {
-          const tierVal = tier.inputTokensAbove;
+          const tierVal = tier["inputTokensAbove"];
           if (typeof tierVal !== "number" || tierVal <= 0 || !Number.isFinite(tierVal)) {
             errors.push({ field: `costTiers[${i}].inputTokensAbove`, message: "must be a positive number", value: tierVal });
           }
@@ -297,13 +297,13 @@ function validateCost(val: unknown, errors: { field: string; message: string; va
     const cost = val as Record<string, unknown>;
     const rateErrors = validateCostRates(cost, "cost");
     if (rateErrors.length > 0) errors.push(...rateErrors);
-    if (Array.isArray(cost.tiers)) {
-      for (let i = 0; i < cost.tiers.length; i++) {
-        const tier = cost.tiers[i] as Record<string, unknown>;
+    if (Array.isArray(cost["tiers"])) {
+      for (let i = 0; i < cost["tiers"].length; i++) {
+        const tier = cost["tiers"][i] as Record<string, unknown>;
         if (!tier || typeof tier !== "object") {
           errors.push({ field: `cost.tiers[${i}]`, message: "must be an object", value: tier });
         } else {
-          const tierVal = tier.inputTokensAbove;
+          const tierVal = tier["inputTokensAbove"];
           if (typeof tierVal !== "number" || tierVal <= 0 || !Number.isFinite(tierVal)) {
             errors.push({ field: `cost.tiers[${i}].inputTokensAbove`, message: "must be a positive number", value: tierVal });
           }
@@ -311,9 +311,9 @@ function validateCost(val: unknown, errors: { field: string; message: string; va
           if (tierRateErrors.length > 0) errors.push(...tierRateErrors);
         }
       }
-      const tiers = cost.tiers as Array<{ inputTokensAbove: number }>;
+      const tiers = cost["tiers"] as Array<{ inputTokensAbove: number }>;
       for (let i = 1; i < tiers.length; i++) {
-        if (tiers[i].inputTokensAbove <= tiers[i - 1].inputTokensAbove) {
+        if (tiers[i]!.inputTokensAbove <= tiers[i - 1]!.inputTokensAbove) {
           warnings.push({ field: `cost.tiers[${i}]`, message: "tiers should be sorted by inputTokensAbove ascending", value: tiers[i] });
         }
       }

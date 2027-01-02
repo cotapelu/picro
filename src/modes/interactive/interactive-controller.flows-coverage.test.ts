@@ -1211,23 +1211,32 @@ describe('InteractiveController — settings table', () => {
       'clearOnShrink',
       'showHardwareCursor',
     ];
-    for (const id of ids) c.updateSetting(id, 'bật');
+    // Các hàng enum phải nhận giá trị nằm trong danh sách guard
+    // (isThinkingLevel/isQueueMode/isDoubleEscapeAction/isTransport); các hàng còn lại nhận 'bật'.
+    const enumValues: Record<string, string> = {
+      defaultThinkingLevel: 'high',
+      steeringMode: 'all',
+      followUpMode: 'all',
+      doubleEscapeAction: 'fork',
+      transport: 'sse',
+    };
+    for (const id of ids) c.updateSetting(id, enumValues[id] ?? 'bật');
 
     // Boolean-ish rows receive a real boolean, numbers receive a parsed int.
     expect(calls.setTheme).toEqual(['bật']);
     expect(calls.setHideThinkingBlock).toEqual([true]);
     expect(calls.setCompactionEnabled).toEqual([true]);
-    expect(calls.setDefaultThinkingLevel).toEqual(['bật']);
+    expect(calls.setDefaultThinkingLevel).toEqual(['high']);
     expect(calls.setDefaultProvider).toEqual(['bật']);
-    expect(calls.setSteeringMode).toEqual(['bật']);
-    expect(calls.setFollowUpMode).toEqual(['bật']);
-    expect(calls.setDoubleEscapeAction).toEqual(['bật']);
+    expect(calls.setSteeringMode).toEqual(['all']);
+    expect(calls.setFollowUpMode).toEqual(['all']);
+    expect(calls.setDoubleEscapeAction).toEqual(['fork']);
     expect(calls.setEditorPaddingX).toEqual([1]); // 'bật' is not a number → documented default
     expect(calls.setAutocompleteMaxVisible).toEqual([8]);
     expect(calls.setImageWidthCells).toEqual([60]);
     expect(calls.setAutocompleteProvider).toEqual(['bật']);
     expect(calls.setShellPath).toEqual(['bật']);
-    expect(calls.setTransport).toEqual(['bật']);
+    expect(calls.setTransport).toEqual(['sse']);
     expect(calls.setClearOnShrink).toEqual([true]);
     expect(calls.setShowHardwareCursor).toEqual([true]);
     expect(Object.keys(calls).sort()).toEqual([...setters].sort());

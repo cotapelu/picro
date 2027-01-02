@@ -45,7 +45,7 @@ const HelpBody: React.FC = () => (
 
 const ThinkingBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => {
   const levels = ["off", "minimal", "low", "medium", "high", "xhigh"];
-  const current = props?.current ?? "medium";
+  const current = props?.["current"] ?? "medium";
   return (
     <Box flexDirection="column">
       <Text bold>{fg("accent", "Cấp độ suy nghĩ")}</Text>
@@ -65,26 +65,26 @@ const LoginBody: React.FC = () => (
 
 const ConfirmBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => (
   <Box flexDirection="column">
-    <Text bold>{fg("warning", props?.title ?? "Xác nhận")}</Text>
-    <Text>{fg("text", props?.message ?? "")}</Text>
+    <Text bold>{fg("warning", props?.["title"] ?? "Xác nhận")}</Text>
+    <Text>{fg("text", props?.["message"] ?? "")}</Text>
   </Box>
 );
 
 const SettingsBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => (
   <Box flexDirection="column">
     <Text bold>{fg("accent", "Cài đặt")}</Text>
-    <Text>{fg("muted", "Chủ đề: ")}{fg("text", props?.theme ?? "mặc định")}</Text>
+    <Text>{fg("muted", "Chủ đề: ")}{fg("text", props?.["theme"] ?? "mặc định")}</Text>
     <Text>
       {fg("muted", "Công cụ tắt: ")}
-      {fg("text", (props?.disabledTools ?? []).join(", ") || "không")}
+      {fg("text", (props?.["disabledTools"] ?? []).join(", ") || "không")}
     </Text>
-    <Text>{fg("muted", "Nhà cung cấp: ")}{fg("text", props?.defaultProvider ?? "chưa đặt")}</Text>
-    <Text>{fg("muted", "Mô hình: ")}{fg("text", props?.defaultModel ?? "chưa đặt")}</Text>
+    <Text>{fg("muted", "Nhà cung cấp: ")}{fg("text", props?.["defaultProvider"] ?? "chưa đặt")}</Text>
+    <Text>{fg("muted", "Mô hình: ")}{fg("text", props?.["defaultModel"] ?? "chưa đặt")}</Text>
   </Box>
 );
 
 const SessionListBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => {
-  const sessions: Array<{ id: string; cwd?: string }> = props?.sessions ?? [];
+  const sessions: Array<{ id: string; cwd?: string }> = props?.["sessions"] ?? [];
   return (
     <Box flexDirection="column">
       <Text bold>{fg("accent", "Chọn phiên")}</Text>
@@ -102,11 +102,11 @@ const SessionListBody: React.FC<{ props?: Record<string, any> }> = ({ props }) =
 };
 
 const ModelListBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => {
-  const models: Array<{ id: string; provider: string }> = props?.models ?? [];
+  const models: Array<{ id: string; provider: string }> = props?.["models"] ?? [];
   return (
     <Box flexDirection="column">
       <Text bold>{fg("accent", "Chọn mô hình")}</Text>
-      <Text>{fg("muted", "Hiện tại: ")}{fg("text", props?.current ?? "chưa có")}</Text>
+      <Text>{fg("muted", "Hiện tại: ")}{fg("text", props?.["current"] ?? "chưa có")}</Text>
       {models.length ? (
         models.map((m) => (
           <Text key={`${m.provider}/${m.id}`}>
@@ -122,7 +122,7 @@ const ModelListBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => 
 
 const ThemeListBody: React.FC<{ props?: Record<string, any> }> = ({ props }) => {
   const themes = ["dark", "light", "matrix"];
-  const current = props?.current ?? "dark";
+  const current = props?.["current"] ?? "dark";
   return (
     <Box flexDirection="column">
       <Text bold>{fg("accent", "Chọn chủ đề")}</Text>
