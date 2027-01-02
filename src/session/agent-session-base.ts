@@ -36,6 +36,8 @@ import { Agent } from "../agent/agent.js";
 import { AgentSessionToolingPart } from "./agent-session-tooling-part.js";
 // Iteration 130e slice 4b: tree navigation → agent-session-tree.ts (deps-bag functions).
 import { navigateTreeTo, type NavigateTreeOptions, type NavigateTreeResult } from "./agent-session-tree.js";
+// Iteration 130f slice 4c: compaction → agent-session-compaction.ts (deps-bag functions).
+import { compactSession, checkCompaction, runAutoCompaction as runAutoCompactionModule, type CompactionDeps } from "./agent-session-compaction.js";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../runtime/auth-guidance.js";
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "./model-registry.js";
@@ -45,14 +47,7 @@ import { PerformanceTracker } from "../runtime/performance-tracker.js";
 import type { SessionManager, SessionTreeNode } from "../session/session-manager.js";
 import type { SettingsManager } from "../runtime/settings-manager.js";
 import type { ResourceLoader } from "../runtime/resource-loader.js";
-import {
-  estimateContextUsage,
-  shouldCompact,
-  prepareCompaction,
-  compact as performCompaction,
-  calculateContextTokens,
-} from "../session/compaction.js";
-import { isContextOverflow } from "../agent/pi-ai-shim.js";
+import { estimateContextUsage } from "../session/compaction.js";
 
 // Re-export types
 export type { AgentSessionEventListener, AgentSessionConfig } from "./agent-session-types.js";
@@ -108,15 +103,6 @@ import {
  * - Compaction and memory management
  * - Event subscription
  */
-type AutoCompactionInput =
-  | { ok: false }
-  | {
-      ok: true;
-      preparation: NonNullable<ReturnType<typeof prepareCompaction>>;
-      model: Model;
-      auth: { apiKey: string; headers?: Record<string, string> };
-    };
-
 /** Input config của AgentSession constructor (extracted type — iter 130 slice 2). */
 type AgentSessionInitConfig = {
   agent: Agent;
@@ -136,6 +122,9 @@ type AgentSessionInitConfig = {
 };
 
 export class AgentSessionBase extends AgentSessionToolingPart {
+
+  /** Iteration 130f slice 4c: compaction deps bag (gán trong _initFromConfig). */
+  private _compactionDeps!: CompactionDeps;
 
   /**
    * Create a new AgentSession.
@@ -187,7 +176,55 @@ export class AgentSessionBase extends AgentSessionToolingPart {
     if (typeof this.agent.setSystemPrompt === 'function') {
       this.agent.setSystemPrompt(this._baseSystemPrompt);
     }
+
+    this._compactionDeps = this._buildCompactionDeps();
   }
+
+
+  /** Iteration 130f slice 4c: compaction body → agent-session-compaction.ts (deps bag). */
+  async compact(): Promise<void> {
+    return compactSession(this._compactionDeps);
+  }
+
+  private async _checkCompaction(assistantMessage: any, skipAbortedCheck = true): Promise<void> {
+    return checkCompaction(this._compactionDeps, assistantMessage, skipAbortedCheck);
+  }
+
+  /** Iteration 130f slice 4c: body → agent-session-compaction.ts. Delegate giữ
+   *  white-box test seam (tests spy/replace session._runAutoCompaction ×16). */
+  private async _runAutoCompaction(reason: 'overflow' | 'threshold', willRetry: boolean): Promise<void> {
+    return runAutoCompactionModule(this._compactionDeps, reason, willRetry);
+  }
+
+  /** Iteration 130f slice 4c: compaction deps bag — getters vì _model/_agentState
+   *  mutate sau construction; abort controllers + overflow flag get/set. Tách
+   *  method vì _initFromConfig vượt gate 50 dòng khi thêm wiring. */
+  private _buildCompactionDeps(): CompactionDeps {
+    return {
+      sessionManager: this.sessionManager,
+      settingsManager: this.settingsManager,
+      modelRegistry: this.modelRegistry,
+      config: this._config,
+      agent: this.agent,
+      emit: (event) => this._emit(event),
+      getModel: () => this.model,
+      getThinkingLevel: () => this.thinkingLevel,
+      isCompacting: () => this.isCompacting,
+      isStreaming: () => this.isStreaming,
+      getAgentState: () => this._agentState,
+      getCompactionAbortController: () => this._compactionAbortController,
+      setCompactionAbortController: (c) => { this._compactionAbortController = c; },
+      getAutoCompactionAbortController: () => this._autoCompactionAbortController,
+      setAutoCompactionAbortController: (c) => { this._autoCompactionAbortController = c; },
+      getOverflowRecoveryAttempted: () => this._overflowRecoveryAttempted,
+      setOverflowRecoveryAttempted: (v) => { this._overflowRecoveryAttempted = v; },
+      disconnectFromAgent: () => this._disconnectFromAgent(),
+      reconnectToAgent: () => this._reconnectToAgent(),
+      abort: () => this.abort(),
+      runAutoCompaction: (reason, willRetry) => this._runAutoCompaction(reason, willRetry),
+    };
+  }
+
 
   private _createEmitterAndSubscribeAgent(): void {
     // Subscribe to agent events for internal handling
@@ -413,78 +450,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * Manually trigger compaction.
    * Summarizes older conversation entries to keep context within limits.
    */
-  async compact(): Promise<void> {
-    if (this.isCompacting) return;
-
-    const compactionConfig = this._config.compaction ?? {};
-    const enabled = compactionConfig.enabled !== false;
-    if (!enabled) return;
-
-    this._disconnectFromAgent();
-    this.abort();
-    this._compactionAbortController = new AbortController();
-    this._emit({ type: 'compaction_start', reason: 'manual' });
-
-    try {
-      await this._compactWithModel();
-    } catch (error: any) {
-      if (this._compactionAbortController?.signal.aborted) {
-        this._emit({ type: 'compaction_end', reason: 'manual', result: undefined, aborted: true, willRetry: false });
-      } else {
-        this._emit({ type: 'compaction_end', reason: 'manual', result: undefined, aborted: false, willRetry: false, errorMessage: error.message });
-        throw error;
-      }
-    } finally {
-      this._compactionAbortController = undefined;
-      this._reconnectToAgent();
-    }
-  }
-
-  private async _compactWithModel(): Promise<void> {
-    const model = this._model;
-    if (!model) throw new Error('No model selected for compaction');
-
-    const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
-    if (!auth.ok || !auth.apiKey) throw new Error(`No API key for ${model.provider}/${model.id}`);
-
-    const entries = this.sessionManager.getBranch();
-    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
-
-    const preparation = prepareCompaction(entries, settings);
-    if (!preparation) {
-      this._emit({ type: 'compaction_end', reason: 'manual', result: undefined, aborted: false, willRetry: false });
-      return;
-    }
-
-    const result = await performCompaction(
-      preparation,
-      model,
-      auth.apiKey,
-      auth.headers,
-      undefined,
-      this._compactionAbortController?.signal,
-      this.thinkingLevel
-    );
-
-    this.sessionManager.appendCompaction(
-      result.summary,
-      result.firstKeptEntryId,
-      result.tokensBefore,
-      result.details,
-      false
-    );
-
-    const sessionContext = this.sessionManager.buildSessionContext();
-    this._agentState.history = sessionContext.messages;
-
-    this._emit({
-      type: 'compaction_end',
-      reason: 'manual',
-      result: { summary: result.summary, tokensBefore: result.tokensBefore, entriesAdded: 1 },
-      aborted: false,
-      willRetry: false,
-    });
-  }
 
   /**
    * Extract plain text from content blocks.
@@ -931,224 +896,12 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * Check if auto-compaction should run based on context usage or overflow.
    * Called after agent_end.
    */
-  private async _checkCompaction(assistantMessage: any, skipAbortedCheck = true): Promise<void> {
-    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
-    if (!settings.enabled) return;
-
-    // Skip if aborted (user cancelled) unless explicitly checking
-    if (skipAbortedCheck && assistantMessage.stopReason === 'aborted') return;
-
-    const contextWindow = this._model?.contextWindow ?? 0;
-
-    // Skip overflow check if message from different model
-    const sameModel = this._model && assistantMessage.provider === this._model.provider && assistantMessage.model === this._model.id;
-
-    // Skip if this assistant message is older than the latest compaction boundary
-    const compactionEntry = this.sessionManager.getLatestCompactionEntry(this.sessionManager.getBranch());
-    const assistantIsFromBeforeCompaction = compactionEntry && assistantMessage.timestamp <= new Date(compactionEntry.timestamp).getTime();
-    if (assistantIsFromBeforeCompaction) return;
-
-    // Case 1: Overflow - LLM returned context overflow error
-    if (sameModel && isContextOverflow(assistantMessage, contextWindow)) {
-      await this.handleOverflowRecovery(assistantMessage);
-      return;
-    }
-
-    // Case 2: Threshold - context size approaching limit
-    let contextTokens: number;
-    if (assistantMessage.stopReason === 'error') {
-      // Estimate from all messages since no usage data
-      const estimate = estimateContextUsage(this._agentState.history);
-      if (estimate.lastUsageIndex === null) return; // No usage at all
-      // Verify usage is after latest compaction
-      if (compactionEntry && estimate.lastUsageIndex !== null) {
-        const usageMsg = this._agentState.history[estimate.lastUsageIndex];
-        if (usageMsg.role === 'assistant' && usageMsg.timestamp <= new Date(compactionEntry.timestamp).getTime()) {
-          return; // Usage is stale (pre-compaction)
-        }
-      }
-      contextTokens = estimate.tokens;
-    } else {
-      contextTokens = calculateContextTokens(assistantMessage.usage);
-    }
-
-    if (shouldCompact(contextTokens, contextWindow, settings)) {
-      await this._runAutoCompaction('threshold', false);
-    }
-  }
-
-  private async handleOverflowRecovery(_assistantMessage: any): Promise<void> {
-    if (this._overflowRecoveryAttempted) {
-      this._emit({
-        type: 'compaction_end',
-        reason: 'overflow',
-        result: undefined,
-        aborted: false,
-        willRetry: false,
-        errorMessage: 'Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.',
-      });
-      return;
-    }
-
-    this._overflowRecoveryAttempted = true;
-    // Remove error message from agent state (it remains in session history)
-    const messages = this._agentState.history;
-    if (messages.length > 0 && messages[messages.length - 1].role === 'assistant') {
-      this._agentState.history = messages.slice(0, -1);
-    }
-
-    await this._runAutoCompaction('overflow', true);
-  }
 
   /**
    * Run auto-compaction with given reason.
    * @param reason 'overflow' | 'threshold'
    * @param willRetry If true, calls agent.continue() after compaction
    */
-  private async _runAutoCompaction(reason: 'overflow' | 'threshold', willRetry: boolean): Promise<void> {
-    if (this.isCompacting) return;
-
-    this._emit({ type: 'compaction_start', reason });
-    this._autoCompactionAbortController = new AbortController();
-
-    try {
-      const input = await this._resolveAutoCompactionInput(reason, willRetry);
-      if (!input.ok) return;
-      const { preparation, model, auth } = input;
-
-      const compactResult = await this._callAutoCompactionModel(
-        preparation,
-        model,
-        auth.apiKey,
-        this._autoCompactionAbortController.signal,
-        auth.headers
-      );
-
-      await this._applyAutoCompactionResult(reason, willRetry, compactResult);
-
-      this._scheduleAutoCompactionRecovery(willRetry);
-    } catch (error: any) {
-      const errorMessage = error instanceof Error ? error.message : 'compaction failed';
-      this._emit({
-        type: 'compaction_end',
-        reason,
-        result: undefined,
-        aborted: false,
-        willRetry,
-        errorMessage: reason === 'overflow' ? `Context overflow recovery failed: ${errorMessage}` : `Auto-compaction failed: ${errorMessage}`,
-      });
-    } finally {
-      this._autoCompactionAbortController = undefined;
-    }
-  }
-
-  private async _resolveAutoCompactionInput(
-    reason: 'overflow' | 'threshold',
-    willRetry: boolean,
-  ): Promise<AutoCompactionInput> {
-    const entries = this.sessionManager.getBranch();
-    const settings = this.settingsManager.getCompactionSettingsForModel(this._model);
-
-    const model = this._model;
-    if (!model) {
-      this._emitAutoCompactionUnavailableEnd(reason, willRetry);
-      return { ok: false };
-    }
-
-    const auth = await this.modelRegistry.getApiKeyAndHeaders(model);
-    if (!auth.ok || !auth.apiKey) {
-      this._emitAutoCompactionUnavailableEnd(reason, willRetry);
-      return { ok: false };
-    }
-
-    const preparation = prepareCompaction(entries, settings);
-    if (!preparation) {
-      this._emitAutoCompactionUnavailableEnd(reason, willRetry);
-      return { ok: false };
-    }
-
-    return { ok: true, preparation, model, auth: { apiKey: auth.apiKey, headers: auth.headers } };
-  }
-
-  private _emitAutoCompactionUnavailableEnd(reason: 'overflow' | 'threshold', willRetry: boolean): void {
-    this._emit({
-      type: 'compaction_end',
-      reason,
-      result: undefined,
-      aborted: false,
-      willRetry,
-    });
-  }
-
-  private async _callAutoCompactionModel(
-    preparation: NonNullable<ReturnType<typeof prepareCompaction>>,
-    model: Model,
-    apiKey: string,
-    signal: AbortSignal,
-    headers?: Record<string, string>,
-  ): Promise<Awaited<ReturnType<typeof performCompaction>>> {
-    // Call compact (calls LLM via performCompaction)
-    return performCompaction(
-      preparation,
-      model,
-      apiKey,
-      headers,
-      undefined,
-      signal,
-      this.thinkingLevel
-    );
-  }
-
-  private async _applyAutoCompactionResult(
-    reason: 'overflow' | 'threshold',
-    willRetry: boolean,
-    compactResult: Awaited<ReturnType<typeof performCompaction>>,
-  ): Promise<void> {
-    // Append compaction entry to session
-    this.sessionManager.appendCompaction(
-      compactResult.summary,
-      compactResult.firstKeptEntryId,
-      compactResult.tokensBefore,
-      compactResult.details,
-      false // fromExtension
-    );
-
-    // Update compaction metrics via AgentLoop
-    const tokensSaved = compactResult.tokensBefore - compactResult.tokensAfter;
-    this.agent?.getRunner()?.recordCompaction(tokensSaved);
-
-    // Rebuild agent state messages from session
-    const sessionContext = this.sessionManager.buildSessionContext();
-    this._agentState.history = sessionContext.messages;
-
-    this._emit({
-      type: 'compaction_end',
-      reason,
-      result: {
-        summary: compactResult.summary,
-        tokensBefore: compactResult.tokensBefore,
-        entriesAdded: 1,
-      },
-      aborted: false,
-      willRetry,
-    });
-  }
-
-  private _scheduleAutoCompactionRecovery(willRetry: boolean): void {
-    if (willRetry) {
-      // Remove any error message that triggered overflow (already done above, but double-check)
-      this._resumeAgentAfterCompaction();
-    } else if (this.isStreaming) {
-      // Kick the loop if queued messages exist
-      this._resumeAgentAfterCompaction();
-    }
-  }
-
-  private _resumeAgentAfterCompaction(): void {
-    setTimeout(() => {
-      this.agent.resume().catch(() => { /* fire-and-forget: lỗi resume được agent tự log/xử lý nội bộ */ });
-    }, 0);
-  }
 
   // =========================================================================
   // Additional Interface Methods (for TUI compatibility)

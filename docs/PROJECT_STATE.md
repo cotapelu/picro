@@ -476,3 +476,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 130c (slice 3/5): agent-session-base.ts 2128 → **1731** — tách `agent-session-tooling-part.ts` (433: 27 methods tools + models/thinking + extensions; chain Base ← ToolingPart ← StatePart; refs-analysis ZERO Base-only refs). Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (421 files); audit:any 306. Còn: slice 4 (events/compaction/tree flat modules — deps-bag ~15-20 member/cluster, rủi ro cao nhất) + slice 5 (base surgery).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 130f (slice 4c/5): agent-session-base.ts 1297 → **1050** — compaction (11 methods) → `agent-session-compaction.ts` (369, deps-bag 21 entries). SEAM BUG fixed: tests spy `session._runAutoCompaction` (×16) — module call phải qua instance delegate + deps callback (refs-analysis không bắt được seam; test fail bắt được). Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (423 files); audit:any 306. Còn 4d/4e: events (~180, nhiều seams nhất) + prompt (~96) + getSessionStats (~49) → base ~400 + bỏ suppression.*

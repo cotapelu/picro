@@ -482,3 +482,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Workflow validated:** refs-analysis per-method TRƯỚC khi chia cluster quyết định move-strategy: cluster self-contained-trong-StatePart-members (queue/retry/bash) → move trực tiếp không deps-bag; chỉ cluster có cross-edge thật (events/compaction/prompt) mới cần flat module + deps-bag.
 - **Recovery:** script sinh code sai → `git checkout -- <files>` về HEAD sạch (chưa commit) — không mất work, slice 3 (đã commit) verify an toàn qua full file inspection.
 - **Verification:** session 1048/1048; full suite 5285/0; check exit 0.
+
+## Update (Iteration 130f - 2027-01-02) — compaction extraction + SEAM lesson
+
+- **SEAM LESSON (codify — bắt buộc cho 4d/4e):** refs-analysis `this.X` KHÔNG phát hiện white-box test seams — tests spy/replace methods qua `vi.spyOn(session as any, '_method')` hoặc `(session as any)._method = mock`. Call trong module PHẢI đi qua instance (deps callback trỏ về delegate method) nếu method đó nằm trong seam list. Cách phát hiện seam: `grep -n "spyOn\|as any)\._[A-Za-z]* =" src/session/*.test.ts` cross-reference với cluster methods. (Incident: 22 test fail vì _runAutoCompaction bị module call bypass; fix = delegate + callback.)
+- **Narrowing rule:** property narrowing (`this._model` trong `&&` chain, sau assignment) KHÔNG survive thay bằng getter call (`deps.getModel()`) / deps setter — dùng local var + guard tường minh khi transform.
+- **Script hygiene:** def-line rewrite phải sinh `export [async] function NAME(` — KHÔNG `export private/public` (invalid); method không modifier (public implicit) phải handle riêng; kiểm tra `deps:` param duplication sau fix pass.
+- **Verification:** session 1048/1048; full suite 5285/0; check exit 0.
