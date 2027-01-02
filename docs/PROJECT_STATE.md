@@ -468,3 +468,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 130 (slice 1/5): agent-session-base.ts 2563 → **2393** — tách `agent-session-helpers.ts` (339: 13 pure functions + 5 parameterized + 3 constants); 18 delegate methods giữ white-box tests nguyên vẹn. Kiến trúc 5 slice còn lại ghi trong TODO.md (StatePart/ToolingPart/compaction+tree+events flat modules/base surgery). Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (419 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 130b (slice 2/5): agent-session-base.ts 2393 → **2128** — tách `agent-session-state-part.ts` (324: 5 core deps readonly qua ctor + ~45 fields + 23 getters/_agentState/_emit/performance); constructor → super(deps) + `_initFromConfig`. Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (420 files); audit:any 306.*

@@ -22,6 +22,9 @@ import { buildSystemPrompt } from "../runtime/system-prompt.js";
 import type { SettingsManager } from "../runtime/settings-manager.js";
 import type { ResourceLoader } from "../runtime/resource-loader.js";
 
+/** Session event listener type (shared: state part + base). */
+export type SessionEventListener = (event: any) => void;
+
 export const DEFAULT_THINKING_LEVEL: ThinkingLevel = "medium";
 
 export const THINKING_LEVELS: ThinkingLevel[] = [

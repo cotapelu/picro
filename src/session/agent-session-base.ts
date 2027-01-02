@@ -23,15 +23,17 @@
 
 import { randomUUID } from "node:crypto";
 import type {
-  AgentRuntimeState,
   ThinkingLevel,
   ConversationTurn,
   ToolDefinition
 } from "../agent/types.js";
 import { Agent } from "../agent/agent.js";
+// Iteration 130 slice 2: state/getters/_agentState/_emit/performance moved to
+// agent-session-state-part.ts (AgentSessionStatePart) — instance members nằm
+// trên instance nên test white-box `as any` không vỡ (pattern iter 128/129).
+import { AgentSessionStatePart } from "./agent-session-state-part.js";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../runtime/auth-guidance.js";
 import type { AgentTool } from "./agent-types.js";
-import { PerformanceTracker } from "../runtime/performance-tracker.js";
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "./model-registry.js";
 
@@ -71,6 +73,7 @@ import { isRetryableLLMError } from "../agent/retry-policy.js";
 // Iteration 130: pure helpers + constants moved to agent-session-helpers.ts
 // (behavior-preserving; class delegates — pattern iter 128/129).
 import {
+  type SessionEventListener,
   extractTextFromTurn,
   getUserMessageText,
   extractUserMessageText,
@@ -88,7 +91,6 @@ import {
   resolveThinkingLevelForModelSwitch,
   emitQueueUpdateTo,
   convertAgentEventToExtensionEvent,
-  DEFAULT_THINKING_LEVEL,
   THINKING_LEVELS,
   THINKING_LEVELS_WITH_XHIGH,
 } from "./agent-session-helpers.js";
@@ -100,11 +102,6 @@ import {
 // ============================================================================
 // Helper Types
 // ============================================================================
-
-/**
- * Session event listener type
- */
-type SessionEventListener = (event: any) => void;
 
 // ============================================================================
 // AgentSession Class
@@ -138,124 +135,54 @@ interface TreeNavigationHookOutcome {
   label?: string;
 }
 
-export class AgentSessionBase {
-  // Core dependencies
-  readonly agent: Agent;
-  readonly sessionManager: SessionManager;
-  readonly settingsManager: SettingsManager;
-  readonly resourceLoader: ResourceLoader;
-  readonly modelRegistry: ModelRegistry;
+/** Input config của AgentSession constructor (extracted type — iter 130 slice 2). */
+type AgentSessionInitConfig = {
+  agent: Agent;
+  sessionManager: SessionManager;
+  settingsManager: SettingsManager;
+  cwd: string;
+  scopedModels?: Array<{ model: Model; thinkingLevel?: ThinkingLevel }>;
+  resourceLoader: ResourceLoader;
+  customTools?: ToolDefinition[];
+  modelRegistry: ModelRegistry;
+  initialActiveToolNames?: string[];
+  allowedToolNames?: string[];
+  extensionRunner?: any;
+  maxSteeringQueueSize?: number;
+  maxFollowUpQueueSize?: number;
+  enablePerformanceTracking?: boolean;
+};
 
-  // Config (subset of AgentSessionConfig)
-  private _config: any;
-  // Extension runner
-  private _extensionRunner?: any;
-  // Extension UI binding
-  private _extensionUIContext?: any;
-  private _extensionCommandContextActions?: any;
-  private _extensionErrorListener?: (error: any) => void;
-  private _sessionStartEvent?: any;
-  // Queue size limits
-  private _maxSteeringQueueSize?: number;
-  private _maxFollowUpQueueSize?: number;
-  // Performance tracking
-  private _performanceTracker?: any;
-  private _enablePerformanceTracking = false;
-
-  // State
-  private _scopedModels: Array<{ model: Model; thinkingLevel?: ThinkingLevel }>;
-  private _cwd: string;
-  // Dormant state: production không đọc, nhưng test white-box khóa hành vi
-  // (protected để noUnusedLocals không báo while giữ khả năng nối lại sau).
-  protected _initialActiveToolNames?: string[];
-  protected _allowedToolNames?: Set<string>;
-
-  // Event subscription state
-  private _unsubscribeAgent?: () => void;
-  private _eventListeners: SessionEventListener[] = [];
-
-  // Cached agent state (when agent.runner.state not yet available)
-  private _agentStateData: any = { history: [] };
-
-  // Queue tracking for UI display
-  private _steeringMessages: string[] = [];
-  private _followUpMessages: string[] = [];
-
-  // Compaction state
-  private _compactionAbortController: AbortController | undefined;
-  private _autoCompactionAbortController: AbortController | undefined;
-  private _overflowRecoveryAttempted = false;
-
-  // Bash execution state
-  private _bashAbortController: AbortController | undefined;
-  private _pendingBashMessages: any[] = [];
-
-  // Branch summarization state
-  private _branchSummaryAbortController: AbortController | undefined;
-
-  // Retry state
-  private _retryAbortController: AbortController | undefined;
-  private _retryAttempt = 0;
-  private _retryPromise: Promise<void> | undefined;
-  private _retryResolve: (() => void) | undefined;
-  protected _retryAborted = false;
-  private _isPromptRunning = false;
-  // Current retry metadata for correlation
-  private _currentRetryRequestId: string | undefined;
-  private _currentRetryCircuitBreakerKey: string | undefined;
-  // Retry metrics for Prometheus
-  // Tool registry
-  private _toolRegistry: Map<string, AgentTool> = new Map();
-  private _toolDefinitions: Map<string, ToolDefinition> = new Map();
-  private _toolPromptSnippets: Map<string, string> = new Map();
-  private _toolPromptGuidelines: Map<string, string[]> = new Map();
-  private _toolPromptGuides: Map<string, string[]> = new Map();
-
-  // System prompt
-  private _baseSystemPrompt = "";
-
-  // Current model (stored locally for session)
-  private _model?: Model;
-  private _thinkingLevel: ThinkingLevel = DEFAULT_THINKING_LEVEL;
-
-  // Pending next turn messages (custom messages for next turn)
-  private _pendingNextTurnMessages: any[] = [];
-
-  // Last assistant message for auto-compaction check
-  private _lastAssistantMessage: any | undefined = undefined;
+export class AgentSessionBase extends AgentSessionStatePart {
 
   /**
    * Create a new AgentSession.
    *
    * @param config - Configuration for the session
    */
-  constructor(config: {
-    agent: Agent;
-    sessionManager: SessionManager;
-    settingsManager: SettingsManager;
-    cwd: string;
-    scopedModels?: Array<{ model: Model; thinkingLevel?: ThinkingLevel }>;
-    resourceLoader: ResourceLoader;
-    customTools?: ToolDefinition[];
-    modelRegistry: ModelRegistry;
-    initialActiveToolNames?: string[];
-    allowedToolNames?: string[];
-    extensionRunner?: any;
-    maxSteeringQueueSize?: number;
-    maxFollowUpQueueSize?: number;
-    enablePerformanceTracking?: boolean;
-  }) {
-    this.agent = config.agent;
-    this.sessionManager = config.sessionManager;
-    this.settingsManager = config.settingsManager;
+  constructor(config: AgentSessionInitConfig) {
+    // Core deps readonly gán trong AgentSessionStatePart constructor (TS17009).
+    super({
+      agent: config.agent,
+      sessionManager: config.sessionManager,
+      settingsManager: config.settingsManager,
+      resourceLoader: config.resourceLoader,
+      modelRegistry: config.modelRegistry,
+    });
+    this._initFromConfig(config);
+  }
+
+  /**
+   * Iteration 130 slice 2: body constructor tách ra để constructor ≤50 dòng
+   * (super đã chạy trước khi gọi — thứ tự init giữ nguyên văn).
+   */
+  private _initFromConfig(config: AgentSessionInitConfig): void {
     this._cwd = config.cwd;
     this._scopedModels = config.scopedModels ?? [];
     this._config = config;
     // NOTE: Không set getSteeringMessages/getFollowUpMessages hooks.
     // AgentLoop sẽ dùng trực tiếp steeringQueue và followUpQueue từ Agent.
     // _steeringMessages và _followUpMessages chỉ để UI hiển thị.
-    this.resourceLoader = config.resourceLoader;
-    this.modelRegistry = config.modelRegistry;
     this._initialActiveToolNames = config.initialActiveToolNames;
     this._allowedToolNames = config.allowedToolNames
       ? new Set(config.allowedToolNames)
@@ -277,12 +204,6 @@ export class AgentSessionBase {
     this._baseSystemPrompt = this._buildSystemPrompt();
     if (typeof this.agent.setSystemPrompt === 'function') {
       this.agent.setSystemPrompt(this._baseSystemPrompt);
-    }
-  }
-
-  private _maybeCreatePerformanceTracker(): void {
-    if (this._enablePerformanceTracking) {
-      this._performanceTracker = new PerformanceTracker({ autoStart: true });
     }
   }
 
@@ -331,115 +252,12 @@ export class AgentSessionBase {
   // Public Properties
   // =========================================================================
 
-  /** Current model (may be undefined if not yet selected) */
-  get model(): Model | undefined {
-    return this._model;
-  }
-
-  /** Current thinking level */
-  get thinkingLevel(): ThinkingLevel {
-    return this._thinkingLevel;
-  }
-
-  /** Whether agent is currently running (streaming mode) */
-  get isStreaming(): boolean {
-    // _isPromptRunning covers the period from prompt() call until agent.run() starts
-    // Also check underlying agent state (works for both mocks and real runtime)
-    const state = this._agentState;
-    return this._isPromptRunning || !!state.isRunning;
-  }
-
-  /** Current effective system prompt */
-  get systemPrompt(): string {
-    return this._baseSystemPrompt;
-  }
-
-  /** Current retry attempt (0 if not retrying) */
-  get retryAttempt(): number {
-    return this._retryAttempt;
-  }
-
-  /** Current session file path, or undefined if sessions are disabled */
-  get sessionFile(): string | undefined {
-    return this.sessionManager.getSessionFile();
-  }
-
-  /** Current session ID */
-  get sessionId(): string {
-    return this.sessionManager.getSessionId();
-  }
-
-  /** Current session display name, if set */
-  get sessionName(): string | undefined {
-    return this.sessionManager.getSessionName();
-  }
-
   /** Scoped models for cycling (from --models flag) */
    get scopedModels(): ReadonlyArray<{
     model: Model;
     thinkingLevel?: ThinkingLevel;
   }> {
     return this._scopedModels;
-  }
-
-  /** Extension runner for loaded extensions */
-  get extensionRunner(): any {
-    return this._extensionRunner;
-  }
-
-  /** Prompt templates for autocomplete (from resource loader) */
-  get promptTemplates(): any[] {
-    const rl = this.resourceLoader as any;
-    if (rl.getPromptTemplates) {
-      return rl.getPromptTemplates();
-    }
-    if (rl._promptTemplates) {
-      return rl._promptTemplates;
-    }
-    return [];
-  }
-
-  // For pi-coding-agent InteractiveMode compatibility
-  getBashExecutor(): any {
-    return null;
-  }
-
-  getBashOperations(): any {
-    return null;
-  }
-
-  /** Full agent state */
-  get state(): AgentRuntimeState & { model?: Model } {
-    return { ...this._agentState, model: this._model };
-  }
-
-  /** All messages */
-  get messages(): any[] {
-    return this._agentState.history;
-  }
-
-  /** Whether compaction or branch summarization is currently running */
-  get isCompacting(): boolean {
-    return (
-      this._autoCompactionAbortController !== undefined ||
-      this._compactionAbortController !== undefined ||
-      this._branchSummaryAbortController !== undefined
-    );
-  }
-
-  /** Number of pending messages */
-  get pendingMessageCount(): number {
-    return this._steeringMessages.length + this._followUpMessages.length;
-  }
-
-  /** Get pending steering messages (read-only) */
-  getSteeringMessages(): readonly string[] {
-    return this._steeringMessages;
-  }
-
-  /** Get pending follow-up messages (read-only) */
-  getFollowUpMessages(): readonly string[] {
-    return this._followUpMessages;
   }
 
   // =========================================================================
@@ -1040,16 +858,6 @@ export class AgentSessionBase {
    */
   abortBash(): void {
     this._bashAbortController?.abort();
-  }
-
-  /** Whether a bash command is currently running */
-  get isBashRunning(): boolean {
-    return this._bashAbortController !== undefined;
-  }
-
-  /** Whether there are pending bash messages waiting to be flushed */
-  get hasPendingBashMessages(): boolean {
-    return this._pendingBashMessages.length > 0;
   }
 
   /**
@@ -1888,12 +1696,6 @@ export class AgentSessionBase {
     return getUserMessageText(message);
   }
 
-  private _emit(event: any): void {
-    for (const l of this._eventListeners) {
-      l(event);
-    }
-  }
-
   /**
    * Check if error has already been retried at stream level (AgentLoop).
    * Prevents double-retry between Layer 1 (stream) and Layer 2 (turn).
@@ -1943,40 +1745,6 @@ export class AgentSessionBase {
   // =========================================================================
   // Agent state accessors (circumvent strict typing)
   // =========================================================================
-
-  private get _agentState(): any {
-    const agent = this.agent as any;
-    // Prefer agent.runner.state (the actual runtime state)
-    if (agent?.runner?.state) {
-      const state = agent.runner.state;
-      if (!state.messages && state.history) {
-        state.messages = state.history; // alias for compatibility
-      }
-      return state;
-    }
-    // Also check agent.state (for mocks and direct assignment)
-    if (agent?.state) {
-      const state = agent.state;
-      if (!state.messages && state.history) {
-        state.messages = state.history;
-      }
-      return state;
-    }
-    // Fallback to cached local state
-    return this._agentStateData;
-  }
-
-  private set _agentState(val: any) {
-    // Update cached state
-    this._agentStateData = val;
-    // Also try to update agent's state if possible
-    const agent = this.agent as any;
-    if (agent?.runner) {
-      agent.runner.state = val;
-    } else if (agent?.state) {
-      agent.state = val;
-    }
-  }
 
   // =========================================================================
   // Compaction Logic
@@ -2213,41 +1981,9 @@ export class AgentSessionBase {
     return convertAgentEventToExtensionEvent(event, { model: this._model, agentHistory: this._agentState.history });
   }
 
-  /**
-   * Get performance tracking statistics (if enabled)
-   */
-  getPerformanceStats(): {
-    sampleCount: number;
-    timeSpanMS: number;
-    avgCpuUserMS: number;
-    avgCpuSystemMS: number;
-    avgRSSMB: number;
-    avgHeapUsedMB: number;
-    peakRSSMB: number;
-    peakHeapUsedMB: number;
-  } | null {
-    if (!this._performanceTracker) return null;
-    return this._performanceTracker.getStats();
-  }
-
-  /**
-   * Stop performance tracking and destroy internal tracker
-   */
-  stopPerformanceTracking(): void {
-    this._performanceTracker?.stop();
-  }
-
   // =========================================================================
   // Additional Interface Methods (for TUI compatibility)
   // =========================================================================
-
-  get autoCompactionEnabled(): boolean {
-    return this.settingsManager.getCompactionEnabled();
-  }
-
-  setAutoCompactionEnabled(enabled: boolean): void {
-    this.settingsManager.setCompactionEnabled(enabled);
-  }
 
   abortBranchSummary(): void {
     this._branchSummaryAbortController?.abort();
