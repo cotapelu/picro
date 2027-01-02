@@ -477,4 +477,20 @@ export class InteractiveControllerStatePart {
     }
     this.platform.exit(0);
   }
+
+  /**
+   * Gắn terminal thật để báo cáo trạng thái OSC 7501 hoạt động.
+   * View (interactive-app) gọi một lần sau khi khởi tạo Terminal.
+   *
+   * Iteration 132 slice 7b: move verbatim từ Base — đặt cạnh field `terminal`
+   * + `programStatus` mà nó mutate (cùng class cha, `this.X` giữ nguyên).
+   */
+  setTerminal(terminal: ControllerTerminal): void {
+    this.terminal = terminal ?? fallbackTerminal;
+    try {
+      this.programStatus.report();
+    } catch {
+      // best-effort
+    }
+  }
 }

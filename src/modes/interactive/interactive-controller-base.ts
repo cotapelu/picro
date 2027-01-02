@@ -3,27 +3,13 @@
 // Controller orchestrator với ~30 public API method cho UI contract.
 // Tách pure helpers ra file riêng (interactive-*-helpers.ts) để giảm complexity của từng method.
 
-// TẮT theo-file 3 rule dưới đây — mỗi cái là pattern CỐ Ý của file này, có
-// kiểm chứng (rule vẫn bật nguyên trên toàn repo):
-//
-// 1. max-lines / max-lines-per-function — base class CỐ Ý lớn (~2950 dòng):
-//    sản phẩm của refactor(base 6/8) tách InteractiveController thành
-//    base+subclass; phần lớn logic nằm ở subclass. Chia nhỏ tiếp là một
-//    refactor task riêng, không phải lỗi của file này.
-// 2. no-empty-function — no-op CỐ Ý (fallbackTerminal mặc định, ignoreSigint…):
-//    callback rỗng để khớp interface / bỏ qua sự kiện có chủ đích.
-//
-// Ghi chú lịch sử: 2 dispatch table (sessionEventHandlers, commandDispatch)
-// từng là static + mẫu `self.handleX()` → oxlint không đếm tham chiếu qua
-// binding `self` nên báo 46 handler private "unused" (false positive — đã
-// chứng minh bằng thử xóa: tsc fail tại các dòng dispatch). nay đã đổi sang
-// instance property + closure `this` (oxlint nhận diện `this.X`) nên KHÔNG
-// cần suppress no-unused-private-class-members nữa.
-/* eslint-disable max-lines, max-lines-per-function, no-empty-function */
+// Iteration 132 slice 7b: bỏ hết suppression (max-lines / max-lines-per-function /
+// no-empty-function) — logic đã tách sang flat modules + StatePart/InputPart;
+// no-op duy nhất có comment trong thân hàm (oxlint chấp nhận body-chỉ-có-comment).
 
 import type { AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
-import type { ControllerTerminal, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
+import type { SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 // Iteration 131 slice 4b-1: session-domain slash commands → interactive-commands-session.ts.
 import type { CommandDeps } from "./interactive-commands-deps.js";
@@ -36,7 +22,8 @@ import {
 } from "./interactive-meta.js";
 // Iteration 131 slice 5: message routing (slash/bash/regular) -> interactive-routing.ts.
 import { routeMessage, type RoutingDeps } from "./interactive-routing.js";
-import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
+// Iteration 132 slice 7a: bảng id → setter cho updateSetting → interactive-setting-setters.ts.
+import { applySettingUpdate } from "./interactive-setting-setters.js";
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv } from './utils/env.js';
@@ -56,20 +43,14 @@ const HISTORY_MAX_ENTRIES = 100;
  * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
  * mà không làm tràn bộ nhớ Ink TUI. */
 
-const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 8;
-const DEFAULT_IMAGE_WIDTH_CELLS = 60;
 const ESC_DOUBLE_TAP_MS = 500;
 
-// Iteration 131 slice 1a: instance fields + module theme/terminal constants →
-// interactive-controller-state-part.ts (InteractiveControllerStatePart).
-// Pattern iter 128/130: instance members trên instance → white-box test `as any`
-// không vỡ. Methods stay in Base (slice 1b).
-// Iteration 131 slice 2b-1: transcript message ops → interactive-transcript-ops.ts (deps-bag).
+// Iteration 131 slice 1a/2b-1: instance fields → StatePart; transcript ops →
+// interactive-transcript-ops.ts (deps-bag). Pattern iter 128/130 giữ white-box test.
 import {
   buildSessionEventHandlers, type TranscriptHandlerDeps, type SessionEventHandlersTable,
 } from "./interactive-transcript-handlers.js";
 import { loadTranscriptFromSession } from "./interactive-transcript-ops.js";
-import { fallbackTerminal } from "./interactive-controller-state-part.js";
 // Iteration 131 slice 4a: session management → interactive-session-mgmt.ts (deps-bag).
 import {
   getSessions, getSessionTree, setSessionScope, navigateTree, fork,
@@ -86,19 +67,12 @@ import { InteractiveControllerInputPart } from "./interactive-controller-input-p
 
 export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
-  /** Iteration 131 slice 4a: session-mgmt deps bag (wiring trong ctor). */
+  // Iteration 131/132: deps bags cho các flat modules — wiring trong ctor
+  // (4 method wire*Deps, slice 7c; thứ tự gán xem BUILDER-CALL ORDERING RULE).
   private _sessionMgmtDeps!: SessionMgmtDeps;
-
-  /** Iteration 131 slice 4b-1: slash-command deps bag (wiring trong ctor). */
   private _cmdDeps!: CommandDeps;
-
-  /** Iteration 131 slice 2b-2: transcript handler deps bag (gán trong ctor trước subscribe). */
   private _handlerDeps!: TranscriptHandlerDeps;
-
-  /** Iteration 131 slice 5: message-routing deps bag (wiring trong ctor). */
   private _routingDeps!: RoutingDeps;
-
-  /** Iteration 131 slice 6d: metadata getters deps bag (wiring trong ctor). */
   private _metaDeps!: MetaDeps;
 
   constructor(options: InteractiveControllerOptions) {
@@ -119,6 +93,18 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       isProcessing: false,
     };
 
+    // Iteration 132 slice 7c: wiring deps bags tách sang 4 method riêng (ctor
+    // ≤50 dòng). THỨ TỰ GẮN GIỮ NGUYÊN — xem BUILDER-CALL ORDERING RULE dưới đây.
+    this.wireStatusDeps();
+    this.wireSessionAndTranscriptDeps();
+    this.wireCommandDeps();
+    this.wireRoutingAndHandlerDeps();
+
+    // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
+    this.initFooterData();
+  }
+
+  private wireStatusDeps(): void {
     // Đọc model/context NGAY từ phiên: bản cũ chỉ cập nhật ở agent_end nên cho
     // tới khi xong lượt đầu tiên footer luôn hiện "unknown" (pi-mono: footer
     // đọc this.session.model mỗi lần render).
@@ -131,7 +117,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       setPhase: (phase) => { this.phase = phase; },
     };
     refreshStatusFromSession(this._statusDeps);
+  }
 
+  private wireSessionAndTranscriptDeps(): void {
     this._sessionMgmtDeps = {
       runtime: this.runtime,
       env: this.env,
@@ -164,21 +152,24 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       getOnMessageCallback: () => this.onMessageCallback,
     };
     loadTranscriptFromSession(this._transcriptDeps);
+  }
+
+  private wireCommandDeps(): void {
     // Iteration 131 slice 4b-1: slash-command deps bag. messages/history bị
     // reassign trong commands (handleNew/handleReload) → getter+setter; runtime/
     // platform/deps bags stable → by-value; callbacks → arrow (lazy).
-    const cmdSelf = this;
+    const self = this;
     this._cmdDeps = {
       runtime: this.runtime,
       platform: this.platform,
       status: this.status,
       env: this.env,
       fs: this.fs,
-      get messages() { return cmdSelf.messages; },
-      set messages(v: ChatMessage[]) { cmdSelf.messages = v; },
-      get history() { return cmdSelf.history; },
-      set history(v: string[]) { cmdSelf.history = v; },
-      get onMessageCallback() { return cmdSelf.onMessageCallback; },
+      get messages() { return self.messages; },
+      set messages(v: ChatMessage[]) { self.messages = v; },
+      get history() { return self.history; },
+      set history(v: string[]) { self.history = v; },
+      get onMessageCallback() { return self.onMessageCallback; },
       addToast: (message, type) => this.addToast(message, type),
       requestOverlay: (request) => this.requestOverlay(request),
       isStreaming: () => this.isStreaming(),
@@ -197,16 +188,20 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     // subscribeToRuntime trước khi wire các deps bags — buildCommandDispatch
     // đọc _cmdDeps NGAY tại dòng gán, không được đặt trước nó).
     this.commandDispatch = buildCommandDispatch(this._cmdDeps);
+  }
+
+  private wireRoutingAndHandlerDeps(): void {
+    const self = this;
     this._routingDeps = {
       // runtime là getter: tests white-box reassign `controller.runtime` sau ctor
       // (production stable) — routeMessage phải đọc runtime hiện hành, không phải
       // bản capture lúc wiring (giống hành vi `this.runtime` pre-slice-5).
-      get runtime() { return cmdSelf.runtime; },
+      get runtime() { return self.runtime; },
       // messages cũng là getter: /clear (io module) reassign `this.messages = []`
       // → bash plumbing phải thấy array hiện hành, không phải bản capture lúc wiring.
-      get messages() { return cmdSelf.messages; },
-      get history() { return cmdSelf.history; },
-      set history(v: string[]) { cmdSelf.history = v; },
+      get messages() { return self.messages; },
+      get history() { return self.history; },
+      set history(v: string[]) { self.history = v; },
       addToast: (message, type) => this.addToast(message, type),
       requestOverlay: (request) => this.requestOverlay(request),
       _transcriptDeps: this._transcriptDeps,
@@ -228,9 +223,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     // Iteration 131 slice 6c: gán SAU khi _handlerDeps đã wire — buildSessionEventHandlers
     // đọc _handlerDeps NGAY tại dòng gán (BUILDER-CALL ORDERING RULE, AGENT_PROFILE).
     this.sessionEventHandlers = buildSessionEventHandlers(this._handlerDeps);
-
-    // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
-    this.initFooterData();
   }
 
   // ============================================================================
@@ -244,7 +236,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
    */
   subscribeEvents(listener: (event: AgentSessionRuntimeEvent) => void): () => void {
     const session: AgentSessionInterface | undefined = this.runtime.session as AgentSessionInterface;
-    if (!session?.subscribe) return () => {};
+    if (!session?.subscribe) return () => { /* no-op unsubscribe: session không hỗ trợ subscribe nên không có gì cần hủy */ };
     return session.subscribe(listener);
   }
 
@@ -345,64 +337,16 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   // Public API for UI
   // ============================================================================
 
-  /** Cập nhật một cài đặt (bảng settings của view). */
-  /**
-   * Áp một cài đặt từ bảng /settings (pi-mono SettingsList onChange).
-   *
-   * Bảng hiển thị nhiều chục mục nên cần bảng ánh xạ: mỗi id -> setter của
-   * SettingsManager + kiểu giá trị (bool/number/enum). Bản cũ chỉ có theme và
-   * thinking level nên mọi hàng khác báo "chưa hỗ trợ".
-   */
+  /** Cập nhật một cài đặt (bảng settings của view) — bảng setter: interactive-setting-setters.ts. */
   updateSetting(id: string, value: string): void {
-    const settings = this.runtime.settings;
-    const on = value === 'bật' || value === 'true' || value === 'on';
-
-    const setters: Record<string, () => void> = {
-      theme: () => {
-        settings?.setTheme?.(value);
-        void this.applyTheme(value);
-      },
-      defaultThinkingLevel: () => {
-        if (isThinkingLevel(value)) settings?.setDefaultThinkingLevel?.(value);
-      },
-      hideThinkingBlock: () => settings?.setHideThinkingBlock?.(on),
-      defaultProvider: () => settings?.setDefaultProvider?.(value),
-      defaultModel: () => settings?.setDefaultModel?.(value),
-      steeringMode: () => {
-        if (isQueueMode(value)) settings?.setSteeringMode?.(value);
-      },
-      followUpMode: () => {
-        if (isQueueMode(value)) settings?.setFollowUpMode?.(value);
-      },
-      compactionEnabled: () => settings?.setCompactionEnabled?.(on),
-      compactionSummarize: () => settings?.setCompactionSummarize?.(on),
-      retryEnabled: () => settings?.setRetryEnabled?.(on),
-      showImages: () => settings?.setShowImages?.(on),
-      showTerminalProgress: () => settings?.setShowTerminalProgress?.(on),
-      quietStartup: () => settings?.setQuietStartup?.(on),
-      doubleEscapeAction: () => {
-        if (isDoubleEscapeAction(value)) settings?.setDoubleEscapeAction?.(value);
-      },
-      editorPaddingX: () => settings?.setEditorPaddingX?.(Number.parseInt(value, 10) || 1),
-      autocompleteMaxVisible: () => settings?.setAutocompleteMaxVisible?.(Number.parseInt(value, 10) || DEFAULT_AUTOCOMPLETE_MAX_VISIBLE),
-      autocompleteProvider: () => settings?.setAutocompleteProvider?.(value),
-      shellPath: () => settings?.setShellPath?.(value),
-      shellCommandPrefix: () => settings?.setShellCommandPrefix?.(value),
-      enableSkillCommands: () => settings?.setEnableSkillCommands?.(on),
-      transport: () => {
-        if (isTransport(value)) settings?.setTransport?.(value);
-      },
-      imageWidthCells: () => settings?.setImageWidthCells?.(Number.parseInt(value, 10) || DEFAULT_IMAGE_WIDTH_CELLS),
-      clearOnShrink: () => settings?.setClearOnShrink?.(on),
-      showHardwareCursor: () => settings?.setShowHardwareCursor?.(on),
-    };
-
-    const apply = setters[id];
-    if (!apply) {
+    const applied = applySettingUpdate(id, value, {
+      settings: this.runtime.settings,
+      applyTheme: (name) => this.applyTheme(name),
+    });
+    if (!applied) {
       this.addToast(`Cài đặt "${id}" chưa hỗ trợ đổi từ giao diện.`, 'info');
       return;
     }
-    apply();
     // thinking/theme đổi cả hành vi phiên: làm mới trạng thái hiển thị.
     refreshStatusFromSession(this._statusDeps);
     this.addToast(`Đã cập nhật: ${id} = ${value}`, 'success');
@@ -416,19 +360,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   // Ctrl+C rơi vào exitOnCtrlC của Ink (tắt app ngay), Ctrl+D/Ctrl+Z/Esc không
   // ai xử lý. Gom về controller — nơi duy nhất cả app thật và test đều dùng.
   // ============================================================================
-
-  /**
-   * Gắn terminal thật để báo cáo trạng thái OSC 7501 hoạt động.
-   * View (interactive-app) gọi một lần sau khi khởi tạo Terminal.
-   */
-  setTerminal(terminal: ControllerTerminal): void {
-    this.terminal = terminal ?? fallbackTerminal;
-    try {
-      this.programStatus.report();
-    } catch {
-      // best-effort
-    }
-  }
 
   /**
    * Esc (pi-mono defaultEditor.onEscape): đang stream thì huỷ và khôi phục hàng
@@ -493,14 +424,8 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   // ============================================================================
 
   /**
-   * Gửi tin nhắn của người dùng.
-   *
-   * Định tuyến giống pi-mono setupEditorSubmitHandler():
-   *   - "/xxx ..."   -> lệnh slash nội bộ (runCommand), KHÔNG đẩy tới LLM
-   *   - "!cmd"/"!!cmd" -> chạy bash, kết quả hiện trong transcript
-   *   - còn lại      -> session.prompt()
-   * Bản cũ đẩy MỌI thứ (kể cả "/help") xuống LLM như tin nhắn thường, nên lệnh
-   * slash không bao giờ chạy và người dùng nhận lại câu trả lời vô nghĩa.
+   * Gửi tin nhắn của người dùng — định tuyến "/cmd" → runCommand, "!cmd" →
+   * bash, còn lại → session.prompt() (bảng định tuyến: interactive-routing.ts).
    */
   async sendMessage(text: string): Promise<void> {
     await routeMessage(this._routingDeps, text);
@@ -513,87 +438,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       return;
     }
     this.addToast(`Command "/${commandId}" not yet implemented`, 'info');
-  }
-
-  // ─── quit / exit ─────────────────────────────────────────────────────────
-
-  // ─── tree ────────────────────────────────────────────────────────────────
-
-  // ─── fork ────────────────────────────────────────────────────────────────
-
-  // ─── trust ───────────────────────────────────────────────────────────────
-
-  // ─── login / logout ──────────────────────────────────────────────────────
-
-  // ─── thinking ────────────────────────────────────────────────────────────
-
-  // ─── help ────────────────────────────────────────────────────────────────
-
-  // ─── copy ────────────────────────────────────────────────────────────────
-
-  // ─── clone ───────────────────────────────────────────────────────────────
-
-  // ─── delete ──────────────────────────────────────────────────────────────
-
-  // ─── scoped-models ───────────────────────────────────────────────────────
-
-  // ─── changelog ───────────────────────────────────────────────────────────
-
-  // ─── resume ──────────────────────────────────────────────────────────────
-
-  // ─── new ─────────────────────────────────────────────────────────────────
-
-  // ─── settings ────────────────────────────────────────────────────────────
-
-  // ─── model ───────────────────────────────────────────────────────────────
-
-  // ─── sessions ────────────────────────────────────────────────────────────
-
-  // ─── clear ───────────────────────────────────────────────────────────────
-
-  // ─── history ─────────────────────────────────────────────────────────────
-
-  // ─── theme ───────────────────────────────────────────────────────────────
-
-  // ─── tools ───────────────────────────────────────────────────────────────
-
-  // ============================================================================
-  // Internal helpers
-  // ============================================================================
-
-  /** Thoát qua hook của view (khôi phuc terminal) — dùng cho Ctrl+C lần 2. */
-  async shutdownViaHook(): Promise<void> {
-    await this.shutdown();
-  }
-
-  /**
-   * Áp chủ đề qua hệ thống theme thật.
-   *
-   * Bản cũ ghi escape màu THÔ ra stdout (`\x1b[40m\x1b[37m`) — không đi qua
-   * render của Ink nên nó bị ghi đè ở frame kế tiếp, không có reset, và làm
-   * desync màn hình (màu loang ra toàn bộ output sau đó). Matrix thậm chí là
-   * xanh-trên-xanh nên chữ vô hình. Đổi qua setTheme()/Theme để component dựng
-   * lại với màu mới và Ink giữ đúng trạng thái terminal.
-   */
-  private async applyTheme(themeName: string): Promise<void> {
-    if (themeName !== 'dark' && themeName !== 'light') {
-      this.addToast(`Chủ đề không hợp lệ: ${themeName}`, 'error');
-      return;
-    }
-    try {
-      // Ink wiring (options.themeApplier) làm phép đổi theme thật bằng cách
-      // dynamic import setThemeInstance/loadBuiltinTheme + requestRenderBus.publish
-      // (KHÔNG require: package ESM). Không set (test/Web) → platform.applyTheme
-      // (no-op ở Node mặc định), không crash.
-      if (this.themeApplier) {
-        await this.themeApplier(themeName);
-      } else {
-        this.platform.applyTheme(themeName);
-      }
-      this.addToast(`Đã đổi chủ đề: ${themeName}`, 'success');
-    } catch (error) {
-      this.addToast(`Không đổi được chủ đề: ${error instanceof Error ? error.message : String(error)}`, 'error');
-    }
   }
 
   // ============================================================================

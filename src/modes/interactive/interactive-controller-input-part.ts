@@ -346,4 +346,42 @@ export class InteractiveControllerInputPart extends InteractiveControllerStatePa
     this.onEditorInsert = hooks.insert;
     this.getEditorCursor = hooks.cursor;
   }
+
+  /** Thoát qua hook của view (khôi phuc terminal) — dùng cho Ctrl+C lần 2. */
+  async shutdownViaHook(): Promise<void> {
+    await this.shutdown();
+  }
+
+  /**
+   * Áp chủ đề qua hệ thống theme thật.
+   *
+   * Bản cũ ghi escape màu THÔ ra stdout (`\x1b[40m\x1b[37m`) — không đi qua
+   * render của Ink nên nó bị ghi đè ở frame kế tiếp, không có reset, và làm
+   * desync màn hình (màu loang ra toàn bộ output sau đó). Matrix thậm chí là
+   * xanh-trên-xanh nên chữ vô hình. Đổi qua setTheme()/Theme để component dựng
+   * lại với màu mới và Ink giữ đúng trạng thái terminal.
+   *
+   * Iteration 132 slice 7b: move verbatim từ Base (protected thay private —
+   * Base vẫn gọi this.applyTheme qua inheritance, không đổi API bên ngoài).
+   */
+  protected async applyTheme(themeName: string): Promise<void> {
+    if (themeName !== 'dark' && themeName !== 'light') {
+      this.addToast(`Chủ đề không hợp lệ: ${themeName}`, 'error');
+      return;
+    }
+    try {
+      // Ink wiring (options.themeApplier) làm phép đổi theme thật bằng cách
+      // dynamic import setThemeInstance/loadBuiltinTheme + requestRenderBus.publish
+      // (KHÔNG require: package ESM). Không set (test/Web) → platform.applyTheme
+      // (no-op ở Node mặc định), không crash.
+      if (this.themeApplier) {
+        await this.themeApplier(themeName);
+      } else {
+        this.platform.applyTheme(themeName);
+      }
+      this.addToast(`Đã đổi chủ đề: ${themeName}`, 'success');
+    } catch (error) {
+      this.addToast(`Không đổi được chủ đề: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    }
+  }
 }
