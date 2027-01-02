@@ -14,7 +14,9 @@ import { InMemoryIdempotencyStore } from "../../resilience/idempotency.js";
 import { randomBytes } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getLogger } from '../../observability/logger.js';
+import { getLogger, getCorrelationId } from '../../observability/logger.js';
+// F-10 correlation ID E2E: ALS requestId theo request (log + agent run cùng ID).
+import { runWithRequestContext } from '../../observability/request-context.js';
 import { MAX_BODY_BYTES, dispatchAction } from "./http-server-actions.js";
 import { HttpAuthManager, AUTH_TOKEN_BYTES } from "./http-server-auth.js";
 import { handleHttpRequest, type HttpRouteDeps } from "./http-server-routes.js";
@@ -136,12 +138,19 @@ export class HttpServer {
    */
   private routeRequestAuth(req: http.IncomingMessage, res: http.ServerResponse): void {
     const path = (req.url || "/").split("?")[0] ?? "";
+    // F-10 correlation ID E2E: nhận X-Request-ID (hoặc sinh UUID) → echo lên
+    // response + ALS context để mọi log trong quá trình xử lý request (kể cả
+    // agent run trigger từ handler) chia sẻ MỘT id.
+    const requestId = getCorrelationId(req.headers);
+    res.setHeader("X-Request-ID", requestId);
     const exempt = this.isAuthExemptRoute(req, path);
     if (!exempt && !this.auth.checkAuth(req)) {
       this.auth.sendUnauthorized(res);
       return;
     }
-    void handleHttpRequest(req, res, this.routeDeps);
+    runWithRequestContext(requestId, () => {
+      void handleHttpRequest(req, res, this.routeDeps);
+    });
   }
 
   /** Route không cần token auth ở tầng server (xem routeRequestAuth). */

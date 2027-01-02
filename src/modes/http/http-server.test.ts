@@ -6,9 +6,13 @@ const { loggerMock } = vi.hoisted(() => ({
   loggerMock: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('../../observability/logger.js', () => ({
-  getLogger: () => loggerMock,
-}));
+// F-10: importOriginal giữ các export THẬT (getCorrelationId/generateCorrelationId
+// — http-server routeRequestAuth dùng; mock thiếu export → vitest throw giữa
+// request handler → response không gửi → fetch treo 30s). Chỉ getLogger bị mock.
+vi.mock('../../observability/logger.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../observability/logger.js')>();
+  return { ...actual, getLogger: () => loggerMock };
+});
 import { WebSocket as NodeWebSocket } from 'ws';
 import net from 'node:net';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';

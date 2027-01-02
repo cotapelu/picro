@@ -4,6 +4,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
+// F-10: correlation ID E2E — requestId của request hiện tại (AsyncLocalStorage).
+import { currentRequestId } from './request-context.js';
 
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
@@ -80,7 +82,9 @@ class Logger {
       message,
       context: redact({
         ...context,
-        requestId: context.requestId ?? randomUUID(),
+        // F-10: trong request context → dùng requestId của request (correlation
+        // E2E); ngoài request → randomUUID per line (hành vi cũ giữ nguyên).
+        requestId: context.requestId ?? currentRequestId() ?? randomUUID(),
       }),
     };
   }
@@ -141,13 +145,22 @@ export function generateCorrelationId(): string {
   return randomUUID();
 }
 
-export function getCorrelationId(headers: Record<string, string | undefined>): string {
-  return (
-    headers['x-request-id'] ??
-    headers['x-correlation-id'] ??
-    headers['x-trace-id'] ??
-    generateCorrelationId()
-  );
+/**
+ * F-10 (AUDIT.md): nhận X-Request-ID / X-Correlation-ID / X-Trace-ID từ
+ * request. Validation (S10 — validate external input): chỉ chấp nhận
+ * [A-Za-z0-9._-] ≤128 ký tự (chống header injection + garbage); header lặp
+ * → lấy giá trị đầu; còn lại → sinh UUID.
+ */
+const CORRELATION_HEADER_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+export function getCorrelationId(headers: Record<string, string | string[] | undefined>): string {
+  const raw = headers['x-request-id'] ?? headers['x-correlation-id'] ?? headers['x-trace-id'];
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof candidate === 'string') {
+    const trimmed = candidate.trim();
+    if (CORRELATION_HEADER_PATTERN.test(trimmed)) return trimmed;
+  }
+  return generateCorrelationId();
 }
 
 export default Logger;

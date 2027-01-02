@@ -725,3 +725,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** /health + /health/ready = readiness thật (200/503 + checks per-check); /health/live = liveness thuần; cả 3 auth-exempt. +5 tests TDD; 2 test cũ cập nhật contract (liveness probe → /health/live). Governance-mandated (AGENTS.md §10/S12) — không cần quyết định sản phẩm.
 - **Verify:** typecheck 0; lint 0; http 103/103; full suite 5315/0/4skipped; check exit 0; audit:any 234 = baseline.
 - **Next:** F-10 còn lại (getLogger/correlation ID/observability dead — F-09 decision); F-31; F-19 API thật; HTTP ?token= + stdout-token.
+
+## Update (Iteration 144 - 2027-01-02) — F-10 correlation ID E2E (X-Request-ID)
+
+- **Done:** AsyncLocalStorage request context + X-Request-ID validation/echo + ALS propagation tới agent run; logger fallback correlation. +13 tests. Bug vitest mock hang (thiếu export trong vi.mock → throw giữa handler → suite treo) — fix importOriginal + rule codify (memory #2).
+- **Verify:** typecheck 0; lint 0; http 107/107; full suite 5328/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** F-10 getLogger/observability dead (F-09 attic); F-31; F-19 API thật; HTTP ?token= + stdout-token.

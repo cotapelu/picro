@@ -589,3 +589,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 143: **F-10 /health reflect real state** (governance-mandated, AGENTS.md §10/S12): `/health` + `/health/ready` = readiness thật (controller + sessionManager check → 200/503 + per-check details); `/health/live` = liveness thuần. Cả 3 auth-exempt. +5 tests (TDD RED→GREEN); 2 test cũ cập nhật contract liveness probe → `/health/live` (có chủ đích). Full suite **5315/0**; check exit 0; audit:any 234 = baseline.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 144: **F-10 correlation ID E2E** — `request-context.ts` (AsyncLocalStorage) + `routeRequestAuth`: X-Request-ID validation (S10, chống injection) + echo response (kể cả 401) + ALS propagation → log trong request (kể cả agent run) chia sẻ MỘT id. +13 tests (TDD). **Bug tự bắt codify:** vi.mock logger thiếu export → throw giữa handler → suite treo (fix: importOriginal; memory #2). Full suite **5328/0**; check exit 0; audit:any 234 = baseline.*
