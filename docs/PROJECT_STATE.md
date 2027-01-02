@@ -528,3 +528,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131k (slice 6a): interactive-controller-base.ts 846 → **759** — 5 type definitions → `interactive-controller-types.ts` (110), base re-export (0 consumer đổi). Endgame slice 6 còn lại: tables + getters + auth + updateSetting split + bỏ suppression (base cần <500).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131l (slice 6b): interactive-controller-base.ts 759 → **715** — commandDispatch table → `buildCommandDispatch` (`interactive-command-dispatch.ts` 63). Lesson: builder-call đọc deps NGAY (khác lazy field-initializer) → phải gán sau deps wire (113 test fail vì đặt trước _cmdDeps wire). Endgame còn: sessionEventHandlers table + getters + auth + updateSetting split + bỏ suppression (base cần <500).*

@@ -26,23 +26,11 @@ import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-inter
 import type { ControllerTerminal, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 // Iteration 131 slice 4b-1: session-domain slash commands → interactive-commands-session.ts.
-import {
-  handleTree, handleFork, handleTrust, handleResume, handleNew, handleDelete,
-  handleSessions, handleCompactCommand, handleReloadCommand,
-} from "./interactive-commands-session.js";
 import type { CommandDeps } from "./interactive-commands-deps.js";
+// Iteration 131 slice 6b: command dispatch table builder.
+import { buildCommandDispatch, type CommandDispatchTable } from "./interactive-command-dispatch.js";
 // Iteration 131 slice 5: message routing (slash/bash/regular) -> interactive-routing.ts.
 import { routeMessage, type RoutingDeps } from "./interactive-routing.js";
-// Iteration 131 slice 4b-2: config/model + IO/utility slash commands.
-import {
-  handleThinking, handleScopedModels, handleChangelog, handleSettings, handleModel,
-  handleTheme, handleTools, handleNameCommand,
-} from "./interactive-commands-config.js";
-import {
-  handleQuitExit, handleLoginLogout, handleHelp, handleCopy, handleClone, handleClear,
-  handleHistory, showHotkeys, showDebugInfo, handleExportCommand, handleImportCommand,
-  handleBugReportCommand, handleShareCommand,
-} from "./interactive-commands-io.js";
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
@@ -201,6 +189,10 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       _statusDeps: this._statusDeps,
       _sessionMgmtDeps: this._sessionMgmtDeps,
     };
+    // Iteration 131 slice 6b: gán SAU khi _cmdDeps đã wire (ctor gọi
+    // subscribeToRuntime trước khi wire các deps bags — buildCommandDispatch
+    // đọc _cmdDeps NGAY tại dòng gán, không được đặt trước nó).
+    this.commandDispatch = buildCommandDispatch(this._cmdDeps);
     this._routingDeps = {
       // runtime là getter: tests white-box reassign `controller.runtime` sau ctor
       // (production stable) — routeMessage phải đọc runtime hiện hành, không phải
@@ -691,45 +683,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   }
 
   // Command dispatch table (replaces 30+ case switch → complexity ~1).
-  // Instance property + closure `this` — xem ghi chú ở sessionEventHandlers.
-  private readonly commandDispatch: Record<
-    string,
-    (args?: string) => Promise<void> | void
-  > = {
-    quit: () => handleQuitExit(this._cmdDeps),
-    exit: () => handleQuitExit(this._cmdDeps),
-    tree: () => handleTree(this._cmdDeps),
-    fork: () => handleFork(this._cmdDeps),
-    trust: () => handleTrust(this._cmdDeps),
-    login: () => handleLoginLogout(this._cmdDeps, 'login'),
-    logout: () => handleLoginLogout(this._cmdDeps, 'logout'),
-    name: (args) => handleNameCommand(this._cmdDeps, args),
-    session: (args) => handleNameCommand(this._cmdDeps, args),
-    hotkeys: () => showHotkeys(this._cmdDeps),
-    debug: () => showDebugInfo(this._cmdDeps),
-    export: (args) => handleExportCommand(this._cmdDeps, args),
-    import: (args) => handleImportCommand(this._cmdDeps, args),
-    compact: (args) => handleCompactCommand(this._cmdDeps, args),
-    reload: () => handleReloadCommand(this._cmdDeps),
-    thinking: (args) => handleThinking(this._cmdDeps, args),
-    help: () => handleHelp(this._cmdDeps),
-    copy: (args) => handleCopy(this._cmdDeps, args),
-    clone: () => handleClone(this._cmdDeps),
-    delete: () => handleDelete(this._cmdDeps),
-    share: () => handleShareCommand(this._cmdDeps),
-    bug: (args) => handleBugReportCommand(this._cmdDeps, args),
-    'scoped-models': () => handleScopedModels(this._cmdDeps),
-    changelog: () => handleChangelog(this._cmdDeps),
-    resume: () => handleResume(this._cmdDeps),
-    new: () => handleNew(this._cmdDeps),
-    settings: () => handleSettings(this._cmdDeps),
-    model: (args) => handleModel(this._cmdDeps, args),
-    sessions: (args) => handleSessions(this._cmdDeps, args),
-    clear: () => handleClear(this._cmdDeps),
-    history: () => handleHistory(this._cmdDeps),
-    theme: (args) => handleTheme(this._cmdDeps, args),
-    tools: (args) => handleTools(this._cmdDeps, args),
-  };
+  // Iteration 131 slice 6b: commandDispatch table -> buildCommandDispatch (gán trong ctor).
+
+  private commandDispatch!: CommandDispatchTable;
 
   async fork(entryId: string): Promise<void> {
     return fork(this._sessionMgmtDeps, entryId);
