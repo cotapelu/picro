@@ -2715,3 +2715,11 @@ management, and OOM safeguards all ported and working.
 - **Done docs:** F-34/F-35 đóng **ACCEPTED/informational** theo chính kết luận audit (token 256-bit brute-force bất khả; F-35 recommendation thỏa bởi F-21). AUDIT.md: bảng tổng **29 fix / 3 partial / 2 accepted / 2 open**; PHỤ LỤC F-36 FIXED + F-34/F-35 ACCEPTED.
 - **Verification (lệnh chạy thật):** typecheck exit 0; `vp lint src/tools/` exit 0; bash-tool suite **35/35** (+1 grace integration: setsid sleep 8 + timeout 1 → resolve <6s); full suite **5289 pass / 0 fail / 4 skipped** (5288→5289); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
 - **Còn lại:** F-06 (merge policy), F-19, F-31, F-09/F-10 — vẫn chờ quyết định user (đã hỏi 2 lần, tiếp tục defer; không có safe default cho merge policy semantics của F-06).
+
+### Iteration 135 (2027-01-02) — G-01/G-02 GDPR reconciliation + erasure-verify
+
+- **Done reconciliation:** đối chiếu GDPR-AUDIT.md tại HEAD — G-01/G-02 ĐÃ harden từ commit `0b22f7f` (cùng ngày audit, PROJECT_STATE ghi nhận) nhưng GDPR-AUDIT.md + AUDIT.md chưa reconcile (pattern F-13: fix tại HEAD không ghi nhận). Verify code: handleDelete có guard `isStreaming()` (commands-session.ts); confirmExportOverwrite fail-safe (commands-io.ts); nodeFs mode 0o600. Phụ lục GDPR-AUDIT.md + cập nhật AUDIT.md status.
+- **Done G-01 phần còn thiếu:** đề xuất audit "sau khi unlink verify file không tồn tại" CHƯA được 0b22f7f làm → fix iter 135: `deleteSession()` (session-manager-core.ts) `existsSync(file)` sau unlink+newSession → throw "erasure incomplete (concurrent write?)" khi file tái xuất hiện (TOCTOU prompt/append race dù có guard isStreaming). +1 test (spy newSession ghi file lại).
+- **TDD note:** test fail lần đầu vì regex `/recreated after deletion/` ≠ message thực "recreated **right** after deletion" — sửa regex `/erasure incomplete/` (bắt đúng lỗi mình, không phải lỗi code).
+- **Verification (lệnh chạy thật):** typecheck exit 0; lint 2 file session exit 0; session-manager suite **44/44** (+1); session+interactive **1377/1377**; full suite **5290 pass / 0 fail / 4 skipped** (5289→5290); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
+- **Còn lại:** G-03/G-04/G-05 (GDPR LOW — P2/P3); F-06/F-19/F-31/F-09/F-10 chờ quyết định user.

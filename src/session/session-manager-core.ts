@@ -201,6 +201,15 @@ export class SessionManagerBase {
       );
     }
     this.newSession();
+    // G-01 (GDPR — phần còn thiếu của hardening 0b22f7f): verify erasure. Nếu
+    // file tái xuất hiện ngay sau unlink (prompt/append race — TOCTOU dù đã có
+    // guard isStreaming ở tầng command), ném lỗi thay vì báo "đã xóa" sai kỳ
+    // vọng GDPR erasure.
+    if (existsSync(file)) {
+      throw new Error(
+        `Session file "${file}" was recreated right after deletion — erasure incomplete (concurrent write?)`,
+      );
+    }
     return true;
   }
 

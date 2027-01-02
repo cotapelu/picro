@@ -553,3 +553,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 134: **F-36 FIXED** — `executeBash` treo sau timeout khi daemon setsid giữ pipe mở (repro 5017ms → fix grace-resolve `POST_KILL_GRACE_MS=2000` → 3010ms, exitCode 143). Kèm extract `bash-pid-tracker.ts` (57) + `runBashChild` split (bash-tool 499 ≤ 500). **F-34/F-35 đóng ACCEPTED/informational.** AUDIT: 29 fix / 3 partial / 2 accepted / 2 open (F-19, F-31). Full suite **5289/0/4skipped**; check exit 0; audit:any 234 = baseline.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 135: **GDPR G-01/G-02 reconciliation** — đối chiếu tại HEAD: cả 2 đã harden từ `0b22f7f` (guard isStreaming + confirmExportOverwrite + mode 0o600) nhưng docs chưa reconcile → phụ lục GDPR-AUDIT.md + AUDIT.md status. **G-01 phần còn thiếu fix:** `deleteSession()` verify `existsSync` sau unlink (erasure incomplete → throw) +1 test (44/44). G-03/G-04/G-05 vẫn mở (LOW P2/P3).*

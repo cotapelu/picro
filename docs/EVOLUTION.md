@@ -671,3 +671,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** F-36 — sau kill (timeout/abort) arm `POST_KILL_GRACE_MS=2000`; hết grace mà `close` chưa tới (daemon setsid giữ pipe mở) → force-resolve 128+signum, guard `settled`, PID giữ cho sweep. Repro 5017ms → 3010ms. Refactor lint-driven: `bash-pid-tracker.ts` (57) + `runBashChild(BashRunConfig)` (bash-tool 499). F-34/F-35 → ACCEPTED/informational theo chính kết luận audit.
 - **Verify:** typecheck 0; lint src/tools 0; bash-tool 35/35; full suite **5289/0/4skipped**; check exit 0; audit:any 234 = baseline. AUDIT.md: 29/3/2/2.
 - **Next:** F-06 (merge policy), F-19, F-31, F-09/F-10 — chờ quyết định user; không safe default cho merge policy semantics.
+
+## Update (Iteration 135 - 2027-01-02) — GDPR G-01/G-02 reconciliation + erasure-verify
+
+- **Done:** G-01/G-02 đã harden từ 0b22f7f (docs chưa reconcile — pattern F-13). Phần còn thiếu của G-01 ("verify file không tái xuất hiện sau unlink") fix: `deleteSession()` existsSync check → throw "erasure incomplete" (TOCTOU race). +1 test session-manager (44/44). Phụ lục GDPR-AUDIT.md + AUDIT.md status cập nhật; G-03/G-04/G-05 LOW vẫn mở.
+- **Verify:** typecheck 0; lint 0; session-manager 44/44; full suite + check — xem AGENT_METRICS iter 135.
+- **Next:** G-03 (P2), G-04/G-05 (P3); F-06/F-19/F-31/F-09/F-10 chờ quyết định user.

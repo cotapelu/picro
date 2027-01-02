@@ -62,3 +62,13 @@
 - **Đề xuất:** G-01 + G-02 sửa trước khi production (data integrity là ưu tiên số 1 của governance — cả 2 fix nhỏ, ~30 dòng + test); G-03 P2; G-04/G-05 P3.
 
 *Viết bởi lead agent — audit GDPR, 2026-12-28, đọc trực tiếp code tại HEAD sau commit `c2234f0`.*
+---
+
+## PHỤ LỤC — Reconciliation (2027-01-02, iteration 135)
+
+> Audit này (2026-12-28) ghi G-01/G-02 là findings mở, nhưng commit `0b22f7f` **cùng ngày đã harden cả 2** (PROJECT_STATE.md ghi "G-01/G-02 hardened (commit 0b22f7f)") — tài liệu này + AUDIT.md chưa được reconcile. Đối chiếu lại tại HEAD (iteration 135):
+
+- **G-01 — FIXED (0b22f7f + iter 135):** (a) `handleDelete` từ chối khi `isStreaming()` + toast rõ — hiện ở `src/modes/interactive/interactive-commands-session.ts` (vị trí di chuyển do God-Object split iter 131; §Findings tham chiếu bản trước refactor). (b) **Phần còn thiếu của đề xuất audit — "sau khi unlink nên verify file không tồn tại" — fix iter 135:** `deleteSession()` (session-manager-core.ts) kiểm tra `existsSync(file)` sau unlink+newSession; file tái xuất hiện (prompt/append race — TOCTOU dù đã có guard isStreaming) → ném lỗi "erasure incomplete (concurrent write?)" thay vì báo thành công sai kỳ vọng GDPR. Tests: +1 `session-manager.test.ts` (spy `newSession` ghi file lại → throw `/erasure incomplete/`); guard isStreaming +1 test có sẵn từ 0b22f7f (flows-coverage).
+- **G-02 — FIXED (0b22f7f, verify iter 135):** `confirmExportOverwrite` (interactive-commands-io.ts): readFile probe → file tồn tại → bắt buộc `platform.confirm` (nền tảng không có confirm ⇒ từ chối, fail-safe); decline ⇒ hủy. `nodeFs.writeFile` ghi `mode: 0o600` (utils/fs.ts) thay mặc định 0644. Tests: +2 (confirm decline/accept) có sẵn từ 0b22f7f.
+- **G-03 / G-04 / G-05 — vẫn mở** (LOW, theo đề xuất audit P2/P3): erasure scope (bản export/share + audit trail), thứ tự hủy/reset trong `deleteSession` (lưu ý: erasure-verify iter 135 đặt SAU `newSession()` nên không thay đổi cửa sổ G-04), dedup export JSONL.
+- **Kết luận sau reconcile:** 2 MEDIUM đã đóng (G-01 cả 2 phần); còn mở 3 LOW. Số liệu 35 findings vòng 3 của AUDIT.md không đổi (G-findings nằm ngoài).

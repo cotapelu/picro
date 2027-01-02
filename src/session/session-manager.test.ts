@@ -570,5 +570,28 @@ describe('SessionManager - advanced scenarios', () => {
       expect(existsSync(manager.getSessionFile()!)).toBe(false);
       expect(() => manager.deleteSession()).toThrow();
     });
+
+    it('throws when the session file is recreated right after unlink (G-01 erasure verify)', () => {
+      const dir = tempPath('sessions3');
+      mkdirSync(dir, { recursive: true });
+      const path = join(dir, 'test-recreate.jsonl');
+      const header: SessionHeader = {
+        type: 'session',
+        version: 4,
+        id: 'recreated',
+        timestamp: new Date().toISOString(),
+        cwd: '/cwd',
+      };
+      writeSessionFile(path, header);
+      const manager = SessionManager.open(path, dir, '/cwd');
+
+      // Mô phỏng prompt/append race ngay sau unlink: newSession ghi file trở lại.
+      vi.spyOn(manager, 'newSession').mockImplementation(() => {
+        writeFileSync(path, '{"type":"message"}\n');
+      });
+
+      expect(() => manager.deleteSession()).toThrow(/erasure incomplete/);
+      vi.restoreAllMocks();
+    });
   });
 });
