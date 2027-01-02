@@ -524,3 +524,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131j (slice 5): interactive-controller-base.ts 973 → **845** — message routing (routeMessage + 10 helpers) → `interactive-routing.ts` (183, RoutingDeps 9). sendMessage delegate; runCommand/handleEscape/queueFollowUp giữ base. **runtime+messages → getter** (tests reassign runtime; /clear reassign messages). audit:any baseline 244→239. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (436 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131k (slice 6a): interactive-controller-base.ts 846 → **759** — 5 type definitions → `interactive-controller-types.ts` (110), base re-export (0 consumer đổi). Endgame slice 6 còn lại: tables + getters + auth + updateSetting split + bỏ suppression (base cần <500).*

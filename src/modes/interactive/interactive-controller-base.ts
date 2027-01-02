@@ -21,9 +21,9 @@
 // cần suppress no-unused-private-class-members nữa.
 /* eslint-disable max-lines, max-lines-per-function, no-empty-function */
 
-import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
+import type { AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
-import type { ControllerTerminal, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike } from './types.js';
+import type { ControllerTerminal, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult } from './types.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 // Iteration 131 slice 4b-1: session-domain slash commands → interactive-commands-session.ts.
 import {
@@ -46,104 +46,17 @@ import {
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
-import { nodeEnv, type EnvReader } from './utils/env.js';
-import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
-
-export interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant' | 'system' | 'tool' | 'bash';
-  content: string;
-  timestamp: number;
-  /**
-   * Tool call đi kèm (role 'tool'). Controller giữ dạng struct để transcript
-   * render đúng TÊN tool + THAM SỐ thay vì đoán lại từ chuỗi đã định dạng — bản
-   * cũ ghi "✓ output" đè lên cả dòng nên `parseToolLine` tách nhầm tên tool
-   * thành dòng đầu của output.
-   */
-  tool?: {
-    name: string;
-    args: Record<string, unknown>;
-    output?: string;
-    isError?: boolean;
-    durationMs?: number;
-    partial?: boolean;
-  };
-  /** Văn bản thinking của message trợ lý (hiển thị riêng, gập lại). */
-  thinking?: string;
-  /**
-   * Lý do kết thúc của message trợ lý (stop/length/error/aborted). undefined
-   * = ĐANG STREAM — view dùng tín hiệu này để tách phần đã xong (<Static>,
-   * vẽ một lần) khỏi phần đang thay đổi (live region). Không lưu trường này
-   * thì mọi tin assistant bị coi là đang stream → live region phình to →
-   * Ink clearTerminal mỗi frame (nháy) và hỏng diff.
-   */
-  stopReason?: string;
-  /** Lệnh bash chế độ tương tác. */
-  bash?: { command: string; output: string; exitCode?: number; excludeFromContext?: boolean };
-}
-
-export interface RuntimeStatus {
-  model: string;
-  tokens: string;
-  cwd: string;
-  isProcessing: boolean;
-  contextPercent?: string;
-  /** Cấp độ suy nghĩ đang dùng (footer hiện "• thinking off/high"). */
-  thinkingLevel?: string;
-  /** Model thực sự được route tới (virtual model). */
-  routedModel?: string;
-  /**
-   * Thống kê phiên cho footer đầy đủ (pi-mono FooterComponent):
-   * ↑input ↓output R cache-read W cache-write CH% cost.
-   */
-  usage?: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    cost: number;
-    cacheHitPercent?: number;
-  };
-  /** Nhánh git của thư mục làm việc (footer dòng 1). */
-  gitBranch?: string;
-  /** Tên phiên (footer dòng 1). */
-  sessionName?: string;
-}
-
-export interface ToastItem {
-  id: string;
-  message: string;
-  type: 'info' | 'success' | 'error' | 'warning';
-  duration?: number;
-  createdAt: number;
-}
-
-export interface ModalState {
-  type: 'none' | 'login' | 'help' | 'thinking' | 'confirmation' |
-        'session-selector' | 'model-selector' | 'settings' | 'custom' | 'theme-selector';
-  props?: Record<string, unknown>;
-}
-
-export interface InteractiveControllerOptions {
-  runtime: AgentSessionRuntimeInterface;
-  /** Đọc biến môi trường + cwd (mặc định `nodeEnv`). */
-  env?: EnvReader;
-  /** Truy cập file/đường dẫn cho /changelog, /export, đường dẫn /bug (mặc định `nodeFs`). */
-  fs?: FileSystemAdapter;
-  /** Hành vi nền tảng: exit/suspend/clipboard/editor/signal (mặc định `nodePlatform`). */
-  platform?: PlatformAdapter;
-  /**
-   * Ink wiring: áp chủ đề thật (dynamic import setThemeInstance/loadBuiltinTheme
-   * + requestRenderBus.publish). KHÔNG import trực tiếp từ controller để tầng
-   * trung tính khỏi phụ thuộc tui/ink. Không set (test/Web) → applyTheme no-op.
-   */
-  themeApplier?: (name: string) => void | Promise<void>;
-  /**
-   * Cung cấp ThemeLike để tô màu trong mermaid transformer và các chỗ cần theme.
-   * Không set (test/Web) → dùng default theme không tô màu (identity).
-   */
-  themeProvider?: () => ThemeLike | undefined;
-}
+import { nodeEnv } from './utils/env.js';
+import { nodeFs } from './utils/fs.js';
+// Iteration 131 slice 6: type definitions → interactive-controller-types.ts.
+// Re-export keeps `import type { X } from '.../interactive-controller-base.js'`
+// working for every consumer (type-only — erased at runtime, no cycle).
+import type {
+  ChatMessage, InteractiveControllerOptions,
+} from './interactive-controller-types.js';
+export type {
+  ChatMessage, RuntimeStatus, ToastItem, ModalState, InteractiveControllerOptions,
+} from './interactive-controller-types.js';
 
 const HISTORY_MAX_ENTRIES = 100;
 /** Số ký tự thinking tối đa giữ trong RAM trên một message.
@@ -174,7 +87,7 @@ import {
   getSessions, getSessionTree, setSessionScope, navigateTree, fork,
   type SessionMgmtDeps,
 } from "./interactive-session-mgmt.js";
-import { nodePlatform, type PlatformAdapter } from "./utils/platform.js";
+import { nodePlatform } from "./utils/platform.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
 import { refreshStatusFromSession } from "./interactive-status.js";
 
