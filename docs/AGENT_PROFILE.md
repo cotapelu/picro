@@ -523,3 +523,11 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **MODULE-LEVEL DEPS RULE (codify):** khi extract method sang flat module, method tham chiếu BOTH `this.X` VÀ module-level identifiers của base (helper functions/constants/types — e.g. truncateMiddle, TRUNCATE_MIDDLE_MAX, ChatMessageRaw) — những identifier này KHÔNG hiện trong `this.X` refs analysis. Phải grep identifier references TRƯỚC khi extract và move theo ops, nếu không TS2304/TS2357 hàng loạt.
 - **Prefix-increment semantics:** `++this.msgSeq` (prefix) dùng GIÁ TRỊ MỚI trong expression — chuyển sang deps phải qua helper trả giá trị (`nextMsgSeq: () => ++this.msgSeq`), KHÔNG phải `setMsgSeq(getMsgSeq()+1)` (void → expression thành undefined). Postfix `this.msgSeq++` cũng vậy (trả giá trị CŨ) — kiểm tra context dùng trước khi chuyển.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 295 (baseline lowered).
+
+## Update (Iteration 131e - 2027-01-02) — slice 2b-2 + wiring rules
+
+- **WIRING ORDER RULE (codify — 44 test fail):** deps-bag spread (`_handlerDeps = {...this._transcriptDeps}`) phải wire SAU TẤT CẢ bags nguồn trong ctor order — spread của field chưa gán = undefined silent (typecheck pass nhờ `!`). Kiểm tra ctor order thực tế TRƯỚC khi chọn anchor wiring.
+- **CALLBACK ARG FORWARDING (codify — behavior bug không bắt được bằng typecheck):** TS cho phép gán lambda ÍT tham số vào signature NHIỀU tham số → wiring `(toast) => this.addToast(toast)` bỏ arg type → error toast hiện 'info'. Wiring callback PHẢI forward đủ args; interface dùng type chính xác (`ToastItem['type']` không phải `string`).
+- **Assignment conversion:** field có cả read lẫn write trong method body (phase/streamingId) → convert PHẢI có assignment regex (`this.X = ` → `deps.setX()`) TRƯỚC read replacement, nếu không sinh `deps.getX() = X` (TS2364).
+- **Handler bodies chứa dạng đã-replace từ slice trước** (`this._statusDeps`/`this._transcriptDeps` do call-site replacement slice 2a/2b-1) → convert map về `deps` (TranscriptHandlerDeps extends cả 2 interface → hợp lệ).
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 295.

@@ -49,11 +49,6 @@ import { nodeEnv, type EnvReader } from './utils/env.js';
 import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
 import { nodePlatform, type ExternalEditorResult, type PlatformAdapter } from './utils/platform.js';
 
-
-
-
-
-
 /** Bao quanh tham số shell nếu cần (dùng khi dán đường dẫn ở bash mode). */
 function quoteShellArg(value: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
@@ -155,7 +150,6 @@ export interface InteractiveControllerOptions {
   themeProvider?: () => ThemeLike | undefined;
 }
 
-const MSG_ECHO_WINDOW_MS = 5000;
 const BASH_PREVIEW_MAX_LEN = 60;
 const BASH_PREVIEW_HALF_LEN = 30;
 const BASH_PREVIEW_LAST_LEN = 29;
@@ -178,19 +172,27 @@ const KEEP_ALIVE_INTERVAL_MS = 2 ** 30;
 import { formatContextUsageLine } from '../../utils/context-usage.js';
 // Iteration 131 slice 2b-1: transcript message ops → interactive-transcript-ops.ts (deps-bag).
 import {
+  handleAgentStart, handleAgentEnd, handleAgentSettled, handleMessageStart,
+  handleMessageUpdate, handleMessageEnd, handleToolExecutionStart,
+  handleToolExecutionUpdate, handleToolExecutionEnd, handleToolError,
+  handleFatalError, handleTruncatedContinue, handleCompactionStart,
+  handleCompactionEnd, handleAutoRetryStart, handleAutoRetryEnd,
+  type TranscriptHandlerDeps,
+} from "./interactive-transcript-handlers.js";
+import {
   loadTranscriptFromSession, emitMessages, resetTranscriptCaches, addUserMessage,
-  addAssistantMessage, addSystemMessage, updateMessage, attachThinking,
-  ensureToolCallMessages, ensureToolMessage, closeOrphanToolRows, updateToolMessage,
-  textOfMessage, thinkingOfMessage, findLastAssistantId, type TranscriptDeps,
+  type TranscriptDeps,
 } from "./interactive-transcript-ops.js";
 import { InteractiveControllerStatePart, fallbackTerminal } from "./interactive-controller-state-part.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
 import {
-  refreshStatusFromSession, setIsProcessing, emitIndicator, setPhase, detectPhase,
-  getCurrentThinkingLevel, getAvailableThinkingLevels, type StatusDeps,
+  refreshStatusFromSession, getCurrentThinkingLevel, getAvailableThinkingLevels, type StatusDeps,
 } from "./interactive-status.js";
 
 export class InteractiveControllerBase extends InteractiveControllerStatePart {
+
+  /** Iteration 131 slice 2b-2: transcript handler deps bag (gán trong ctor trước subscribe). */
+  private _handlerDeps!: TranscriptHandlerDeps;
 
   /** Iteration 131 slice 2b-1: transcript deps bag (gán trong ctor trước loadTranscriptFromSession). */
   private _transcriptDeps!: TranscriptDeps;
@@ -249,6 +251,18 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       getOnMessageCallback: () => this.onMessageCallback,
     };
     loadTranscriptFromSession(this._transcriptDeps);
+    this._handlerDeps = {
+      ...this._transcriptDeps,
+      status: this.status,
+      getOnStatusChange: () => this.onStatusChangeCallback,
+      getOnIndicator: () => this.onIndicatorCallback,
+      getPhase: () => this.phase,
+      setPhase: (phase) => { this.phase = phase; },
+      addToast: (message, type) => this.addToast(message, type),
+      getStreamingId: () => this.streamingId,
+      setStreamingId: (id) => { this.streamingId = id; },
+    };
+
     // Footer data (git branch...) do BACKEND sinh — UI chỉ đọc qua contract.
     this.initFooterData();
   }
@@ -286,31 +300,31 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   // oxlint chỉ đếm tham chiếu `this.X`, nên mẫu cũ khiến 46 handler bị báo
   // "unused" sai. Closure `this` giữ nguyên cấu trúc dispatch (complexity ~1).
   private readonly sessionEventHandlers: Record<string, (event: AgentSessionRuntimeEvent) => void> = {
-    agent_start: (e) => this.handleAgentStart(e),
-    'agent:start': (e) => this.handleAgentStart(e),
-    agent_end: (e) => this.handleAgentEnd(e),
-    'agent:end': (e) => this.handleAgentEnd(e),
-    agent_settled: (e) => this.handleAgentSettled(e),
-    'agent:settled': (e) => this.handleAgentSettled(e),
-    message_start: (e) => this.handleMessageStart(e),
-    'message:start': (e) => this.handleMessageStart(e),
-    message_update: (e) => this.handleMessageUpdate(e),
-    'message:update': (e) => this.handleMessageUpdate(e),
-    message_end: (e) => this.handleMessageEnd(e),
-    'message:end': (e) => this.handleMessageEnd(e),
-    tool_execution_start: (e) => this.handleToolExecutionStart(e),
-    'tool:call:start': (e) => this.handleToolExecutionStart(e),
-    tool_execution_update: (e) => this.handleToolExecutionUpdate(e),
-    'tool:progress': (e) => this.handleToolExecutionUpdate(e),
-    tool_execution_end: (e) => this.handleToolExecutionEnd(e),
-    'tool:call:end': (e) => this.handleToolExecutionEnd(e),
-    'tool:error': (e) => this.handleToolError(e),
-    error: (e) => this.handleFatalError(e),
-    truncated_continue: (e) => this.handleTruncatedContinue(e),
-    compaction_start: (e) => this.handleCompactionStart(e),
-    compaction_end: (e) => this.handleCompactionEnd(e),
-    auto_retry_start: (e) => this.handleAutoRetryStart(e),
-    auto_retry_end: (e) => this.handleAutoRetryEnd(e),
+    agent_start: (e) => handleAgentStart(this._handlerDeps, e),
+    'agent:start': (e) => handleAgentStart(this._handlerDeps, e),
+    agent_end: (e) => handleAgentEnd(this._handlerDeps, e),
+    'agent:end': (e) => handleAgentEnd(this._handlerDeps, e),
+    agent_settled: (e) => handleAgentSettled(this._handlerDeps, e),
+    'agent:settled': (e) => handleAgentSettled(this._handlerDeps, e),
+    message_start: (e) => handleMessageStart(this._handlerDeps, e),
+    'message:start': (e) => handleMessageStart(this._handlerDeps, e),
+    message_update: (e) => handleMessageUpdate(this._handlerDeps, e),
+    'message:update': (e) => handleMessageUpdate(this._handlerDeps, e),
+    message_end: (e) => handleMessageEnd(this._handlerDeps, e),
+    'message:end': (e) => handleMessageEnd(this._handlerDeps, e),
+    tool_execution_start: (e) => handleToolExecutionStart(this._handlerDeps, e),
+    'tool:call:start': (e) => handleToolExecutionStart(this._handlerDeps, e),
+    tool_execution_update: (e) => handleToolExecutionUpdate(this._handlerDeps, e),
+    'tool:progress': (e) => handleToolExecutionUpdate(this._handlerDeps, e),
+    tool_execution_end: (e) => handleToolExecutionEnd(this._handlerDeps, e),
+    'tool:call:end': (e) => handleToolExecutionEnd(this._handlerDeps, e),
+    'tool:error': (e) => handleToolError(this._handlerDeps, e),
+    error: (e) => handleFatalError(this._handlerDeps, e),
+    truncated_continue: (e) => handleTruncatedContinue(this._handlerDeps, e),
+    compaction_start: (e) => handleCompactionStart(this._handlerDeps, e),
+    compaction_end: (e) => handleCompactionEnd(this._handlerDeps, e),
+    auto_retry_start: (e) => handleAutoRetryStart(this._handlerDeps, e),
+    auto_retry_end: (e) => handleAutoRetryEnd(this._handlerDeps, e),
     // queue_update: không cần xử lý.
   };
 
@@ -334,213 +348,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   }
 
   /* ==================== Session event handlers ==================== */
-
-  private handleAgentStart(_event: AgentSessionRuntimeEvent): void {
-    setIsProcessing(this._statusDeps, true);
-    this.phase = 'working';
-    emitIndicator(this._statusDeps, { kind: 'working', message: 'Working' });
-    this.pendingToolIds.clear();
-    this.streamingId = undefined;
-  }
-
-  private handleAgentEnd(_event: AgentSessionRuntimeEvent): void {
-    setIsProcessing(this._statusDeps, false);
-    this.phase = 'working';
-    emitIndicator(this._statusDeps, { kind: 'none' });
-    closeOrphanToolRows(this._transcriptDeps, 'agent run ended before the tool finished');
-    this.streamingId = undefined;
-    refreshStatusFromSession(this._statusDeps);
-  }
-
-  private handleAgentSettled(_event: AgentSessionRuntimeEvent): void {
-    setIsProcessing(this._statusDeps, false);
-    this.phase = 'working';
-    emitIndicator(this._statusDeps, { kind: 'none' });
-  }
-
-  private handleMessageStart(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'message_start') return;
-    const e = event as { type: 'message_start'; message: { role: string; id?: string } };
-    setIsProcessing(this._statusDeps, true);
-    const role = e.message?.role;
-    if (role === 'user') {
-      const text = textOfMessage(e.message);
-      const last = this.messages[this.messages.length - 1];
-      const isEcho =
-        last?.role === 'user' && last.content === text && Date.now() - last.timestamp < MSG_ECHO_WINDOW_MS;
-      if (!isEcho) addUserMessage(this._transcriptDeps, text);
-    } else if (role === 'assistant') {
-      this.phase = 'working';
-      const id = addAssistantMessage(this._transcriptDeps, '');
-      this.streamingId = id;
-    }
-  }
-
-  private handleMessageUpdate(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'message_update') return;
-    const e = event as { type: 'message_update'; message: { role: string; content?: unknown[] } };
-    if (e.message?.role !== 'assistant') return;
-    setPhase(this._statusDeps, detectPhase(e.message?.content));
-    this.handleAssistantUpdate(e.message);
-  }
-
-  /** Xử lý cập nhật assistant message (tách khỏi handleMessageUpdate để giảm complexity). */
-  private handleAssistantUpdate(message: { role: string; content?: unknown[] }): void {
-    const id = this.streamingId;
-    const thinking = thinkingOfMessage(message);
-    if (thinking && id) attachThinking(this._transcriptDeps, id, thinking);
-    if (!id) return;
-    updateMessage(this._transcriptDeps, id, textOfMessage(message));
-    ensureToolCallMessages(this._transcriptDeps, message);
-  }
-
-  private handleMessageEnd(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'message_end') return;
-    const e = event as { type: 'message_end'; message: { role: string; stopReason?: string } };
-    setIsProcessing(this._statusDeps, false);
-    const role = e.message?.role;
-    if (role !== undefined && role !== 'assistant') return;
-    const text = textOfMessage(e.message);
-    const thinking = thinkingOfMessage(e.message);
-    if (this.streamingId) {
-      if (thinking) attachThinking(this._transcriptDeps, this.streamingId, thinking);
-      updateMessage(this._transcriptDeps, this.streamingId, text);
-    } else if (text.trim()) {
-      const id = addAssistantMessage(this._transcriptDeps, text);
-      if (thinking) attachThinking(this._transcriptDeps, id, thinking);
-    }
-    this.handleMessageEndStopReason(e.message);
-    this.streamingId = undefined;
-  }
-
-  /** Xử lý stopReason khi message kết thúc (tách khỏi handleMessageEnd để giảm complexity). */
-  private handleMessageEndStopReason(message: { role: string; stopReason?: string; errorMessage?: string }): void {
-    const stopReason = message?.stopReason;
-    if (typeof stopReason === 'string') {
-      this.updateAssistantStopReason(stopReason);
-    }
-    if (stopReason === 'length' || stopReason === 'error' || stopReason === 'aborted') {
-      closeOrphanToolRows(this._transcriptDeps, 'model output was cut off before execution');
-    }
-    if (stopReason === 'error' && message?.errorMessage) {
-      this.addToast(message.errorMessage, 'error');
-    }
-  }
-
-  /** Cập nhật stopReason cho assistant message cuối (tách từ handleMessageEndStopReason). */
-  private updateAssistantStopReason(stopReason: string): void {
-    const targetId = this.streamingId ?? findLastAssistantId(this.messages);
-    if (!targetId) return;
-    const found = this.messages.find((m) => m.id === targetId);
-    if (found && found.stopReason !== stopReason) {
-      found.stopReason = stopReason;
-      this.dirtyMessageIds.add(found.id);
-      // updateMessage() ở trên có thể no-op (text không đổi) nên phải
-      // emit riêng để invalidate cache transcript.
-      emitMessages(this._transcriptDeps);
-    }
-  }
-
-  private handleToolExecutionStart(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'tool_execution_start') return;
-    const e = event as { type: 'tool_execution_start'; toolCallId: string; toolName: string; args?: unknown };
-    setIsProcessing(this._statusDeps, true);
-    setPhase(this._statusDeps, 'working');
-    ensureToolMessage(this._transcriptDeps, e.toolCallId, e.toolName, e.args);
-  }
-
-  private handleToolExecutionUpdate(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'tool_execution_update') return;
-    const e = event as { type: 'tool_execution_update'; toolCallId: string; partialResult?: unknown; partial?: unknown };
-    updateToolMessage(this._transcriptDeps, e.toolCallId, e.partialResult ?? e.partial);
-  }
-
-  private handleToolExecutionEnd(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'tool_execution_end') return;
-    const e = event as { type: 'tool_execution_end'; toolCallId: string; result: unknown; isError?: boolean; durationMs?: number };
-    updateToolMessage(this._transcriptDeps, e.toolCallId, e.result, {
-      isError: e.isError,
-      durationMs: e.durationMs,
-    });
-    this.pendingToolIds.delete(e.toolCallId);
-  }
-
-  private handleToolError(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'tool:error') return;
-    const e = event as { type: 'tool:error'; toolCallId: string; errorMessage?: string };
-    updateToolMessage(this._transcriptDeps, 
-      e.toolCallId,
-      { content: [{ type: 'text', text: e.errorMessage }] },
-      { isError: true },
-    );
-    this.pendingToolIds.delete(e.toolCallId);
-  }
-
-  private handleFatalError(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'error') return;
-    const e = event as { type: 'error'; error?: string; message?: string };
-    const message = typeof e.message === 'string' ? e.message
-      : typeof e.error === 'string' ? e.error
-      : String(e.message ?? e.error ?? 'Lỗi không rõ');
-    setIsProcessing(this._statusDeps, false);
-    emitIndicator(this._statusDeps, { kind: 'none' });
-    closeOrphanToolRows(this._transcriptDeps, 'stream error / aborted');
-    if (message.trim()) {
-      addSystemMessage(this._transcriptDeps, `⚠ ${message}`);
-      this.addToast(message, 'error');
-    }
-  }
-
-  private handleTruncatedContinue(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'truncated_continue') return;
-    const e = event as { type: 'truncated_continue'; continuation: number; max: number };
-    this.addToast(
-      `Output bị cắt do giới hạn token — tự động tiếp tục (${e.continuation}/${e.max})…`,
-      'info',
-    );
-  }
-
-  private handleCompactionStart(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'compaction_start') return;
-    const e = event as { type: 'compaction_start'; reason?: string };
-    emitIndicator(this._statusDeps, { kind: 'compaction', reason: e.reason });
-  }
-
-  private handleCompactionEnd(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'compaction_end') return;
-    const e = event as { type: 'compaction_end'; aborted?: boolean; reason?: string; errorMessage?: string; result?: { tokensBefore?: number } };
-    emitIndicator(this._statusDeps, { kind: 'none' });
-    if (e.aborted) {
-      this.addToast(e.reason === 'manual' ? 'Đã hủy nén ngữ cảnh' : 'Tự động nén bị hủy', 'info');
-    } else if (e.errorMessage) {
-      this.addToast(e.errorMessage, 'error');
-    } else if (e.result) {
-      this.addToast(`Đã nén ngữ cảnh (${e.result.tokensBefore?.toLocaleString?.() ?? '?'} token)`, 'success');
-    }
-    // Sau khi nén, transcript bị thay thế: nạp lại từ session.
-    loadTranscriptFromSession(this._transcriptDeps);
-  }
-
-  private handleAutoRetryStart(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'auto_retry_start') return;
-    const e = event as { type: 'auto_retry_start'; attempt?: number; maxAttempts?: number; delayMs?: number };
-    emitIndicator(this._statusDeps, {
-      kind: 'retry',
-      attempt: e.attempt ?? 1,
-      maxAttempts: e.maxAttempts ?? 1,
-      delayMs: e.delayMs ?? 0,
-    });
-  }
-
-  private handleAutoRetryEnd(event: AgentSessionRuntimeEvent): void {
-    if (event.type !== 'auto_retry_end') return;
-    const e = event as { type: 'auto_retry_end'; success?: boolean; attempt?: number; finalError?: string };
-    // Retry finished (success or not): back to normal working state.
-    emitIndicator(this._statusDeps, { kind: 'working', message: 'Working' });
-    if (e.success === false) {
-      this.addToast(`Thử lại thất bại sau ${e.attempt ?? 1} lần: ${e.finalError || 'Không rõ'}`, 'error');
-    }
-  }
 
   /** Mở SessionSelector với cây phiên đã xử lý sẵn. */
   private async openSessionSelector(): Promise<void> {
