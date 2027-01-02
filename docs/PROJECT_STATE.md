@@ -516,3 +516,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131h (slice 4b-1): interactive-controller-base.ts 1567 → **1369** — 18 session-domain slash commands → `interactive-commands-session.ts` (265, flat + CommandDeps 12; messages/history getter+setter). 9 dispatch entries rewire. audit:any baseline 287→275. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (432 files).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131i (slice 4b-2): interactive-controller-base.ts 1369 → **973** — config (12) + io (15) commands → `interactive-commands-config.ts` (186) + `interactive-commands-io.ts` (252); CommandDeps shared (46). Command extraction COMPLETE (45 methods). 24 dispatch entries rewire. audit:any baseline 275→244. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (435 files).*

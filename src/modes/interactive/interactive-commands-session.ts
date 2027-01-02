@@ -14,30 +14,11 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import type { AgentSessionRuntimeInterface } from '../../runtime/index.js';
-import type { OverlayRequest } from './types.js';
-import type { PlatformAdapter } from './utils/platform.js';
-// Type-only imports (erased at runtime — no value cycle): types defined+exported by base.
-import type { ChatMessage, ToastItem } from './interactive-controller-base.js';
-import { openSessionSelector, type SessionMgmtDeps } from './interactive-session-mgmt.js';
-import { loadTranscriptFromSession, resetTranscriptCaches, type TranscriptDeps } from './interactive-transcript-ops.js';
-import { refreshStatusFromSession, type StatusDeps } from './interactive-status.js';
+import type { CommandDeps } from './interactive-commands-deps.js';
+import { openSessionSelector } from './interactive-session-mgmt.js';
+import { loadTranscriptFromSession, resetTranscriptCaches } from './interactive-transcript-ops.js';
+import { refreshStatusFromSession } from './interactive-status.js';
 import { buildTreeOverlayRequest, buildForkOverlayRequest, buildTrustOverlayRequest } from './slash-command-helpers.js';
-
-export interface CommandDeps {
-  runtime: AgentSessionRuntimeInterface;
-  messages: ChatMessage[];
-  onMessageCallback: ((messages: ChatMessage[]) => void) | null;
-  history: string[];
-  platform: PlatformAdapter;
-  addToast: (message: string, type?: ToastItem['type']) => void;
-  requestOverlay: (request: OverlayRequest) => void;
-  isStreaming: () => boolean;
-  resubscribeToRuntime: () => void;
-  _transcriptDeps: TranscriptDeps;
-  _statusDeps: StatusDeps;
-  _sessionMgmtDeps: SessionMgmtDeps;
-}
 
 export async function handleTree(deps: CommandDeps): Promise<void> {
     const request = buildTreeOverlayRequest(

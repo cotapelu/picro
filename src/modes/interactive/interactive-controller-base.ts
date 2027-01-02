@@ -25,24 +25,22 @@ import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
 import type { ControllerTerminal, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike } from './types.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
-import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
-import { shareSession } from '../../session/session-share.js';
-import { clearCrashLog } from '../../session/crash-log.js';
-import {
-  buildHelpOverlayRequest,
-  buildHistoryText
-} from './slash-command-helpers.js';
 // Iteration 131 slice 4b-1: session-domain slash commands → interactive-commands-session.ts.
 import {
   handleTree, handleFork, handleTrust, handleResume, handleNew, handleDelete,
-  handleSessions, handleCompactCommand, handleReloadCommand, type CommandDeps,
+  handleSessions, handleCompactCommand, handleReloadCommand,
 } from "./interactive-commands-session.js";
+import type { CommandDeps } from "./interactive-commands-deps.js";
+// Iteration 131 slice 4b-2: config/model + IO/utility slash commands.
 import {
-  buildThemeOverlayRequest,
-  buildThemeApply,
-  buildToolsStatus,
-  buildToolsToggle
-} from './interactive-theme-tools-helpers.js';
+  handleThinking, handleScopedModels, handleChangelog, handleSettings, handleModel,
+  handleTheme, handleTools, handleNameCommand,
+} from "./interactive-commands-config.js";
+import {
+  handleQuitExit, handleLoginLogout, handleHelp, handleCopy, handleClone, handleClear,
+  handleHistory, showHotkeys, showDebugInfo, handleExportCommand, handleImportCommand,
+  handleBugReportCommand, handleShareCommand,
+} from "./interactive-commands-io.js";
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
 // Adapter trung tính cho side-effect Node (env/fs/platform). Interface không
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
@@ -152,7 +150,6 @@ const HISTORY_MAX_ENTRIES = 100;
 /** Số ký tự thinking tối đa giữ trong RAM trên một message.
  * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
  * mà không làm tràn bộ nhớ Ink TUI. */
-const CHANGELOG_PREVIEW_LINES = 40;
 
 const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 8;
 const DEFAULT_IMAGE_WIDTH_CELLS = 60;
@@ -162,7 +159,6 @@ const ESC_DOUBLE_TAP_MS = 500;
 // interactive-controller-state-part.ts (InteractiveControllerStatePart).
 // Pattern iter 128/130: instance members trên instance → white-box test `as any`
 // không vỡ. Methods stay in Base (slice 1b).
-import { formatContextUsageLine } from '../../utils/context-usage.js';
 // Iteration 131 slice 2b-1: transcript message ops → interactive-transcript-ops.ts (deps-bag).
 import {
   handleAgentStart, handleAgentEnd, handleAgentSettled, handleMessageStart,
@@ -173,7 +169,7 @@ import {
   type TranscriptHandlerDeps
 } from "./interactive-transcript-handlers.js";
 import {
-  loadTranscriptFromSession, emitMessages, resetTranscriptCaches, addUserMessage
+  loadTranscriptFromSession, emitMessages, addUserMessage
 } from "./interactive-transcript-ops.js";
 import { fallbackTerminal } from "./interactive-controller-state-part.js";
 // Iteration 131 slice 4a: session management → interactive-session-mgmt.ts (deps-bag).
@@ -183,9 +179,7 @@ import {
 } from "./interactive-session-mgmt.js";
 import { nodePlatform, type PlatformAdapter } from "./utils/platform.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
-import {
-  refreshStatusFromSession, getCurrentThinkingLevel, getAvailableThinkingLevels
-} from "./interactive-status.js";
+import { refreshStatusFromSession } from "./interactive-status.js";
 
 // Iteration 131 slice 3: keyboard/queue/callbacks → InteractiveControllerInputPart
 // (extends StatePart). handleEscape + queueFollowUp stay in Base: they call
@@ -272,6 +266,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     this._cmdDeps = {
       runtime: this.runtime,
       platform: this.platform,
+      status: this.status,
+      env: this.env,
+      fs: this.fs,
       get messages() { return cmdSelf.messages; },
       set messages(v: ChatMessage[]) { cmdSelf.messages = v; },
       get history() { return cmdSelf.history; },
@@ -281,6 +278,12 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       requestOverlay: (request) => this.requestOverlay(request),
       isStreaming: () => this.isStreaming(),
       resubscribeToRuntime: () => this.resubscribeToRuntime(),
+      loadTranscript: () => this.loadTranscript(),
+      copyText: (text, okMessage) => this.copyText(text, okMessage),
+      buildSettingRows: () => this.buildSettingRows(),
+      shutdown: () => this.shutdown(),
+      getAuthProviders: () => this.getAuthProviders(),
+      applyTheme: (themeName) => this.applyTheme(themeName),
       _transcriptDeps: this._transcriptDeps,
       _statusDeps: this._statusDeps,
       _sessionMgmtDeps: this._sessionMgmtDeps,
@@ -758,10 +761,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   // ─── quit / exit ─────────────────────────────────────────────────────────
 
-  private async handleQuitExit(): Promise<void> {
-    void this.shutdown();
-  }
-
   // ─── tree ────────────────────────────────────────────────────────────────
 
   // ─── fork ────────────────────────────────────────────────────────────────
@@ -770,109 +769,19 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   // ─── login / logout ──────────────────────────────────────────────────────
 
-  private async handleLoginLogout(mode: string): Promise<void> {
-    this.requestOverlay({
-      kind: 'login',
-      props: { mode, providers: this.getAuthProviders() },
-    });
-  }
-
   // ─── thinking ────────────────────────────────────────────────────────────
-
-  private async handleThinking(args?: string): Promise<void> {
-    const valid = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'];
-    if (args && valid.includes(args)) {
-      this.runtime.setThinkingLevel(args as any);
-      refreshStatusFromSession(this._statusDeps);
-      this.addToast(`Cấp độ suy nghĩ: ${args}`, 'success');
-      return;
-    }
-    this.requestOverlay({
-      kind: 'thinking',
-      props: {
-        current: getCurrentThinkingLevel(this._statusDeps),
-        levels: getAvailableThinkingLevels(this._statusDeps),
-      },
-    });
-  }
 
   // ─── help ────────────────────────────────────────────────────────────────
 
-  private async handleHelp(): Promise<void> {
-    this.requestOverlay(buildHelpOverlayRequest());
-  }
-
   // ─── copy ────────────────────────────────────────────────────────────────
 
-  private async handleCopy(args?: string): Promise<void> {
-    if (args === 'all') {
-      const conversation = this.messages.map((m) => {
-        const role =
-          m.role === 'user' ? 'You' : m.role === 'assistant' ? 'Assistant' : 'Tool';
-        return `${role}: ${m.content}`;
-      }).join('\n\n');
-      await this.copyText(conversation, 'Đã copy cả hội thoại');
-      return;
-    }
-    const last = [...this.messages].reverse().find((m) => m.role === 'assistant');
-    if (last) await this.copyText(last.content, 'Đã copy tin nhắn cuối');
-    else this.addToast('Không có tin nhắn trợ lý để copy', 'info');
-  }
-
   // ─── clone ───────────────────────────────────────────────────────────────
-
-  private async handleClone(): Promise<void> {
-    const sessionFile = (this.runtime.sessionManager as any)?.getSessionFilePath?.();
-    if (!sessionFile) {
-      this.addToast('Phiên hiện tại chưa có tệp để nhân bản.', 'error');
-      return;
-    }
-    const result = await (this.runtime as any).switchSession?.(sessionFile, {
-      reason: 'fork',
-    });
-    if (result?.cancelled) {
-      this.addToast('Đã hủy nhân bản phiên.', 'info');
-      return;
-    }
-    this.loadTranscript();
-    this.resubscribeToRuntime();
-    this.addToast('Đã nhân bản phiên.', 'success');
-  }
 
   // ─── delete ──────────────────────────────────────────────────────────────
 
   // ─── scoped-models ───────────────────────────────────────────────────────
 
-  private async handleScopedModels(): Promise<void> {
-    const session = this.runtime.session as any;
-    const scoped: any[] = session?._scopedModels ?? session?.scopedModels ?? [];
-    if (scoped.length === 0) {
-      this.addToast('Không có mô hình nào bị giới hội.', 'info');
-      return;
-    }
-    const models = scoped.map((m: any) => ({
-      id: m.id,
-      provider: m.provider,
-      name: m.name,
-    }));
-    this.requestOverlay({ kind: 'model', props: { current: session?.model?.id, models } });
-  }
-
   // ─── changelog ───────────────────────────────────────────────────────────
-
-  private async handleChangelog(): Promise<void> {
-    try {
-      const fs = this.fs;
-      if (!fs.dirname || !fs.fileUrlToPath)
-        throw new Error('fs adapter lacks dirname/fileUrlToPath');
-      const here = fs.dirname(fs.fileUrlToPath(import.meta.url));
-      const changelogPath = fs.resolve(here, '../../CHANGELOG.md');
-      const text = await fs.readFile(changelogPath);
-      this.addToast(text.split('\n').slice(0, CHANGELOG_PREVIEW_LINES).join('\n'), 'info');
-    } catch {
-      this.addToast('Chưa có changelog trong bản build này.', 'info');
-    }
-  }
 
   // ─── resume ──────────────────────────────────────────────────────────────
 
@@ -880,134 +789,17 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   // ─── settings ────────────────────────────────────────────────────────────
 
-  private async handleSettings(): Promise<void> {
-    this.requestOverlay({
-      kind: 'settings',
-      props: { settings: this.buildSettingRows() },
-    });
-  }
-
   // ─── model ───────────────────────────────────────────────────────────────
-
-  private async handleModel(args?: string): Promise<void> {
-    const session = this.runtime.session;
-    const registry =
-      (this.runtime.services?.modelRegistry) ?? (this.runtime as any).modelRegistry;
-    if (args) {
-      await this.setModelByArg(registry, args, session);
-      return;
-    }
-    this.showModelOverlay(registry, session);
-  }
-
-  /** Set model từ đối số lệnh (tách khỏi handleModel để giảm complexity). */
-  private async setModelByArg(registry: any, args: string, session: any): Promise<void> {
-    const match = this.findModelByArg(registry, args);
-    if (!match) {
-      this.addToast(`Không tìm thấy mô hình: ${args}`, 'error');
-      return;
-    }
-    const ok = await this.setModelOnSession(session, match);
-    if (!ok) return;
-    refreshStatusFromSession(this._statusDeps);
-    this.addToast(`Đã đổi mô hình: ${match.provider}/${match.id}`, 'success');
-    this.loadTranscript();
-  }
-
-  /** Hiển thị overlay chọn model (tách khỏi handleModel để giảm complexity). */
-  private showModelOverlay(registry: any, session: any): void {
-    const all: any[] = registry?.getAll?.() || [];
-    const models = all.map((m: any) => ({
-      id: m.id,
-      provider: m.provider,
-      name: m.name,
-    }));
-    this.requestOverlay({
-      kind: 'model',
-      props: { current: session?.model?.id || 'none', models },
-    });
-  }
-
-  /** Tìm model theo đối số lệnh (tách khỏi handleModel để giảm complexity). */
-  private findModelByArg(registry: any, args: string): any | undefined {
-    const [provider, ...rest] = args.split('/');
-    const id = rest.join('/');
-    return (registry?.getAll?.() ?? []).find(
-      (m: any) => m.id === id && (m.provider ?? provider) === (provider || m.provider),
-    );
-  }
-
-  /** Set model trên session (tách khỏi handleModel để giảm complexity). Trả về true nếu đã set thành công. */
-  private async setModelOnSession(session: any, match: any): Promise<boolean> {
-    if (typeof session?.setModel === 'function') {
-      await session.setModel(match);
-      return true;
-    }
-    if (typeof (this.runtime as any).setModel === 'function') {
-      await (this.runtime as any).setModel(match);
-      return true;
-    }
-    this.addToast('Phiên hiện tại không hỗ trợ đổi mô hình.', 'error');
-    return false;
-  }
 
   // ─── sessions ────────────────────────────────────────────────────────────
 
   // ─── clear ───────────────────────────────────────────────────────────────
 
-  private async handleClear(): Promise<void> {
-    this.messages = [];
-    resetTranscriptCaches(this._transcriptDeps);
-    this.onMessageCallback?.(this.messages);
-    this.addToast('Screen cleared', 'info');
-  }
-
   // ─── history ─────────────────────────────────────────────────────────────
-
-  private async handleHistory(): Promise<void> {
-    if (this.messages.length === 0) {
-      this.addToast('No command history', 'info');
-      return;
-    }
-    this.addToast(buildHistoryText(this.messages), 'info');
-  }
 
   // ─── theme ───────────────────────────────────────────────────────────────
 
-  private async handleTheme(args?: string): Promise<void> {
-    const settings = this.runtime.settings;
-    if (!args) {
-      this.requestOverlay(buildThemeOverlayRequest(settings));
-      return;
-    }
-    const result = buildThemeApply(args, settings);
-    if (result.applied && result.theme) {
-      void this.applyTheme(result.theme);
-    }
-  }
-
   // ─── tools ───────────────────────────────────────────────────────────────
-
-  private async handleTools(args?: string): Promise<void> {
-    const settings = this.runtime.settings;
-    if (!args) {
-      const { active, disabled } = buildToolsStatus(
-        settings,
-        this.runtime.session as { getActiveTools?: () => string[] } | undefined
-      );
-      this.addToast(
-        `Active: ${active.join(', ') || 'none'}. Disabled: ${disabled.join(', ') || 'none'}`,
-        'info',
-      );
-      return;
-    }
-    const parts = args.split(' ');
-    const action = parts[0];
-    if (action === undefined) return;
-    const toolName = parts.slice(1).join(' ');
-    const result = buildToolsToggle(action, toolName, settings);
-    this.addToast(result.message, result.success ? 'success' : 'error');
-  }
 
   // ============================================================================
   // Internal helpers
@@ -1016,194 +808,6 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   /** Thoát qua hook của view (khôi phuc terminal) — dùng cho Ctrl+C lần 2. */
   async shutdownViaHook(): Promise<void> {
     await this.shutdown();
-  }
-
-  /** /name <tên> — đặt tên phiên. */
-  private async handleNameCommand(args?: string): Promise<void> {
-    const name = (args ?? '').trim();
-    const sessionManager = this.runtime.sessionManager as any;
-    if (!name) {
-      const current = sessionManager?.getSessionName?.();
-      this.addToast(current ? `Tên phiên: ${current}` : 'Phiên chưa có tên. Dùng /name <tên>.', 'info');
-      return;
-    }
-    if (typeof sessionManager?.setSessionName === 'function') {
-      sessionManager.setSessionName(name);
-      this.addToast(`Đã đặt tên phiên: ${name}`, 'success');
-    } else if (typeof (this.runtime.session as any)?.setSessionName === 'function') {
-      (this.runtime.session as any).setSessionName(name);
-      this.addToast(`Đã đặt tên phiên: ${name}`, 'success');
-    } else {
-      this.addToast('Phiên hiện tại không hỗ trợ đặt tên.', 'error');
-    }
-  }
-
-  /** /hotkeys — liệt kê phím tắt và lệnh. */
-  private showHotkeys(): void {
-    const lines: string[] = [
-      'Phím tắt:',
-      '  Enter            gửi tin nhắn',
-      '  Shift+Enter      xuống dòng',
-      '  Ctrl+C           xóa ô nhập (2 lần: thoát)',
-      '  Ctrl+D           thoát khi ô nhập rỗng',
-      '  Ctrl+Z           tạm dừng ra nền',
-      '  PageUp/PageDown  cuộn transcript',
-      '  /                lệnh slash',
-      '  ! / !!           chạy bash (!! loại khỏi ngữ cảnh)',
-      '  @                đính kèm file',
-      '',
-      'Lệnh:',
-      '  /help /model /thinking /settings /theme /compact /sessions',
-      '  /new /resume /tree /fork /trust /login /logout /name /hotkeys',
-      '  /export /import /reload /debug /quit',
-    ];
-    this.addToast(lines.join('\n'), 'info');
-  }
-
-  /** /debug — thông tin chẩn đoán. */
-  private showDebugInfo(): void {
-    const usage =
-      (this.runtime as any).getActualContextUsage?.() ?? (this.runtime as any).getContextUsage?.() ?? (this.runtime.session as any)?.getContextUsage?.();
-    const lines: string[] = [
-      `cwd: ${this.runtime.cwd}`,
-      `model: ${this.status.model}`,
-      `context: ${usage ? formatContextUsageLine(usage) : 'n/a'}`,
-      `processing: ${this.status.isProcessing}`,
-      `transcript items: ${this.messages.length}`,
-    ];
-    this.addToast(lines.join('\n'), 'info');
-  }
-
-  /** /export <path> — xuất phiên ra JSONL. */
-  private buildExportLines(): string[] {
-    const sessionManager = this.runtime.sessionManager as any;
-    const entries = sessionManager.getEntries?.() ?? [];
-    const header = sessionManager.getHeader?.() ?? {
-      type: 'session',
-      id: sessionManager.getSessionId?.(),
-      timestamp: new Date().toISOString(),
-      cwd: this.runtime.cwd,
-    };
-    return [JSON.stringify(header), ...entries.map((e: unknown) => JSON.stringify(e))];
-  }
-
-  private async handleExportCommand(args?: string): Promise<void> {
-    const path = (args ?? '').trim();
-    if (!path) {
-      this.addToast('Cách dùng: /export <file.jsonl>', 'info');
-      return;
-    }
-    if (!(await this.confirmExportOverwrite(path))) return;
-    try {
-      const lines = this.buildExportLines();
-      await this.fs.writeFile(path, `${lines.join('\n')}\n`);
-      this.addToast(`Đã xuất phiên ra: ${path}`, 'success');
-    } catch (error) {
-      this.addToast(`Xuất phiên thất bại: ${error instanceof Error ? error.message : String(error)}`, 'error');
-    }
-  }
-
-  /** Xác nhận ghi đè file export nếu đã tồn tại (tách khỏi handleExportCommand). */
-  private async confirmExportOverwrite(path: string): Promise<boolean> {
-    try {
-      await this.fs.readFile(path);
-    } catch {
-      // readFile ném (vd. ENOENT) ⇒ file chưa tồn tại ⇒ tiếp tục ghi mới.
-      return true;
-    }
-    // File đã tồn tại: phải xác nhận trước khi ghi đè.
-    const confirm = this.platform?.confirm;
-    if (typeof confirm !== 'function') {
-      this.addToast(
-        `Không thể xuất ra "${path}": file đã tồn tại và nền tảng không hỗ trợ xác nhận ghi đè.`,
-        'error',
-      );
-      return false;
-    }
-    const overwritten = await confirm(
-      `File "${path}" đã tồn tại. Ghi đè? Dữ liệu cũ sẽ bị mất vĩnh viễn. (y/N)`,
-    );
-    if (!overwritten) {
-      this.addToast('Đã hủy xuất phiên.', 'info');
-    }
-    return overwritten;
-  }
-
-  /** /import <path> — nhập phiên từ JSONL. */
-  private async handleImportCommand(args?: string): Promise<void> {
-    const path = (args ?? '').trim();
-    if (!path) {
-      this.addToast('Cách dùng: /import <file.jsonl>', 'info');
-      return;
-    }
-    if (typeof (this.runtime as any).importFromJsonl !== 'function') {
-      this.addToast('Runtime không hỗ trợ nhập phiên.', 'error');
-      return;
-    }
-    const result = await (this.runtime as any).importFromJsonl(path);
-    if (result.cancelled) {
-      this.addToast('Nhập phiên bị hủy.', 'info');
-      return;
-    }
-    loadTranscriptFromSession(this._transcriptDeps);
-    this.resubscribeToRuntime();
-    this.addToast(`Đã nhập phiên từ: ${path}`, 'success');
-  }
-
-  /** /bug [hint] — báo cáo lỗi. */
-  private async handleBugReportCommand(hint?: string): Promise<void> {
-    const session = this.runtime.session as any;
-    if (typeof session?.prompt !== 'function') {
-      this.addToast('Phiên hiện tại không hỗ trợ báo cáo lỗi.', 'error');
-      return;
-    }
-
-    // Build bug report bundle
-    const options = {
-      hint: hint?.trim(),
-      includeSession: true,
-      includeSummary: true,
-    };
-
-    // Generate summary using the model
-    this.addToast('Đang tạo tóm tắt báo cáo lỗi...', 'info');
-    let summary: string | undefined;
-    try {
-      summary = await session.summarizeForBugReport?.({ hint: options.hint })
-        ?? await session.prompt("Write a concise bug report summary for the current session.", { streamingBehavior: 'followUp' });
-    } catch {
-      // Fallback
-    }
-
-    const bundle = buildBugReportBundle(session, options, summary);
-
-    // Write archive to file
-    const archivePath = this.fs.resolve(this.env.cwd(), `pi-bug-report-${bundle.metadata.id}.jsonl`);
-    try {
-      await writeBugReportArchive(bundle, archivePath);
-      this.addToast(`Bug report exported to: ${archivePath}`, 'success');
-    } catch (error) {
-      this.addToast(`Failed to write bug report: ${error instanceof Error ? error.message : String(error)}`, 'error');
-    }
-
-    // Record in session and clear crash log
-    if (bundle.diagnostics.crashes.length > 0) {
-      clearCrashLog();
-    }
-  }
-
-  /** /share — chia sẻ phiên. */
-  private async handleShareCommand(): Promise<void> {
-    const session = this.runtime.session as any;
-    await shareSession(session, { destination: "gist" }, {
-      showStatus: (msg) => this.addToast(msg, 'info'),
-      showError: (msg) => this.addToast(msg, 'error'),
-      copyToClipboard: async (text) => {
-        await this.platform.copyToClipboard(text);
-      },
-      // F-21: xác nhận trước upload khi phát hiện secret pattern trong session.
-      confirm: async (msg) => (await this.platform?.confirm?.(msg)) ?? false,
-    });
   }
 
   /**
@@ -1306,39 +910,39 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
     string,
     (args?: string) => Promise<void> | void
   > = {
-    quit: () => this.handleQuitExit(),
-    exit: () => this.handleQuitExit(),
+    quit: () => handleQuitExit(this._cmdDeps),
+    exit: () => handleQuitExit(this._cmdDeps),
     tree: () => handleTree(this._cmdDeps),
     fork: () => handleFork(this._cmdDeps),
     trust: () => handleTrust(this._cmdDeps),
-    login: () => this.handleLoginLogout('login'),
-    logout: () => this.handleLoginLogout('logout'),
-    name: (args) => this.handleNameCommand(args),
-    session: (args) => this.handleNameCommand(args),
-    hotkeys: () => this.showHotkeys(),
-    debug: () => this.showDebugInfo(),
-    export: (args) => this.handleExportCommand(args),
-    import: (args) => this.handleImportCommand(args),
+    login: () => handleLoginLogout(this._cmdDeps, 'login'),
+    logout: () => handleLoginLogout(this._cmdDeps, 'logout'),
+    name: (args) => handleNameCommand(this._cmdDeps, args),
+    session: (args) => handleNameCommand(this._cmdDeps, args),
+    hotkeys: () => showHotkeys(this._cmdDeps),
+    debug: () => showDebugInfo(this._cmdDeps),
+    export: (args) => handleExportCommand(this._cmdDeps, args),
+    import: (args) => handleImportCommand(this._cmdDeps, args),
     compact: (args) => handleCompactCommand(this._cmdDeps, args),
     reload: () => handleReloadCommand(this._cmdDeps),
-    thinking: (args) => this.handleThinking(args),
-    help: () => this.handleHelp(),
-    copy: (args) => this.handleCopy(args),
-    clone: () => this.handleClone(),
+    thinking: (args) => handleThinking(this._cmdDeps, args),
+    help: () => handleHelp(this._cmdDeps),
+    copy: (args) => handleCopy(this._cmdDeps, args),
+    clone: () => handleClone(this._cmdDeps),
     delete: () => handleDelete(this._cmdDeps),
-    share: () => this.handleShareCommand(),
-    bug: (args) => this.handleBugReportCommand(args),
-    'scoped-models': () => this.handleScopedModels(),
-    changelog: () => this.handleChangelog(),
+    share: () => handleShareCommand(this._cmdDeps),
+    bug: (args) => handleBugReportCommand(this._cmdDeps, args),
+    'scoped-models': () => handleScopedModels(this._cmdDeps),
+    changelog: () => handleChangelog(this._cmdDeps),
     resume: () => handleResume(this._cmdDeps),
     new: () => handleNew(this._cmdDeps),
-    settings: () => this.handleSettings(),
-    model: (args) => this.handleModel(args),
+    settings: () => handleSettings(this._cmdDeps),
+    model: (args) => handleModel(this._cmdDeps, args),
     sessions: (args) => handleSessions(this._cmdDeps, args),
-    clear: () => this.handleClear(),
-    history: () => this.handleHistory(),
-    theme: (args) => this.handleTheme(args),
-    tools: (args) => this.handleTools(args),
+    clear: () => handleClear(this._cmdDeps),
+    history: () => handleHistory(this._cmdDeps),
+    theme: (args) => handleTheme(this._cmdDeps, args),
+    tools: (args) => handleTools(this._cmdDeps, args),
   };
 
   async fork(entryId: string): Promise<void> {

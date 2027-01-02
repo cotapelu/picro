@@ -553,3 +553,12 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **MUTABLE-FIELD GETTER/SETTER (nhắc lại có tiền đề — apply lần nữa):** field bị reassign TRONG cluster extracted (messages/history trong handleNew/handleReload) PHẢI là getter+setter trong deps (set → gán về instance); field read-only (onMessageCallback) getter; field stable (runtime/platform/deps bags) by-value. Xác định bằng `grep "this.X = "` ngoài ctor.
 - **CROSS-MODULE CALLS:** commands gọi module khác (openSessionSelector/resetTranscriptCaches/refreshStatusFromSession/build*OverlayRequest) → import trực tiếp + deps bag chứa sub-bags (_transcriptDeps/_statusDeps/_sessionMgmtDeps). Không cần extra callback entries.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 275 (baseline lowered, −12).
+
+## Update (Iteration 131i - 2027-01-02) — slice 4b-2 config+io commands + dispatch/sig rules
+
+- **DEDUP-SIG COMMA RULE (codify — `CommandDepsargs` bug):** khi dedup `function NAME(deps: CommandDeps, NAME(PARAMS):` → phải giữ dấu `,` phân tách deps và PARAMS. Sai cách trước: `(\(deps: CommandDeps), NAME\(` → `\1` ăn cả `,`. Fix: `\(deps: CommandDeps([A-Za-z][^)]*)\)` → `(deps: CommandDeps, \1)` (chỉ match khi có param letter sau CommandDeps; no-arg `CommandDeps):` không match).
+- **DISPATCH-ENTRY ARG RULE (codify — tools bug):** rewire dispatch entry phải giữ NGUYÊN param list: `tools: (args) => this.handleTools(args)` → `tools: (args) => handleTools(deps, args)` (không dropsiro `(args)`). Entry no-arg `() =>` chỉ dùng cho handler không param.
+- **SHARED DEPS FILE:** khi 3+ modules dùng chung deps bag → tách `interactive-commands-deps.ts` (CommandDeps) thay vì để trong 1 module + import vòng. Members = union chính xác các cluster (verify bằng refs collection, không widen tay).
+- **PURE HELPER within cluster:** findModelByArg (chỉ tìm trong registry param, không dùng deps) → bỏ deps param + sửa call site trong cùng module. Phát hiện qua TS6133 'deps' unused.
+- **AUDIT:any + eslint-disable:** audit script (oxlint --format=json) HONOR eslint-disable comments (per script doc). Extracted command modules dùng `/* eslint-disable @typescript-eslint/no-explicit-any */` cho loose pi-mono runtime types (registry/session/match) — escape hatch được sanction khi có justification. Baseline lowered 275→244 (−31).
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 244 (baseline lowered).
