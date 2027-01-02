@@ -71,7 +71,7 @@
     {
       "id": "task-13",
       "content": "agent-session-base split: slice 1/5 pure helpers (2563→2393)",
-      "status": "pending",
+      "status": "completed",
       "details": "Commit f59cb52. agent-session-helpers.ts 339 (13 pure + 5 parameterized + 3 constants). Session 1048/1048, full 5285/0, check exit 0. Kiến trúc 5 slice + white-box inventory ghi trong TODO.md — phiên sau làm slice 2 (StatePart ~430)"
     }
   ],
