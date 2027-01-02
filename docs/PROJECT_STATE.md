@@ -585,3 +585,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 142: **G-03 phần 2 FIXED — deletion audit trail** (`session-deletion-audit.ts`: dòng JSON metadata-only 0600 mỗi lần xóa thành công, best-effort + stderr warn; `PI_DELETION_AUDIT_FILE ?? ~/.pi/agent/deletion-audit.jsonl`; wiring deleteSession capture sessionId trước reset). **GDPR G-01…G-05 đóng toàn bộ.** F-31 survey: cả 3 sub-item cần quyết định user (ghi AUDIT.md). +4 tests (full **5310/0**).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 143: **F-10 /health reflect real state** (governance-mandated, AGENTS.md §10/S12): `/health` + `/health/ready` = readiness thật (controller + sessionManager check → 200/503 + per-check details); `/health/live` = liveness thuần. Cả 3 auth-exempt. +5 tests (TDD RED→GREEN); 2 test cũ cập nhật contract liveness probe → `/health/live` (có chủ đích). Full suite **5315/0**; check exit 0; audit:any 234 = baseline.*

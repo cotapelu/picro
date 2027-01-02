@@ -146,7 +146,9 @@ export class HttpServer {
 
   /** Route không cần token auth ở tầng server (xem routeRequestAuth). */
   private isAuthExemptRoute(req: http.IncomingMessage, path: string): boolean {
-    if (path === "/health" && reqMethod(req) === "GET") return true;
+    // F-10: cả 3 health endpoint exempt (probe không cần token; ready-check
+    // không lộ dữ liệu nhạy cảm — chỉ status + checks summary).
+    if ((path === "/health" || path === "/health/live" || path === "/health/ready") && reqMethod(req) === "GET") return true;
     if (req.method === "GET" && (path === "/" || path === "/index.html" || path === "/app.js")) return true;
     if (path === "/api/auth/exchange" && req.method === "POST") return true;
     return false;

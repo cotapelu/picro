@@ -719,3 +719,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** session-deletion-audit.ts (appendDeletionAuditEntry — metadata-only, 0600, best-effort + stderr warn, env override pattern crash-log). deleteSession capture sessionId trước reset; audit sau verify G-01. +4 tests. GDPR G-01-G-05 đóng toàn bộ. F-31 survey: 3 sub-item đều cần quyết định user (dead code / dependency / security surface).
 - **Verify:** typecheck 0; lint 0; session-manager 172/172; full suite 5310/0/4skipped; check exit 0; audit:any 234 = baseline.
 - **Next:** F-31, F-19 API thật, F-09/F-10, HTTP ?token= + stdout-token — toàn bộ chờ quyết định user.
+
+## Update (Iteration 143 - 2027-01-02) — F-10 /health: reflect real state
+
+- **Done:** /health + /health/ready = readiness thật (200/503 + checks per-check); /health/live = liveness thuần; cả 3 auth-exempt. +5 tests TDD; 2 test cũ cập nhật contract (liveness probe → /health/live). Governance-mandated (AGENTS.md §10/S12) — không cần quyết định sản phẩm.
+- **Verify:** typecheck 0; lint 0; http 103/103; full suite 5315/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** F-10 còn lại (getLogger/correlation ID/observability dead — F-09 decision); F-31; F-19 API thật; HTTP ?token= + stdout-token.

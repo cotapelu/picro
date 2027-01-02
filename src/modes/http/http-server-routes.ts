@@ -18,6 +18,7 @@ const STATUS_FORBIDDEN = 403;
 const STATUS_NOT_FOUND = 404;
 const STATUS_CONFLICT = 409;
 const STATUS_SERVER_ERROR = 500;
+const STATUS_SERVICE_UNAVAILABLE = 503;
 /** Header idempotency key cho /api/action (F-17). */
 const IDEMPOTENCY_KEY_HEADER = "x-idempotency-key";
 /** Chặn key rác/phình bộ nhớ: key dài hơn này bị từ chối (400). */
@@ -71,10 +72,50 @@ export async function dispatchRoute(ctx: HttpRequestContext, deps: HttpRouteDeps
   return false;
 }
 
-async function routeHealth(ctx: HttpRequestContext, _deps: HttpRouteDeps): Promise<boolean> {
-  if (ctx.path !== "/health" || ctx.method !== "GET") return false;
-  sendJson(ctx.res, STATUS_OK, { status: "ok", timestamp: Date.now() });
+async function routeHealth(ctx: HttpRequestContext, deps: HttpRouteDeps): Promise<boolean> {
+  if (ctx.method !== "GET") return false;
+  const { path, res } = ctx;
+  if (path === "/health/live") {
+    // Liveness: process đang nhận request = sống; probe không bao giờ fail.
+    // Ready THẬT nằm ở /health + /health/ready (F-10 — health reflect real state).
+    sendJson(res, STATUS_OK, { status: "ok", timestamp: Date.now() });
+    return true;
+  }
+  if (path !== "/health" && path !== "/health/ready") return false;
+  const checks = runHealthChecks(deps);
+  const healthy = Object.values(checks).every((v) => v === "ok" || v === "n/a");
+  sendJson(res, healthy ? STATUS_OK : STATUS_SERVICE_UNAVAILABLE, {
+    status: healthy ? "ok" : "error",
+    timestamp: Date.now(),
+    checks,
+  });
   return true;
+}
+
+/**
+ * F-10 (AUDIT.md): readiness thật của core object graph — controller +
+ * sessionManager phản hồi. "n/a" = dependency không thuộc deployment này
+ * (vd test wiring tối giản); chỉ "error:" làm readiness fail.
+ */
+function runHealthChecks(deps: HttpRouteDeps): Record<string, string> {
+  const checks: Record<string, string> = {};
+  try {
+    deps.controller.getStatus();
+    checks["controller"] = "ok";
+  } catch (error) {
+    checks["controller"] = `error: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  try {
+    if (deps.sessionManager === undefined) {
+      checks["session"] = "n/a";
+    } else {
+      deps.sessionManager.getEntries?.();
+      checks["session"] = "ok";
+    }
+  } catch (error) {
+    checks["session"] = `error: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  return checks;
 }
 
 /**

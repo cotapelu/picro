@@ -2776,3 +2776,11 @@ management, and OOM safeguards all ported and working.
 - **Done F-31 survey (không sửa code — ghi AUDIT.md):** (a) exportToHtml/Jsonl = 0 production caller → dead code (F-09 attic decision); (b) mermaid = dependency mới hay gỡ setting (sản phẩm); (c) pi install/remove = bật cài package npm = security surface (sản phẩm/security). Cả 3 chờ user.
 - **Verification (lệnh chạy thật):** typecheck 0; lint 0; session-manager suites **172/172** (+4); full suite **5310 pass / 0 fail / 4 skipped** (5306→5310); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa.
 - **Còn lại:** F-31, F-19 API thật, F-09/F-10, HTTP `?token=` + stdout-token — toàn bộ chờ quyết định user (survey iter 142 ghi rationale từng mục).
+
+### Iteration 143 (2027-01-02) — F-10 /health: reflect real state (governance-mandated)
+
+- **Done:** `/health` + `/health/ready` = readiness THẬT (`controller.getStatus()` + `sessionManager.getEntries?.()` → 200/503 + `checks` per-check; sessionManager không thuộc deployment → "n/a" để không phá test wiring tối giản); `/health/live` = liveness thuần (luôn 200). Cả 3 auth-exempt. AGENTS.md §10/S12 bắt buộc "health must reflect REAL state" — /health static vi phạm governance contract của chính repo → làm theo judgment call (không cần quyết định sản phẩm).
+- **Contract change có chủ đích (2 test cũ):** test sessions/status broken-state dùng `/health` làm liveness probe (expect 200 khi core hỏng) → cập nhật sang `/health/live` + assert `/health` 503 — chính sự nhầm lẫn liveness/readiness mà F-10 sửa. KHÔNG phải "sửa test cho qua": intent gốc (server còn sống) được phục vụ đúng hơn bằng endpoint đúng.
+- **TDD:** RED 4 fail đúng (checks undefined; 200 thay 503; /health/live + /health/ready 401) → GREEN. +5 tests `http-server.health.test.ts`.
+- **Verification (lệnh chạy thật):** typecheck 0 (TS4111 bracket-notation bắt được ngay); lint 0; http suite **103/103** (+5); full suite **5315 pass / 0 fail / 4 skipped** (5310→5315); `npm run check` exit 0; audit:any **234 = baseline**. 2 test cũ cập nhật contract (ghi rõ), test khác không sửa.
+- **Còn lại:** F-10 phần còn lại (getLogger 0 caller, correlation ID E2E, observability dead code — F-09 decision); F-31; F-19 API thật; HTTP `?token=` + stdout-token.

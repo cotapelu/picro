@@ -1043,7 +1043,9 @@ describe('HttpServer — legacy REST (/sessions, /prompt, /messages, /status)', 
     expect(res.status).toBe(500);
     expect(res.headers.get('content-type')).toContain('application/json');
     expect((await res.json()).error).toBe('Failed to list sessions');
-    expect((await getJson(port, '/health')).status).toBe(200);
+    // F-10: /health = readiness (session hỏng → 503 honest); liveness = /health/live.
+    expect((await getJson(port, '/health')).status).toBe(503);
+    expect((await getJson(port, '/health/live')).status).toBe(200);
   });
 
   it('/prompt happy path → 200 {status:ok,message:"Message sent"} + sendMessage(text)', async () => {
@@ -1137,7 +1139,9 @@ describe('HttpServer — legacy REST (/sessions, /prompt, /messages, /status)', 
     const emptyMsg = await getJson(port, '/status?token=' + TOKEN);
     expect(emptyMsg.status).toBe(500);
     expect(emptyMsg.json.error).toBe('Failed to get status');
-    expect((await getJson(port, '/health')).status).toBe(200);
+    // F-10: controller hỏng → /health 503 (readiness honest); /health/live vẫn 200.
+    expect((await getJson(port, '/health')).status).toBe(503);
+    expect((await getJson(port, '/health/live')).status).toBe(200);
   });
 });
 
