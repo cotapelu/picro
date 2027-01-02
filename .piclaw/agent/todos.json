@@ -59,9 +59,15 @@
     {
       "id": "task-11",
       "content": "Split agent-base.ts (1043 → <500) để bỏ eslint-disable max-lines",
-      "status": "in_progress",
-      "notes": "TODO.md nhóm còn lại. Khảo sát test white-box trước → tách helpers/pure → LLM bridge → init orchestration → dedup → verify → commit"
+      "status": "completed",
+      "notes": "Commit fdc00e9. agent-base 1043→367; AgentRunPart 337 + AgentLlmPart 118 + agent-helpers 405; bỏ max-lines+complexity suppression; full suite 5285/0; check exit 0; audit:any 306=baseline"
+    },
+    {
+      "id": "task-12",
+      "content": "Split agent-loop-base.ts (1866 → <500) bỏ suppression",
+      "status": "pending",
+      "details": "Commit 3832cbf. 5 files: base 461 + StreamPart 486 + CorePart 458 + helpers 394 + support 251. Full suite 5285/0, check exit 0, audit:any 306=baseline, 0 test sửa"
     }
   ],
-  "nextId": 12
+  "nextId": 13
 }
