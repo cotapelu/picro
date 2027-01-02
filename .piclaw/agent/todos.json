@@ -65,9 +65,15 @@
     {
       "id": "task-12",
       "content": "Split agent-loop-base.ts (1866 → <500) bỏ suppression",
-      "status": "pending",
+      "status": "completed",
       "details": "Commit 3832cbf. 5 files: base 461 + StreamPart 486 + CorePart 458 + helpers 394 + support 251. Full suite 5285/0, check exit 0, audit:any 306=baseline, 0 test sửa"
+    },
+    {
+      "id": "task-13",
+      "content": "agent-session-base split: slice 1/5 pure helpers (2563→2393)",
+      "status": "pending",
+      "details": "Commit f59cb52. agent-session-helpers.ts 339 (13 pure + 5 parameterized + 3 constants). Session 1048/1048, full 5285/0, check exit 0. Kiến trúc 5 slice + white-box inventory ghi trong TODO.md — phiên sau làm slice 2 (StatePart ~430)"
     }
   ],
-  "nextId": 13
+  "nextId": 14
 }
