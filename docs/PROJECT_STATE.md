@@ -456,3 +456,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 127: F-33 FIXED (normalizeCwd → realpathSync + guard empty; symlink/mount cùng trust decision) + F-30 UndoStack cap 100 + AUDIT.md reconciled (F-13 xác nhận đã sửa tại HEAD via Atomics.wait, thêm ghi nhận phụ lục). +7 tests. Verify: typecheck 0; full suite **5285 pass / 0 fail / 4 skipped**. AUDIT Nhóm C còn: F-19, F-29, F-31 (cần quyết), F-34, F-35, F-06-lock, trackedPids.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 128: agent-base.ts 1043 → **367** (TODO.md task split base-class): tách AgentRunPart (337, run/stream + queues + idle, dedup guard/idle tracking) + AgentLlmPart (118, config/model/providers/retry) + agent-helpers (405, 13 pure functions); bỏ `max-lines` + `complexity` suppression, chỉ giữ `no-explicit-any` legacy. Không sửa test (white-box `as any` vẫn hợp lệ qua instance members kế thừa). Verify: typecheck 0; agent 618/618; full suite **5285 pass / 0 fail**; check exit 0 (414 files); audit:any 306 = baseline. Còn suppression: agent-loop-base 1866, agent-session-base 2563, interactive-controller-base 2961.*

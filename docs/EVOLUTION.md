@@ -621,3 +621,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** trust-manager canonicalize cwd (realpath + guard empty); UndoStack cap 100 snapshot; AUDIT.md reconciled F-13/F-23/F-30/F-33.
 - **Verify:** typecheck 0; trust+UndoStack 69/69; full suite 5285/0 fail.
 - **Next (Nhóm C):** F-29 (retry counter — cần verify claim trước), F-19 (extension API — lớn), F-31/F-34/F-35 + F-06-lock (cần quyết định/ưu tiên).
+
+## Update (Iteration 128 - 2027-01-02) — agent-base split (TODO base-class task, file 1/4)
+
+- **Done:** agent-base.ts 1043 → 367 qua hierarchy AgentBase ← AgentRunPart ← AgentLlmPart + agent-helpers.ts (13 pure functions). Bỏ max-lines + complexity suppression trên agent-base. Pattern đã validate: instance members trên instance → white-box test không vỡ.
+- **Verify:** typecheck 0; agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.
+- **Next (cùng task):** agent-loop-base (1866) → agent-session-base (2563) → interactive-controller-base (2961) theo cùng pattern; ưu tiên dedup trước khi move; kiểm tra white-box access trước khi chọn composition.

@@ -4,111 +4,60 @@
  * Agent: main public API.
  * Different design: separates concerns with AgentLoop.
  */
-// max-lines: Agent base class ~1040 dòng — facade public API tách concern sang
-// AgentLoop; chia nhỏ tiếp là refactor task riêng (L3). Rule vẫn bật toàn repo.
-/* eslint-disable complexity, max-lines, @typescript-eslint/no-explicit-any */
+// Iteration 128: file đã <500 dòng sau khi tách AgentRunPart (run/stream +
+// queues + idle) và AgentLlmPart (config/model/providers/retry) — base-class
+// depth 2. max-lines + complexity đã bỏ khỏi disable; chỉ giữ no-explicit-any
+// (legacy boundaries: getConfig/transport/unregisterTool/subscribe — debt có sẵn).
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type {
-  ConversationTurn,
   AgentConfig,
   AgentRuntimeState,
-  AgentRunResult,
   AgentTool,
   LoopStrategy,
   LLMResponse,
-  ToolHandler,
   ToolRegistry,
   QueueMode,
   ToolDefinition,
 } from "./types.js";
 import { EventEmitter } from "../events/event-emitter.js";
-import {
-  DEFAULT_MAX_RETRIES,
-  DEFAULT_BASE_DELAY_MS,
-  DEFAULT_MAX_DELAY_MS,
-  isRetryableLLMError,
-  retryDelayFor,
-  abortableSleep,
-} from "./retry-policy.js";
 import { ToolExecutor } from "./tool-executor.js";
-import { DEFAULT_TOOL_CACHE_SIZE } from "./tool-executor-helpers.js";
 import { ContextBuilder } from "./context-manager.js";
 import { AgentLoop } from "./agent-loop.js";
-import { LoopStrategyFactory } from "./loop-strategy.js";
 import { MessageQueue } from "./message-queue.js";
+import { AgentRunPart } from "./agent-run-part.js";
 
 // Import from llm
-import { complete, stream, type Model, type Context, type Tool } from "../llm/index.js";
-import { getLogger } from '../observability/logger.js';
-const DEFAULT_TOOL_TIMEOUT_MS = 30000;
-const logger = getLogger('picro');
+import { type Model, type Context, type Tool } from "../llm/index.js";
+import {
+  resolveAgentConfig,
+  resolveLegacyAgentConfig,
+  prepareAgentModel,
+  createAgentEventLogger,
+  buildToolExecutor,
+  registerLegacyExecutorHandlers,
+  registerProvidedToolHandlers,
+  createLoopStrategyForConfig,
+  buildAgentContextBuilder,
+} from "./agent-helpers.js";
 
 /**
  * Agent orchestrates AI interactions with tools.
  */
-/**
- * The provider's complete() returns content already joined into a string
- * plus a separate toolCalls array. Tolerate the raw block-array shape too
- * (some providers/tests return content as blocks): concatenate text +
- * thinking and extract toolCall blocks.
- */
-function normalizeLLMResult(result: any) {
-  let textContent: string;
-  let toolCalls: any[];
-  if (typeof result.content === 'string') {
-    textContent = result.content;
-    toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-  } else if (Array.isArray(result.content)) {
-    textContent = result.content
-      .filter((c: any) => c.type === 'text' || c.type === 'thinking')
-      .map((c: any) => c.text ?? c.thinking)
-      .join('');
-    // Prefer the explicit array, but only when it actually carries calls:
-    // `toolCalls: []` is an ambiguous "no separate array supplied" signal
-    // (legacy setLLMProvider providers return blocks + an empty array), so it
-    // must not shadow the inline toolCall blocks — that would silently stop
-    // the agent from calling tools without any error.
-    const inlineToolCalls = result.content
-      .filter((c: any) => c.type === 'toolCall')
-      .map((c: any) => ({ id: c.id, name: c.name, arguments: c.arguments }));
-    const explicitToolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-    toolCalls = explicitToolCalls.length > 0 ? explicitToolCalls : inlineToolCalls;
-  } else {
-    textContent = String(result.content ?? '');
-    toolCalls = Array.isArray(result.toolCalls) ? result.toolCalls : [];
-  }
-  return {
-    content: textContent,
-    stopReason: result.stopReason ?? "stop",
-    usage: result.usage,
-    toolCalls,
-    errorMessage: result.errorMessage,
-  };
-}
-
-export class AgentBase {
+// Hierarchy (base-class iter 128, depth 2): AgentBase extends AgentRunPart
+// (run/resume/stream + queues + idle) extends AgentLlmPart (config/model/
+// providers/retry). Instance members nằm trên instance nên test white-box
+// `as any` không vỡ (pattern iter 117-123). AgentBase là facade public API +
+// wiring (tool executor, context builder, strategy, runner, queues).
+export class AgentBase extends AgentRunPart {
   // ============================================================================
   // Properties (all declared before methods)
   // ============================================================================
 
-  private readonly config: AgentConfig;
   private readonly emitter: EventEmitter;
   private toolExecutor!: ToolExecutor;
   private contextBuilder?: ContextBuilder | null;
   private strategy!: LoopStrategy;
-  private runner!: AgentLoop;
-  private steeringQueue!: MessageQueue;
-  private followUpQueue!: MessageQueue;
-  private model?: Model;
-  private llmComplete?: (
-    context: Context,
-    options?: any,
-  ) => Promise<LLMResponse>;
-  private llmStream?: (
-    context: Context,
-    options?: any,
-  ) => AsyncIterable<any> | Promise<AsyncIterable<any>>;
-  private _currentRunIdlePromise: Promise<void> | null = null;
   private toolRegistry: ToolRegistry = {};
   private tools: AgentTool[];
 
@@ -123,6 +72,10 @@ export class AgentBase {
     tools: AgentTool[] = [],
     config: AgentConfig = { maxRounds: 10 },
   ) {
+    // AgentRunPart (kế thừa AgentLlmPart) default constructor: khởi tạo các
+    // instance field của 2 part (_llmComplete/_llmStream closures) trước khi
+    // body này chạy (TS17009).
+    super();
     this.model = model;
     this.tools = tools.map(tool => ({
       ...tool,
@@ -152,26 +105,10 @@ export class AgentBase {
    * Khởi tạo ToolExecutor từ config; đăng ký handler legacy từ config.executor.handlers.
    */
   private _initToolExecutor(): void {
-    this.toolExecutor = new ToolExecutor({
-      timeout: this.config.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
-      cacheEnabled: this.config.cacheResults ?? false,
-      cacheSize: 1000,
-      toolExecutionStrategy: this.config.toolExecutionStrategy ?? 'parallel',
-      toolMaxRetries: this.config.toolMaxRetries,
-      toolRetryDelayMs: this.config.toolRetryDelayMs,
-      emitter: this.emitter, // Pass emitter for tool execution events
-    });
+    this.toolExecutor = buildToolExecutor(this.config, this.emitter);
     // Register any handlers from legacy executor config
     if (this.config.executor?.handlers) {
-      for (const [name, handler] of Object.entries(this.config.executor.handlers)) {
-        (this.toolRegistry as any)[name] = handler;
-        this.toolExecutor.register({
-          name,
-          description: "",
-          parameters: {},
-          handler: handler,
-        });
-      }
+      registerLegacyExecutorHandlers(this.toolExecutor, this.toolRegistry, this.config.executor.handlers);
     }
   }
 
@@ -179,28 +116,7 @@ export class AgentBase {
    * Đăng ký các tool được cung cấp (chỉ register nếu có handler).
    */
   private _registerProvidedTools(): void {
-    for (const tool of this.tools) {
-      // Only register if a handler is present
-      const anyTool = tool as any;
-      if (anyTool.handler) {
-        // Also add to toolRegistry for legacy checks if needed
-        (this.toolRegistry as any)[tool.name] = anyTool.handler as ToolHandler;
-        const toolDef: ToolDefinition = {
-          name: tool.name,
-          description: tool.description || "",
-          parameters: tool.parameters || {},
-          handler: anyTool.handler as ToolHandler,
-          executionMode: tool.executionMode,
-          prepareArguments: anyTool.prepareArguments,
-        };
-        // Preserve readOnly so the executor knows whether this tool's results
-        // are cache-safe (read-only) or must invalidate the cache (mutating).
-        if (anyTool.readOnly !== undefined) {
-          (toolDef as any).readOnly = anyTool.readOnly;
-        }
-        this.toolExecutor.register(toolDef);
-      }
-    }
+    registerProvidedToolHandlers(this.toolExecutor, this.toolRegistry, this.tools);
   }
 
   /**
@@ -214,19 +130,7 @@ export class AgentBase {
    * Chọn loop strategy theo config.
    */
   private _initStrategy(): void {
-    let strategyName:
-      | "react"
-      | "plan-solve"
-      | "reflection"
-      | "simple"
-      | "self-refine";
-    if (this.config.loopStrategy) {
-      strategyName = this.config.loopStrategy;
-    } else {
-      strategyName =
-        this.config.toolExecutionMode === "sequential" ? "simple" : "react";
-    }
-    this.strategy = LoopStrategyFactory.create(strategyName);
+    this.strategy = createLoopStrategyForConfig(this.config);
   }
 
   /**
@@ -283,127 +187,16 @@ export class AgentBase {
     }));
   }
 
-  // LLM call implementations using src/llm
-  private _isRetryableError(err: any): boolean {
-    // Thin wrapper kept for backward compatibility (tests hit this path).
-    return isRetryableLLMError(err);
-  }
-
-  private async _callWithRetry<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    const maxRetries = this.config.maxRetries ?? DEFAULT_MAX_RETRIES;
-    const baseDelayMs = this.config.retryDelayMs ?? DEFAULT_BASE_DELAY_MS;
-    const maxDelayMs = this.config.maxRetryDelayMs ?? DEFAULT_MAX_DELAY_MS;
-    let lastError: any;
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      try {
-        return await fn();
-      } catch (err: any) {
-        lastError = err;
-        // Convert AbortError to a standard abort signal
-        if (err?.name === 'AbortError') throw new Error('Aborted', { cause: err });
-        if (attempt === maxRetries) break;
-        if (!this._isRetryableError(err)) break;
-        if (signal?.aborted) throw new Error('Aborted', { cause: err });
-        // attempt is 0-based for the retry that just failed; attempt+1 is the retry number (1-based).
-        const delay = retryDelayFor(attempt + 1, err, { baseDelayMs, maxDelayMs });
-        await abortableSleep(delay, signal);
-      }
-    }
-    throw lastError;
-  }
-
-  private _llmComplete = async (
-    context: Context,
-    options?: any,
-  ): Promise<LLMResponse> => {
-    if (!this.model) throw new Error("Model not set");
-    const signal = options?.signal;
-    const model = this.model; // capture to avoid undefined during retries
-    return this._callWithRetry(async () => {
-      const llmOptions: any = { ...options };
-      if (this.config.getApiKey) {
-        const apiKey = await this.config.getApiKey(model.provider);
-        if (apiKey) llmOptions.apiKey = apiKey;
-      }
-      const result = await complete(model, context, llmOptions);
-      return normalizeLLMResult(result);
-    }, signal);
-  };
-
-  private _llmStream = async (
-    context: Context,
-    options?: any,
-  ): Promise<AsyncIterable<any>> => {
-    if (!this.model) throw new Error("Model not set");
-    const model = this.model;
-    // No inner retry here: the agent loop's stream path (AgentLoop.executeLoop)
-    // already retries pre-first-token failures with backoff, circuit breaking
-    // and auto_retry_start events. Retrying here too would double the attempts.
-    const llmOptions: any = { ...options };
-    if (this.config.getApiKey) {
-      const apiKey = await this.config.getApiKey(model.provider);
-      if (apiKey) llmOptions.apiKey = apiKey;
-    }
-    return stream(model, context, llmOptions);
-  };
-
   private _resolveConfig(input: Partial<AgentConfig>): AgentConfig {
-    return {
-      maxRounds: input.maxRounds ?? 10,
-      toolTimeout: input.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
-      cacheResults: input.cacheResults ?? true,
-      enableLogging: input.enableLogging ?? false,
-      verbose: input.verbose ?? false,
-      toolExecutionMode:
-        input.toolExecutionMode ?? input.toolExecutionStrategy ?? "sequential",
-      queueMode:
-        input.queueMode ??
-        (input.steeringMode === "all"
-          ? "all"
-          : input.steeringMode === "one-at-a-time"
-            ? "one-at-a-time"
-            : "all"),
-      followUpMode: input.followUpMode ?? input.queueMode ?? "all",
-      convertToLlm: input.convertToLlm,
-      getApiKey: input.getApiKey,
-      shouldStopAfterTurn: input.shouldStopAfterTurn,
-      onBeforeToolCall: input.onBeforeToolCall,
-      onAfterToolCall: input.onAfterToolCall,
-      onTurnEnd: input.onTurnEnd,
-      reasoningLevel: input.reasoningLevel,
-      thinkingBudgets: input.thinkingBudgets,
-      transformContext: input.transformContext,
-      compaction: input.compaction,
-      contextBuilder: input.contextBuilder,
-      executor: input.executor,
-      loopStrategy: input.loopStrategy,
-      debug: input.debug,
-      sessionId: input.sessionId,
-      maxRetries: input.maxRetries,
-      retryDelayMs: input.retryDelayMs,
-    };
+    return resolveAgentConfig(input);
   }
 
   /** Prepare model for llm functions */
-  private _prepareModel(model: Model): Model {
-    return {
-      id: model.id || model.name,
-      name: model.name || model.id,
-      api: "openai-completions",
-      provider: (model as any).provider || "openai",
-      baseUrl: (model as any).baseUrl || "",
-      reasoning: (model as any).reasoning || false,
-      input: (model as any).input || ["text"],
-      cost: (model as any).cost || {
-        input: 0,
-        output: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-      },
-      contextWindow: (model as any).contextWindow,
-      maxTokens: (model as any).maxTokens,
-    };
+  // protected (không phải private): production không còn gọi trong class sau khi
+  // tách sang prepareAgentModel, nhưng test white-box khóa hành vi qua `as any`
+  // (precedent iter 124: protected không bị TS6133 report).
+  protected _prepareModel(model: Model): Model {
+    return prepareAgentModel(model);
   }
 
   // ============================================================================
@@ -499,360 +292,6 @@ export class AgentBase {
     return this.toolExecutor.has(name);
   }
 
-  /** (legacy) Set LLM provider using old signature; wraps into llmComplete */
-  setLLMProvider(
-    provider: (
-      prompt: string,
-      tools: any[],
-      options?: any,
-    ) => Promise<LLMResponse>,
-  ): void {
-    this.llmComplete = async (context: Context, options?: any) => {
-      const prompt = context.messages.map((m) => (m as any).content).join(""); // simplistic
-      const toolDefs = context.tools || [];
-      return provider(prompt, toolDefs, options);
-    };
-  }
-
-  /** (legacy) Set stream provider using old signature; wraps into llmStream */
-  setStreamProvider(
-    provider: (
-      prompt: string,
-      tools: any[],
-      options?: any,
-    ) => AsyncIterable<any> | Promise<AsyncIterable<any>>,
-  ): void {
-    this.llmStream = async (context: Context, options?: any) => {
-      const prompt = context.messages.map((m) => (m as any).content).join("");
-      const toolDefs = context.tools || [];
-      return provider(prompt, toolDefs, options);
-    };
-  }
-
-  /**
-   * Run the agent (non-streaming).
-   * Accepts either a simple text prompt or an array of conversation turns.
-   * @param arg - The user's input prompt (string) or array of ConversationTurn.
-   * @param signal - Optional AbortSignal to cancel execution.
-   * @returns A promise that resolves with the final result.
-   */
-  async run(
-    arg: string | ConversationTurn[],
-    signal?: AbortSignal,
-  ): Promise<AgentRunResult> {
-    if (this.runner.getState().isRunning) {
-      throw new Error("Agent is already running");
-    }
-
-    if (!this.llmComplete) {
-      throw new Error(
-        "LLM provider not set. Provide a model or setModel() first.",
-      );
-    }
-
-    const turns: ConversationTurn[] =
-      typeof arg === "string"
-        ? [
-            {
-              role: "user",
-              content: [{ type: "text", text: arg }],
-              timestamp: Date.now(),
-            },
-          ]
-        : arg;
-
-
-    // Track completion for waitForIdle()
-    const p = this.execute(turns, signal);
-    const idle = p.then(() => undefined);
-    this._currentRunIdlePromise = idle;
-    void p.finally(() => {
-      if (this._currentRunIdlePromise === idle)
-        this._currentRunIdlePromise = null;
-    });
-    return p;
-  }
-
-  /**
-   * Resume execution from the current state.
-   * Used after steering/follow-up messages have been queued.
-   * @param signal - Optional AbortSignal to cancel execution.
-   * @returns A promise that resolves with the final result.
-   */
-  private resolveResumeInitialTurns(lastTurn: ConversationTurn): ConversationTurn[] {
-    if (lastTurn.role !== "assistant") {
-      // Continue with empty initial turns (uses existing history)
-      return [];
-    }
-    // Check steering queue first, then follow-up queue.
-    if (this.steeringQueue.hasPending) {
-      return this.steeringQueue.drainAll();
-    }
-    if (this.followUpQueue.hasPending) {
-      return this.followUpQueue.drainAll();
-    }
-    throw new Error(
-      "Cannot resume: last message is assistant and no queued messages",
-    );
-  }
-
-  async resume(signal?: AbortSignal): Promise<AgentRunResult> {
-    if (this.runner.getState().isRunning) {
-      throw new Error("Agent is already running");
-    }
-
-    if (!this.llmComplete) {
-      throw new Error(
-        "LLM provider not set. Provide a model or setModel() first.",
-      );
-    }
-
-    const state = this.runner.getState();
-    const lastTurn = state.history[state.history.length - 1];
-
-    if (!lastTurn) {
-      throw new Error("No conversation history to resume from");
-    }
-
-    const initialTurns = this.resolveResumeInitialTurns(lastTurn);
-
-    // Track completion for waitForIdle()
-    const p = this.runner.resume(
-      initialTurns,
-      this.steeringQueue,
-      this.followUpQueue,
-      signal,
-    );
-    const idle = p.then(() => undefined);
-    this._currentRunIdlePromise = idle;
-    void p.finally(() => {
-      if (this._currentRunIdlePromise === idle)
-        this._currentRunIdlePromise = null;
-    });
-    return p;
-  }
-
-  /**
-   * Stream agent execution in real-time.
-   * Yields LLMStreamEvent deltas as they arrive, then returns the final result.
-   * @param prompt - The user's input prompt.
-   * @param signal - Optional AbortSignal to cancel execution.
-   * @returns An async generator that yields stream events and final result.
-   */
-  async *stream(
-    prompt: string,
-    signal?: AbortSignal,
-  ): AsyncGenerator<any, AgentRunResult> {
-    if (this.runner.getState().isRunning) {
-      throw new Error("Agent is already running");
-    }
-
-    if (!this.llmStream) {
-      throw new Error(
-        "LLM stream provider not set. Provide a model or setModel() first.",
-      );
-    }
-
-    const userTurn: ConversationTurn = {
-      role: "user",
-      content: [{ type: "text", text: prompt }],
-      timestamp: Date.now(),
-    };
-
-    // Track completion for waitForIdle()
-    let resolveIdle!: () => void;
-    const idlePromise = new Promise<void>((resolve) => {
-      resolveIdle = resolve;
-    });
-    this._currentRunIdlePromise = idlePromise;
-    try {
-      const result = yield* this.streamExecute([userTurn], signal);
-      return result;
-    } finally {
-      resolveIdle();
-      if (this._currentRunIdlePromise === idlePromise)
-        this._currentRunIdlePromise = null;
-    }
-  }
-
-  /**
-   * Run with streaming, accepting turns (the shape AgentSession has on hand).
-   *
-   * run() routes through AgentLoop.run, which calls the NON-streaming
-   * llmComplete: the loop emits only message:start / message:end, so no
-   * message:update ever reaches the UI and a reasoning model produces nothing
-   * until the turn is finished. This is the streaming twin of run() — same
-   * guards, same idle bookkeeping, but executed through the stream path so
-   * thinking/text deltas are emitted as they arrive.
-   */
-  async *runStream(
-    arg: string | ConversationTurn[],
-    signal?: AbortSignal,
-  ): AsyncGenerator<any, AgentRunResult> {
-    if (this.runner.getState().isRunning) {
-      throw new Error("Agent is already running");
-    }
-    if (!this.llmStream) {
-      throw new Error(
-        "LLM stream provider not set. Provide a model or setModel() first.",
-      );
-    }
-    const turns: ConversationTurn[] =
-      typeof arg === "string"
-        ? [
-            {
-              role: "user",
-              content: [{ type: "text", text: arg }],
-              timestamp: Date.now(),
-            },
-          ]
-        : arg;
-
-    let resolveIdle!: () => void;
-    const idlePromise = new Promise<void>((resolve) => {
-      resolveIdle = resolve;
-    });
-    this._currentRunIdlePromise = idlePromise;
-    try {
-      return yield* this.streamExecute(turns, signal);
-    } finally {
-      resolveIdle();
-      if (this._currentRunIdlePromise === idlePromise)
-        this._currentRunIdlePromise = null;
-    }
-  }
-
-  /**
-   * Resume with streaming. Streaming twin of resume(): keeps the previous
-   * state (resetState=false) so queued steering/follow-up turns continue the
-   * existing history instead of starting a fresh one.
-   */
-  async *resumeStream(signal?: AbortSignal): AsyncGenerator<any, AgentRunResult> {
-    if (this.runner.getState().isRunning) {
-      throw new Error("Agent is already running");
-    }
-    if (!this.llmStream) {
-      throw new Error(
-        "LLM stream provider not set. Provide a model or setModel() first.",
-      );
-    }
-
-    const state = this.runner.getState();
-    const lastTurn = state.history[state.history.length - 1];
-    if (!lastTurn) {
-      throw new Error("No conversation history to resume from");
-    }
-
-    let initialTurns: ConversationTurn[];
-    if (lastTurn.role === "assistant") {
-      if (this.steeringQueue.hasPending) {
-        initialTurns = this.steeringQueue.drainAll();
-      } else if (this.followUpQueue.hasPending) {
-        initialTurns = this.followUpQueue.drainAll();
-      } else {
-        throw new Error(
-          "Cannot resume: last message is assistant and no queued messages",
-        );
-      }
-    } else {
-      initialTurns = [];
-    }
-
-    let resolveIdle!: () => void;
-    const idlePromise = new Promise<void>((resolve) => {
-      resolveIdle = resolve;
-    });
-    this._currentRunIdlePromise = idlePromise;
-    try {
-      return yield* this.streamExecute(initialTurns, signal, false);
-    } finally {
-      resolveIdle();
-      if (this._currentRunIdlePromise === idlePromise)
-        this._currentRunIdlePromise = null;
-    }
-  }
-
-  /**
-   * Whether this agent can stream. False when only a non-streaming provider was
-   * configured (the legacy setLLMProvider path), in which case callers must fall
-   * back to run()/resume() instead of throwing.
-   */
-  canStream(): boolean {
-    return !!this.llmStream;
-  }
-
-  /**
-   * Queue a steering message (injected during next turn).
-   */
-  steer(turn: ConversationTurn): void {
-    this.steeringQueue.enqueue(turn);
-  }
-
-  /**
-   * Queue a follow-up message (runs after agent stops).
-   */
-  followUp(turn: ConversationTurn): void {
-    this.followUpQueue.enqueue(turn);
-  }
-
-  /**
-   * Clear steering queue.
-   */
-  clearSteeringQueue(): void {
-    this.steeringQueue.clear();
-  }
-
-  /**
-   * Clear follow-up queue.
-   */
-  clearFollowUpQueue(): void {
-    this.followUpQueue.clear();
-  }
-
-  /**
-   * Clear all queues.
-   */
-  clearAllQueues(): void {
-    this.clearSteeringQueue();
-    this.clearFollowUpQueue();
-  }
-
-  /**
-   * Check if any queue has pending messages.
-   */
-  hasQueuedMessages(): boolean {
-    return this.steeringQueue.hasPending || this.followUpQueue.hasPending;
-  }
-
-  /**
-   * Abort current execution.
-   */
-  abort(): void {
-    this.runner.abort();
-  }
-
-  /**
-   * Reset agent state to pristine, clearing history and queues.
-   * Throws if the agent is currently running.
-   */
-  reset(): void {
-    const state = this.runner.getState();
-    if (state.isRunning) {
-      throw new Error("Cannot reset agent while it is running");
-    }
-    this.runner.reset();
-    this.clearAllQueues();
-    this._currentRunIdlePromise = null;
-  }
-
-  /**
-   * Wait until the agent becomes idle (no active run and all listeners settled).
-   * Returns a promise that resolves immediately if the agent is already idle.
-   */
-  waitForIdle(): Promise<void> {
-    return this._currentRunIdlePromise ?? Promise.resolve();
-  }
-
   /**
    * Set the model for the agent.
    * Updates the LLM providers for both streaming and non-streaming calls.
@@ -889,15 +328,7 @@ export class AgentBase {
   private _createContextBuilder(
     model?: Model,
   ): ContextBuilder | null {
-    if (this.config.convertToLlm) return null;
-    // No model yet: build anyway so the object exists, but WITHOUT limits —
-    // setModel() rebuilds it with the model's real contextWindow / maxTokens.
-    const prepared = model ? this._prepareModel(model) : undefined;
-    return new ContextBuilder({
-      maxTokens: prepared?.contextWindow,
-      reservedTokens: prepared?.maxTokens,
-      minMessages: this.config.contextBuilder?.minMessages ?? 5,
-    });
+    return buildAgentContextBuilder(this.config, model);
   }
 
   /** Set the system prompt for the agent (injected into LLM context). */
@@ -924,120 +355,16 @@ export class AgentBase {
     return null;
   }
 
-  // ============================================================================
-  // Private methods
-  // ============================================================================
-
-  private async execute(
-    initialTurns: ConversationTurn[],
-    signal?: AbortSignal,
-  ): Promise<AgentRunResult> {
-    return this.runner.run(
-      "",
-      this.steeringQueue,
-      this.followUpQueue,
-      signal,
-      initialTurns,
-    );
-  }
-
-  private async *streamExecute(
-    initialTurns: ConversationTurn[],
-    signal?: AbortSignal,
-    resetState: boolean = true,
-  ): AsyncGenerator<any, AgentRunResult> {
-    if (resetState) {
-      const result = yield* this.runner.stream(
-        "",
-        this.steeringQueue,
-        this.followUpQueue,
-        signal,
-        initialTurns,
-      );
-      return result;
-    }
-    // Resume: keep the accumulated history, do not reset state.
-    const result = yield* this.runner.resumeStream(
-      initialTurns,
-      this.steeringQueue,
-      this.followUpQueue,
-      signal,
-    );
-    return result;
-  }
-
   /**
    * Dormant: bản sao cũ của _resolveConfig (defaults khác biệt); production dùng
    * _resolveConfig. Giữ ở mức protected vì test white-box khóa hành vi này —
    * chưa xác định được bộ defaults nào là chuẩn nên không xóa/gộp.
    */
   protected resolveConfig(config?: Partial<AgentConfig>): AgentConfig {
-    return {
-      maxRounds: config?.maxRounds ?? 10,
-      verbose: config?.verbose ?? false,
-      toolTimeout: config?.toolTimeout ?? DEFAULT_TOOL_TIMEOUT_MS,
-      cacheResults: config?.cacheResults ?? false,
-      toolExecutionStrategy: config?.toolExecutionStrategy ?? "parallel",
-      loopStrategy: config?.loopStrategy,
-      contextBuilder: {
-        maxTokens: config?.contextBuilder?.maxTokens,
-        reservedTokens: config?.contextBuilder?.reservedTokens,
-        minMessages: config?.contextBuilder?.minMessages ?? 5,
-      },
-      executor: {
-        timeout: config?.executor?.timeout ?? DEFAULT_TOOL_TIMEOUT_MS,
-        cacheEnabled: config?.executor?.cacheEnabled ?? false,
-        cacheSize: config?.executor?.cacheSize ?? DEFAULT_TOOL_CACHE_SIZE,
-        toolExecutionStrategy:
-          config?.executor?.toolExecutionStrategy ?? "parallel",
-        beforeToolCall: config?.executor?.beforeToolCall,
-        afterToolCall: config?.executor?.afterToolCall,
-      },
-      enableLogging: config?.enableLogging ?? true,
-      sessionId: config?.sessionId,
-      thinkingBudgets: config?.thinkingBudgets,
-      reasoningLevel: config?.reasoningLevel,
-      transformContext: config?.transformContext,
-      steeringMode: config?.steeringMode ?? "one-at-a-time",
-      followUpMode: config?.followUpMode ?? "one-at-a-time",
-      debug: config?.debug ?? false,
-      compaction: config?.compaction ?? { enabled: true, autoCompact: true },
-    };
+    return resolveLegacyAgentConfig(config);
   }
 
   private createLogger(verbose: boolean): EventEmitter {
-    const emitter = new EventEmitter();
-
-    if (verbose) {
-      emitter.onAny((event) => {
-        const time = new Date(event.timestamp).toISOString();
-        const round = `[R${event.round}]`;
-        switch (event.type) {
-          case "agent:start":
-            logger.info(`${time} ${round} 🚀 Agent started`);
-            break;
-          case "agent:end":
-            logger.info(`${time} ${round} ✅ Agent finished`);
-            break;
-          case "turn:end": {
-            const tc = (event as any).toolCallsExecuted;
-            logger.info(`${time} ${round} ⏹️ Turn (${tc} tools)`);
-            break;
-          }
-          case "tool:error":
-            logger.error(
-              `${time} ${round} 💥 Tool error: ${(event as any).toolName}`,
-            );
-            break;
-          case "error":
-            logger.error(
-              `${time} ${round} 💥 Error: ${(event as any).message}`,
-            );
-            break;
-        }
-      });
-    }
-
-    return emitter;
+    return createAgentEventLogger(verbose);
   }
 }

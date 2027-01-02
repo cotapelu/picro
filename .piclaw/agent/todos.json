@@ -52,10 +52,16 @@
     {
       "id": "task-10",
       "content": "F-33 + F-30 UndoStack cap + F-13/F-29 audit reconciliation",
-      "status": "pending",
+      "status": "completed",
       "notes": "Commit 0006f0a + eb90e09. full suite 5285/0",
       "details": "realpath trust canonicalization + guard empty; UndoStack cap 100; AUDIT.md reconciled F-13 (verified fixed at HEAD) + F-29 (superseded)"
+    },
+    {
+      "id": "task-11",
+      "content": "Split agent-base.ts (1043 → <500) để bỏ eslint-disable max-lines",
+      "status": "in_progress",
+      "notes": "TODO.md nhóm còn lại. Khảo sát test white-box trước → tách helpers/pure → LLM bridge → init orchestration → dedup → verify → commit"
     }
   ],
-  "nextId": 11
+  "nextId": 12
 }

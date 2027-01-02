@@ -1,6 +1,6 @@
 # TODO — các việc còn lại cho `npm run check` (max-lines-per-function / max-statements / max-lines)
 
-> **TRẠNG THÁI 2027-01-02 (sau Iteration 126):** `npm run check` = **0 errors / 0 warnings** (411 files) + audit:any 306 = baseline. **Lưu ý trung thực:** 0 errors đạt một phần bằng `eslint-disable` có ghi chú trên 4 base-class file VẪN >500 dòng (agent-base 1043, agent-loop-base 1866, agent-session-base 2563, interactive-controller-base 2961) — max-lines bị suppress, CHƯA split thật. (terminal-base 493 và editor-base 264 đều <500, không cần suppress.) Việc còn lại nếu muốn bỏ suppression: split tiếp 4 base-class file trên (iter 117-123 đã hoàn tất NHÓM HOÃN 6/6 bằng base-class 1 cấp).
+> **TRẠNG THÁI 2027-01-02 (sau Iteration 128):** `npm run check` = **0 errors / 0 warnings** (414 files) + audit:any 306 = baseline. **Đã split thật (bỏ suppression):** agent-base.ts 1043 → **367** (iter 128: AgentRunPart 337 + AgentLlmPart 118 + agent-helpers 405; bỏ `max-lines` + `complexity` khỏi eslint-disable, chỉ giữ `no-explicit-any` legacy). **Còn suppression (chưa split):** agent-loop-base 1866, agent-session-base 2563, interactive-controller-base 2961 — việc còn lại: split tiếp 3 file này theo pattern iter 128 (instance members giữ trên instance → test white-box `as any` không vỡ; dedup guard/idle khi move). (terminal-base 493 và editor-base 264 đều <500, không cần suppress.)
 
 > **Danh sách chính xác tại 2027-01-01 (sau Iteration 87):** 68 errors = 41 lỗi hàm-level + 27 lỗi file-level `max-lines`.
 > Quy tắc: mỗi iteration sửa → verify (typecheck + lint file + test liên quan) → tick `- [x]` → ghi `docs/AGENT_METRICS.md` → commit.
@@ -91,7 +91,7 @@ Còn lại (làm lần lượt ít-rủi-ro → nhiều-rủi-ro, mỗi file m�
 | File | Dòng | Loại | Ghi chú |
 |---|---|---|---|
 | src/tui/ink/core/Terminal.ts | 774 | class stateful | ProcessTerminal ~590 dòng — ✅ (iter 118: tách terminal-utils.ts + terminal-base.ts + Terminal.ts, 776→173+495+161) |
-| src/agent/agent.ts | 1034 | class stateful | ✅ (iter 119: tách agent-base.ts + Agent extends AgentBase, 1034→20+1034; agent-base.ts vẫn >500 cần split thêm) |
+| src/agent/agent.ts | 1034 | class stateful | ✅ (iter 119: tách agent-base.ts + Agent extends AgentBase, 1034→20+1034; iter 128: agent-base 1043→367 qua AgentRunPart + AgentLlmPart + agent-helpers, bỏ max-lines/complexity suppression) |
 | src/agent/agent-loop.ts | 1833 | class stateful | ✅ (iter 120: tách agent-loop-base.ts + AgentLoop extends AgentLoopBase, 1833→21+1833; agent-loop-base.ts vẫn >500 cần split thêm) |
 | src/session/agent-session.ts | 2530 | class stateful | ✅ (iter 121: tách agent-session-base.ts + AgentSession extends AgentSessionBase, 2530→26+2530; agent-session-base.ts vẫn >500 cần split thêm) |
 | src/modes/interactive/interactive-controller.ts | 2927 | class stateful | ✅ (iter 122: tách interactive-controller-base.ts + InteractiveController extends InteractiveControllerBase, 2938→24+2938; interactive-controller-base.ts vẫn >500 cần split thêm) |

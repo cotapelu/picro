@@ -453,3 +453,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Gotcha (đáng codify):** `realpathSync('')` trên Node trả `process.cwd()` thay vì throw — mọi hàm canonicalize input external phải guard `input.length === 0` trước, nếu không garbage input map thành key của cwd thật.
 - **Doc hygiene:** AUDIT.md có thể tự mâu thuẫn (bảng nói fixed, danh sách nói open) — trước khi làm theo audit doc, verify từng finding tại HEAD; finding "đã sửa" có thể thiếu ghi nhận phụ lục (F-13).
 - **Verification:** 69/69 target tests; full suite 5285/0 fail.
+
+## Update (Iteration 128 - 2027-01-02) — agent-base split 1043→367
+
+- **Pattern validated (giữ cho 3 file còn lại):** split class stateful có nhiều white-box test access qua `as any` → base-class kế thừa (instance members nằm trên instance), KHÔNG composition-by-value (phá `agent.runner`/`agent.llmComplete` access). Dedup (guard/idle tracking nhân bản ×5) TRƯỚC khi move sang part file.
+- **Breakpoint đã gặp:** thêm superclass giữa chừng → TS17009 (super() phải gọi trước `this` trong derived constructor) — 147 test fail tức thì; fix 1 dòng super(). Bài học: hierarchy change = chạy test NGAY slice đó, đừng gộp nhiều slice.
+- **Tooling note:** edit tool atomic-fail khi oldText lệch 1 token (thiếu `async`/frase comment) — verify text bằng sed/grep trước khi edit block dài; block >100 dòng nên dùng line-range deletion (sed -i bottom-up) thay vì text match.
+- **Verification:** agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.
