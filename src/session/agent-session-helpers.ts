@@ -324,3 +324,128 @@ export function convertAgentEventToExtensionEvent(
         return undefined;
     }
   }
+
+// ---------------------------------------------------------------------------
+// Session stats / fork / last-assistant (iteration 130g slice 4d-2 — moved
+// verbatim from AgentSessionBase; instance reads became explicit parameters).
+// ---------------------------------------------------------------------------
+
+import { estimateContextUsage } from "./compaction.js";
+import type { SessionStats } from "./agent-session-types.js";
+import type { SessionManager } from "./session-manager.js";
+
+/** Body của AgentSessionBase.getContextUsage. */
+export function computeContextUsage(
+  model: Model | undefined,
+  agentHistory: any[],
+): { tokens: number; contextWindow: number; percent: number } | undefined {
+  if (!model) return undefined;
+  const contextWindow = model.contextWindow ?? 0;
+  if (contextWindow <= 0) return undefined;
+  const estimate = estimateContextUsage(agentHistory);
+  const percent = (estimate.tokens / contextWindow) * 100;
+  return { tokens: estimate.tokens, contextWindow, percent };
+}
+
+/** Accumulate tool-call/usage totals across assistant messages (extracted
+ *  từ getSessionStats để mỗi function ≤50 dòng — iter 130g). */
+function sumAssistantUsage(msgs: any[]): {
+  toolCalls: number; totalInput: number; totalOutput: number;
+  totalCacheRead: number; totalCacheWrite: number; totalCost: number;
+} {
+  let toolCalls = 0;
+  let totalInput = 0;
+  let totalOutput = 0;
+  let totalCacheRead = 0;
+  let totalCacheWrite = 0;
+  let totalCost = 0;
+
+  for (const msg of msgs) {
+    if (msg.role === "assistant") {
+      toolCalls += (msg.content || []).filter((c: any) => c.type === "toolCall").length;
+      const usage = msg.usage || {};
+      totalInput += usage.input || 0;
+      totalOutput += usage.output || 0;
+      totalCacheRead += usage.cacheRead || 0;
+      totalCacheWrite += usage.cacheWrite || 0;
+      totalCost += usage.cost?.total || 0;
+    }
+  }
+
+  return { toolCalls, totalInput, totalOutput, totalCacheRead, totalCacheWrite, totalCost };
+}
+
+/** Body của AgentSessionBase.getSessionStats. */
+export function computeSessionStats(deps: {
+  messages: any[];
+  sessionManager: SessionManager;
+  model: Model | undefined;
+  agentHistory: any[];
+}): SessionStats {
+  const msgs = deps.messages;
+  const userMessages = msgs.filter(m => m.role === "user").length;
+  const assistantMessages = msgs.filter(m => m.role === "assistant").length;
+  // The live loop records tool turns with role 'tool' (ConversationTurn
+  // shape), while a session restored from disk goes through
+  // convertSessionMessagesToLlm and carries role 'toolResult'. Counting only
+  // one of them reported 0 tool results for any session that had not been
+  // resumed.
+  const toolResults = msgs.filter(m => m.role === "tool" || m.role === "toolResult").length;
+
+  const usage = sumAssistantUsage(msgs);
+
+  return {
+    sessionFile: deps.sessionManager.getSessionFile(),
+    sessionId: deps.sessionManager.getSessionId(),
+    userMessages,
+    assistantMessages,
+    toolCalls: usage.toolCalls,
+    toolResults,
+    totalMessages: msgs.length,
+    tokens: {
+      input: usage.totalInput,
+      output: usage.totalOutput,
+      cacheRead: usage.totalCacheRead,
+      cacheWrite: usage.totalCacheWrite,
+      total: usage.totalInput + usage.totalOutput + usage.totalCacheRead + usage.totalCacheWrite,
+    },
+    cost: usage.totalCost,
+    contextUsage: computeContextUsage(deps.model, deps.agentHistory),
+  };
+}
+
+/** Body của AgentSessionBase.getUserMessagesForForking. */
+export function collectUserMessagesForForking(
+  sessionManager: SessionManager,
+): Array<{ entryId: string; text: string }> {
+  const entries = sessionManager.getEntries();
+  const result: Array<{ entryId: string; text: string }> = [];
+
+  for (const entry of entries) {
+    if (entry.type !== "message") continue;
+    if (entry.message.role !== "user") continue;
+    const text = extractUserMessageText(entry.message.content);
+    if (text) {
+      result.push({ entryId: entry.id, text });
+    }
+  }
+
+  return result;
+}
+
+/** Body của AgentSessionBase.getLastAssistantText. */
+export function computeLastAssistantText(messages: any[]): string | undefined {
+  const msgs = messages.slice().reverse();
+  for (const msg of msgs) {
+    if (msg.role !== "assistant") continue;
+    const assistantMsg = msg;
+    if (assistantMsg.stopReason === "aborted" && (!assistantMsg.content || assistantMsg.content.length === 0)) continue;
+    const contentBlocks = assistantMsg.content || [];
+    const text = contentBlocks
+      .filter((c: any) => c.type === "text")
+      .map((c: any) => c.text)
+      .join("");
+    if (text) return text.trim();
+  }
+  return undefined;
+}

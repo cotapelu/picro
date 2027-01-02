@@ -21,10 +21,8 @@
  */
 /* eslint-disable complexity, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
-import { randomUUID } from "node:crypto";
 import type {
   ThinkingLevel,
-  ConversationTurn,
   ToolDefinition
 } from "../agent/types.js";
 import { Agent } from "../agent/agent.js";
@@ -40,7 +38,8 @@ import { navigateTreeTo, type NavigateTreeOptions, type NavigateTreeResult } fro
 import { compactSession, checkCompaction, runAutoCompaction as runAutoCompactionModule, type CompactionDeps } from "./agent-session-compaction.js";
 // Iteration 130g slice 4d-1: agent event handling → agent-session-events.ts (deps-bag).
 import { handleAgentEvent, processAgentEvent, type AgentEventDeps } from "./agent-session-events.js";
-import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../runtime/auth-guidance.js";
+// Iteration 130g slice 4d-2: prompt execution → agent-session-prompt.ts; stats/fork/last-assistant → helpers.
+import { runPrompt, type PromptDeps } from "./agent-session-prompt.js";
 import type { Model } from "../llm/index.js";
 import type { ModelRegistry } from "./model-registry.js";
 import { PerformanceTracker } from "../runtime/performance-tracker.js";
@@ -49,7 +48,6 @@ import { PerformanceTracker } from "../runtime/performance-tracker.js";
 import type { SessionManager, SessionTreeNode } from "../session/session-manager.js";
 import type { SettingsManager } from "../runtime/settings-manager.js";
 import type { ResourceLoader } from "../runtime/resource-loader.js";
-import { estimateContextUsage } from "../session/compaction.js";
 
 // Re-export types
 export type { AgentSessionEventListener, AgentSessionConfig } from "./agent-session-types.js";
@@ -76,6 +74,10 @@ import {
   getUserMessageText,
   extractUserMessageText,
   findLastAssistantInMessages,
+  computeContextUsage,
+  computeSessionStats,
+  collectUserMessagesForForking,
+  computeLastAssistantText,
 } from "./agent-session-helpers.js";
 
 // ============================================================================
@@ -126,6 +128,9 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   /** Iteration 130g slice 4d-1: agent event deps bag (gán TRƯỚC _createEmitterAndSubscribeAgent). */
   private _eventsDeps!: AgentEventDeps;
 
+  /** Iteration 130g slice 4d-2: prompt deps bag. */
+  private _promptDeps!: PromptDeps;
+
   /**
    * Create a new AgentSession.
    *
@@ -166,6 +171,7 @@ export class AgentSessionBase extends AgentSessionToolingPart {
 
     // Event deps PHẢI sẵn trước khi subscribe agent (event có thể tới ngay).
     this._eventsDeps = this._buildEventsDeps();
+    this._promptDeps = this._buildPromptDeps();
 
     this._createEmitterAndSubscribeAgent();
 
@@ -196,6 +202,27 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    *  white-box test seam (tests spy/replace session._runAutoCompaction ×16). */
   private async _runAutoCompaction(reason: 'overflow' | 'threshold', willRetry: boolean): Promise<void> {
     return runAutoCompactionModule(this._compactionDeps, reason, willRetry);
+  }
+
+  /** Iteration 130g slice 4d-2: prompt deps bag — seams trỏ về instance. */
+  private _buildPromptDeps(): PromptDeps {
+    return {
+      isStreaming: () => this.isStreaming,
+      flushPendingBashMessages: () => this._flushPendingBashMessages(),
+      setPromptRunning: (v) => { this._isPromptRunning = v; },
+      waitForRetry: () => this.waitForRetry(),
+      queueSteer: (text, images) => this._queueSteer(text, images),
+      queueFollowUp: (text, images) => this._queueFollowUp(text, images),
+      getModel: () => this.model,
+      modelRegistry: this.modelRegistry,
+      drainPendingNextTurnMessages: () => {
+        const msgs = this._pendingNextTurnMessages;
+        this._pendingNextTurnMessages = [];
+        return msgs;
+      },
+      getAgentState: () => this._agentState,
+      agent: this.agent,
+    };
   }
 
   /** Iteration 130g slice 4d-1: event deps bag — mọi seam trỏ về instance. */
@@ -331,76 +358,16 @@ export class AgentSessionBase extends AgentSessionToolingPart {
     images?: any[];
     streamingBehavior?: "steer" | "followUp";
   }): Promise<void> {
-    // If streaming, queue and return early
-    if (this.isStreaming) {
-      await this._handleStreamingPrompt(text, options);
-      return;
-    }
-
-    this._validatePromptPrerequisites();
-    const userTurn = this._buildUserTurn(text, options?.images);
-    const initialTurns = this._prepareInitialTurns(userTurn);
-    this._flushPendingBashMessages();
-
-    this._isPromptRunning = true;
-    try {
-      await this._executeAgentRun(initialTurns);
-    } finally {
-      this._isPromptRunning = false;
-    }
-    await this.waitForRetry();
+    return runPrompt(this._promptDeps, text, options);
   }
 
   /** Handle prompt when already streaming – queue appropriately */
-  private async _handleStreamingPrompt(
-    text: string,
-    options?: { expandPromptTemplates?: boolean; images?: any[]; streamingBehavior?: "steer" | "followUp" }
-  ): Promise<void> {
-    if (!options?.streamingBehavior) {
-      throw new Error(
-        "Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message."
-      );
-    }
-    if (options.streamingBehavior === "followUp") {
-      await this._queueFollowUp(text, options?.images);
-    } else {
-      await this._queueSteer(text, options?.images);
-    }
-  }
 
   /** Validate model and auth before running prompt */
-  private _validatePromptPrerequisites(): void {
-    if (!this._model) {
-      throw new Error(formatNoModelSelectedMessage());
-    }
-    if (!this.modelRegistry.hasConfiguredAuth(this._model)) {
-      throw new Error(formatNoApiKeyFoundMessage(this._model.provider));
-    }
-  }
 
   /** Build user conversation turn from text and optional images */
-  private _buildUserTurn(text: string, images?: any[]): ConversationTurn {
-    const userContent: any[] = [{ type: "text", text }];
-    if (images) {
-      userContent.push(...images);
-    }
-    return {
-      id: randomUUID(),
-      role: "user",
-      content: userContent,
-      timestamp: Date.now(),
-    };
-  }
 
   /** Prepare initial turns including any pending next-turn messages */
-  private _prepareInitialTurns(userTurn: ConversationTurn): ConversationTurn[] {
-    const initialTurns: ConversationTurn[] = [userTurn];
-    for (const msg of this._pendingNextTurnMessages) {
-      initialTurns.push(msg);
-    }
-    this._pendingNextTurnMessages = [];
-    return initialTurns;
-  }
 
   /**
    * Execute the agent run (with history or fresh) through the STREAMING path.
@@ -414,35 +381,6 @@ export class AgentSessionBase extends AgentSessionToolingPart {
    * raises as it streams (message:start / message:update / message:end), which
    * this class forwards to session listeners.
    */
-  private async _executeAgentRun(initialTurns: ConversationTurn[]): Promise<void> {
-    const hasHistory = this._agentState?.history?.length > 0;
-    // Streaming is required for thinking/text to reach the UI incrementally, but
-    // it needs a stream provider. Legacy callers that injected only a
-    // non-streaming provider via setLLMProvider() cannot stream, so fall back
-    // rather than throwing "LLM stream provider not set".
-    const canStream = typeof this.agent.canStream === 'function'
-      ? this.agent.canStream()
-      : true;
-
-    if (hasHistory) {
-      for (const turn of initialTurns) {
-        this.agent.steer(turn);
-      }
-      if (canStream) {
-        for await (const _event of this.agent.resumeStream()) {
-          /* events reach the UI via the emitter */
-        }
-      } else {
-        await this.agent.resume();
-      }
-    } else if (canStream) {
-      for await (const _event of this.agent.runStream(initialTurns)) {
-        /* events reach the UI via the emitter */
-      }
-    } else {
-      await this.agent.run(initialTurns);
-    }
-  }
 
   /**
    * Queue a steering message (injected during next turn).
@@ -779,99 +717,29 @@ export class AgentSessionBase extends AgentSessionToolingPart {
   }
 
   getUserMessagesForForking(): Array<{ entryId: string; text: string }> {
-    const entries = this.sessionManager.getEntries();
-    const result: Array<{ entryId: string; text: string }> = [];
-
-    for (const entry of entries) {
-      if (entry.type !== "message") continue;
-      if (entry.message.role !== "user") continue;
-      const text = this._extractUserMessageText(entry.message.content);
-      if (text) {
-        result.push({ entryId: entry.id, text });
-      }
-    }
-
-    return result;
+    return collectUserMessagesForForking(this.sessionManager);
   }
 
-  private _extractUserMessageText(content: string | Array<{ type: string; text?: string }>): string {
+  // protected: test white-box gọi trực tiếp (×7) — class không còn gọi internally.
+  protected _extractUserMessageText(content: string | Array<{ type: string; text?: string }>): string {
     return extractUserMessageText(content);
   }
 
   getLastAssistantText(): string | undefined {
-    const messages = this.messages.slice().reverse();
-    for (const msg of messages) {
-      if (msg.role !== "assistant") continue;
-      const assistantMsg = msg;
-      if (assistantMsg.stopReason === "aborted" && (!assistantMsg.content || assistantMsg.content.length === 0)) continue;
-      const contentBlocks = assistantMsg.content || [];
-      const text = contentBlocks
-        .filter((c: any) => c.type === "text")
-        .map((c: any) => c.text)
-        .join("");
-      if (text) return text.trim();
-    }
-    return undefined;
+    return computeLastAssistantText(this.messages);
   }
 
   getSessionStats(): SessionStats {
-    const msgs = this.messages;
-    const userMessages = msgs.filter(m => m.role === "user").length;
-    const assistantMessages = msgs.filter(m => m.role === "assistant").length;
-    // The live loop records tool turns with role 'tool' (ConversationTurn
-    // shape), while a session restored from disk goes through
-    // convertSessionMessagesToLlm and carries role 'toolResult'. Counting only
-    // one of them reported 0 tool results for any session that had not been
-    // resumed.
-    const toolResults = msgs.filter(m => m.role === "tool" || m.role === "toolResult").length;
-
-    let toolCalls = 0;
-    let totalInput = 0;
-    let totalOutput = 0;
-    let totalCacheRead = 0;
-    let totalCacheWrite = 0;
-    let totalCost = 0;
-
-    for (const msg of msgs) {
-      if (msg.role === "assistant") {
-        toolCalls += (msg.content || []).filter((c: any) => c.type === "toolCall").length;
-        const usage = msg.usage || {};
-        totalInput += usage.input || 0;
-        totalOutput += usage.output || 0;
-        totalCacheRead += usage.cacheRead || 0;
-        totalCacheWrite += usage.cacheWrite || 0;
-        totalCost += usage.cost?.total || 0;
-      }
-    }
-
-    return {
-      sessionFile: this.sessionManager.getSessionFile(),
-      sessionId: this.sessionManager.getSessionId(),
-      userMessages,
-      assistantMessages,
-      toolCalls,
-      toolResults,
-      totalMessages: msgs.length,
-      tokens: {
-        input: totalInput,
-        output: totalOutput,
-        cacheRead: totalCacheRead,
-        cacheWrite: totalCacheWrite,
-        total: totalInput + totalOutput + totalCacheRead + totalCacheWrite,
-      },
-      cost: totalCost,
-      contextUsage: this.getContextUsage(),
-    };
+    return computeSessionStats({
+      messages: this.messages,
+      sessionManager: this.sessionManager,
+      model: this.model,
+      agentHistory: this._agentState.history,
+    });
   }
 
   getContextUsage(): { tokens: number; contextWindow: number; percent: number } | undefined {
-    const model = this._model;
-    if (!model) return undefined;
-    const contextWindow = model.contextWindow ?? 0;
-    if (contextWindow <= 0) return undefined;
-    const estimate = estimateContextUsage(this._agentState.history);
-    const percent = (estimate.tokens / contextWindow) * 100;
-    return { tokens: estimate.tokens, contextWindow, percent };
+    return computeContextUsage(this.model, this._agentState.history);
   }
 
 }
