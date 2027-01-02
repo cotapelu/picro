@@ -707,3 +707,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Done:** withSessionFileLock (proper-lockfile + retry trust-manager pattern) bao mọi write (append + rewrite); resolveSessionRewriteEntries merge disk∩memory theo id khi đĩa current (legacy → memory — bẫy migrate non-idempotent codify thành rule). TDD: RED lost-update → GREEN. +9 tests. AUDIT: 30/2/2/2.
 - **Verify:** typecheck 0; lint 0; session-manager 168/168; full suite 5301/0/4skipped; check exit 0; audit:any 234 = baseline.
 - **Next:** G-03 audit trail (retention decision); F-19/F-31/F-09/F-10; HTTP ?token= + stdout-token.
+
+## Update (Iteration 141 - 2027-01-02) — F-19 validate-option: extension API fail-loudly
+
+- **Done:** createExtensionAPI Proxy (member chưa gán → throw lỗi rõ; đã gán → nguyên văn — backward-compat test cũ; then/symbol guard). +5 tests. AUDIT: F-19 → 🟡 partial (API thật chờ surface decision).
+- **Verify:** typecheck 0; lint 0; extensions 113/113; full suite 5306/0/4skipped; check exit 0; audit:any 234 = baseline.
+- **Next:** F-31 (implement/gỡ); F-19 API thật; G-03 audit trail; F-09/F-10; HTTP ?token= + stdout-token.

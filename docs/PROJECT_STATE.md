@@ -577,3 +577,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 140: **F-06 FIXED (L3, TDD)** — session file cross-process lock + union-merge: `withSessionFileLock` (proper-lockfile, pattern trust-manager) bao append + rewrite; rewrite merge disk∩memory theo id khi đĩa current version (legacy → memory nguyên văn — bẫy migrate mint id mới). RED test lost-update → GREEN. +9 tests (full suite **5301/0**). AUDIT: **30 fix / 2 partial / 2 accepted / 2 open (F-19, F-31)** — còn lại G-03 audit trail (retention decision).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 141: **F-19 validate-option FIXED** — `createExtensionAPI` Proxy: member chưa gán → lỗi rõ ràng tại điểm dùng (thay "is not a function" misterious); member đã gán → nguyên văn (test cũ pass không sửa). +5 tests (extensions 113/113; full **5306/0**). AUDIT: 30/3/2/1 — còn mở: F-31, F-19 API thật, G-03 audit trail, F-09/F-10.*

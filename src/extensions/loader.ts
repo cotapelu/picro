@@ -231,12 +231,36 @@ export async function loadExtensionFromFactory(
 }
 
 /**
- * Create extension API
+ * Create extension API.
+ *
+ * F-19 (AUDIT.md): surface đã khai báo ở ExtensionAPI (types.ts) nhưng chưa
+ * implement — trả `{}` khiến extension gọi api.foo(...) crash "foo is not a
+ * function" không nói rõ nguyên nhân. Proxy: member CHƯA từng được gán →
+ * hàm throw lỗi rõ ràng khi gọi (nêu lý do + điểm phải quyết định); member
+ * đã gán (set trap — API thật tương lai / property riêng của extension)
+ * → trả nguyên văn (test "extensible plain object" giữ nguyên hành vi).
+ * `then` và symbol protocol → undefined (không bị coi là thenable/inspect).
+ * API thật = task tiếp theo cần quyết định surface (AUDIT.md F-19).
  */
 function createExtensionAPI(_runtime: ExtensionRuntime): any {
-  return {
-    // Will be populated at runtime
-  };
+  const assigned = new Set<string | symbol>();
+  return new Proxy({}, {
+    get(_target, prop, receiver) {
+      if (assigned.has(prop)) return Reflect.get(_target, prop, receiver);
+      if (typeof prop !== "string" || prop === "then") return undefined;
+      return () => {
+        throw new Error(
+          `Extension API "${prop}" is not implemented yet (F-19, AUDIT.md): the ExtensionAPI ` +
+          `surface (types.ts) is declared but not wired — this call cannot work. ` +
+          `Implement the real API (surface decision pending) or remove the api.${prop} call.`,
+        );
+      };
+    },
+    set(_target, prop, value, receiver) {
+      assigned.add(prop);
+      return Reflect.set(_target, prop, value, receiver);
+    },
+  });
 }
 
 /**

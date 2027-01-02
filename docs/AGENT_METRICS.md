@@ -2761,3 +2761,11 @@ management, and OOM safeguards all ported and working.
 - **TDD:** RED test lost-update (rewrite memory cũ làm 'from-b' mất — fail đúng) → GREEN sau fix. +9 tests `session-manager.f06-lock.test.ts` (2 lost-update/rewrite + 4 merge + 2 contention + 1 regression).
 - **Verification (lệnh chạy thật):** typecheck 0; lint 0; session-manager suites **168/168**; full suite **5301 pass / 0 fail / 4 skipped** (5292→5301); `npm run check` exit 0; audit:any **234 = baseline**. 0 test cũ sửa (1 test branches fail rồi pass sau fix — không sửa test).
 - **Còn lại:** G-03 audit trail; F-19/F-31/F-09/F-10; HTTP `?token=` + stdout-token (quyết định). Ghi nhận: 5 entry lịch sử AGENT_METRICS (iter cũ) lẫn ký tự CJK — ngoài phạm vi, để nguyên.
+
+### Iteration 141 (2027-01-02) — F-19 validate-option: extension API fail-loudly tại điểm dùng
+
+- **Done:** `createExtensionAPI` (loader.ts) `{}` → **Proxy**: member chưa từng gán → hàm throw lỗi rõ khi gọi ("Extension API \"X\" is not implemented yet (F-19...): ... Implement the real API (surface decision pending) or remove the api.X call"); member đã gán (set trap + Reflect) → nguyên văn — test cũ "extensible plain object" (set/get testProp) **pass không cần sửa**; `then` + symbol → undefined (non-thenable — `await api`/Promise.resolve không crash). +5 tests `loader.f19-api.test.ts`.
+- **Thiết kế (2 lần thử):** Proxy chặn mọi member (lần 1) phá test set/get property → refine: set trap theo dõi member đã gán, get chỉ chặn member chưa gán — backward-compat + future-proof (API thật tương lai gán vào là hoạt động). **Rule: Proxy thay thế object stub phải giữ được write-through của object cũ nếu test/consumer có thể gán property.**
+- **AUDIT.md:** F-19 → 🟡 partial (validate-option đóng; API thật + createCommandContext stub + context stub values còn mở — ghi rõ). Bảng: 30/3/2/1.
+- **Verification (lệnh chạy thật):** typecheck 0; lint 0; extensions **113/113** (+5, 0 test cũ sửa); full suite **5306 pass / 0 fail / 4 skipped** (5301→5306); `npm run check` exit 0; audit:any **234 = baseline**.
+- **Còn lại:** F-31 (implement/gỡ); F-19 API thật (surface); G-03 audit trail; F-09/F-10; HTTP `?token=` + stdout-token.
