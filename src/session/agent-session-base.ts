@@ -47,7 +47,6 @@ import {
   calculateContextTokens,
 } from "../session/compaction.js";
 import { isContextOverflow } from "../agent/pi-ai-shim.js";
-import { buildSystemPrompt } from "../runtime/system-prompt.js";
 import { collectEntriesForBranchSummary, generateBranchSummary, type CollectEntriesResult } from "../session/branch-summarization.js";
 import { executeBash as executeBashCommand } from "../tools/bash-tool.js";
 
@@ -68,34 +67,35 @@ export type {
 } from "./agent-session-types.js";
 
 import type { SessionStats } from "./agent-session-types.js";
+import { isRetryableLLMError } from "../agent/retry-policy.js";
+// Iteration 130: pure helpers + constants moved to agent-session-helpers.ts
+// (behavior-preserving; class delegates — pattern iter 128/129).
 import {
-  isRetryableLLMError,
-  isStreamRetryExhaustedMessage,
+  extractTextFromTurn,
+  getUserMessageText,
+  extractUserMessageText,
+  modelsEqual,
+  findLastAssistantInMessages,
+  clampThinkingLevel,
+  isStreamRetryExhausted,
   stripStreamRetryMarker,
-} from "../agent/retry-policy.js";
+  mapMessageAndTurnEvents,
+  mapAgentStartEndEvents,
+  mapToolExecutionEvents,
+  mapErrorEvent,
+  mapMemoryRetrieveEvent,
+  buildSessionSystemPrompt,
+  resolveThinkingLevelForModelSwitch,
+  emitQueueUpdateTo,
+  convertAgentEventToExtensionEvent,
+  DEFAULT_THINKING_LEVEL,
+  THINKING_LEVELS,
+  THINKING_LEVELS_WITH_XHIGH,
+} from "./agent-session-helpers.js";
 
 // ============================================================================
 // Constants
 // ============================================================================
-
-const DEFAULT_THINKING_LEVEL: ThinkingLevel = "medium";
-
-const THINKING_LEVELS: ThinkingLevel[] = [
-  "off",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-];
-
-const THINKING_LEVELS_WITH_XHIGH: ThinkingLevel[] = [
-  "off",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-];
 
 // ============================================================================
 // Helper Types
@@ -494,25 +494,14 @@ export class AgentSessionBase {
 
   /** Build system prompt from current tool snippets and guidelines */
   private _buildSystemPrompt(): string {
-    const toolGuidelines = Array.from(this._toolPromptGuidelines.values()).flat();
-    const toolGuides = Array.from(this._toolPromptGuides.values()).flat();
-    const settingsGuidelines = typeof this.settingsManager.getPromptGuidelines === 'function'
-      ? this.settingsManager.getPromptGuidelines()
-      : [];
-    const allGuidelines = [...toolGuides, ...toolGuidelines, ...settingsGuidelines];
-
-    const getAgentsFiles = typeof this.resourceLoader.getAgentsFiles === 'function' ? this.resourceLoader.getAgentsFiles() : undefined;
-    const getSkills = typeof this.resourceLoader.getSkills === 'function' ? this.resourceLoader.getSkills() : undefined;
-    const getAppendSystemPrompt = typeof this.resourceLoader.getAppendSystemPrompt === 'function' ? this.resourceLoader.getAppendSystemPrompt() : undefined;
-
-    return buildSystemPrompt({
+    return buildSessionSystemPrompt({
       selectedTools: this.getActiveToolNames(),
-      toolSnippets: Object.fromEntries(this._toolPromptSnippets),
-      promptGuidelines: allGuidelines,
+      toolPromptSnippets: this._toolPromptSnippets,
+      toolPromptGuidelines: this._toolPromptGuidelines,
+      toolPromptGuides: this._toolPromptGuides,
       cwd: this._cwd,
-      contextFiles: getAgentsFiles?.agentsFiles,
-      skills: getSkills?.skills,
-      appendSystemPrompt: getAppendSystemPrompt?.join("\n\n"),
+      settingsManager: this.settingsManager,
+      resourceLoader: this.resourceLoader,
     });
   }
 
@@ -972,10 +961,7 @@ export class AgentSessionBase {
    * Extract plain text from content blocks.
    */
   protected _extractTextFromTurn(content: any[]): string {
-    return content
-      .filter((c: any) => c.type === 'text')
-      .map((c: any) => c.text)
-      .join(' ');
+    return extractTextFromTurn(content);
   }
 
   // =========================================================================
@@ -1520,37 +1506,18 @@ export class AgentSessionBase {
   }
 
   private _getThinkingLevelForModelSwitch(override?: ThinkingLevel): ThinkingLevel {
-    const level = override ?? this._thinkingLevel;
-    const available = this.getAvailableThinkingLevels();
-
-    if (available.includes(level)) {
-      return level;
-    }
-
-    return this._clampThinkingLevel(level, available);
+    return resolveThinkingLevelForModelSwitch({
+      currentThinkingLevel: this._thinkingLevel,
+      availableLevels: this.getAvailableThinkingLevels(),
+      override,
+    });
   }
 
   private _clampThinkingLevel(
     level: ThinkingLevel,
     available: ThinkingLevel[]
   ): ThinkingLevel {
-    if (available.includes(level)) {
-      return level;
-    }
-
-    const idx = THINKING_LEVELS.indexOf(level);
-    if (idx === -1) {
-      return "off";
-    }
-
-    for (let i = idx - 1; i >= 0; i--) {
-      const level = THINKING_LEVELS[i];
-      if (level !== undefined && available.includes(level)) {
-        return level;
-      }
-    }
-
-    return available[0] ?? "off";
+    return clampThinkingLevel(level, available);
   }
 
   private async _cycleScopedModel(
@@ -1627,24 +1594,16 @@ export class AgentSessionBase {
   }
 
   private _modelsEqual(a: Model, b: Model | undefined): boolean {
-    if (!b) return false;
-    return a.provider === b.provider && a.id === b.id;
+    return modelsEqual(a, b);
   }
 
   protected _findLastAssistantMessage(): any | undefined {
-    return this._findLastAssistantInMessages(this._agentState.history);
+    return findLastAssistantInMessages(this._agentState.history);
   }
 
   protected _findLastAssistantInMessages(messages: { role: string; content?: string }[]): { role: string; content?: string } | undefined {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
-      if (msg !== undefined && msg.role === "assistant") {
-        return msg;
-      }
-    }
-    return undefined;
+    return findLastAssistantInMessages(messages);
   }
-
 
   private async _queueSteer(text: string, images?: any[]): Promise<void> {
     // Congestion control: evict oldest if exceeding max size
@@ -1697,15 +1656,11 @@ export class AgentSessionBase {
   }
 
   private _emitQueueUpdate(): void {
-    const event = {
-      type: "queue_update",
-      steering: [...this._steeringMessages],
-      followUp: [...this._followUpMessages],
-    };
-
-    for (const l of this._eventListeners) {
-      l(event);
-    }
+    emitQueueUpdateTo({
+      eventListeners: this._eventListeners,
+      steeringMessages: this._steeringMessages,
+      followUpMessages: this._followUpMessages,
+    });
   }
 
   private _handleAgentEvent = (event: any): void => {
@@ -1760,88 +1715,23 @@ export class AgentSessionBase {
   }
 
   private _mapMessageAndTurnEvents(event: any, converted: any, type: string): string {
-    switch (event.type) {
-      case 'message:start':
-      case 'message:end':
-      case 'message:update':
-        converted.turn = event.message || event.turn;
-        converted.message = converted.turn;
-        break;
-      case 'turn:start':
-      case 'turn:end':
-        converted.round = event.round;
-        if (event.type === 'turn:end') converted.toolCallsExecuted = event.toolCallsExecuted;
-        if (event.type === 'turn:start') converted.promptLength = event.promptLength;
-        break;
-    }
-    return type;
+    return mapMessageAndTurnEvents(event, converted, type);
   }
 
   private _mapAgentStartEndEvents(event: any, converted: any, type: string): string {
-    if (event.type === 'agent:start') {
-      type = 'agent_start';
-      converted.prompt = event.initialPrompt;
-    } else if (event.type === 'agent:end') {
-      type = 'agent_end';
-      converted.result = event.result;
-    }
-    return type;
+    return mapAgentStartEndEvents(event, converted, type);
   }
 
   private _mapToolExecutionEvents(event: any, converted: any, type: string): string {
-    switch (event.type) {
-      case 'tool:call:start':
-        type = 'tool_execution_start';
-        converted.toolCallId = event.toolCallId;
-        converted.toolName = event.toolName;
-        converted.args = event.arguments;
-        break;
-      case 'tool:call:end':
-        type = 'tool_execution_end';
-        converted.toolCallId = event.result?.toolCallId;
-        converted.toolName = event.result?.toolName;
-        converted.result = event.result?.result || event.result?.error;
-        converted.isError = event.result?.isError;
-        break;
-      case 'tool:progress':
-        type = 'tool_execution_update';
-        converted.toolCallId = event.toolCallId;
-        converted.partialResult = event.partialResult;
-        if (event.details) converted.details = event.details;
-        break;
-      case 'tool:error':
-        type = 'tool_execution_end';
-        converted.toolCallId = event.toolCallId;
-        converted.toolName = event.toolName;
-        converted.result = event.errorMessage;
-        converted.isError = true;
-        break;
-    }
-    return type;
+    return mapToolExecutionEvents(event, converted, type);
   }
 
   private _mapErrorEvent(event: any, converted: any, type: string): string {
-    if (event.type === 'error') {
-      const rawErr = event.message || event.errorMessage || event.error;
-      // Sanitize generic 'error' messages to provide more context
-      converted.error = typeof rawErr === 'string' && rawErr.toLowerCase() === 'error'
-        ? 'Unknown error (see logs for details)'
-        : rawErr;
-      // Consumers read both field names: interactive-mode reads event.message,
-      // the controller reads event.error. Emitting only one of them made the
-      // message unreachable, and the UI fell back to a generic 'Lỗi'.
-      converted.message = converted.error;
-    }
-    return type;
+    return mapErrorEvent(event, converted, type);
   }
 
   private _mapMemoryRetrieveEvent(event: any, converted: any, type: string): string {
-    if (event.type === 'memory:retrieve') {
-      type = 'memory_retrieve';
-      converted.query = event.query;
-      converted.memoriesRetrieved = event.memoriesRetrieved;
-    }
-    return type;
+    return mapMemoryRetrieveEvent(event, converted, type);
   }
   // =========================================================================
   // Agent Connection Management
@@ -1995,13 +1885,7 @@ export class AgentSessionBase {
   }
 
   private _getUserMessageText(message: any): string {
-    if (message.role !== "user") return "";
-
-    const content = message.content;
-    if (typeof content === "string") return content;
-
-    const textBlocks = (content as any[]).filter((c) => c.type === "text");
-    return textBlocks.map((c) => c.text).join("");
+    return getUserMessageText(message);
   }
 
   private _emit(event: any): void {
@@ -2015,7 +1899,7 @@ export class AgentSessionBase {
    * Prevents double-retry between Layer 1 (stream) and Layer 2 (turn).
    */
   private _isStreamRetryExhausted(errorMessage: string): boolean {
-    return isStreamRetryExhaustedMessage(errorMessage);
+    return isStreamRetryExhausted(errorMessage);
   }
 
   /**
@@ -2326,56 +2210,8 @@ export class AgentSessionBase {
    * Returns undefined if event should not be forwarded.
    */
   private _convertAgentEventToExtensionEvent(event: any): any {
-    // Map event types
-    switch (event.type) {
-      case 'agent:start':
-        return { type: 'agent_start', prompt: event.initialPrompt, model: this._model };
-      case 'agent:end':
-        return { type: 'agent_end', messages: this._agentState.history, success: event.result?.success };
-      case 'turn:start':
-        return { type: 'turn_start', round: event.round, promptLength: event.promptLength };
-      case 'turn:end':
-        return { type: 'turn_end', round: event.round, toolCallsExecuted: event.toolCallsExecuted };
-      case 'message:start':
-        return { type: 'message_start', turn: event.turn };
-      case 'message:end':
-        return { type: 'message_end', turn: event.turn };
-      case 'tool:call:start':
-        return { type: 'tool_call', toolName: event.toolName, toolCallId: event.toolCallId, input: event.arguments };
-      case 'tool:call:end': {
-        const result = event.result;
-        let payload: string | undefined;
-        if (result.isError) {
-          payload = result.error;
-        } else {
-          // Prefer 'result' field for backward compatibility, else use 'content'
-          if (result.result !== undefined) {
-            payload = result.result;
-          } else if (Array.isArray(result.content)) {
-            payload = result.content
-              .filter((c: any) => c.type === 'text')
-              .map((c: any) => c.text)
-              .join('\n');
-          } else {
-            payload = result.content;
-          }
-        }
-        return {
-          type: 'tool_result',
-          toolName: result.toolName,
-          toolCallId: result.toolCallId,
-          result: payload,
-          isError: result.isError,
-        };
-      }
-      case 'memory:retrieve':
-        return { type: 'memory_retrieve', query: event.query, memoriesRetrieved: event.memoriesRetrieved };
-      default:
-        return undefined;
-    }
+    return convertAgentEventToExtensionEvent(event, { model: this._model, agentHistory: this._agentState.history });
   }
-
-
 
   /**
    * Get performance tracking statistics (if enabled)
@@ -2442,14 +2278,7 @@ export class AgentSessionBase {
   }
 
   private _extractUserMessageText(content: string | Array<{ type: string; text?: string }>): string {
-    if (typeof content === "string") return content;
-    if (Array.isArray(content)) {
-      return content
-        .filter((c): c is { type: "text"; text: string } => c.type === "text")
-        .map((c) => c.text)
-        .join("");
-    }
-    return "";
+    return extractUserMessageText(content);
   }
 
   getLastAssistantText(): string | undefined {

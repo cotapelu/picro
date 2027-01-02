@@ -464,3 +464,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 129: agent-loop-base.ts 1866 → **461** (TODO.md split task, file 2/4): AgentLoopStreamPart 486 + AgentLoopCorePart 458 + agent-loop-helpers 394 (13 pure functions) + agent-loop-stream-support 251 (stream types + event functions + initializeExecution deps-protocol); entries dedup (_drainRunToResult/_yieldRunThrough) + result builders gộp (buildRunResultFromState). Bỏ max-lines/complexity/no-unused-vars suppression (chỉ giữ no-explicit-any legacy); agent-loop.ts shell bỏ disable. Verify: typecheck 0; agent 618/618; full suite **5285 pass / 0 fail**; check exit 0 (418 files); audit:any 306 = baseline. Còn suppression: agent-session-base 2563, interactive-controller-base 2961.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 130 (slice 1/5): agent-session-base.ts 2563 → **2393** — tách `agent-session-helpers.ts` (339: 13 pure functions + 5 parameterized + 3 constants); 18 delegate methods giữ white-box tests nguyên vẹn. Kiến trúc 5 slice còn lại ghi trong TODO.md (StatePart/ToolingPart/compaction+tree+events flat modules/base surgery). Verify: typecheck 0; session 1048/1048; full suite **5285 pass / 0 fail**; check exit 0 (419 files).*

@@ -468,3 +468,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Tooling (quan trọng):** script sinh code phải validate bằng test GIỮA các slice — 2 lỗi lớn (brace-matching multi-line signature; quên wire extends) đều hiện ra <1 phút qua `npx vp test run src/agent/` (146 fail tức thì), không lan sang slice sau. `git checkout -- <file>` rollback slice nhanh khi file đã commit.
 - **Blank-line hygiene:** method xóa để lại vùng blank lớn + orphan JSDoc → collapse `\n{3,}` → `\n\n` sau mỗi batch xóa (giảm ~30 dòng "free" trong file này).
 - **Verification:** agent 618/618; full suite 5285/0; check exit 0; audit:any 306 = baseline.
+
+## Update (Iteration 130 - 2027-01-02) — agent-session-base slice 1 (split start)
+
+- **Technique validated:** script phân tích `this.X` refs per-method TRƯỚC khi chia cluster — quyết định pure-vs-stateful bằng dữ liệu, không đọc 2563 dòng vào context. Cho phép slice cơ học đầu tiên với ~0 design risk.
+- **Footgun (codify):** helper function trùng tên với import phải alias — nếu không thành **infinite recursion im lặng** (self-call). Typecheck chỉ bắt được khi tình cờ unused. Rule: đặt tên helper khác tên import, hoặc alias import.
+- **Matcher rule (refreshing iter 129):** depth-matching chỉ set `seen` khi depth crossing 0→1; balanced braces trong params (`{ x?: boolean }`) giữ depth=0 → không được tính.
+- **Verification:** session 1048/1048; full suite 5285/0; check exit 0.
