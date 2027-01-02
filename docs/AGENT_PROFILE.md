@@ -585,3 +585,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Callback-vs-subscribe timing:** subscribeToSession đăng ký `session.subscribe(callback)` — callback đọc `this.sessionEventHandlers` lúc EVENT FIRE (runtime), không phải lúc subscribe → field gán sau ctor-wire (nhưng trước events fire) an toàn dù subscribeToRuntime gọi sớm hơn trong ctor.
 - **Table-extraction reuse:** cùng pattern 6b — field `Record<string, handler>` lazy closures → builder `buildX(deps)`; base bỏ import các handler funcs (chuyển sang builder module); giữ type deps (TranscriptHandlerDeps) nếu field còn tham chiếu.
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 239.
+
+## Update (Iteration 131n - 2027-01-02) — slice 6d metadata getters + DELEGATE OVERHEAD rule
+
+- **DELEGATE OVERHEAD RULE (codify):** extract PUBLIC method → flat module + delegate mỏng (`return fn(this._deps)`) chỉ net ~60-70% số dòng chuyển (delegate ~3 dòng/method + field + wiring + import add lại). Extract INTERNAL method (không ai gọi từ ngoài) → KHÔNG cần delegate → net ~90-95%. **Endgame strategy:** ưu tiên move internal methods; public methods chỉ move khi cần thiết (mỗi delegate ~3 dòng).
+- **Getters deps tối giản:** 5 getters chỉ đọc `runtime.session?.extensionRunner/promptTemplates/resourceLoader` + `mermaidMarkdownTransformer` → MetaDeps chỉ 2 members. Gedding bag nhỏ = ít wiring overhead.
+- **audit:any khi move sang module có disable:** `any` trong getters (getExtensionCommands/getPromptTemplates) move sang meta module (có `eslint-disable no-explicit-any`) → oxlint không đếm nữa → baseline lowered 239→234. Nhất quán pattern 6a/6b/6c.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 234.

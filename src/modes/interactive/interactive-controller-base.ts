@@ -29,6 +29,11 @@ import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import type { CommandDeps } from "./interactive-commands-deps.js";
 // Iteration 131 slice 6b: command dispatch table builder.
 import { buildCommandDispatch, type CommandDispatchTable } from "./interactive-command-dispatch.js";
+// Iteration 131 slice 6d: markdown/prompt/extension/skill metadata getters → interactive-meta.ts.
+import {
+  getMarkdownTransformers, getMarkdownTransformerMetadata, getPromptTemplates,
+  getExtensionCommands, getSkillCommands, type MetaDeps,
+} from "./interactive-meta.js";
 // Iteration 131 slice 5: message routing (slash/bash/regular) -> interactive-routing.ts.
 import { routeMessage, type RoutingDeps } from "./interactive-routing.js";
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
@@ -93,6 +98,9 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   /** Iteration 131 slice 5: message-routing deps bag (wiring trong ctor). */
   private _routingDeps!: RoutingDeps;
 
+  /** Iteration 131 slice 6d: metadata getters deps bag (wiring trong ctor). */
+  private _metaDeps!: MetaDeps;
+
   constructor(options: InteractiveControllerOptions) {
     // env/fs/platform/theme readonly gán trong StatePart ctor (deps).
     super({
@@ -103,6 +111,7 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
       themeProvider: options.themeProvider,
     });
     this.runtime = options.runtime;
+    this._metaDeps = { runtime: this.runtime, mermaidMarkdownTransformer: this.mermaidMarkdownTransformer };
     this.status = {
       model: 'unknown',
       tokens: '0/0',
@@ -591,64 +600,24 @@ export class InteractiveControllerBase extends InteractiveControllerInputPart {
   // Cleanup
   // ============================================================================
 
-  /**
-   * Lấy danh sách markdown transformers (mermaid + extensions).
-   * Dùng cho UserMessage, AssistantMessage, SummaryMessages, CustomMessage, SkillInvocation.
-   */
   getMarkdownTransformers(): readonly MarkdownTransformer[] {
-    const extensionTransformers = this.runtime.session?.extensionRunner?.getMarkdownTransformers?.() ?? [];
-    return [this.mermaidMarkdownTransformer, ...extensionTransformers];
+    return getMarkdownTransformers(this._metaDeps);
   }
 
-  /** Metadata transformer (Rào cản 2 — function không qua HTTP được). */
   getMarkdownTransformerMetadata(): Array<{ type: string }> {
-    const extensionCount = (this.runtime.session?.extensionRunner?.getMarkdownTransformers?.() ?? []).length;
-    return [{ type: 'mermaid' }, ...Array.from({ length: extensionCount }, () => ({ type: 'extension' }))];
+    return getMarkdownTransformerMetadata(this._metaDeps);
   }
 
-  /**
-   * Lấy prompt templates cho autocomplete.
-   * Đọc từ resource loader của session (templates người dùng định nghĩa).
-   */
   getPromptTemplates(): Array<{ name: string; description?: string; argumentHint?: string }> {
-    const templates = (this.runtime.session as any)?.promptTemplates ?? [];
-    return templates.map((t: any) => ({
-      name: t.name,
-      description: t.description,
-      ...(t.argumentHint ? { argumentHint: t.argumentHint } : {}),
-    }));
+    return getPromptTemplates(this._metaDeps);
   }
 
-  /**
-   * Lấy extension commands cho autocomplete.
-   * Đọc từ extension runner (lệnh do extension đăng ký).
-   */
   getExtensionCommands(): Array<{ name: string; description?: string; argumentHint?: string; getArgumentCompletions?: (prefix: string) => any }> {
-    const runner = (this.runtime.session as any)?.extensionRunner;
-    if (!runner?.getRegisteredCommands) return [];
-    return runner.getRegisteredCommands().map((cmd: any) => ({
-      name: cmd.invocationName ?? cmd.name,
-      description: cmd.description,
-      ...(cmd.argumentHint ? { argumentHint: cmd.argumentHint } : {}),
-      ...(cmd.getArgumentCompletions ? { getArgumentCompletions: cmd.getArgumentCompletions } : {}),
-    }));
+    return getExtensionCommands(this._metaDeps);
   }
 
-  /**
-   * Lấy skill commands cho autocomplete (kiểu `skill:<name>` như pi-mono).
-   * Chỉ lấy skill cho phép model gọi (không lấy disableModelInvocation).
-   */
   getSkillCommands(): Array<{ name: string; description?: string }> {
-    const resourceLoader = (this.runtime.session as any)?.resourceLoader;
-    if (typeof resourceLoader?.getSkills !== 'function') return [];
-    const { skills } = resourceLoader.getSkills();
-    const out: Array<{ name: string; description?: string }> = [];
-    for (const skill of skills ?? []) {
-      if (!skill?.name) continue;
-      if (skill.disableModelInvocation === true) continue;
-      out.push({ name: `skill:${skill.name}`, description: skill.description });
-    }
-    return out;
+    return getSkillCommands(this._metaDeps);
   }
 
   // Command dispatch table (replaces 30+ case switch → complexity ~1).

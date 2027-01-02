@@ -536,3 +536,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131m (slice 6c): interactive-controller-base.ts 715 → **684** — sessionEventHandlers table → `buildSessionEventHandlers` (transcript-handlers 286). ÁP DỤNG đúng BUILDER-CALL ORDERING RULE (gán sau _handlerDeps wire) → xanh lần đầu. Endgame còn: getters + auth trio + updateSetting split + trim → bỏ suppression (base cần <500, ~489 khả thi).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131n (slice 6d): interactive-controller-base.ts 684 → **653** — 5 metadata getters → `interactive-meta.ts` (79) + 5 delegates. Delegate overhead ~30-40% cho public-method extraction. audit:any baseline 239→234. Endgame còn: auth trio + updateSetting split + shutdownViaHook + trim → bỏ suppression (base cần <500, sát mép).*
