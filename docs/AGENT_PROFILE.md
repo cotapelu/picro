@@ -531,3 +531,10 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Assignment conversion:** field có cả read lẫn write trong method body (phase/streamingId) → convert PHẢI có assignment regex (`this.X = ` → `deps.setX()`) TRƯỚC read replacement, nếu không sinh `deps.getX() = X` (TS2364).
 - **Handler bodies chứa dạng đã-replace từ slice trước** (`this._statusDeps`/`this._transcriptDeps` do call-site replacement slice 2a/2b-1) → convert map về `deps` (TranscriptHandlerDeps extends cả 2 interface → hợp lệ).
 - **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 295.
+
+## Update (Iteration 131f - 2027-01-02) — slice 3 InputPart + const extraction rule
+
+- **CONST EXTRACTION RULE (codify — ESC_DOUBLE_TAP_MS bug):** `extract_module_decl` cho single-line const (`const X = 500;`) phải terminate tại CHÍNH nó (depth 0 tại k == i) — điều kiện `k > i`吞 dòng kế tiếp vào segment (đã cuốn ESC_DOUBLE_TAP_MS vào InputPart cùng CTRL_C_DOUBLE_TAP_MS). Function extraction (brace-based) không bị.
+- **Inheritance vs flat-module (nhắc lại có tiền đề):** part kế thừa (`extends StatePart`) → `this.X` chạy nguyên văn, KHÔNG cần deps-bag conversion — nhanh và ít bug hơn flat module cho cluster có nhiều field references. deps-bag chỉ cần cho flat module (2a/2b) hoặc khi cluster không vừa part.
+- **Deps-bag field visibility:** `_statusDeps`/`_transcriptDeps` wiring ở Base ctor nhưng InputPart (parent của Base) đọc → field decls phải ở StatePart (protected), wiring giữ Base. Parts hierarchy = field visibility hierarchy.
+- **Verification:** interactive 328/328; full suite 5285/0; check exit 0; audit:any 288 (baseline lowered).

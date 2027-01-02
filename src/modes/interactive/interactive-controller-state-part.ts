@@ -21,6 +21,11 @@ import type { BlockedStatus, ControllerTerminal, ThemeLike, IndicatorState, Sess
 // ModalState/ToastItem are defined+exported by interactive-controller-base.ts.
 import type { ChatMessage, RuntimeStatus, ModalState, ToastItem } from './interactive-controller-base.js';
 import { DefaultFooterDataProvider, getGitInfo } from '../../runtime/footer-data-provider.js';
+// Type-only imports (erased at runtime — no value cycle): deps-bag types live
+// in the flat modules; fields declared here (protected) so InputPart (child of
+// StatePart) can reach them — wiring stays in the Base ctor.
+import type { StatusDeps } from './interactive-status.js';
+import type { TranscriptDeps } from './interactive-transcript-ops.js';
 import { statusChanged } from './interactive-status-helpers.js';
 import { buildFreshTranscriptItem } from './interactive-transcript-builders.js';
 import { nodePathSuggestions } from './utils/path-suggest.js';
@@ -103,6 +108,9 @@ export interface ControllerStatePartDeps {
 }
 
 export class InteractiveControllerStatePart {
+  /** Iteration 131 slice 3: deps-bag fields (wiring trong Base ctor; InputPart đọc). */
+  protected _statusDeps!: StatusDeps;
+  protected _transcriptDeps!: TranscriptDeps;
   protected readonly env: EnvReader;
   protected readonly fs: FileSystemAdapter;
   protected readonly platform: PlatformAdapter;
@@ -449,5 +457,24 @@ export class InteractiveControllerStatePart {
       unsub();
     }
     this._unsub = undefined;
+  }
+
+  /** Thoát an toàn: nhờ chủ app dừng terminal rồi mới exit.
+   *
+   * pi-mono dùng shutdownHandler của session thay vì thoát trần, để
+   * terminal được khôi phục (raw mode tắt, con trỏ hiện lại) trước khi tiến
+   * trình kết thúc. Nếu không có ai đăng ký (ví dụ test), dispose rồi exit.
+   */
+  protected async shutdown(): Promise<void> {
+    if (this.onShutdownCallback) {
+      this.onShutdownCallback();
+      return;
+    }
+    try {
+      this.dispose();
+    } catch {
+      // dispose là best-effort.
+    }
+    this.platform.exit(0);
   }
 }

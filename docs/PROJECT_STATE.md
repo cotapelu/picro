@@ -504,3 +504,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 131e (slice 2b-2, file cuối): interactive-controller-base.ts 2210 → **2017** — 19 event handlers → flat `interactive-transcript-handlers.ts` (247, TranscriptHandlerDeps extends TranscriptDeps+StatusDeps). 3 bugs wiring/conversion codify (wiring order ctor, phase assignment, addToast arg forwarding). Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (429 files); audit:any 295.*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 131f (slice 3, file cuối): interactive-controller-base.ts 2017 → **1681** — keyboard/queue/callbacks/editor ops (32 methods) → `interactive-controller-input-part.ts` (349, extends StatePart — inheritance không deps-bag); shutdown → StatePart; deps-bag field decls → StatePart protected. handleEscape/queueFollowUp giữ Base (slice 4-5). audit:any baseline 295→288. Verify: typecheck 0; interactive 328/328; full suite **5285 pass / 0 fail**; check exit 0 (430 files).*

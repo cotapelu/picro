@@ -23,7 +23,7 @@
 
 import type { AgentSessionRuntimeInterface, AgentSessionInterface } from '../../runtime/index.js';
 import type { AgentSessionRuntimeEvent } from '../../runtime/agent-session-interfaces.js';
-import type { ControllerTerminal, IndicatorState, OverlayRequest, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike } from './types.js';
+import type { ControllerTerminal, SessionInfo, SessionScope, SessionSortMode, SessionNameFilter, SessionTreeResult, ThemeLike } from './types.js';
 import type { MarkdownTransformer } from './renderers/markdown-transform.js';
 import { buildBugReportBundle, writeBugReportArchive } from '../../session/bug-report.js';
 import { shareSession } from '../../session/session-share.js';
@@ -33,13 +33,13 @@ import {
   buildForkOverlayRequest,
   buildTrustOverlayRequest,
   buildHelpOverlayRequest,
-  buildHistoryText,
+  buildHistoryText
 } from './slash-command-helpers.js';
 import {
   buildThemeOverlayRequest,
   buildThemeApply,
   buildToolsStatus,
-  buildToolsToggle,
+  buildToolsToggle
 } from './interactive-theme-tools-helpers.js';
 import { isThinkingLevel, isQueueMode, isDoubleEscapeAction, isTransport } from '../../runtime/settings-value-guards.js';
 import { buildSessionTree, flattenSessionTree } from './utils/interactive-session-tree-helpers.js';
@@ -47,12 +47,6 @@ import { buildSessionTree, flattenSessionTree } from './utils/interactive-sessio
 // import node/tui/ink; impl mặc định (node*) chạy Node, Web/test inject khác.
 import { nodeEnv, type EnvReader } from './utils/env.js';
 import { nodeFs, type FileSystemAdapter } from './utils/fs.js';
-import { nodePlatform, type ExternalEditorResult, type PlatformAdapter } from './utils/platform.js';
-
-/** Bao quanh tham số shell nếu cần (dùng khi dán đường dẫn ở bash mode). */
-function quoteShellArg(value: string): string {
-  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
-}
 
 export interface ChatMessage {
   id: string;
@@ -154,8 +148,6 @@ const BASH_PREVIEW_MAX_LEN = 60;
 const BASH_PREVIEW_HALF_LEN = 30;
 const BASH_PREVIEW_LAST_LEN = 29;
 const HISTORY_MAX_ENTRIES = 100;
-const CTRL_C_DOUBLE_TAP_MS = 500;
-const ESC_DOUBLE_TAP_MS = 500;
 /** Số ký tự thinking tối đa giữ trong RAM trên một message.
  * Nếu vượt quá, nén phần đầu, giữ phần cuối — thinking có thể chạy cả ngày
  * mà không làm tràn bộ nhớ Ink TUI. */
@@ -163,7 +155,7 @@ const CHANGELOG_PREVIEW_LINES = 40;
 
 const DEFAULT_AUTOCOMPLETE_MAX_VISIBLE = 8;
 const DEFAULT_IMAGE_WIDTH_CELLS = 60;
-const KEEP_ALIVE_INTERVAL_MS = 2 ** 30;
+const ESC_DOUBLE_TAP_MS = 500;
 
 // Iteration 131 slice 1a: instance fields + module theme/terminal constants →
 // interactive-controller-state-part.ts (InteractiveControllerStatePart).
@@ -177,28 +169,29 @@ import {
   handleToolExecutionUpdate, handleToolExecutionEnd, handleToolError,
   handleFatalError, handleTruncatedContinue, handleCompactionStart,
   handleCompactionEnd, handleAutoRetryStart, handleAutoRetryEnd,
-  type TranscriptHandlerDeps,
+  type TranscriptHandlerDeps
 } from "./interactive-transcript-handlers.js";
 import {
-  loadTranscriptFromSession, emitMessages, resetTranscriptCaches, addUserMessage,
-  type TranscriptDeps,
+  loadTranscriptFromSession, emitMessages, resetTranscriptCaches, addUserMessage
 } from "./interactive-transcript-ops.js";
-import { InteractiveControllerStatePart, fallbackTerminal } from "./interactive-controller-state-part.js";
+import { fallbackTerminal } from "./interactive-controller-state-part.js";
+import { nodePlatform, type PlatformAdapter } from "./utils/platform.js";
 // Iteration 131 slice 2a: status computation → interactive-status.ts (deps-bag).
 import {
-  refreshStatusFromSession, getCurrentThinkingLevel, getAvailableThinkingLevels, type StatusDeps,
+  refreshStatusFromSession, getCurrentThinkingLevel, getAvailableThinkingLevels
 } from "./interactive-status.js";
 
-export class InteractiveControllerBase extends InteractiveControllerStatePart {
+// Iteration 131 slice 3: keyboard/queue/callbacks → InteractiveControllerInputPart
+// (extends StatePart). handleEscape + queueFollowUp stay in Base: they call
+// runCommand/sendMessage (Base-only until slices 4-5 flatten commands/routing).
+import { InteractiveControllerInputPart } from "./interactive-controller-input-part.js";
+
+export class InteractiveControllerBase extends InteractiveControllerInputPart {
 
   /** Iteration 131 slice 2b-2: transcript handler deps bag (gán trong ctor trước subscribe). */
   private _handlerDeps!: TranscriptHandlerDeps;
 
-  /** Iteration 131 slice 2b-1: transcript deps bag (gán trong ctor trước loadTranscriptFromSession). */
-  private _transcriptDeps!: TranscriptDeps;
 
-  /** Iteration 131 slice 2a: status deps bag (gán trong ctor sau status init). */
-  private _statusDeps!: StatusDeps;
 
   constructor(options: InteractiveControllerOptions) {
     // env/fs/platform/theme readonly gán trong StatePart ctor (deps).
@@ -627,39 +620,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     this.addToast(`Đã cập nhật: ${id} = ${value}`, 'success');
   }
 
-  /**
-   * Xóa nội dung ô nhập (Ctrl+C lần đầu).
-   * View giữ ref tới Editor; controller chỉ phát tín hiệu để view thực hiện.
-   */
-  clearEditor(): void {
-    this.onEditorClear?.();
-  }
-
-  /** Nội dung ô nhập hiện tại (Ctrl+D chỉ thoát khi rỗng). */
-  getEditorText(): string {
-    return this.onEditorRead?.() ?? "";
-  }
-
-  /**
-   * View đăng ký hook cho ô nhập.
-   *
-   * Bốn hook thay vì hai: các hành động app (Ctrl+G, Ctrl+V, khôi phục hàng
-   * đợi) cần ĐẶT hoặc CHÈN nội dung, không chỉ xóa/đọc.
-   */
-  onEditorCallbacks(hooks: {
-    clear: () => void;
-    read: () => string;
-    setText?: (text: string) => void;
-    insert?: (text: string) => void;
-    cursor?: () => number;
-  }): void {
-    this.onEditorClear = hooks.clear;
-    this.onEditorRead = hooks.read;
-    this.onEditorSetText = hooks.setText;
-    this.onEditorInsert = hooks.insert;
-    this.getEditorCursor = hooks.cursor;
-  }
-
   // ============================================================================
   // Hành động theo phím (pi-mono setupKeyHandlers → onAction("app.*"))
   //
@@ -679,70 +639,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
       this.programStatus.report();
     } catch {
       // best-effort
-    }
-  }
-
-  /**
-   * Phiên đang stream?
-   *
-   * Runtime bọc session; có runtime chỉ để `isStreaming` trên session nên đọc cả
-   * hai để cả app thật lẫn test/runtime tối giản đều đúng.
-   */
-  private isStreaming(): boolean {
-    const runtimeStreaming = (this.runtime as { isStreaming?: boolean }).isStreaming;
-    if (typeof runtimeStreaming === 'boolean') return runtimeStreaming;
-    return Boolean((this.runtime.session as { isStreaming?: boolean })?.isStreaming);
-  }
-
-  /** Ctrl+C: lần đầu xóa ô nhập, hai lần trong 500ms thì thoát. */
-  handleCtrlC(): void {
-    const now = Date.now();
-    if (this.isStreaming()) {
-      // Đang stream: huỷ agent (giống Esc) thay vì chỉ xóa ô nhập.
-      const restored = this.restoreQueue();
-      (this.runtime as any).abort?.();
-      if (restored > 0) this.addToast(`Đã huỷ agent, khôi phục ${restored} tin nhắn về ô nhập`, 'info');
-      return;
-    }
-    if (now - this.lastSigintTime < CTRL_C_DOUBLE_TAP_MS) {
-      void this.shutdown();
-      return;
-    }
-    this.lastSigintTime = now;
-    this.clearEditor();
-  }
-
-  /** Ctrl+D: chỉ thoát khi ô nhập rỗng. */
-  handleCtrlD(): void {
-    if (this.getEditorText().trim().length === 0) void this.shutdown();
-  }
-
-  /**
-   * Ctrl+Z: tạm dừng ra nền. Sau SIGCONT phải start lại đường vào của terminal,
-   * nếu không sau khi `fg` app không nhận thêm phím nào.
-   */
-  handleCtrlZ(): void {
-    if (this.platform.supportsSuspend && !this.platform.supportsSuspend()) {
-      this.addToast('Tạm dừng ra nền không khả dụng trên nền tảng này', 'info');
-      return;
-    }
-    const keepAlive = setInterval(() => {}, KEEP_ALIVE_INTERVAL_MS);
-    const ignoreSigint = () => {};
-    this.platform.onSignal('SIGINT', ignoreSigint);
-    const onContinue = () => {
-      clearInterval(keepAlive);
-      this.platform.offSignal('SIGINT', ignoreSigint);
-      this.onResume?.();
-    };
-    this.platform.onceSignal('SIGCONT', onContinue);
-    try {
-      this.onSuspend?.();
-      this.platform.suspend();
-    } catch (error) {
-      clearInterval(keepAlive);
-      this.platform.offSignal('SIGINT', ignoreSigint);
-      this.platform.offSignal('SIGCONT', onContinue);
-      this.addToast(`Không tạm dừng được: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
     }
   }
 
@@ -779,152 +675,9 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
   }
 
-  /** Ctrl+G: mở editor ngoài với nội dung ô nhập. */
-  async openExternalEditor(): Promise<void> {
-    const command =
-      this.env.get('PICRO_EDITOR') ?? this.env.get('VISUAL') ?? this.env.get('EDITOR') ?? 'vi';
-    try {
-      const result = await this.platform.openExternalEditor(this.getEditorText(), { command });
-      this.handleExternalEditorResult(result);
-    } catch (error) {
-      this.addToast(`Không mở được editor ngoài: ${(error as Error)?.message ?? 'lỗi'}`, 'error');
-    }
-  }
-
-  /** Xử lý kết quả mở editor ngoài (tách khỏi openExternalEditor để giảm complexity). */
-  private handleExternalEditorResult(result: ExternalEditorResult): void {
-    if (result.ok) {
-      this.onEditorSetText?.(result.content ?? '');
-      return;
-    }
-    if (result.message) {
-      this.addToast(result.message, 'info');
-      return;
-    }
-    if (result.error) {
-      this.addToast(`Không mở được editor ngoài: ${result.error}`, 'error');
-    }
-  }
-
-  /**
-   * Ctrl+V: dán từ clipboard. File paths dán theo đường dẫn (bash mode thì quote),
-   * ảnh và text là dự phòng. Khoảng cách đầu/cuối chỉ thêm khi con trỏ ở giữa chữ.
-   */
-  pasteFromClipboard(files: string[], text: string): void {
-    if (files.length > 0) {
-      if (files.some((filePath) => /\p{Cc}/u.test(filePath))) {
-        this.addToast('Đường dẫn clipboard chứa ký tự điều khiển', 'error');
-        return;
-      }
-      const payload = this.bashMode ? files.map((f) => quoteShellArg(f)).join(' ') : files.join('\n');
-      this.onEditorInsert?.(this.spacedForInsert(payload));
-      return;
-    }
-    if (text) this.onEditorInsert?.(text);
-  }
-
-  private spacedForInsert(text: string): string {
-    const current = this.getEditorText();
-    if (!current) return text;
-    const at = this.getEditorCursor?.() ?? current.length;
-    const before = current.slice(0, at);
-    const after = current.slice(at);
-    const leading = before.length > 0 && !/\s$/.test(before) ? ' ' : '';
-    const trailing = after.length > 0 && !/^\s/.test(after) ? ' ' : '';
-    return `${leading}${text}${trailing}`;
-  }
-
-  /** Ctrl+P/Ctrl+N: đổi model và báo trạng thái như pi-mono cycleModel. */
-  async cycleModel(direction: 'forward' | 'backward'): Promise<void> {
-    try {
-      const result = await (this.runtime as any).cycleModel(direction);
-      if (!result) {
-        this.addToast('Chỉ có một mô hình', 'info');
-        return;
-      }
-      refreshStatusFromSession(this._statusDeps);
-      this.announceModelCycle(result);
-    } catch (error: any) {
-      this.addToast(error?.message || 'Không đổi được mô hình', 'error');
-    }
-  }
-
-  /** Báo thông báo đổi model (tách khỏi cycleModel để giảm complexity). */
-  private announceModelCycle(result: any): void {
-    const model = result.model ?? {};
-    const name = model.name || model.id || 'model';
-    const thinking =
-      model.reasoning && result.thinkingLevel && result.thinkingLevel !== 'off'
-        ? ` (thinking: ${result.thinkingLevel})`
-        : '';
-    this.addToast(`Đã đổi sang ${name}${thinking}`, 'success');
-  }
-
-  /** Đổi cấp độ suy nghī (pi-mono cycleThinkingLevel). */
-  cycleThinkingLevel(direction: 'forward' | 'backward' = 'forward'): void {
-    const session = this.runtime.session as any;
-    const next =
-      typeof session?.cycleThinkingLevel === 'function' ? session.cycleThinkingLevel(direction) : undefined;
-    if (!next) {
-      this.addToast('Mô hình hiện tại không hỗ trợ suy nghĩ', 'info');
-      return;
-    }
-    refreshStatusFromSession(this._statusDeps);
-    this.addToast(`Cấp độ suy nghĩ: ${next}`, 'success');
-  }
-
-  /** Ctrl+T: mở rộng/thu gọn toàn bộ đầu ra tool. */
-  toggleToolExpansion(): void {
-    this.toolsExpanded = !this.toolsExpanded;
-    this.addToast(`Đầu ra tool: ${this.toolsExpanded ? 'đã mở rộng' : 'đã thu gọn'}`, 'info');
-    this.onToolsExpandedChange?.(this.toolsExpanded);
-  }
-
-  getToolsExpanded(): boolean {
-    return this.toolsExpanded;
-  }
-
-  /** Toggle thinking block visibility (Ctrl+Shift+T or similar). */
-  toggleThinkingBlock(): void {
-    const settings = this.runtime.settings;
-    const current = settings?.getHideThinkingBlock?.() ?? false;
-    const next = !current;
-    settings?.setHideThinkingBlock?.(next);
-    this.addToast(`Khối thinking: ${next ? 'đã ẩn' : 'đã hiện'}`, 'info');
-    this.onThinkingBlockChange?.(next);
-    refreshStatusFromSession(this._statusDeps);
-  }
-
-  getThinkingBlockHidden(): boolean {
-    const settings = this.runtime.settings;
-    return settings?.getHideThinkingBlock?.() ?? false;
-  }
-
-  /** Bật/tắt chế độ bash của ô nhập (đổi màu viền). */
-  setBashMode(bash: boolean): void {
-    if (this.bashMode === bash) return;
-    this.bashMode = bash;
-    this.onBashModeChange?.(bash);
-  }
-
-  isBashMode(): boolean {
-    return this.bashMode;
-  }
-
   // ============================================================================
   // Hàng đợi (pi-mono steering / follow-up)
   // ============================================================================
-
-  getQueue(): { steering: string[]; followUp: string[] } {
-    const session = this.runtime.session as any;
-    const steering: string[] = [...(session?.getSteeringMessages?.() ?? [])];
-    const followUp: string[] = [...(session?.getFollowUpMessages?.() ?? [])];
-    for (const item of this.compactionQueue) {
-      if (item.mode === 'steer') steering.push(item.text);
-      else followUp.push(item.text);
-    }
-    return { steering, followUp };
-  }
 
   /**
    * Shift+Enter: xếp hàng follow-up khi đang chạy, ngược lại gửi ngay như Enter.
@@ -945,76 +698,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
     }
     this.clearEditor();
     this.onQueueChange?.(this.getQueue());
-  }
-
-  /** Khôi phục toàn bộ hàng đợi về ô nhập (Esc khi đang chạy). */
-  restoreQueue(): number {
-    const session = this.runtime.session as any;
-    const cleared =
-      typeof session?.clearQueue === 'function'
-        ? session.clearQueue()
-        : { steering: [], followUp: [] };
-    const compactionSteering = this.compactionQueue.filter((m) => m.mode === 'steer').map((m) => m.text);
-    const compactionFollowUp = this.compactionQueue.filter((m) => m.mode === 'followUp').map((m) => m.text);
-    this.compactionQueue = [];
-    const all = [...(cleared.steering ?? []), ...(cleared.followUp ?? []), ...compactionSteering, ...compactionFollowUp];
-    if (all.length === 0) {
-      this.onQueueChange?.(this.getQueue());
-      return 0;
-    }
-    const current = this.getEditorText();
-    const combined = [all.join('\n\n'), current].filter((t) => t.trim()).join('\n\n');
-    this.onEditorSetText?.(combined);
-    this.onQueueChange?.(this.getQueue());
-    return all.length;
-  }
-
-  hasQueuedMessages(): boolean {
-    const { steering, followUp } = this.getQueue();
-    return steering.length > 0 || followUp.length > 0;
-  }
-
-  /** Nạp lại transcript từ phiên hiện tại (sau chuyển phiên / fork / nén). */
-  loadTranscript(): void {
-    loadTranscriptFromSession(this._transcriptDeps);
-    refreshStatusFromSession(this._statusDeps);
-    this.onQueueChange?.(this.getQueue());
-  }
-
-  onMessage(callback: (messages: ChatMessage[]) => void): void {
-    this.onMessageCallback = callback;
-    callback(this.messages);
-  }
-
-  onStatusChange(callback: (status: RuntimeStatus) => void): void {
-    this.onStatusChangeCallback = callback;
-    callback(this.status);
-  }
-
-  onToast(callback: (toast: ToastItem, removed?: boolean) => void): void {
-    this.onToastCallback = callback;
-  }
-
-  onModalChange(callback: (modal: ModalState) => void): void {
-    this.onModalCallback = callback;
-    callback(this.modal);
-  }
-
-  onOverlayRequest(callback: (request: OverlayRequest) => void): void {
-    this.onOverlayRequestCallback = callback;
-  }
-
-  /** Chủ app (InteractiveMode) đăng ký hook thoát để khôi phục terminal. */
-  onShutdown(callback: () => void): void {
-    this.onShutdownCallback = callback;
-  }
-
-  onOverlayClose(callback: () => void): void {
-    this.onOverlayCloseCallback = callback;
-  }
-
-  onIndicator(callback: (state: IndicatorState) => void): void {
-    this.onIndicatorCallback = callback;
   }
 
   // ============================================================================
@@ -1634,25 +1317,6 @@ export class InteractiveControllerBase extends InteractiveControllerStatePart {
   // ============================================================================
   // Internal helpers
   // ============================================================================
-
-  /** Thoát an toàn: nhờ chủ app dừng terminal rồi mới exit.
-   *
-   * pi-mono dùng shutdownHandler của session thay vì thoát trần, để
-   * terminal được khôi phục (raw mode tắt, con trỏ hiện lại) trước khi tiến
-   * trình kết thúc. Nếu không có ai đăng ký (ví dụ test), dispose rồi exit.
-   */
-  private async shutdown(): Promise<void> {
-    if (this.onShutdownCallback) {
-      this.onShutdownCallback();
-      return;
-    }
-    try {
-      this.dispose();
-    } catch {
-      // dispose là best-effort.
-    }
-    this.platform.exit(0);
-  }
 
   /** Thoát qua hook của view (khôi phuc terminal) — dùng cho Ctrl+C lần 2. */
   async shutdownViaHook(): Promise<void> {
