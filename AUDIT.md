@@ -10,13 +10,13 @@
 
 ## 1. TÓM TẮT GIÁM ĐỐC
 
-> **CẬP NHẬT so với code hiện tại (2027-01-02):** nội dung §1–§4 là snapshot vòng 3 (2026-12-28). Phụ lục (cuối file) ghi lại các thay đổi sau; bảng tổng và danh sách "còn mở" đã được điều chỉnh cho khớp code hiện tại. Các finding đã sửa: F-03, F-08 (cả 2), F-11 (fetch), F-13, F-17, F-18, F-20, F-21, F-22, F-23.
+> **CẬP NHẬT so với code hiện tại (2027-01-02):** nội dung §1–§4 là snapshot vòng 3 (2026-12-28). Phụ lục (cuối file) ghi lại các thay đổi sau; bảng tổng và danh sách "còn mở" đã được điều chỉnh cho khớp code hiện tại. Các finding đã sửa: F-03, F-08 (cả 2), F-11 (fetch), F-13, F-17, F-18, F-20, F-21, F-22, F-23, F-33.
 
 | Nhóm | Số lượng | Mã |
 |------|----------|-----|
-| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 25 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-23, F-24, F-25, F-26, F-27, F-28, F-32 |
-| 🟡 Đã fix một phần | 4 | F-06 (atomic write ✅, lock cross-process ❌), F-09 (tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel vẫn chết), F-10 (/metrics ✅; /health tĩnh, getLogger 0 caller, correlation ID chưa E2E), F-30 (histogram reservoir ✅; UndoStack không cap) |
-| ❌ Còn mở | 6 | F-19, F-29, F-31, F-33, F-34, F-35 |
+| ✅ Đã fix (đã verify + ghi nhận trong PHỬ LỮC) | 26 | F-01, F-02, F-03, F-04, F-05, F-07, F-08, F-11, F-12, F-13, F-14, F-15, F-16, F-17, F-18, F-20, F-21, F-22, F-23, F-24, F-25, F-26, F-27, F-28, F-32, F-33 |
+| 🟡 Đã fix một phần | 4 | F-06 (atomic write ✅, lock cross-process ❌), F-09 (tools cũ xóa; child-process.ts, resolve-config-value.ts, tui/ink/components barrel vẫn chết), F-10 (/metrics ✅; /health tĩnh, getLogger 0 caller, correlation ID chưa E2E), F-30 (histogram reservoir ✅; UndoStack cap 100 ✅ iter 127; trackedPids sweep ❌) |
+| ❌ Còn mở | 5 | F-19, F-29, F-31, F-34, F-35 |
 
 *(Sửa lỗi đếm của vòng 2: bảng vòng 2 ghi "17 fix / 16 còn mở" nhưng danh sách ID thực tế là 15 + 2 + 18 = 35 — khớp tổng số findings.)*
 
@@ -283,6 +283,12 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
 
 - **F-09 — SỬA CON SỐ (đo đạc 2026-12-28, thay vì ước lượng):** "~40% dead code" trong §4 **không có backing đo đạc**. Đo thật tại HEAD (lệnh `wc -l` + grep importer): **32/370 file non-test (8.6%) và 4,813/79,508 LOC non-test (6.1%)**; verify lại 0 importer ngoài module cho toàn bộ danh sách (trừ `resilience/idempotency.ts` đã wire ở F-17). Phân bổ: subsystem ported không wire (observability/ + memory/ + resilience/) = 3,064 LOC (64% dead); tools thế hệ cũ bị thay = 1,142 LOC (24%); barrel + util + `tui/ink/core/SessionShare.ts` = 607 LOC (13%). Finding vẫn đúng về bản chất (dead code thật + cần quyết định wire/attic) — chỉ con số "~40%" là sai, đã sửa tại đây.
 
+- **F-33 — FIXED (2027-01-02, iteration 127):** `normalizeCwd` (trust-manager.ts) trước đây là identity — cùng thư mục qua symlink/mount khác nhau nhận trust decision khác nhau. Nay: `realpathSync` + fallback nguyên văn khi resolve lỗi (không phá luồng hiện tại); guard `cwd === ''` trả nguyên văn vì `realpathSync('') === cwd` trên Node — garbage input không được mint trust-key cho cwd thật. **Lưu ý tương thích (có chủ đích):** entry trust.json cũ viết bằng đường dẫn symlink sẽ không khớp key canonical nữa → user được hỏi lại một lần (entry cũ còn trong file, vô hại); từ đó về sau mỗi thư mục một key duy nhất. Tests: +3 normalizeCwd (fallback/resolve/symlink-cùng-key) +1 integration (set qua real path → get qua symlink và ngược lại). Verify: trust-manager 33/33; full suite 5285/0.
+
+- **F-30 — FIX PHẦN UNDOSTACK (2027-01-02, iteration 127):** `UndoStack.push` (ui-shared/fuzzy/UndoStack.ts) không giới hạn → bộ nhớ tăng vô hạn với phiên dài (mỗi snapshot là structuredClone trạng thái editor). Nay cap `MAX_UNDO_SNAPSHOTS = 100`, evict snapshot cổ nhất khi vượt (LIFO giữ nguyên cho 100 bước gần nhất). Tests: +3 (evict đúng thứ tự 51..150, evict tiếp khi push tiếp, không evict khi ≤ cap). **Còn mở của F-30:** `trackedPids` bash-tool.ts sweep định kỳ (hiếm gặp) — thuộc Remaining.
+
+- **F-13 — XÁC NHẬN ĐÃ SỬA tại HEAD (2027-01-02, không có ghi nhận fix trong phụ lục — bổ sung):** cả 2 busy-wait sync đã thay bằng `Atomics.wait` có kiểm soát (opt-out theo chính đề xuất của finding): `src/runtime/settings-storage.ts:84` (thay retry 5×delay sync tại settings-manager cũ — code đã refactor sang FileSettingsStorage) + `src/runtime/trust-manager.ts:91` (thay sleep sync 10×20ms). Header/bảng tổng/snapshot 2026-12-31 đã ghi F-13 fixed — khớp code; chỉ §4 body + danh sách Nhóm C là snapshot vòng 3 chưa cập nhật. **Ghi nhận trung thực:** `Atomics.wait` vẫn block thread (comment trong code: "blocks thread, no CPU spin") — hết spin CPU nhưng chưa phải async lock hoàn toàn; nâng cấp = enhancement tương lai (không đổi severity).
+
 - **F-23 — FIXED (2027-01-02, iteration 126):** openai-compatible stream tool-call accumulation.
   - **Root cause 2 phần (đúng như §4 mô tả):** (1) accumulator chỉ theo dõi MỘT `currentBlock`, delta không `id` nối tiếp block bất kỳ đang mở → provider interleave nhiều tool call (mỗi delta mang `index`) sẽ trộn arguments vào chung một block + block thứ hai "cướp" currentBlock; (2) `parseStreamingJson(partialArgs)` re-parse TOÀN BỘ chuỗi tích luỹ mỗi delta → O(n²) với arguments dài (write-tool nội dung lớn).
   - **Sửa:** `ChunkAccumulator.toolCallBlocks: Map<number, StreamToolCallBlock>` định tuyến delta theo `tc.index` (OpenAI streaming spec); block mới mang `contentIndex` + checkpoint parse (`argsParsedLen`/`argsParseEvery` tăng dần luỹ thừa 2 — tổng chi phí parse O(n), parse chính xác cuối cùng tại `finalizeToolCallBlocks` trước khi đóng/publish). Đường legacy (provider KHÔNG gửi `index`) giữ nguyên hành vi cũ từng dòng (`applyLegacyToolCallDelta`). `blockContentIndex` thay `blocks.length - 1` ở các event contentIndex (sai với block interleaved không-nhất-là-cuối).
@@ -293,4 +299,4 @@ Thay đổi duy nhất ảnh hưởng findings kể từ lần chấm điểm v�
 ### Trạng thái findings sau phụ lục
 
 - **Đóng mới:** F-08 (cả 2 phần), F-11 (trừ residual WS/console đã ghi nhận), F-17, F-18, F-20, F-22, F-23 (2027-01-02).
-- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28); Nhóm C — F-13, F-19, F-29, F-30 (UndoStack + histogram leak — histogram thuộc phần wire F-10), F-31, F-33, F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth).
+- **Còn mở:** Nhóm A — F-09/F-10 (chờ quyết định user; F-03 đã đóng 2026-12-28); Nhóm C — F-19, F-29, F-30 (còn trackedPids sweep; histogram/UndoStack đã xong), F-31 (cần quyết định implement/gỡ), F-34, F-35, F-06 (lock cross-process); G-01/G-02 (fix đề xuất trong GDPR audit); residual F-11 (WS first-message auth). (F-13 đã sửa tại HEAD — xác nhận 2027-01-02; F-33 + UndoStack của F-30 đóng 2027-01-02 iteration 127.)

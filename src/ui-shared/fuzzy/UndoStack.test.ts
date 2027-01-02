@@ -164,6 +164,39 @@ describe('UndoStack', () => {
     });
   });
 
+  describe('snapshot cap (F-30)', () => {
+    it('evicts the oldest snapshots beyond the cap', () => {
+      const stack = new UndoStack<number>();
+      for (let i = 1; i <= 150; i++) stack.push(i);
+      expect(stack.length).toBe(100);
+      const popped: number[] = [];
+      let value = stack.pop();
+      while (value !== undefined) {
+        popped.push(value);
+        value = stack.pop();
+      }
+      expect(popped).toHaveLength(100);
+      expect(popped[0]).toBe(150); // mới nhất trước (LIFO giữ nguyên)
+      expect(popped.at(-1)).toBe(51); // cổ nhất được giữ = 150 - 100 + 1
+    });
+
+    it('keeps evicting as pushes continue past the cap', () => {
+      const stack = new UndoStack<string>();
+      for (let i = 0; i < 250; i++) stack.push(`s${i}`);
+      expect(stack.length).toBe(100);
+      expect(stack.pop()).toBe('s249');
+      expect(stack.pop()).toBe('s248');
+    });
+
+    it('does not evict while at or below the cap', () => {
+      const stack = new UndoStack<number>();
+      for (let i = 1; i <= 100; i++) stack.push(i);
+      expect(stack.length).toBe(100);
+      expect(stack.pop()).toBe(100);
+      expect(stack.pop()).toBe(99);
+    });
+  });
+
   describe('clear', () => {
     it('empties a populated stack', () => {
       const stack = new UndoStack<string>();

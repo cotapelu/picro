@@ -13,7 +13,7 @@ import {
   hasProjectTrustInputs,
   ProjectTrustStore,
 } from './trust-manager.js';
-import { existsSync, readFileSync, unlinkSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync, mkdirSync, writeFileSync, rmSync, realpathSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -28,10 +28,31 @@ function createTempAgentDir(data: Record<string, boolean | null> = {}): { agentD
 }
 
 describe('normalizeCwd', () => {
-  it('should return the same path', () => {
+  // F-33: canonicalize qua realpathSync; fallback nguyên văn khi không resolve được.
+  it('falls back to the input path when it cannot be resolved', () => {
     expect(normalizeCwd('/home/user/project')).toBe('/home/user/project');
-    expect(normalizeCwd('.')).toBe('.');
+    expect(normalizeCwd('./no-such-dir-xyz')).toBe('./no-such-dir-xyz');
+    // Guard: realpathSync('') === cwd trên Node — empty input phải giữ nguyên,
+    // không được map sang cwd (tránh garbage input mint trust-key).
     expect(normalizeCwd('')).toBe('');
+  });
+
+  it('resolves an existing path to its real absolute form', () => {
+    expect(normalizeCwd('.')).toBe(realpathSync('.'));
+  });
+
+  it('maps a symlink and its target to the same key (F-33)', () => {
+    const base = mkdtempSync(join(tmpdir(), 'picro-trust-norm-'));
+    const realDir = join(base, 'real');
+    const linkDir = join(base, 'link');
+    mkdirSync(realDir);
+    symlinkSync(realDir, linkDir, 'dir');
+    try {
+      expect(normalizeCwd(linkDir)).toBe(normalizeCwd(realDir));
+      expect(normalizeCwd(linkDir)).toBe(realpathSync(realDir));
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });
 
@@ -310,6 +331,22 @@ describe('ProjectTrustStore', () => {
 
   it('should return null for untrusted directory', () => {
     expect(store.get('/some/path')).toBeNull();
+  });
+
+  it('shares a decision between a symlink and its target (F-33)', () => {
+    const base = mkdtempSync(join(tmpdir(), 'picro-trust-sym-'));
+    const realDir = join(base, 'real');
+    const linkDir = join(base, 'link');
+    mkdirSync(realDir);
+    symlinkSync(realDir, linkDir, 'dir');
+    try {
+      store.set(realDir, true);
+      expect(store.get(linkDir)).toBe(true);
+      store.set(linkDir, false);
+      expect(store.get(realDir)).toBe(false);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 
   it('should trust a directory when written', () => {

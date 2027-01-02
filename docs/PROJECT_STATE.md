@@ -452,3 +452,7 @@
 ---
 
 *Last updated: 2027-01-02 – Iteration 126: F-23 FIXED — openai-compatible stream tool-call accumulation nay định tuyến theo `tc.index` (Map<number, StreamToolCallBlock>, hỗ trợ interleaved tool calls) + parse arguments theo checkpoint luỹ thừa 2 (O(n) thay vì O(n²)); legacy path (không index) giữ nguyên hành vi. +5 test (TDD RED→GREEN). Verify: typecheck 0; `npm run check` exit 0 (audit:any 306 = baseline); provider tests 116/116; full suite **5279 pass / 0 fail / 4 skipped**. Commit kèm: `c675fa2` (CI + Makefile audit:any gate wiring).*
+
+---
+
+*Last updated: 2027-01-02 – Iteration 127: F-33 FIXED (normalizeCwd → realpathSync + guard empty; symlink/mount cùng trust decision) + F-30 UndoStack cap 100 + AUDIT.md reconciled (F-13 xác nhận đã sửa tại HEAD via Atomics.wait, thêm ghi nhận phụ lục). +7 tests. Verify: typecheck 0; full suite **5285 pass / 0 fail / 4 skipped**. AUDIT Nhóm C còn: F-19, F-29, F-31 (cần quyết), F-34, F-35, F-06-lock, trackedPids.*

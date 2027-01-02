@@ -4,14 +4,27 @@
  * Mirrors pi's trust-manager implementation
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import lockfile from "proper-lockfile";
 
 const CONFIG_DIR_NAME = ".pi";
 
+/**
+ * F-33: canonicalize cwd trước khi dùng làm khoá trust — cùng một thư mục
+ * truy cập qua symlink/mount khác nhau phải nhận cùng một trust decision.
+ * realpathSync giải symlink; lỗi (đường không tồn tại, permission, ...) ⇒
+ * fallback nguyên văn để không phá luồng hiện tại.
+ */
 export function normalizeCwd(cwd: string): string {
-  return cwd; // pi uses canonicalizePath/resolvePath but we'll keep it simple
+  // Empty input: KHÔNG map sang cwd (realpathSync('') === cwd trên Node) —
+  // garbage input không được phép mint trust-key cho thư mục thật.
+  if (cwd.length === 0) return cwd;
+  try {
+    return realpathSync(cwd);
+  } catch {
+    return cwd;
+  }
 }
 
 export function findNearestTrustEntry(data: Record<string, boolean | null>, cwd: string): { path: string; decision: boolean } | null {

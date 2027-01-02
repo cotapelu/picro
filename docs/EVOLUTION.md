@@ -615,3 +615,9 @@ This outline tracks planned changes, refactors, and anticipated technical debt.
 - **Debt giảm:** AUDIT F-23 đóng (Nhóm C còn: F-19, F-29, F-31, F-33, F-34, F-35, F-06-lock, F-13).
 - **Verify:** typecheck 0; provider 116/116; full suite 5279/0 fail; `npm run check` exit 0 (audit:any 306 = baseline).
 - **Remaining hotspots:** base-class files vẫn >500 dòng (agent-loop-base 1866, agent-session-base 2563, interactive-controller-base 2961 — eslint-disable max-lines, cần split tiếp nếu muốn bỏ suppression); event-stream.ts `end()` resolve-thay-vì-reject (smell gốc F-23, guard bởi F-02).
+
+## Update (Iteration 127 - 2027-01-02) — F-33 + F-30 UndoStack (audit Nhóm C)
+
+- **Done:** trust-manager canonicalize cwd (realpath + guard empty); UndoStack cap 100 snapshot; AUDIT.md reconciled F-13/F-23/F-30/F-33.
+- **Verify:** typecheck 0; trust+UndoStack 69/69; full suite 5285/0 fail.
+- **Next (Nhóm C):** F-29 (retry counter — cần verify claim trước), F-19 (extension API — lớn), F-31/F-34/F-35 + F-06-lock (cần quyết định/ưu tiên).

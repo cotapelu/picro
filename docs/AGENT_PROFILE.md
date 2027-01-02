@@ -447,3 +447,9 @@ This document captures the agent's strengths, weaknesses, and areas needing atte
 - **Weakness (gate tự bắt, không phải lỗi lan ra):** thêm call vào `finalizeStream` làm vượt max-lines-per-function (52>50) → tách `closeFinalBlock`. Bài học: hàm đã sát giới hạn thì thêm việc = phải tách kèm, đừng suppress.
 - **Pattern tốt cần giữ:** ratchet `audit:any` (baseline 306) buộc code mới dùng `unknown` + interface cụ thể thay `any` — lần này không cần exemption nào; test `toEqual` strict trên text/thinking block nghĩa là chỉ toolCall block được mang metadata streaming mới (`contentIndex`, checkpoint fields).
 - **Verification:** typecheck 0; provider 116/116; full suite 5279/0 fail; check exit 0.
+
+## Update (Iteration 127 - 2027-01-02) — F-33/F-30
+
+- **Gotcha (đáng codify):** `realpathSync('')` trên Node trả `process.cwd()` thay vì throw — mọi hàm canonicalize input external phải guard `input.length === 0` trước, nếu không garbage input map thành key của cwd thật.
+- **Doc hygiene:** AUDIT.md có thể tự mâu thuẫn (bảng nói fixed, danh sách nói open) — trước khi làm theo audit doc, verify từng finding tại HEAD; finding "đã sửa" có thể thiếu ghi nhận phụ lục (F-13).
+- **Verification:** 69/69 target tests; full suite 5285/0 fail.
