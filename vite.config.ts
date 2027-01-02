@@ -177,7 +177,9 @@ export default defineConfig({
       'eqeqeq': 'error',
       'prefer-const': 'error',
       'no-var': 'error',
-      'no-empty': ['error', { allowEmptyCatch: true }],
+      // Empty catch blocks are banned: every catch must handle or document
+      // (no-empty exempts blocks containing a comment).
+      'no-empty': 'error',
       'no-control-regex': 'off', // TUI xử lý ANSI/control chars có chủ đích
       'no-eval': 'error',
       'no-debugger': 'error',

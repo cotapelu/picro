@@ -8,7 +8,7 @@
     "picro": "./dist/cli.js"
   },
   "scripts": {
-    "check": "tsrs --noEmit && vp check --deny-warnings && npm run audit:jsx",
+    "check": "tsrs --noEmit && vp check --deny-warnings && npm run audit:jsx && npm run audit:any",
     "lint": "vp lint",
     "lint:fix": "vp lint --fix",
     "format": "vp fmt",
@@ -27,6 +27,7 @@
     "test:coverage:each": "bash scripts/test-coverage-each.sh",
     "test:coverage:single": "vp test run --coverage --reporter=json",
     "audit:jsx": "node scripts/check-jsx-string-children.cjs",
+    "audit:any": "node scripts/check-no-explicit-any.cjs",
     "build:web": "node scripts/build-web.mjs",
     "web": "npm run build:web && node dist/cli.js --web",
     "prepare": "husky install"

@@ -195,7 +195,9 @@ export function runMigrations(_cwd: string): { migratedAuthProviders: string[]; 
     if (authMigrated.length > 0) {
       migratedAuthProviders.push(...authMigrated);
     }
-  } catch {}
+  } catch {
+    // Migration is best-effort: failure must not block startup; result stays empty.
+  }
 
   // Session migration
   try {
@@ -203,7 +205,9 @@ export function runMigrations(_cwd: string): { migratedAuthProviders: string[]; 
     if (sessionsMoved > 0) {
       deprecationWarnings.push(`Migrated ${sessionsMoved} session(s) to proper directories.`);
     }
-  } catch {}
+  } catch {
+    // Migration is best-effort: failure must not block startup.
+  }
 
   // Commands -> Prompts migration (global agent dir)
   try {
@@ -211,7 +215,9 @@ export function runMigrations(_cwd: string): { migratedAuthProviders: string[]; 
     if (migrateCommandsToPrompts(agentDir, "global")) {
       deprecationWarnings.push("Migrated global commands/ to prompts/.");
     }
-  } catch {}
+  } catch {
+    // Migration is best-effort: failure must not block startup.
+  }
 
   return { migratedAuthProviders, deprecationWarnings };
 }

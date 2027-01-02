@@ -149,7 +149,7 @@ export abstract class BaseTUI implements TUIInterface {
     }
 
     for (const cb of this.exitCallbacks) {
-      try { cb(); } catch {}
+      try { cb(); } catch { /* Listener error must not break the notify loop. */ }
     }
   }
 

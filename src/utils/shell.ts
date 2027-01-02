@@ -25,7 +25,9 @@ function findBashOnPath(): string | null {
           return firstMatch;
         }
       }
-    } catch {}
+    } catch {
+      // spawnSync failure: fall through to `return null` below.
+    }
     return null;
   }
   // Unix: Use 'which' and trust its output
@@ -37,7 +39,9 @@ function findBashOnPath(): string | null {
         return firstMatch;
       }
     }
-  } catch {}
+  } catch {
+    // spawnSync failure: fall through to `return null` below.
+  }
   return null;
 }
 /**

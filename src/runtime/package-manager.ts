@@ -123,7 +123,9 @@ export class DefaultPackageManager {
           if (pkg) result.push(pkg);
         }
       }
-    } catch {}
+    } catch {
+      // Best-effort listing: return whatever was collected before the failure.
+    }
     return result;
   }
 

@@ -177,7 +177,7 @@ export class SettingsManager {
     // Notify change listeners
     const changedFields = new Set(modifiedFields);
     for (const listener of this.changeListeners) {
-      try { listener(scope, changedFields); } catch {}
+      try { listener(scope, changedFields); } catch { /* One failing listener must not break the notify loop. */ }
     }
   }
 

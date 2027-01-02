@@ -67,7 +67,7 @@ export class FileSettingsStorage implements SettingsStorage {
     } finally {
       closeSync(lockFd);
       if (existsSync(lockPath)) {
-        try { unlinkSync(lockPath); } catch {}
+        try { unlinkSync(lockPath); } catch { /* Best-effort: lock file may already be gone. */ }
       }
     }
   }
@@ -91,7 +91,7 @@ export class FileSettingsStorage implements SettingsStorage {
     try {
       const fd = openSync(lockPath, "wx");
       // Write PID
-      try { writeFileSync(lockPath, `${process.pid}\n`); } catch {}
+      try { writeFileSync(lockPath, `${process.pid}\n`); } catch { /* Best-effort lock marker: write failure is non-fatal. */ }
       return fd;
     } catch (err: unknown) {
       if (hasErrorCode(err, "EEXIST")) {

@@ -269,7 +269,9 @@ function getPackageVersion(): string | null {
         return typeof pkg.version === "string" ? pkg.version : null;
       }
     }
-  } catch {}
+  } catch {
+    // Diagnostics must never throw: fall through to `return null` below.
+  }
   return null;
 }
 

@@ -173,7 +173,7 @@ export class HttpServer {
   private handleUnauthWsConnection(ws: WebSocket): void {
     const timer = setTimeout(() => {
       if (!this.clients.has(ws)) {
-        try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: no auth message"); } catch { }
+        try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: no auth message"); } catch { /* Best-effort close: socket may already be dead. */ }
       }
     }, WS_AUTH_TIMEOUT_MS);
     this.unauthClients.set(ws, timer);
@@ -237,7 +237,7 @@ export class HttpServer {
     // Hủy tất cả timer chờ auth của WS client chưa auth.
     this.unauthClients.forEach((timer, ws) => {
       clearTimeout(timer);
-      try { ws.close(WS_TERMINATE, "Server stopping"); } catch { }
+      try { ws.close(WS_TERMINATE, "Server stopping"); } catch { /* Best-effort close during shutdown. */ }
     });
     this.unauthClients.clear();
 
@@ -365,11 +365,11 @@ export class HttpServer {
         send({ type: "auth", ok: true });
       } else {
         send({ type: "auth", ok: false, error: "Invalid token" });
-        try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: invalid token"); } catch { }
+        try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: invalid token"); } catch { /* Best-effort close: socket may already be dead. */ }
       }
     } else {
       send({ type: "auth", ok: false, error: "Authentication required" });
-      try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: authentication required"); } catch { }
+      try { ws.close(WS_POLICY_VIOLATION, "Unauthorized: authentication required"); } catch { /* Best-effort close: socket may already be dead. */ }
     }
     return true;
   }

@@ -65,6 +65,8 @@ export async function convertBufferToPng(buffer: Buffer, mimeType: string): Prom
   } finally {
     try {
       rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Best-effort cleanup: temp dir may already be removed; ignoring is safe.
+    }
   }
 }

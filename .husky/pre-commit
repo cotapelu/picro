@@ -20,7 +20,9 @@ if [ -n "$STAGED" ]; then
 fi
 
 echo "[pre-commit] type-check..."
-npx tsc --noEmit
+# Same compiler as the gate (npm run check/typecheck/CI): tsrs.
+# Previously this ran `npx tsc --noEmit`, a different compiler than the gate.
+npm run typecheck
 
 echo "[pre-commit] build..."
 npm run build
