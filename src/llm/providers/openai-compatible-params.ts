@@ -8,7 +8,7 @@
 
 import type { Model, Context, StreamOptions, Message } from '../types.js';
 import { sanitizeSurrogates } from '../utils/sanitize-unicode.js';
-import { truncateContext } from '../overflow.js';
+import { truncateContext, estimateContextTokens } from '../overflow.js';
 import { transformMessages } from '../transform-messages.js';
 import { CompatSettings } from '../compat-detection.js';
 import { getThinkingBudgetField, mapEffortToTokens, getSessionAffinityFormat, getOpenRouterRouting } from '../compat-schema.js';
@@ -37,6 +37,32 @@ export interface OpenAICompatOptions extends StreamOptions {
  * changing all three (plus their tests).
  */
 const MAX_TOOL_RESULT_CHARS = 30000;
+
+/**
+ * Headroom giữ lại giữa ước lượng input và context window khi model entry
+ * "sẹo" suýt làm số không ngân sách truncation. 1024 đủ nhỏ để không ảnh
+ * hưởng các cửa sổ tổng hợp nhỏ trong test, đủ lớn để đảm bảo hội thoại sống sót.
+ */
+const TRUNCATION_HEADROOM_TOKENS = 1024;
+
+/**
+ * Bad-data guard: model entry khai max output >= cả context window
+ * (nvidia/qwen4-35b-a3b ghi cả hai là 1048576) khiến truncateContext() tính
+ * availableTokens = 0, ném sạch hội thoại và gửi messages: [] — provider
+ * thật trả HTTP 400 "The 'messages' field cannot be empty" (đã probe trực
+ * tiếp integrate.api.nvidia.com; max_tokens lớn thì được chấp nhận, rỗng
+ * messages mới là nguyên nhân 400).
+ *
+ * Chỉ khi reservation ăn trọn cửa sổ, clamp nó về phần còn lại sau
+ * ước lượng input + headroom (mirrors clampMaxTokensToContext của pi-ai).
+ * Entry bình thường (reservation < window) trả về nguyên trạng.
+ */
+function clampReservationToWindow(model: Model, context: Context, requestedMaxTokens: number): number {
+  if (requestedMaxTokens < model.contextWindow) return requestedMaxTokens;
+  const inputTokens = estimateContextTokens(context);
+  const room = model.contextWindow - inputTokens - TRUNCATION_HEADROOM_TOKENS;
+  return Math.max(1, Math.min(requestedMaxTokens, room));
+}
 
 function truncateToolResultText(text: string, maxChars: number = MAX_TOOL_RESULT_CHARS): string {
   return truncateHeadTail(text, maxChars).text;
@@ -72,7 +98,8 @@ export function buildParams(
   options: OpenAICompatOptions,
   compat: Required<CompatSettings>
 ): any {
-  const maxTokensToUse = options.maxTokens ?? model.maxTokens;
+  const requestedMaxTokens = options.maxTokens ?? model.maxTokens;
+  const maxTokensToUse = clampReservationToWindow(model, context, requestedMaxTokens);
   // Context window comes straight from the model. truncateContext() subtracts
   // reservedOutputTokens (= maxTokensToUse) so the response always fits.
   const adjustedCtx = truncateContext(context, model.contextWindow, maxTokensToUse);
@@ -94,7 +121,10 @@ export function buildParams(
   applyToolsParam(params, adjustedCtx, messages, compat);
 
   if (options.toolChoice) params.tool_choice = options.toolChoice;
-  if (options.temperature !== undefined) params.temperature = options.temperature;
+  // typeof thay cho !== undefined: rule no-undefined của repo chặn identifier
+  // `undefined` (xem precedent src/memory/retrieval.ts). Hành vi tương đương
+  // với number | undefined.
+  if (typeof options.temperature !== 'undefined') params.temperature = options.temperature;
 
   applyReasoningParam(params, model, options, compat);
   applySessionAffinity(params, model);
@@ -304,7 +334,7 @@ function applyOpenRouterRouting(params: any, model: Model): void {
   if (!routing || model.provider !== 'openrouter') return;
   params.headers = params.headers || {};
   for (const [key, value] of Object.entries(routing)) {
-    if (value !== undefined) {
+    if (typeof value !== 'undefined') {
       params.headers[`x-openrouter-${key.replace(/_/g, '-')}`] = typeof value === 'string' ? value : JSON.stringify(value);
     }
   }

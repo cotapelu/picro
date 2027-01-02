@@ -15,9 +15,13 @@
 import { vi, describe, it, expect } from 'vitest';
 
 // Mock dependencies before importing buildParams
-vi.mock('../overflow.js', () => ({
-  truncateContext: vi.fn().mockImplementation(ctx => ctx),
-}));
+vi.mock('../overflow.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../overflow.js')>();
+  return {
+    ...actual,
+    truncateContext: vi.fn().mockImplementation(ctx => ctx),
+  };
+});
 vi.mock('../transform-messages.js', () => ({
   transformMessages: vi.fn().mockImplementation((msgs, _model) => msgs),
 }));
@@ -148,6 +152,29 @@ describe('buildParams branch coverage', () => {
     const compat = defaultCompat({ maxTokensParam: 'max_output_tokens' });
     const params = buildParams(model, ctx, options, compat);
     expect(params.max_output_tokens).toBe(500);
+  });
+
+  it('keeps messages for a degenerate model entry (maxTokens == contextWindow)', () => {
+    // Regression: nvidia/qwen4-35b-a3b khai maxTokens == contextWindow ==
+    // 1048576; code cũ tính availableTokens = 0 và gửi messages: [] →
+    // provider thật trả HTTP 400 "The 'messages' field cannot be empty".
+    const model = defaultModel({ contextWindow: 1048576, maxTokens: 1048576 });
+    const ctx = defaultContext({ messages: [{ role: 'user', content: 'hi' } as any] });
+    // options không set maxTokens → buildParams dùng model.maxTokens (đúng
+    // như runtime thật của picro khi gọi NVIDIA).
+    const params = buildParams(model, ctx, defaultOptions({ maxTokens: undefined }), defaultCompat());
+    expect(params.messages.some((m: any) => m.role === 'user')).toBe(true);
+    expect(params.messages.some((m: any) => m.role === 'system' || m.role === 'developer')).toBe(true);
+    // Reservation được clamp xuống dưới cửa sổ để chừa chỗ cho input.
+    expect(params.max_tokens).toBeLessThan(1048576);
+    expect(params.max_tokens).toBeGreaterThan(0);
+  });
+
+  it('leaves normal model entries untouched (reservation < window)', () => {
+    const model = defaultModel(); // contextWindow 8192, maxTokens 4096
+    const ctx = defaultContext();
+    const params = buildParams(model, ctx, defaultOptions(), defaultCompat());
+    expect(params.max_tokens).toBe(1000);
   });
 
   it('transforms thinking block to text when requiresThinkingAsText true', () => {
