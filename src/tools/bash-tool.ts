@@ -31,6 +31,7 @@ const OUTPUT_SLACK_BYTES = 4096;
  * Default timeout in seconds
  */
 const DEFAULT_TIMEOUT = 60;
+const MS_PER_SECOND = 1000;
 
 /**
  * Timeout bounds in seconds. The LLM controls `timeout`, so it must be clamped:
@@ -237,7 +238,7 @@ function startBashTimeout(ctx: BashRunContext, timeoutSeconds: number, child: Ch
     if (child.pid) {
       killProcessTree(child.pid);
     }
-  }, timeoutSeconds * 1000);
+  }, timeoutSeconds * MS_PER_SECOND);
 }
 
 function wireBashAbort(signal: AbortSignal | undefined, ctx: BashRunContext, child: ChildProcess): void {

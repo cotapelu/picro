@@ -9,6 +9,7 @@
  */
 
 const NS_PER_MS = 1e6;
+const DEFAULT_MAX_BUFFER_SIZE = 1000;
 
 import type { AgentEvent } from './events.js';
 
@@ -78,7 +79,7 @@ export class PrioritizedEventEmitter {
   private readonly priorities: Record<string, number>;
 
   constructor(options: PrioritizedEventEmitterOptions = {}) {
-    this.maxBufferSize = options.maxBufferSize ?? 1000;
+    this.maxBufferSize = options.maxBufferSize ?? DEFAULT_MAX_BUFFER_SIZE;
     this.dropLowPriorityWhenFull = options.dropLowPriorityWhenFull ?? true;
     this.priorities = { ...DEFAULT_PRIORITIES, ...options.priorityOverrides };
   }

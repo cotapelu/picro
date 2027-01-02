@@ -1,4 +1,5 @@
 const RANDOM_STRING_RADIX = 36;
+const MS_PER_SECOND = 1000;
 // Retry policy for LLM calls (inspired by pi-mono's retry design, rewritten).
 //
 // Goals (from production incident: agent stopped silently on a provider 429):
@@ -215,7 +216,7 @@ function retryAfterMs(err: unknown, maxDelayMs: number): number | undefined {
   const fromHeader = get("retry-after");
   if (fromHeader) {
     const asSeconds = Number.parseFloat(fromHeader);
-    if (Number.isFinite(asSeconds)) return Math.min(Math.max(0, asSeconds * 1000), maxDelayMs);
+    if (Number.isFinite(asSeconds)) return Math.min(Math.max(0, asSeconds * MS_PER_SECOND), maxDelayMs);
     const asDate = Date.parse(fromHeader);
     if (!Number.isNaN(asDate)) return Math.min(Math.max(0, asDate - Date.now()), maxDelayMs);
   }

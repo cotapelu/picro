@@ -40,7 +40,7 @@ export class FileSettingsStorage implements SettingsStorage {
 
   withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void {
     const path = scope === "global" ? this.globalSettingsPath : this.projectSettingsPath;
-    const lockPath = path + ".lock";
+    const lockPath = `${path}.lock`;
     const dir = dirname(path);
 
     // Phải tạo dir TRƯỚC khi tạo lock file: openSync(lockPath, "wx") fail với

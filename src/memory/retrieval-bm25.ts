@@ -44,10 +44,25 @@ export function computeBM25(
   }
   const avgDocLen = totalLen / N;
 
+  const { dfs, tfs } = computeTermFrequencies(queryTerms, lowerContents);
+
+  // Score each document
+  const results: { doc: SearchDoc; bm25Score: number }[] = [];
+  for (let i = 0; i < N; i++) {
+    const score = computeBm25DocScore(i, memories[i], docLengths[i], avgDocLen, queryTerms, tfs, dfs, N, k1, b);
+    results.push(score);
+  }
+  return results;
+}
+
+/** Đếm tần suất từ khóa (tf) theo document và document frequency (df). */
+function computeTermFrequencies(
+  queryTerms: string[],
+  lowerContents: string[],
+): { dfs: number[]; tfs: number[][] } {
+  const N = lowerContents.length;
   // Escape regex metacharacters
   const termRegexes = queryTerms.map(term => new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'));
-
-  // Compute term frequencies (tf) per document and document frequencies (df)
   const dfs = new Array(queryTerms.length).fill(0);
   const tfs: number[][] = Array.from({ length: N }, () => new Array(queryTerms.length).fill(0));
 
@@ -65,14 +80,7 @@ export function computeBM25(
       if (tf > 0) dfs[j]++;
     }
   }
-
-  // Score each document
-  const results: { doc: SearchDoc; bm25Score: number }[] = [];
-  for (let i = 0; i < N; i++) {
-    const score = computeBm25DocScore(i, memories[i], docLengths[i], avgDocLen, queryTerms, tfs, dfs, N, k1, b);
-    results.push(score);
-  }
-  return results;
+  return { dfs, tfs };
 }
 
 /** Compute BM25 score for a single document. */

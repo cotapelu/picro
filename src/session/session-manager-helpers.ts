@@ -312,7 +312,7 @@ function accumulateMessageStats(entries: FileEntry[], info: SessionInfo): void {
     if (entry.type !== 'message') continue;
     info.messageCount++;
     const msgText = JSON.stringify(entry.message);
-    info.allMessagesText += msgText + '\n';
+    info.allMessagesText += `${msgText}\n`;
     if (first) {
       const content = entry.message.content;
       if (typeof content === 'string') {

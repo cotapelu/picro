@@ -54,8 +54,8 @@ export function shortenHomePath(path: string): string {
   const resolvedPath = canonicalizePath(path);
   const resolvedHome = canonicalizePath(home);
   if (resolvedPath === resolvedHome) return "~";
-  if (resolvedPath.startsWith(resolvedHome + "/")) {
-    return "~/" + resolvedPath.slice(resolvedHome.length + 1);
+  if (resolvedPath.startsWith(`${resolvedHome}/`)) {
+    return `~/${resolvedPath.slice(resolvedHome.length + 1)}`;
   }
   return path;
 }

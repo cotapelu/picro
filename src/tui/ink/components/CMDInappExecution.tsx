@@ -20,6 +20,8 @@ import {
   CMD_INAPP_EXECUTION_MAX_BYTES,
 } from "../../../ui-shared/constants.js";
 
+const MS_PER_SECOND = 1000;
+
 export interface TruncationResult {
   truncated: boolean;
   content?: string;
@@ -126,7 +128,7 @@ interface SpinnerProps {
 function Spinner({ elapsedMs, outputPad }: SpinnerProps) {
   return (
     <Box flexDirection="row" paddingLeft={outputPad + 2}>
-      <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / 1000).toFixed(1)}s`} />
+      <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / MS_PER_SECOND).toFixed(1)}s`} />
     </Box>
   );
 }

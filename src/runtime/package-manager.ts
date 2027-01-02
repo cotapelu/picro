@@ -252,7 +252,7 @@ export class DefaultPackageManager {
   }
 
   async getPackageInfo(name: string): Promise<any | null> {
-    const url = this.registry.replace(/\/?$/, '') + `/${encodeURIComponent(name)}`;
+    const url = `${this.registry.replace(/\/?$/, '')}/${encodeURIComponent(name)}`;
     return await fetchJson(url);
   }
 

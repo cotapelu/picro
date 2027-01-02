@@ -87,7 +87,7 @@ function formatGrepOutput(
   // Truncate if needed
   if (matchCount > limit) {
     const lines = output.split("\n").slice(0, limit);
-    output = lines.join("\n") + `\n\n[${matchCount} matches found, showing first ${limit}. Use limit parameter for more.]`;
+    output = `${lines.join("\n")}\n\n[${matchCount} matches found, showing first ${limit}. Use limit parameter for more.]`;
   }
 
   return {

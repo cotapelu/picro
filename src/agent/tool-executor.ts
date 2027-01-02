@@ -22,6 +22,7 @@ import { EventEmitter } from '../events/event-emitter.js';
 import { getLogger } from '../observability/logger.js';
 import {
   DEFAULT_RETRY_DELAY_MS,
+  DEFAULT_TOOL_CACHE_SIZE,
   createToolErrorResult,
   callWithRetry,
   combineSignals,
@@ -58,7 +59,7 @@ export class ToolExecutor {
      this.config = {
        timeout: config?.timeout ?? DEFAULT_TIMEOUT_MS,
        cacheEnabled: config?.cacheEnabled ?? false,
-      cacheSize: config?.cacheSize ?? 1000,
+      cacheSize: config?.cacheSize ?? DEFAULT_TOOL_CACHE_SIZE,
        cacheTtlMs: config?.cacheTtlMs,
        toolExecutionStrategy: config?.toolExecutionStrategy ?? 'parallel',
        emitter: config?.emitter,

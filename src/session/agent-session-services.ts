@@ -122,21 +122,24 @@ function ensureDirectory(dir: string): void {
 /** Patch missing methods for pi-coding-agent compatibility (backwards compat). */
 function patchSettingsCompatMethods(settingsManager: SettingsManager): void {
   const smAny = settingsManager as any;
+  // Compat no-op setter: các setting này không có state tương ứng trong
+  // SettingsManager hiện tại — giữ nguyên API để code cũ gọi không crash.
+  const compatNoop = (): void => { /* intentional no-op setter (backwards compat) */ };
   smAny.getShowHardwareCursor = smAny.getShowHardwareCursor ?? (() => false);
-  smAny.setShowHardwareCursor = smAny.setShowHardwareCursor ?? ((_show: boolean) => {});
+  smAny.setShowHardwareCursor = smAny.setShowHardwareCursor ?? compatNoop;
   smAny.getClearOnShrink = smAny.getClearOnShrink ?? (() => false);
-  smAny.setClearOnShrink = smAny.setClearOnShrink ?? (() => {});
+  smAny.setClearOnShrink = smAny.setClearOnShrink ?? compatNoop;
   // Ensure pi-coding-agent settings methods exist (backwards compat)
   smAny.getEditorPaddingX = smAny.getEditorPaddingX ?? (() => 0);
-  smAny.setEditorPaddingX = smAny.setEditorPaddingX ?? (() => {});
+  smAny.setEditorPaddingX = smAny.setEditorPaddingX ?? compatNoop;
   smAny.getAutocompleteMaxVisible = smAny.getAutocompleteMaxVisible ?? (() => 10);
-  smAny.setAutocompleteMaxVisible = smAny.setAutocompleteMaxVisible ?? (() => {});
+  smAny.setAutocompleteMaxVisible = smAny.setAutocompleteMaxVisible ?? compatNoop;
   smAny.getAutocompleteProvider = smAny.getAutocompleteProvider ?? (() => ({ getOptions: () => [] }));
-  smAny.setAutocompleteProvider = smAny.setAutocompleteProvider ?? (() => {});
+  smAny.setAutocompleteProvider = smAny.setAutocompleteProvider ?? compatNoop;
   smAny.getAutocompleteSource = smAny.getAutocompleteSource ?? (() => ['builtin']);
-  smAny.setAutocompleteSource = smAny.setAutocompleteSource ?? (() => {});
+  smAny.setAutocompleteSource = smAny.setAutocompleteSource ?? compatNoop;
   smAny.getHttpIdleTimeoutMs = smAny.getHttpIdleTimeoutMs ?? (() => DEFAULT_HTTP_IDLE_TIMEOUT_MS);
-  smAny.setHttpIdleTimeoutMs = smAny.setHttpIdleTimeoutMs ?? (() => {})
+  smAny.setHttpIdleTimeoutMs = smAny.setHttpIdleTimeoutMs ?? compatNoop
 }
 
 /** Determine session directory + ensure it exists. */

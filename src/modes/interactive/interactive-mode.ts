@@ -18,6 +18,7 @@
 const DOUBLE_CTRL_C_WINDOW_MS = 500;
 const KEEP_ALIVE_INTERVAL_EXPONENT = 30;
 const KEEP_ALIVE_INTERVAL_MS = 2 ** KEEP_ALIVE_INTERVAL_EXPONENT;
+const DRAIN_INPUT_TIMEOUT_MS = 1000;
 const EXIT_CODE_STREAM_ERROR = 129;
 
 import type { AgentSessionRuntimeInterface } from "../../runtime/index.js";
@@ -189,8 +190,10 @@ export class InteractiveMode {
       this.showStatus("Tạm dừng ra nền không hỗ trợ trên Windows");
       return;
     }
-    const keepAlive = setInterval(() => {}, KEEP_ALIVE_INTERVAL_MS);
-    const ignoreSigint = () => {};
+    // Keep-alive giữ Node event loop sống trong lúc tiến trình bị treo (SIGTSTP);
+    // ignoreSigint chặn Ctrl+C đến khi SIGCONT nhận lại tiến trình.
+    const keepAlive = setInterval(() => { /* keep Node event loop alive while suspended */ }, KEEP_ALIVE_INTERVAL_MS);
+    const ignoreSigint = () => { /* intentional: block SIGINT while suspended */ };
     process.on("SIGINT", ignoreSigint);
     process.once("SIGCONT", () => {
       clearInterval(keepAlive);
@@ -223,7 +226,7 @@ export class InteractiveMode {
   }
 
   async shutdown(): Promise<void> {
-    await this.terminal.drainInput(1000);
+    await this.terminal.drainInput(DRAIN_INPUT_TIMEOUT_MS);
     this.stop();
     process.exit(0);
   }

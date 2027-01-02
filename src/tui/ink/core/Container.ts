@@ -8,6 +8,9 @@
 import { Component, FlexProps, TuiMouseEvent, TuiMouseEventResult } from "./TuiTypes.js";
 import { stripAnsiCodes } from '../../../utils/ansi.js';
 
+/** Không gian chiều cao lớn coi như vô hạn khi layout column chưa biết viewport. */
+const LARGE_AVAILABLE_SPACE = 1000;
+
 interface ChildWithProps {
   component: Component;
   props: FlexProps;
@@ -140,7 +143,7 @@ export class Container implements Component {
     const results: Array<{ component: Component; rect: { x: number; y: number; width: number; height: number } }> = [];
 
     const { totalGrow, totalBasis, fixedHeight } = layoutTotals(this.children);
-    const availableHeight = Math.max(0, 1000 - totalBasis - fixedHeight); // Large available space
+    const availableHeight = Math.max(0, LARGE_AVAILABLE_SPACE - totalBasis - fixedHeight); // Large available space
     let currentY = 0;
 
     for (const { component, props } of this.children) {
@@ -199,7 +202,7 @@ export class Container implements Component {
   private truncateToWidth(text: string, width: number): string {
     const plain = stripAnsiCodes(text);
     if (plain.length <= width) return text;
-    return plain.slice(0, width) + "\x1b[0m";
+    return `${plain.slice(0, width)}\x1b[0m`;
   }
 }
 

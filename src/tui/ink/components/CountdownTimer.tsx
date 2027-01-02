@@ -8,6 +8,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Text } from "ink";
 import { fg } from "../theme/index.js";
 
+const MS_PER_SECOND = 1000;
+
 export interface CountdownTimerProps {
   /** Thời lượng đếm ngược (ms). */
   durationMs: number;
@@ -25,14 +27,14 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   onTimeout,
   label = "còn",
 }) => {
-  const [secondsLeft, setSecondsLeft] = useState(() => Math.ceil(durationMs / 1000));
+  const [secondsLeft, setSecondsLeft] = useState(() => Math.ceil(durationMs / MS_PER_SECOND));
   const doneRef = useRef(false);
 
   useEffect(() => {
     const started = Date.now();
     const timer = setInterval(() => {
       const elapsed = Date.now() - started;
-      const left = Math.max(0, Math.ceil((durationMs - elapsed) / 1000));
+      const left = Math.max(0, Math.ceil((durationMs - elapsed) / MS_PER_SECOND));
       setSecondsLeft(left);
       onTick?.(left);
       if (left <= 0 && !doneRef.current) {
@@ -40,7 +42,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
         clearInterval(timer);
         onTimeout?.();
       }
-    }, 1000);
+    }, MS_PER_SECOND);
     return () => clearInterval(timer);
   }, [durationMs]);
 

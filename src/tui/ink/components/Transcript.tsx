@@ -346,7 +346,7 @@ export { TranscriptRow };
  * truyền skipLines; component này chỉ render các mục còn lại. Cách này giữ được
  * "cuộn theo dòng" mà không cần một bộ layout engine như pi-mono.
  */
-export const Transcript = React.memo(function TranscriptComponent({
+const TranscriptComponent = ({
   items,
   width = TRANSCRIPT_MAX_LINE_LENGTH,
   toolsExpanded = false,
@@ -355,7 +355,7 @@ export const Transcript = React.memo(function TranscriptComponent({
   markdownTransformers = [],
   totalLines: totalLinesProp,
   viewportHeight: viewportHeightProp,
-}: TranscriptProps) {
+}: TranscriptProps) => {
   const scrollView = useContext(ScrollViewContext);
 
   // Report total lines to ScrollView for follow-end tracking.
@@ -389,7 +389,9 @@ export const Transcript = React.memo(function TranscriptComponent({
       ))}
     </Box>
   );
-});
+};
+
+export const Transcript = React.memo(TranscriptComponent);
 
 /** Tổng số dòng hiển thị của transcript (dùng cho maxScroll). */
 export function transcriptLineCount(items: TranscriptItem[], width: number): number {

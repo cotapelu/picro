@@ -80,7 +80,7 @@ const PendingQueue: React.FC<{
 function truncateLine(text: string, width: number): string {
   const plain = stripAnsiCodes(text);
   if (plain.length <= width) return text;
-  return text.slice(0, Math.max(0, width - 1)) + "…";
+  return `${text.slice(0, Math.max(0, width - 1))}…`;
 }
 
 /** Danh sách dự phòng khi runtime chưa nạp (tránh ô nhập không có gợi ý). */

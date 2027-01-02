@@ -6,6 +6,9 @@
 
 import type { ConversationTurn } from './types.js';
 
+/** Ngưỡng head trước khi nén storage (tránh memory leak). */
+const MAX_STORAGE_HEAD = 1000;
+
 export type QueueMode = 'drain-all' | 'dequeue-one';
 
 /**
@@ -33,7 +36,7 @@ export class MessageQueue {
         this.head++; // drop oldest
       }
       // Compress storage nếu head lớn (tránh memory leak từ never-cleared array)
-      if (this.head > 1000) {
+      if (this.head > MAX_STORAGE_HEAD) {
         this.storage = this.storage.slice(this.head);
         this.head = 0;
       }

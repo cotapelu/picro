@@ -25,16 +25,16 @@ export interface InteractiveAppProps {
 /** Đảm bảo các method tuỳ chọn của seam luôn gọi được (test/mock có thể thiếu). */
 function withOptionalMethods(controller: InteractiveControllerLike): InteractiveControllerLike {
   const c = controller as InteractiveControllerLike & Record<string, unknown>;
-  const noop = () => {};
+  const noop = (): void => { /* intentional no-op: optional controller method not implemented in fallback mode */ };
   const defaults: Record<string, () => unknown> = {
     getQueue: () => ({ steering: [], followUp: [] }),
-    queueFollowUp: async () => {},
+    queueFollowUp: async () => { /* no-op: fallback mode has no queue */ },
     restoreQueue: () => 0,
     loadTranscript: noop,
     updateSetting: noop,
     getHistory: () => [],
     getTranscript: () => [],
-    runCommand: async () => {},
+    runCommand: async () => { /* no-op: fallback mode cannot run commands */ },
     onOverlayRequest: noop,
     onOverlayClose: noop,
     onIndicator: noop,

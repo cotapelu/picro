@@ -7,6 +7,7 @@ const LATENCY_100MS = 100;
 const LATENCY_200MS = 200;
 const LATENCY_500MS = 500;
 const LATENCY_1S = 1000;
+const DEFAULT_MAX_HISTOGRAM_VALUES = 1000;
 const LATENCY_2S = 2000;
 const LATENCY_5S = 5000;
 const LATENCY_10S = 10000;
@@ -97,7 +98,7 @@ export class PrometheusMetrics {
   /** Max samples per histogram series (reservoir cap to bound memory). */
   private readonly maxHistogramValues: number;
 
-  constructor(maxHistogramValues = 1000) {
+  constructor(maxHistogramValues = DEFAULT_MAX_HISTOGRAM_VALUES) {
     this.maxHistogramValues = maxHistogramValues;
   }
 
@@ -191,7 +192,7 @@ export class PrometheusMetrics {
       lines.push(`${line} ${value}`);
     }
 
-    return lines.join('\n') + '\n';
+    return `${lines.join('\n')}\n`;
   }
 
   /**

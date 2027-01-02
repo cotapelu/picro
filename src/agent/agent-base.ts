@@ -4,7 +4,9 @@
  * Agent: main public API.
  * Different design: separates concerns with AgentLoop.
  */
-/* eslint-disable complexity, @typescript-eslint/no-explicit-any */
+// max-lines: Agent base class ~1040 dòng — facade public API tách concern sang
+// AgentLoop; chia nhỏ tiếp là refactor task riêng (L3). Rule vẫn bật toàn repo.
+/* eslint-disable complexity, max-lines, @typescript-eslint/no-explicit-any */
 
 import type {
   ConversationTurn,
@@ -29,6 +31,7 @@ import {
   abortableSleep,
 } from "./retry-policy.js";
 import { ToolExecutor } from "./tool-executor.js";
+import { DEFAULT_TOOL_CACHE_SIZE } from "./tool-executor-helpers.js";
 import { ContextBuilder } from "./context-manager.js";
 import { AgentLoop } from "./agent-loop.js";
 import { LoopStrategyFactory } from "./loop-strategy.js";
@@ -984,7 +987,7 @@ export class AgentBase {
       executor: {
         timeout: config?.executor?.timeout ?? DEFAULT_TOOL_TIMEOUT_MS,
         cacheEnabled: config?.executor?.cacheEnabled ?? false,
-        cacheSize: config?.executor?.cacheSize ?? 1000,
+        cacheSize: config?.executor?.cacheSize ?? DEFAULT_TOOL_CACHE_SIZE,
         toolExecutionStrategy:
           config?.executor?.toolExecutionStrategy ?? "parallel",
         beforeToolCall: config?.executor?.beforeToolCall,

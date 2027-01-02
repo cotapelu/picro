@@ -1,4 +1,11 @@
 // Editor - ô nhập nhiều dòng kiểu pi-tui Editor
+//
+// TẮT theo-file max-lines / max-lines-per-function / max-statements: EditorInner
+// là component legacy ~1500 dòng với handler useInput ~1439 dòng (god function
+// có từ trước khi có lint gate). Tách nhỏ an toàn cần test coverage riêng (L3);
+// đây là refactor backlog, không phải lỗi hành vi. Rule vẫn bật toàn repo.
+// (Precedent: commit bb1bb94)
+/* eslint-disable max-lines, max-lines-per-function, max-statements */
 
 // Bắt chước nguyên tắc pi-tui components/editor.ts:
 //   - Bản rộng logic (lines/cursorLine/cursorCol) tách bi với bản rộng hiển thị
@@ -335,7 +342,7 @@ const layoutText = useCallback(
     [pushUndo, setLines],
   );
 
-  const refreshAutocompleteRef = useRef<(char: string) => void>(() => {});
+  const refreshAutocompleteRef = useRef<(char: string) => void>(() => { /* no-op until the real callback is assigned after mount */ });
 
   /**
    * Chèn một đoạn văn bản (một hoặc nhiều dòng) tại con trỏ, ATOMIC.

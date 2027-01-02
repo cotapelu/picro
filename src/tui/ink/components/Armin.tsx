@@ -12,6 +12,8 @@ import { Text } from "ink";
 import { getTheme } from "../theme/index.js";
 import { buildFinalGrid, emptyGrid, EFFECTS, EffectState, createInitialState, tickEffect, getEffectFps } from "./ArminHelpers.js";
 
+const MS_PER_SECOND = 1000;
+
 interface ArminProps {
   width?: number;
   height?: number;
@@ -27,7 +29,7 @@ function useArminAnimation(onComplete?: () => void) {
 
   const effect = EFFECTS[effectIndex] ?? EFFECTS[0];
   const fps = getEffectFps(effect);
-  const intervalMs = 1000 / fps;
+  const intervalMs = MS_PER_SECOND / fps;
 
   const advanceEffect = useCallback(() => {
     const nextIndex = (effectIndex + 1) % EFFECTS.length;

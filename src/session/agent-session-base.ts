@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+//
+// TẮT max-lines theo-file: AgentSession base class ~2556 dòng — sản phẩm của
+// refactor(base) tách AgentSession thành base+subclass; phần lớn logic nằm ở
+// subclass. Chia nhỏ tiếp là một refactor task riêng (L3, cần test coverage),
+// không phải lỗi hành vi của file này. Rule vẫn bật nguyên trên toàn repo.
+// (Precedent: commit bb1bb94 với interactive-controller-base.ts)
+/* eslint-disable max-lines */
 /**
  * AgentSession - Core abstraction for agent lifecycle and session management.
  *
@@ -1712,7 +1719,7 @@ export class AgentSessionBase {
     if (this._extensionRunner) {
       const extEvent = this._convertAgentEventToExtensionEvent(event);
       if (extEvent) {
-        this._extensionRunner.emit(extEvent).catch(() => {});
+        this._extensionRunner.emit(extEvent).catch(() => { /* fire-and-forget: lỗi thông báo extension không được phá luồng sự kiện chính */ });
       }
     }
 
@@ -2310,7 +2317,7 @@ export class AgentSessionBase {
 
   private _resumeAgentAfterCompaction(): void {
     setTimeout(() => {
-      this.agent.resume().catch(() => {});
+      this.agent.resume().catch(() => { /* fire-and-forget: lỗi resume được agent tự log/xử lý nội bộ */ });
     }, 0);
   }
 

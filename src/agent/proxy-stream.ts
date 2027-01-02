@@ -219,7 +219,7 @@ export function createProxyStream(
 
       // Setup abort
       onAbort = () => {
-        reader.cancel('Aborted').catch(() => {});
+        reader.cancel('Aborted').catch(() => { /* best-effort: reader có thể đã đóng trước khi abort đến nơi */ });
       };
       if (options.signal) {
         options.signal.addEventListener('abort', onAbort);

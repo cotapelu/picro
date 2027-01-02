@@ -29,6 +29,9 @@ const RATE_LIMIT_STATUS = 429;
 
 export const DEFAULT_RETRY_DELAY_MS = 500;
 
+/** Default LRU cache size cho tool execution (số entry). */
+export const DEFAULT_TOOL_CACHE_SIZE = 1000;
+
 /**
  * Hard cap on a single text block produced by a tool.
  *
@@ -381,7 +384,7 @@ export function storeToolResultInCache(
     // must never be served from cache — re-running it is the safe default.
     const cacheKey = buildCacheKey(toolCall, actualArgs);
     // LRU eviction: remove least-recently-used entry if at capacity
-    const maxSize = config.cacheSize ?? 1000;
+    const maxSize = config.cacheSize ?? DEFAULT_TOOL_CACHE_SIZE;
     if (maxSize !== 0 && cache.size >= maxSize) {
       const firstKey = cache.keys().next().value;
       if (firstKey !== undefined) {

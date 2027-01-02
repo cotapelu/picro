@@ -17,6 +17,7 @@ export type StatusIndicatorKind = "working" | "reasoning" | "retry" | "compactio
 
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const FRAME_INTERVAL_MS = 80;
+const MS_PER_SECOND = 1000;
 
 /** Nhãn mặc định theo từng loại trạng thái — không bao giờ để trống. */
 const DEFAULT_LABEL: Record<StatusIndicatorKind, string> = {
@@ -44,7 +45,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
 }) => {
   const t = getTheme();
   const [frame, setFrame] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(() => (countdownMs ? Math.ceil(countdownMs / 1000) : 0));
+  const [secondsLeft, setSecondsLeft] = useState(() => (countdownMs ? Math.ceil(countdownMs / MS_PER_SECOND) : 0));
 
   useEffect(() => {
     const timer = setInterval(() => setFrame((f) => (f + 1) % SPINNER_FRAMES.length), FRAME_INTERVAL_MS);
@@ -53,7 +54,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
 
   useEffect(() => {
     if (!countdownMs) return;
-    const timer = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+    const timer = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), MS_PER_SECOND);
     return () => clearInterval(timer);
   }, [countdownMs]);
 

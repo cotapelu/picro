@@ -8,6 +8,8 @@ import { MessageInput } from "./components/MessageInput.js";
 import { Toasts } from "./components/Toasts.js";
 import { OverlayHost } from "./components/OverlayHost.js";
 
+const MS_PER_SECOND = 1000;
+
 export interface WebAppProps {
   bridge: HttpControllerBridge;
 }
@@ -39,7 +41,7 @@ function useBridgeSubscriptions(
     unsubs.push(bridge.onOverlayClose(() => setOverlay({ kind: "none" })));
     const timer = window.setInterval(() => {
       setToasts(bridge.getToasts());
-    }, 1000);
+    }, MS_PER_SECOND);
     return () => {
       unsubs.forEach((fn) => fn());
       window.clearInterval(timer);
@@ -59,7 +61,7 @@ function useRetryCountdown(
 
   useEffect(() => {
     if (indicator.kind === "retry" && indicator.delayMs) {
-      setRetrySecondsLeft(Math.ceil(indicator.delayMs / 1000));
+      setRetrySecondsLeft(Math.ceil(indicator.delayMs / MS_PER_SECOND));
       retryTimerRef.current = window.setInterval(() => {
         setRetrySecondsLeft((s) => {
           if (s <= 1) {
@@ -71,7 +73,7 @@ function useRetryCountdown(
           }
           return s - 1;
         });
-      }, 1000);
+      }, MS_PER_SECOND);
     } else {
       if (retryTimerRef.current) {
         window.clearInterval(retryTimerRef.current);

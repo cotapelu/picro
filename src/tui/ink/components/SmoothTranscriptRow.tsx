@@ -59,14 +59,14 @@ function areToolResultsEqual(trA: ToolResultLike | null, trB: ToolResultLike | n
   return true;
 }
 
-export const SmoothTranscriptRow = memo(function SmoothTranscriptRowComponent({
+const SmoothTranscriptRowComponent = ({
   item,
   width,
   toolsExpanded = false,
   hideThinkingBlock = false,
   hiddenThinkingLabel = "Thinking...",
   markdownTransformers = [],
-}: SmoothTranscriptRowProps) {
+}: SmoothTranscriptRowProps) => {
   const key = useMemo(() => `${item.id ?? item.kind}`, [item.id, item.kind]);
 
   return (
@@ -80,6 +80,8 @@ export const SmoothTranscriptRow = memo(function SmoothTranscriptRowComponent({
       markdownTransformers={markdownTransformers}
     />
   );
-}, areEqual);
+};
+
+export const SmoothTranscriptRow = memo(SmoothTranscriptRowComponent, areEqual);
 
 export default SmoothTranscriptRow;

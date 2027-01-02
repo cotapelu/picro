@@ -104,7 +104,7 @@ function renderSearchLine(
     parts.push(text.slice(cursor));
   }
   return (
-    <div key={index} style={LINE_STYLE} onMouseEnter={() => {}} onMouseLeave={() => {}}>
+    <div key={index} style={LINE_STYLE}>
       {parts}
     </div>
   );

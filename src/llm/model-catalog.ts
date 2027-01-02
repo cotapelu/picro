@@ -96,7 +96,7 @@ export class ModelCatalog {
     this.options = {
       refreshIntervalMs: options.refreshIntervalMs ?? DEFAULT_REFRESH_INTERVAL,
       concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
-      onUpdate: options.onUpdate ?? (() => {}),
+      onUpdate: options.onUpdate ?? (() => { /* mặc định: không phát thông báo cập nhật */ }),
       onError: options.onError ?? ((provider, error) => {
         logger.warn(`[model-catalog] ${provider}: ${error.message}`);
       }),

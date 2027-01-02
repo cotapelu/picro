@@ -20,6 +20,7 @@ const DEFAULT_MAX_CANDIDATES = 500;
 const DEFAULT_MAX_CONTEXT_CHARS_PER_MEMORY = 500;
 /** Số ms trong một giờ. */
 const MS_PER_HOUR = 3600000;
+const MAX_LATENCY_SAMPLES = 1000;
 /** Ngưỡng quên memory theo tuổi (giờ). */
 const FORGET_AFTER_HOURS = 168; // 7 ngày
 const LOW_ACCESS_AGE_HOURS = 72; // 3 ngày
@@ -80,7 +81,7 @@ export class MemoryEngine {
   private queryCount = 0;
   private queryLatencySum = 0;
   private queryLatencies: number[] = []; // for p95
-  private maxLatencyRetention = 1000;
+  private maxLatencyRetention = MAX_LATENCY_SAMPLES;
   private totalResultScores = 0;
   private resultCount = 0;
 
@@ -293,7 +294,7 @@ export class MemoryEngine {
       recent = recent.map(m => {
         const content = m.content;
         if (content.length > max) {
-          return { ...m, content: content.substring(0, max) + '...' };
+          return { ...m, content: `${content.substring(0, max)}...` };
         }
         return m;
       });

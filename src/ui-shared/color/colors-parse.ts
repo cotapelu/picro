@@ -82,20 +82,23 @@ const OKHSL_PATTERN = new RegExp(
   `^okhsl\\(\\s*(${NUMBER_PATTERN})(%)?\\s+(${NUMBER_PATTERN})(%)?\\s+(${NUMBER_PATTERN})(%)?\\s*\\)$`, "i",
 );
 
+/** Parse hex color (#rgb hoặc #rrggbb). */
+function parseHexColor(value: string, hex: RegExpExecArray): RgbColorValue {
+  const hexDigits = hex[1];
+  if (hexDigits === undefined) throw new Error(`Giá trị màu không hợp lệ: ${value}`);
+  const digits = hexDigits.length === 3 ? [...hexDigits].map((d) => d + d).join("") : hexDigits;
+  return rgbColor(
+    Number.parseInt(digits.slice(0, 2), 16),
+    Number.parseInt(digits.slice(2, 4), 16),
+    Number.parseInt(digits.slice(4, 6), 16),
+  );
+}
+
 export function parseColor(value: string | number): Color {
   if (typeof value === "number") return indexedColor(value);
 
   const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(value);
-  if (hex) {
-    const hexDigits = hex[1];
-    if (hexDigits === undefined) throw new Error(`Giá trị màu không hợp lệ: ${value}`);
-    const digits = hexDigits.length === 3 ? [...hexDigits].map((d) => d + d).join("") : hexDigits;
-    return rgbColor(
-      Number.parseInt(digits.slice(0, 2), 16),
-      Number.parseInt(digits.slice(2, 4), 16),
-      Number.parseInt(digits.slice(4, 6), 16),
-    );
-  }
+  if (hex) return parseHexColor(value, hex);
   const oklch = OKLCH_PATTERN.exec(value);
   if (oklch) {
     const lightnessRaw = oklch[1];

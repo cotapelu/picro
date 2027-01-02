@@ -106,7 +106,7 @@ function transformThinkingBlock(block: any, isSameModel: boolean): any {
   if (!thinking || thinking.trim() === "") return [];
   if (isSameModel) return block;
   const maxPreview = 200;
-  const preview = thinking.length > maxPreview ? thinking.slice(0, maxPreview) + '...' : thinking;
+  const preview = thinking.length > maxPreview ? `${thinking.slice(0, maxPreview)}...` : thinking;
   return { type: "text" as const, text: `[Thinking: ${preview}]` };
 }
 

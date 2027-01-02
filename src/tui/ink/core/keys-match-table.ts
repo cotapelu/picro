@@ -180,6 +180,29 @@ function parseFunctionalKittySequence(func: RegExpExecArray | null): ParsedKitty
   return null;
 }
 
+function parseArrowKittySequence(arrow: RegExpExecArray | null): ParsedKittySequence | null {
+  if (!arrow) return null;
+  const modRaw = arrow[1];
+  const arrowKey = arrow[3];
+  if (modRaw === undefined || arrowKey === undefined) return null;
+  const mod = Number.parseInt(modRaw, 10);
+  const codes: Record<string, number> = { A: -1, B: -2, C: -3, D: -4 };
+  const codepoint = codes[arrowKey];
+  if (codepoint === undefined) return null;
+  return { codepoint, modifier: mod - 1, eventType: parseEventType(arrow[2]) };
+}
+
+function parseFkeyKittySequence(fkey: RegExpExecArray | null): ParsedKittySequence | null {
+  if (!fkey) return null;
+  const mod = fkey[1] ? Number.parseInt(fkey[1], 10) : 1;
+  const fkeyLetter = fkey[3];
+  if (fkeyLetter === undefined) return null;
+  const table: Record<string, number> = { P: FUNCTIONAL_CODEPOINTS.f1, Q: FUNCTIONAL_CODEPOINTS.f2, S: FUNCTIONAL_CODEPOINTS.f4 };
+  const codepoint = table[fkeyLetter];
+  if (codepoint === undefined) return null;
+  return { codepoint, modifier: mod - 1, eventType: parseEventType(fkey[2]) };
+}
+
 export function parseKittySequence(data: string): ParsedKittySequence | null {
   // CSI u format with alternate keys (flag 4):
   // \x1b[<codepoint>u
@@ -201,17 +224,8 @@ export function parseKittySequence(data: string): ParsedKittySequence | null {
   }
 
   // Arrow keys with modifier: \x1b[1;<mod>A/B/C/D or \x1b[1;<mod>:<event>A/B/C/D
-  const arrow = /^\x1b\[1;(\d+)(?::(\d+))?([ABCD])$/.exec(data);
-  if (arrow) {
-    const modRaw = arrow[1];
-    const arrowKey = arrow[3];
-    if (modRaw === undefined || arrowKey === undefined) return null;
-    const mod = Number.parseInt(modRaw, 10);
-    const codes: Record<string, number> = { A: -1, B: -2, C: -3, D: -4 };
-    const codepoint = codes[arrowKey];
-    if (codepoint === undefined) return null;
-    return { codepoint, modifier: mod - 1, eventType: parseEventType(arrow[2]) };
-  }
+  const arrowResult = parseArrowKittySequence(/^\x1b\[1;(\d+)(?::(\d+))?([ABCD])$/.exec(data));
+  if (arrowResult) return arrowResult;
 
   const func = /^\x1b\[(\d+)(?:;(\d+))?(?::(\d+))?~$/.exec(data);
   const funcResult = parseFunctionalKittySequence(func);
@@ -229,16 +243,8 @@ export function parseKittySequence(data: string): ParsedKittySequence | null {
 
   // F1, F2, F4: \x1b[P/Q/S or \x1b[1;<mod>P/Q/S or \x1b[1;<mod>:<event>P/Q/S
   // F3 is sent as \x1b[13~ because \x1b[1;<mod>R collides with cursor position reports.
-  const fkey = /^\x1b\[(?:1;(\d+)(?::(\d+))?)?([PQS])$/.exec(data);
-  if (fkey) {
-    const mod = fkey[1] ? Number.parseInt(fkey[1], 10) : 1;
-    const fkeyLetter = fkey[3];
-    if (fkeyLetter === undefined) return null;
-    const table: Record<string, number> = { P: FUNCTIONAL_CODEPOINTS.f1, Q: FUNCTIONAL_CODEPOINTS.f2, S: FUNCTIONAL_CODEPOINTS.f4 };
-    const codepoint = table[fkeyLetter];
-    if (codepoint === undefined) return null;
-    return { codepoint, modifier: mod - 1, eventType: parseEventType(fkey[2]) };
-  }
+  const fkeyResult = parseFkeyKittySequence(/^\x1b\[(?:1;(\d+)(?::(\d+))?)?([PQS])$/.exec(data));
+  if (fkeyResult) return fkeyResult;
 
   return null;
 }

@@ -121,10 +121,10 @@ export function wordWrapLine(line: string, maxWidth: number): TextChunk[] {
   const chunks: TextChunk[] = [];
   const segments = segmentsOf(line);
   const graphemeIndex = buildGraphemeIndex(segments);
-  let currentWidth = 0;
-  let chunkStart = 0;
-  let wrapOppIndex = -1;
-  let wrapOppWidth = 0;
+  const currentWidth = 0;
+  const chunkStart = 0;
+  const wrapOppIndex = -1;
+  const wrapOppWidth = 0;
 
   const state: WrapState = { currentWidth, chunkStart, wrapOppIndex, wrapOppWidth };
 

@@ -431,9 +431,9 @@ export class HttpControllerBridge implements InteractiveControllerLike {
   }
 
   // Không tồn tại trên Web — no-op có chủ đích.
-  setTerminal(): void {}
-  onSuspend(): void {}
-  onResume(): void {}
+  setTerminal(): void { /* Web không có terminal */ }
+  onSuspend(): void { /* Web không có khái niệm suspend */ }
+  onResume(): void { /* Web không có khái niệm resume */ }
 
   handleCtrlC(): void {
     void this.action("handleCtrlC");

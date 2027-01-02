@@ -88,9 +88,9 @@ class Logger {
   private write(entry: LogEntry): void {
     const output = JSON.stringify(entry);
     if (entry.level === 'ERROR' || entry.level === 'WARN') {
-      process.stderr.write(output + '\n');
+      process.stderr.write(`${output}\n`);
     } else {
-      process.stdout.write(output + '\n');
+      process.stdout.write(`${output}\n`);
     }
   }
 

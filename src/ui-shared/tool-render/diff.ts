@@ -33,11 +33,8 @@ function replaceTabs(text: string): string {
   return text.replace(/\t/g, "   ");
 }
 
-/** Diff theo từ đơn giản (không cần thư viện ngoài). */
-function wordDiff(oldText: string, newText: string): Array<{ value: string; removed?: boolean; added?: boolean }> {
-  const oldWords = oldText.split(/(\s+)/).filter(Boolean);
-  const newWords = newText.split(/(\s+)/).filter(Boolean);
-  // Ma trận LCS cắt ngắn: chỉ cần chạy trên từ, đủ nhanh cho dòng diff.
+/** Xây ma trận LCS (dp) cho hai mảng từ — DP ngược từ cuối. */
+function buildLcsMatrix(oldWords: string[], newWords: string[]): number[][] {
   const n = oldWords.length;
   const m = newWords.length;
   const dp: number[][] = Array.from({ length: n + 1 }, () => Array.from({ length: m + 1 }, () => 0));
@@ -53,6 +50,17 @@ function wordDiff(oldText: string, newText: string): Array<{ value: string; remo
       rowI[j] = oldWords[i] === newWords[j] ? diag + 1 : Math.max(down, right);
     }
   }
+  return dp;
+}
+
+/** Diff theo từ đơn giản (không cần thư viện ngoài). */
+function wordDiff(oldText: string, newText: string): Array<{ value: string; removed?: boolean; added?: boolean }> {
+  const oldWords = oldText.split(/(\s+)/).filter(Boolean);
+  const newWords = newText.split(/(\s+)/).filter(Boolean);
+  // Ma trận LCS cắt ngắn: chỉ cần chạy trên từ, đủ nhanh cho dòng diff.
+  const dp = buildLcsMatrix(oldWords, newWords);
+  const n = oldWords.length;
+  const m = newWords.length;
   const parts: Array<{ value: string; removed?: boolean; added?: boolean }> = [];
   let i = 0;
   let j = 0;

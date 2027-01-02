@@ -159,7 +159,7 @@ function formatLsOutput(entries: LsEntry[]): string {
  */
 async function handleLsList(input: LsToolInput, cwd: string): Promise<{ type: string; text: string }[]> {
   const { entries, count, truncated, total } = await listLsEntries(input, cwd);
-  let output = formatLsOutput(entries) + `\n\nTotal: ${count} of ${total} entries`;
+  let output = `${formatLsOutput(entries)}\n\nTotal: ${count} of ${total} entries`;
   if (truncated) {
     output += `\n[Showing first ${count} entries. Use limit parameter for more.]`;
   }

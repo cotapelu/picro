@@ -40,7 +40,7 @@ function spawnFd(
 
     rl.on("line", (line) => {
       if (line.trim()) {
-        output += line + "\n";
+        output += `${line}\n`;
       }
     });
 

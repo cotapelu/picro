@@ -22,6 +22,8 @@ import {
   TREE_MIN_VISIBLE_ROWS,
 } from "../../../ui-shared/constants.js";
 
+const TOKENS_PER_K = 1000;
+
 export type FilterMode = "default" | "no-tools" | "user-only" | "labeled-only" | "all";
 
 /** Văn bản tìm kiếm được của một nút. */
@@ -82,7 +84,7 @@ export function entryLabel(
   const handlers: Record<string, () => string> = {
     custom_message: () => t.fg("customMessageLabel", `[${entry.customType}]: `) + normalize(extractText(entry.content)),
     compaction: () => {
-      const tokens = Math.round((entry.tokensBefore ?? 0) / 1000);
+      const tokens = Math.round((entry.tokensBefore ?? 0) / TOKENS_PER_K);
       return t.fg("borderAccent", `[nén: ${tokens}k token]`);
     },
     branch_summary: () => t.fg("warning", "[tóm tắt nhánh]: ") + normalize(entry.summary ?? ""),

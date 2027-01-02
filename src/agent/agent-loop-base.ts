@@ -4,7 +4,9 @@
  * AgentLoop: core loop execution.
  * Different from pi-agent-legacy: class-based, simpler flow.
  */
-/* eslint-disable complexity, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
+// max-lines: AgentLoop base class ~1865 dòng — base của refactor(base) class-based
+// loop; chia nhỏ tiếp là refactor task riêng (L3). Rule vẫn bật toàn repo.
+/* eslint-disable complexity, max-lines, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 
 import { randomUUID } from "node:crypto";
 import { ConversationTurn, AgentRuntimeState, AgentConfig, AgentRunResult, LLMResponse, ToolCallData, ToolResult, ToolContext, LoopStrategy, AgentTool, StopReason, ToolTurn, AssistantTurn, SystemTurn, AgentContext, SessionMetrics, createSessionMetrics } from "./types.js";
@@ -39,6 +41,10 @@ import {
 } from "./agent-loop-pure.js";
 import { getLogger } from '../observability/logger.js';
 const logger = getLogger('picro');
+
+/** Giới hạn lịch sử tool turn/result giữ trong memory (chống OOM). */
+const MAX_RETAINED_TOOL_HISTORY = 1000;
+const MS_PER_SECOND = 1000;
 
 /**
  * Stop reasons that mean "the response did NOT finish normally": tool calls
@@ -147,8 +153,8 @@ export class AgentLoopBase {
   // Retry metrics for Prometheus
   private retryMetrics: RetryMetrics = createPrometheusRetryMetrics(globalRetryMetrics, { component: 'agent_loop' });
   // Memory safeguards to prevent OOM from accumulating too many tool outputs
-  private readonly MAX_TOOL_TURNS = 1000; // keep at most 1000 tool role turns
-  private readonly MAX_TOOL_RESULTS = 1000; // keep at most 1000 tool results
+  private readonly MAX_TOOL_TURNS = MAX_RETAINED_TOOL_HISTORY; // keep at most 1000 tool role turns
+  private readonly MAX_TOOL_RESULTS = MAX_RETAINED_TOOL_HISTORY; // keep at most 1000 tool results
   /**
    * Giới hạn số lần tự tiếp tục khi lượt trả lời bị cắt bởi output-token limit
    * (stopReason === "length") mà không có tool call hoàn chỉnh. Sau số lần này,
@@ -555,7 +561,7 @@ export class AgentLoopBase {
           message: turn,
           timestamp: Date.now(),
           round: 0,
-        } as any).catch(() => {});
+        } as any).catch(() => { /* fire-and-forget: lỗi phát sự kiện UI không được làm gián đoạn vòng lặp agent */ });
       }
     }
     return combinedSignal;
@@ -577,7 +583,7 @@ export class AgentLoopBase {
             message: turn,
             timestamp: Date.now(),
             round: this.state.round,
-          } as any).catch(() => {});
+          } as any).catch(() => { /* fire-and-forget: lỗi phát sự kiện UI không được làm gián đoạn vòng lặp agent */ });
         }
       }
     }
@@ -991,7 +997,7 @@ export class AgentLoopBase {
       errorMessage: String(err?.message ?? err),
       retryAfterMs: delay,
       requestId,
-      message: `Lỗi kết nối/provider: ${String(err?.message ?? err)}. Thử lại lần ${streamAttempt}/${maxStreamRetries} sau ${Math.ceil(delay / 1000)} giây…`,
+      message: `Lỗi kết nối/provider: ${String(err?.message ?? err)}. Thử lại lần ${streamAttempt}/${maxStreamRetries} sau ${Math.ceil(delay / MS_PER_SECOND)} giây…`,
     } as any);
     outcome.totalRetryDelayMs += delay;
     await abortableSleep(delay, combinedSignal);
@@ -1754,10 +1760,11 @@ export class AgentLoopBase {
     }
     const streamEndedEarly = truncated || streamCutEarly;
     const truncationError = streamEndedEarly
-      ? `[ERROR] Agent Turn - model output was cut off before finishing. ` +
-        (streamCutEarly
-          ? "The provider closed the stream without a finish_reason. Retry, or check provider status if it persists."
-          : "lower the thinking level (/thinking) or split the request into smaller steps.")
+      ? `[ERROR] Agent Turn - model output was cut off before finishing. ${
+          streamCutEarly
+            ? "The provider closed the stream without a finish_reason. Retry, or check provider status if it persists."
+            : "lower the thinking level (/thinking) or split the request into smaller steps."
+        }`
       : undefined;
 
     if (streamEndedEarly) {

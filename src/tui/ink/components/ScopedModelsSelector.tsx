@@ -176,7 +176,7 @@ function setupInputHandler(
   setQuery: (updater: string | ((prev: string) => string)) => void,
 ) {
   return (data: string, key: { ctrl?: boolean; return?: boolean; upArrow?: boolean; downArrow?: boolean }) => {
-    if (handleSpecialKeys(data, key, enabled, allIds, filtered, clamped, query, byId, update, (_dirty: boolean) => {}, persist, onCancel)) return;
+    if (handleSpecialKeys(data, key, enabled, allIds, filtered, clamped, query, byId, update, (_dirty: boolean) => { /* no-op: dirty tracking không được dùng tại call-site này */ }, persist, onCancel)) return;
     if (handleReorderKeys(key, data, enabled, filtered, clamped, update, _setSelected)) return;
     handleNavigationKeys(key, filtered, _setSelected);
     handleTextInput(data, key, setQuery);
@@ -242,7 +242,7 @@ export const ScopedModelsSelector: React.FC<ScopedModelsSelectorProps> = ({
     update,
     callbacks.onPersist,
     callbacks.onCancel,
-    () => {}, // setSelected is handled in hook
+    () => { /* setSelected is handled in hook */ },
     setQuery,
   );
 

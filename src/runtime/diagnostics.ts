@@ -15,6 +15,7 @@ import { join } from 'path';
 
 // Named constants replacing magic numbers
 const KILOBYTE = 1024;
+const MS_PER_SECOND = 1000;
 
 /**
  * System information
@@ -169,7 +170,7 @@ export function getPerformanceMetrics(): PerformanceMetrics {
   runSetImmediateHookIfPresent();
 
   return {
-    upTimeMS: process.uptime() * 1000,
+    upTimeMS: process.uptime() * MS_PER_SECOND,
     cpuUsage: start,
     eventLoopDelay: 0, // Placeholder - would need proper measurement
   };
@@ -190,10 +191,10 @@ export async function getFileStats(filePath: string): Promise<Stats | null> {
  * Format file size for display
  */
 export function formatFileSize(bytes: number): string {
-  if (bytes < KILOBYTE) return bytes + ' B';
-  if (bytes < KILOBYTE * KILOBYTE) return (bytes / KILOBYTE).toFixed(1) + ' KB';
-  if (bytes < KILOBYTE * KILOBYTE * KILOBYTE) return (bytes / KILOBYTE / KILOBYTE).toFixed(1) + ' MB';
-  return (bytes / KILOBYTE / KILOBYTE / KILOBYTE).toFixed(2) + ' GB';
+  if (bytes < KILOBYTE) return `${bytes} B`;
+  if (bytes < KILOBYTE * KILOBYTE) return `${(bytes / KILOBYTE).toFixed(1)} KB`;
+  if (bytes < KILOBYTE * KILOBYTE * KILOBYTE) return `${(bytes / KILOBYTE / KILOBYTE).toFixed(1)} MB`;
+  return `${(bytes / KILOBYTE / KILOBYTE / KILOBYTE).toFixed(2)} GB`;
 }
 
 /**
@@ -297,7 +298,7 @@ export function generateDiagnosticReport(): string {
   if (diag.network && diag.network.length) {
     lines.push('Network Interfaces:');
     for (const iface of diag.network) {
-      lines.push(`  ${iface.interface} (${iface.family}): ${iface.address}` + (iface.internal ? ' [internal]' : ''));
+      lines.push(`  ${iface.interface} (${iface.family}): ${iface.address}${iface.internal ? ' [internal]' : ''}`);
     }
   }
   lines.push('');
@@ -312,7 +313,7 @@ export function generateDiagnosticReport(): string {
   lines.push(`Heap Used: ${diag.memory.heapUsedMB}MB / ${diag.memory.heapTotalMB}MB`);
   lines.push('');
 
-  lines.push(`--- Uptime ---\nUp: ${(diag.performance.upTimeMS / 1000).toFixed(1)}s`);
+  lines.push(`--- Uptime ---\nUp: ${(diag.performance.upTimeMS / MS_PER_SECOND).toFixed(1)}s`);
   lines.push('');
 
   return lines.join('\n');

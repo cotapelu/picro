@@ -28,6 +28,8 @@ import {
   getFormatTheme,
 } from "./ToolExecutionHelpers.js";
 
+const MS_PER_SECOND = 1000;
+
 export * from "./ToolExecutionHelpers.js";
 
 interface HeaderLineProps {
@@ -71,7 +73,7 @@ function Spinner({ isRunning, elapsedMs, outputPad }: SpinnerProps) {
   if (!isRunning) return null;
   return (
     <Box flexDirection="row" paddingLeft={outputPad + 2}>
-      <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / 1000).toFixed(1)}s`} />
+      <StatusIndicator kind="working" message={`Đang chạy… ${(elapsedMs / MS_PER_SECOND).toFixed(1)}s`} />
     </Box>
   );
 }

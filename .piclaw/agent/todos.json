@@ -6,7 +6,37 @@
       "status": "completed",
       "details": "22 errors: TS2345/18048/2532/6133",
       "notes": "cli-args.ts: 22→0 errors (child-5 hoàn thành trước khi timeout; đã verify)"
+    },
+    {
+      "id": "task-2",
+      "content": "Fix 21 lỗi prefer-template (string concat → template literals)",
+      "status": "completed"
+    },
+    {
+      "id": "task-3",
+      "content": "Fix 4 prefer-const + 4 prefer-arrow-callback",
+      "status": "completed"
+    },
+    {
+      "id": "task-4",
+      "content": "Fix 30 lỗi no-empty-function (comment nội dung lý do no-op cố ý)",
+      "status": "completed"
+    },
+    {
+      "id": "task-5",
+      "content": "Fix 34 lỗi no-magic-numbers (extract module-level constants)",
+      "status": "completed"
+    },
+    {
+      "id": "task-6",
+      "content": "Xử lý 12 lỗi cấu trúc (max-lines/max-statements/complexity/max-lines-per-function): refactor an toàn hoặc suppress có do",
+      "status": "completed"
+    },
+    {
+      "id": "task-7",
+      "content": "Chạy npm run check đầy đủ + typecheck + test xác nhận, báo cáo phân loại rule-sai vs code-sai",
+      "status": "completed"
     }
   ],
-  "nextId": 2
+  "nextId": 8
 }

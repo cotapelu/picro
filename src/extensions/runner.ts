@@ -224,7 +224,7 @@ export class ExtensionRunner {
   onError(_handler: (error: any) => void): () => void {
     // Runner không phát error listener (emit chỉ log lỗi handler).
     // Giữ API tương thích; không có hành vi phụ.
-    return () => {};
+    return () => { /* no-op unsubscribe: runner không phát error listener */ };
   }
 
   createContext(): any {
@@ -237,11 +237,11 @@ export class ExtensionRunner {
       model: undefined,
       isIdle: () => false,
       signal: undefined,
-      abort: () => {},
+      abort: () => { /* fallback context: không có run đang chạy để abort */ },
       hasPendingMessages: () => false,
-      shutdown: () => {},
+      shutdown: () => { /* fallback context: không có gì để shutdown */ },
       getContextUsage: () => undefined,
-      compact: () => {},
+      compact: () => { /* fallback context: không có session để compact */ },
       getSystemPrompt: () => '',
     };
   }

@@ -8,6 +8,7 @@
 
 /** Default maximum retry attempts. */
 const DEFAULT_MAX_RETRIES = 3;
+const MS_PER_SECOND = 1000;
 
 /** Default maximum delay in ms. */
 const DEFAULT_MAX_DELAY_MS = 30_000;
@@ -103,7 +104,7 @@ function parseRetryAfter(
 
   const seconds = Number.parseFloat(headerValue);
   if (Number.isFinite(seconds)) {
-    return Math.min(Math.max(0, seconds * 1000), maxDelayMs);
+    return Math.min(Math.max(0, seconds * MS_PER_SECOND), maxDelayMs);
   }
 
   const date = Date.parse(headerValue);
@@ -129,7 +130,7 @@ export function calculateRetryDelay(
   const parsed = parseRetryAfter(retryAfter, maxDelayMs);
   if (parsed !== undefined) return parsed;
 
-  const exponentialDelay = Math.min(BACKOFF_MULTIPLIER * 2 ** retryIndex, BACKOFF_CAP_SECONDS) * 1000;
+  const exponentialDelay = Math.min(BACKOFF_MULTIPLIER * 2 ** retryIndex, BACKOFF_CAP_SECONDS) * MS_PER_SECOND;
   const jitter = 1 - JITTER_FACTOR + Math.random() * 2 * JITTER_FACTOR;
   const finalDelay = Math.floor(exponentialDelay * jitter);
 

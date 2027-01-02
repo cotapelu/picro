@@ -110,7 +110,7 @@ function useScrollBarVisibility(
   return isVisible && contentHeight > viewportHeight && viewportHeight > 0;
 }
 
-export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewProps) {
+const ScrollViewInner = (props: ScrollViewProps) => {
   const { children, options = {}, width = DEFAULT_TERMINAL_WIDTH, initialFollow, onScroll } =
     props;
   const startFollow = initialFollow ? initialFollow === "end" : (options.follow ?? "none") === "end";
@@ -158,7 +158,9 @@ export const ScrollView = React.memo(function ScrollViewInner(props: ScrollViewP
       />
     </ScrollViewContext.Provider>
   );
-});
+};
+
+export const ScrollView = React.memo(ScrollViewInner);
 
 function ScrollViewContent(props: {
   children: React.ReactNode;

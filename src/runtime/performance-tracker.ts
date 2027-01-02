@@ -4,6 +4,8 @@
 
 // Named constants replacing magic numbers
 const DEFAULT_INTERVAL_MS = 5000;
+const DEFAULT_MAX_SAMPLES = 1000;
+const MICROSECONDS_PER_MS = 1000;
 const KILOBYTE = 1024;
 
 
@@ -50,7 +52,7 @@ export class PerformanceTracker {
 
   constructor(options: PerformanceTrackerOptions = {}) {
     this._options = {
-      maxSamples: options.maxSamples ?? 1000,
+      maxSamples: options.maxSamples ?? DEFAULT_MAX_SAMPLES,
       interval: options.interval ?? DEFAULT_INTERVAL_MS,
     };
     // Baseline for delta accounting, so the first sample measures the interval
@@ -95,8 +97,8 @@ export class PerformanceTracker {
     const mem = process.memoryUsage();
     const sample: PerformanceSample = {
       timestamp: Date.now(),
-      cpuUserMS: usage.user / 1000, // Convert µs to ms
-      cpuSystemMS: usage.system / 1000,
+      cpuUserMS: usage.user / MICROSECONDS_PER_MS, // Convert µs to ms
+      cpuSystemMS: usage.system / MICROSECONDS_PER_MS,
       rss: mem.rss,
       heapUsed: mem.heapUsed,
     };

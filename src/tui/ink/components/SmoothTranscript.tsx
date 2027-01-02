@@ -190,7 +190,7 @@ function renderRows(
   );
 }
 
-export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
+const SmoothTranscriptComponent = ({
   items,
   width = DEFAULT_TERMINAL_WIDTH,
   toolsExpanded = false,
@@ -200,7 +200,7 @@ export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
   streaming = false,
   onItemsChange,
   viewportHeight,
-}: SmoothTranscriptProps) {
+}: SmoothTranscriptProps) => {
   const { stableItems } = useSmoothTranscript({
     items,
     width,
@@ -238,6 +238,8 @@ export const SmoothTranscript = React.memo(function SmoothTranscriptComponent({
     hiddenThinkingLabel,
     markdownTransformers,
   );
-}, areEqual);
+};
+
+export const SmoothTranscript = React.memo(SmoothTranscriptComponent, areEqual);
 
 export default SmoothTranscript;
